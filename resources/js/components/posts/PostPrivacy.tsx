@@ -20,7 +20,7 @@ export interface PostDefaults {
 
 export interface BulkChange {
     audience: PostAudience;
-    status: 'queued' | 'running' | 'done';
+    status: 'queued' | 'running' | 'done' | 'failed';
     matched: number;
     changed: number;
     at: string;

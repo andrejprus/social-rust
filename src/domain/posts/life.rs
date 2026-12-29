@@ -1,6 +1,8 @@
 //! A post after it is published: corrections and their history, the pins of a profile, the
 //! archive, deletion with its way back, and the wall readers see.
 
+use std::collections::BTreeMap;
+
 use laravel::db::{self, Condition, col};
 use laravel::model::update;
 use laravel::pagination::Paginator;
@@ -17,7 +19,7 @@ use crate::config::posts::PostsConfig;
 use crate::domain::{media, onboarding};
 use crate::events::{PostChanged, PostWithdrawn};
 use crate::models::{
-    EditKind, Post, PostAttachment, PostAudienceChange, PostRevision, PostStage, PostTopic, RevisionKind,
+    EditKind, MediaAsset, Post, PostAttachment, PostAudienceChange, PostRevision, PostStage, PostTopic, RevisionKind,
 };
 
 pub const MAX_NOTE: usize = 300;
@@ -577,6 +579,27 @@ pub async fn purge(author: u64, public_id: &str) -> laravel::Result<bool> {
     Ok(true)
 }
 
+/// Deletes pictures taken out of a post a day ago or more, which nothing shows any more. A
+/// draft saved over its own text leaves no other trace of them.
+async fn sweep_pictures() -> laravel::Result<()> {
+    let settled = now() - 24.hours();
+    let loose = MediaAsset::query()
+        .filter(col("media_assets.created_at").lt(settled))
+        .filter(!col("media_assets.id").is_in(db::table("post_attachments").select(["media_asset_id"])))
+        .get()
+        .await?;
+    let mut owners: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    for asset in loose.iter() {
+        owners.entry(asset.owner_id).or_default().push(asset.id);
+    }
+    for (owner, assets) in owners {
+        let files = db::transaction(async |_| revisions::release(owner, assets.clone()).await).await?;
+        media::delete_files(files).await?;
+    }
+
+    Ok(())
+}
+
 /// Purges what was deleted long enough ago and takes off pins whose time is over.
 pub async fn maintain() -> laravel::Result<u64> {
     let due = Post::query()
@@ -591,6 +614,7 @@ pub async fn maintain() -> laravel::Result<u64> {
             purged += 1;
         }
     }
+    sweep_pictures().await?;
     let expired = Post::query()
         .filter(col("posts.pinned_until").le(now()))
         .limit(500)

@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::{Decision, Relation, Rule, decide_chain, relation};
-use crate::domain::accounts;
+use crate::domain::{accounts, blocking};
 use crate::models::{AudienceMemberEntry, PrivacySetting, Profile, User};
 
 /// What a person can give an audience to on their profile.
@@ -151,6 +151,28 @@ pub fn stored(profile: &Profile) -> [&str; 4] {
         &profile.birth_date_audience,
         &profile.gender_audience,
     ]
+}
+
+/// `may_see_card` as `owner` may learn it: a block `viewer` set against them does not show.
+pub async fn may_see_card_as_told(owner: &User, viewer: u64) -> laravel::Result<bool> {
+    if viewer == owner.id {
+        return Ok(true);
+    }
+    if !accounts::is_visible(owner) {
+        return Ok(false);
+    }
+    let Some(profile) = Profile::first_where(Profile::user_id.eq(owner.id)).await? else {
+        return Ok(false);
+    };
+    let mut relation = relation(owner.id, Some(viewer)).await?;
+    if relation.blocked && blocking::blocked_by(owner.id, viewer).await?.is_none() {
+        relation.blocked = false;
+    }
+
+    Ok(ProfileRules::of(&profile)
+        .await?
+        .decide(ProfilePart::Card, &relation)
+        .allowed)
 }
 
 /// Whether `visitor` may see the card of `owner`, and with it the photo. The owner is let in

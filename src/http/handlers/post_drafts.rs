@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use super::posts::{Compose, choice_error, content_error, invalid};
 use crate::domain::email_verification::ensure_can_publish;
+use crate::domain::posts::audience;
 use crate::domain::posts::content;
 use crate::domain::posts::drafts::{self, Filters, Forked, Named, Restored, Taken};
 use crate::domain::posts::write::{self, Saved, Target};
@@ -57,6 +58,8 @@ async fn autosave(user: &User, target: Target, form: Compose) -> laravel::Result
                 "version": version,
                 "savedAt": post.updated_at,
                 "pictures": view::pictures(&post, None).await?,
+                // As stored: "keep today's members" turns circles into names.
+                "choice": audience::stored(&post).await?,
             }))
             .into_response())
         }

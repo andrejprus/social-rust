@@ -107,7 +107,8 @@ impl Choice {
 pub enum ChoiceError {
     /// A circle that is not the author's.
     UnknownCircle,
-    /// A reader named who is not a friend of the author, or an account that does not exist.
+    /// A reader named who is not a friend of the author, or somebody to keep out whom the
+    /// author may not see. Both answer as an account that does not exist.
     UnknownPerson,
     TooMany,
 }
@@ -139,12 +140,26 @@ pub async fn check(author: u64, choice: &Choice, kept: &Choice) -> laravel::Resu
         }
     }
     for person in &choice.exclude_people {
-        if *person == author || (!kept.exclude_people.contains(person) && User::find(*person).await?.is_none()) {
+        if *person == author || (!kept.exclude_people.contains(person) && !may_name(author, *person).await?) {
             return Ok(Some(ChoiceError::UnknownPerson));
         }
     }
 
     Ok(None)
+}
+
+/// Whether the author may name `person` to keep them out: a friend, or somebody whose card
+/// they may see. Anybody else would hand out their name to whoever guessed their number.
+async fn may_name(author: u64, person: u64) -> laravel::Result<bool> {
+    if friends::are_friends(author, person).await? {
+        return Ok(true);
+    }
+
+    User::query()
+        .filter(User::id.eq(person))
+        .filter(friends::shown_to("users.id", author))
+        .exists()
+        .await
 }
 
 /// The members of these circles as they are now, for a post that is to keep them.
@@ -512,6 +527,28 @@ pub enum Changed {
     Stale,
 }
 
+/// How open an audience setting is; only the order matters.
+fn openness(audience: Audience) -> u8 {
+    match audience {
+        Audience::Everyone => 4,
+        Audience::Members => 3,
+        Audience::Friends => 2,
+        Audience::Close | Audience::Custom => 1,
+        Audience::OnlyMe => 0,
+    }
+}
+
+/// Whether the setting itself shuts somebody out, whoever exists at the moment.
+fn tightens(before: &Choice, after: &Choice) -> bool {
+    let added = |old: &[u64], new: &[u64]| new.iter().any(|id| !old.contains(id));
+
+    (before.audience != after.audience && openness(after.audience) <= openness(before.audience))
+        || added(&before.exclude_people, &after.exclude_people)
+        || added(&before.exclude_circles, &after.exclude_circles)
+        || added(&after.include_people, &before.include_people)
+        || added(&after.include_circles, &before.include_circles)
+}
+
 /// Changes who may read the author's post. For a published one this is traced, links are
 /// closed if anybody loses access, and `PostAudienceChanged` tells whoever keeps a trace.
 pub async fn change(
@@ -544,7 +581,9 @@ pub async fn change(
         if published && !confirmed && widens(author, &old, &new).await? {
             return Ok(Changed::Widens(reach(author, &new).await?));
         }
-        let narrows = widens(author, &new, &old).await?;
+        // Links also end when the choice gets tighter while nobody is there to lose access yet:
+        // widening again must not bring an old link back to life.
+        let narrows = tightens(&before, &choice) || widens(author, &new, &old).await?;
         store(&mut post, &choice).await?;
         let next = post.version + 1;
         update!(post { version: next }).await?;

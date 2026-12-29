@@ -159,6 +159,8 @@ pub enum BulkStatus {
     Queued,
     Running,
     Done,
+    /// Gave up after its retries; the author can ask again.
+    Failed,
 }
 
 /// Narrowing the audience of the posts published before a moment, worked through in batches.

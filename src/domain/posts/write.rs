@@ -14,8 +14,11 @@ use crate::domain::{media, onboarding};
 use crate::events::PostWithdrawn;
 use crate::models::{MediaAsset, MediaStatus, Post, PostAttachment, PostRevision, PostStage, PostTopic, RevisionKind};
 
+/// Now, no finer than the database keeps it: the queued announcement compares the two.
 fn now() -> Timestamp {
-    laravel::now().timestamp()
+    let now = laravel::now().timestamp();
+
+    Timestamp::from_microsecond(now.as_microsecond()).unwrap_or(now)
 }
 
 /// What a composer sends.

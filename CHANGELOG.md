@@ -1,11 +1,17 @@
 # Changelog
 
-**Current version 02.45**
+**Current version 02.51**
 
 ## 2026-12-29
 
 ### Posts
 
+- **02.51** · Pictures removed from a draft are deleted a day later, and publication notices work on every server clock
+- **02.50** · Back and Forward ask before unsaved text is dropped, and keeping today's members holds after saving a draft
+- **02.49** · Narrowing older posts can be started again after an attempt failed
+- **02.48** · Temporary links stay closed once the audience was tightened, even if nobody could read the post then
+- **02.47** · A preview no longer shows any sign that a reader blocked you
+- **02.46** · Only friends and people whose profile you may see can be named as excluded readers
 - **02.45** · Profiles ask search engines not to list posts their authors did not offer
 - **02.44** · Text taken back within the undo time never appears in a later history of corrections
 - **02.43** · A correction made in another tab is never overwritten by an older one

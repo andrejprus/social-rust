@@ -46,4 +46,8 @@ impl NarrowAudience {
 
         Ok(())
     }
+
+    async fn failed(self, _error: &laravel::Error) -> laravel::Result<()> {
+        super::bulk::give_up(self.change_id).await
+    }
 }

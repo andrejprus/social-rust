@@ -25,6 +25,7 @@ import { When } from '../../components/When';
 import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
+import { useLeaveGuard } from '../../lib/leave';
 import { sendJson } from '../../lib/send';
 import type { CircleSummary, PersonSummary } from '../../types';
 
@@ -200,25 +201,16 @@ export default function Compose({
         setFingerprint(null);
     }, [draft?.pictures]);
 
-    useEffect(() => {
-        const warn = (event: BeforeUnloadEvent) => {
-            if (unsaved.current && !leaving.current) event.preventDefault();
-        };
-        window.addEventListener('beforeunload', warn);
-        const stop = router.on('before', (event) => {
-            const { method, url, prefetch } = event.detail.visit;
-            const away = url.pathname !== window.location.pathname;
-            if (method !== 'get' || prefetch || !away || !unsaved.current || leaving.current) return;
-            setQuestion({ kind: 'leave', to: url.href });
+    useLeaveGuard(unsaved, leaving, (to) => setQuestion({ kind: 'leave', to }));
 
-            return false;
-        });
-
-        return () => {
-            window.removeEventListener('beforeunload', warn);
-            stop();
-        };
-    }, []);
+    /**
+     * "Keep today's members" turned the circles into names: the composer takes the stored
+     * choice back, or the next save would expand the circles again as they are then.
+     */
+    const adoptKept = (sent: Choice, next: Choice) => {
+        setKeepMembers(false);
+        setChoice((current) => (JSON.stringify(current) === JSON.stringify(sent) ? next : current));
+    };
 
     const payload = () => ({
         client_id: composer,
@@ -238,13 +230,19 @@ export default function Compose({
     const autosave = () => {
         const sent = snapshot;
         const carried = before.current;
+        const [sentChoice, kept] = [choice, keepMembers];
         const run = async () => {
             setSaving('saving');
             document.documentElement.classList.add('is-loading');
             try {
                 const at = post.current;
                 const { status, data } = await sendJson<
-                    Saved & { conflict?: Conflict; published?: boolean; errors?: Record<string, string[]> }
+                    Saved & {
+                        conflict?: Conflict;
+                        published?: boolean;
+                        errors?: Record<string, string[]>;
+                        choice?: Choice;
+                    }
                 >(at ? 'PUT' : 'POST', at ? `/posts/${at.id}/draft` : '/posts/autosave', payload());
                 if (status === 409 && data?.conflict && latest.current !== sent) {
                     // Written on meanwhile: ask again, so that the merge holds what is on screen.
@@ -256,7 +254,14 @@ export default function Compose({
                 }
                 if (status === 200 && data) {
                     keep({ id: data.id, version: data.version });
-                    setSaved(sent);
+                    if (kept && data.choice) {
+                        const next = JSON.parse(sent) as unknown[];
+                        next[2] = data.choice;
+                        setSaved(JSON.stringify(next));
+                        adoptKept(sentChoice, data.choice);
+                    } else {
+                        setSaved(sent);
+                    }
                     setSavedAt(data.savedAt);
                     setSaving('saved');
                     setProblem(null);
@@ -401,6 +406,7 @@ export default function Compose({
         await running.current;
         const publish = name === 'publish';
         const sent = snapshot;
+        const [sentChoice, kept] = [choice, keepMembers];
         const data = {
             ...payload(),
             publish,
@@ -413,7 +419,14 @@ export default function Compose({
             onSuccess: (page) => {
                 const next = adopted(page);
                 if (next) keep({ id: next.id, version: next.version });
-                setSaved(sent);
+                if (kept && next) {
+                    const taken = JSON.parse(sent) as unknown[];
+                    taken[2] = next.choice;
+                    setSaved(JSON.stringify(taken));
+                    adoptKept(sentChoice, next.choice);
+                } else {
+                    setSaved(sent);
+                }
                 unsaved.current = false;
                 before.current = null;
                 setSaving('saved');

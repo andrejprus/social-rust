@@ -126,6 +126,12 @@ pub async fn show(
     let choice = audience::stored(&post).await?;
     let media = content::media_of(&revisions::blocks_of(&post).await?);
     let (allowed, reason) = preview::guest(&choice, limited(user.id).await?);
+    let preview = preview::preview(user.id, &choice, &media, looking.viewer).await?;
+    // Only for somebody the author already knows: the same guard as the preview's own.
+    let viewer_post = match looking.viewer.filter(|_| preview.person.is_some()) {
+        Some(viewer) => view::preview_for(&post, viewer).await?,
+        None => None,
+    };
     let changes: Vec<Value> = PostAudienceChange::query()
         .filter(PostAudienceChange::post_id.eq(post.id))
         .order_by(PostAudienceChange::id.desc())
@@ -155,13 +161,10 @@ pub async fn show(
             "version" => post.version,
             "published" => post.stage == PostStage::Published,
             "choice" => choice.clone(),
-            "preview" => preview::preview(user.id, &choice, &media, looking.viewer).await?,
+            "preview" => preview,
             "viewer" => looking.viewer,
             "guestPost" => view::view(&post, None, None).await?,
-            "viewerPost" => match looking.viewer {
-                Some(viewer) => view::view(&post, Some(viewer), None).await?,
-                None => None,
-            },
+            "viewerPost" => viewer_post,
             "guest" => json!({ "allowed": allowed, "reason": reason }),
             "links" => share::links(post.id).await?,
             "lifetimes" => share::LIFETIMES,

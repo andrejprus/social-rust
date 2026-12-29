@@ -3,7 +3,7 @@
 
 use laravel::db::{self, col};
 use laravel::model::{create, update};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
 use super::audience::{self, Changed, Choice};
@@ -102,9 +102,12 @@ pub async fn preview(author: u64, before: Timestamp, target: Audience) -> larave
 /// Queues the change. `None` while another of the author's is still working.
 pub async fn start(author: u64, before: Timestamp, target: Audience) -> laravel::Result<Option<u64>> {
     db::transaction(async |_| {
+        // One that has not moved for a day has lost its job, and does not hold up another.
+        let stale = laravel::now().timestamp() - 24.hours();
         let busy = PrivacyBulkChange::query()
             .filter(PrivacyBulkChange::user_id.eq(author))
-            .filter(col("privacy_bulk_changes.status").ne("done"))
+            .filter(col("privacy_bulk_changes.status").is_in(["queued", "running"]))
+            .filter(col("privacy_bulk_changes.updated_at").gt(stale))
             .exists()
             .await?;
         if busy {
@@ -136,7 +139,7 @@ pub async fn work(change_id: u64) -> laravel::Result<bool> {
     let Some(target) = Audience::parse(&change.audience).filter(|target| TARGETS.contains(target)) else {
         return Ok(false);
     };
-    if change.status == BulkStatus::Done {
+    if matches!(change.status, BulkStatus::Done | BulkStatus::Failed) {
         return Ok(false);
     }
     let posts = Post::query()
@@ -180,6 +183,20 @@ pub async fn work(change_id: u64) -> laravel::Result<bool> {
     .await?;
 
     Ok(status == BulkStatus::Running)
+}
+
+/// Marks a change whose job gave up, so that the author can ask again.
+pub async fn give_up(change_id: u64) -> laravel::Result<()> {
+    if let Some(mut change) = PrivacyBulkChange::find(change_id).await?
+        && change.status != BulkStatus::Done
+    {
+        update!(change {
+            status: BulkStatus::Failed,
+        })
+        .await?;
+    }
+
+    Ok(())
 }
 
 /// The last change of the author, to show how far it is.

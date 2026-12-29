@@ -6,7 +6,7 @@ use serde::Serialize;
 use super::content::Block;
 use super::revisions;
 use crate::domain::friends::PersonSummary;
-use crate::domain::privacy::profile::may_see_card;
+use crate::domain::privacy::profile::{may_see_card, may_see_card_as_told};
 use crate::domain::profiles;
 use crate::models::{AVATAR_PATH, MediaAsset, Post, PostAttachment, PostStage, PostTopic, User};
 
@@ -46,12 +46,12 @@ pub struct View {
 
 /// The author as the post signs itself: publishing under one's name shows the name, while the
 /// photo still follows the card.
-async fn author(id: u64, viewer: Option<u64>) -> laravel::Result<Option<PersonSummary>> {
+async fn author(id: u64, viewer: Option<u64>, told: bool) -> laravel::Result<Option<PersonSummary>> {
     let (Some(user), Some(profile)) = (User::find(id).await?, profiles::find(id).await?) else {
         return Ok(None);
     };
     let avatar_url = match &user.avatar {
-        Some(path) if may_see_card(&user, viewer).await? => Some(format!("{AVATAR_PATH}/{path}")),
+        Some(path) if card_shown(&user, viewer, told).await? => Some(format!("{AVATAR_PATH}/{path}")),
         _ => None,
     };
 
@@ -61,6 +61,14 @@ async fn author(id: u64, viewer: Option<u64>) -> laravel::Result<Option<PersonSu
         handle: profile.handle,
         avatar_url,
     }))
+}
+
+async fn card_shown(author: &User, viewer: Option<u64>, told: bool) -> laravel::Result<bool> {
+    match viewer {
+        // What the author is told about a reader: that reader's own block stays unsaid.
+        Some(viewer) if told => may_see_card_as_told(author, viewer).await,
+        _ => may_see_card(author, viewer).await,
+    }
 }
 
 /// The pictures of a post by their media asset, with their checked addresses.
@@ -126,7 +134,16 @@ pub fn shown(blocks: Vec<Block>, mut pictures: Vec<ViewBlock>) -> Vec<ViewBlock>
 
 /// The post for a reader who has already been let in; `None` if its author is gone.
 pub async fn view(post: &Post, viewer: Option<u64>, share: Option<&str>) -> laravel::Result<Option<View>> {
-    let Some(author) = author(post.author_id, viewer).await? else {
+    built(post, viewer, share, false).await
+}
+
+/// The post as the author is shown that `reader` gets it.
+pub async fn preview_for(post: &Post, reader: u64) -> laravel::Result<Option<View>> {
+    built(post, Some(reader), None, true).await
+}
+
+async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool) -> laravel::Result<Option<View>> {
+    let Some(author) = author(post.author_id, viewer, told).await? else {
         return Ok(None);
     };
     let found = pictures(post, share).await?;
