@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::http::middleware::require_onboarded;
 
 use crate::http::handlers::{
-    account, auth, confirmation, onboarding, pages, passwords, profile, two_factor, verification,
+    account, auth, confirmation, handle, name, onboarding, pages, passwords, profile, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -14,6 +14,7 @@ pub fn routes(route: &mut Router) {
     route.get("/terms", pages::terms);
     route.get("/privacy", pages::privacy);
     route.get("/u/{handle}", onboarding::card);
+    route.get("/profiles/{id}", handle::permalink);
 
     route.middleware(RedirectIfAuthenticated).group(guest);
     route.middleware(Authenticate).group(signed_in);
@@ -95,6 +96,9 @@ fn verified(route: &mut Router) {
     route.get("/onboarding", onboarding::show);
     route.patch("/onboarding/{step}", onboarding::update);
     route.post("/onboarding/finish", onboarding::finish);
+    route
+        .get("/settings/handle/availability", handle::availability)
+        .middleware(Throttle::per_minute(30).bucket("handle-availability"));
 }
 
 /// Pages for accounts that finished the questionnaire.
@@ -109,4 +113,13 @@ fn members(route: &mut Router) {
     route.get("/saved", pages::saved);
     route.get("/settings/profile", profile::edit);
     route.put("/settings/profile", profile::update);
+    route.get("/settings/name", name::edit);
+    route.put("/settings/name", name::update);
+    route
+        .put("/settings/handle", handle::update)
+        .middleware(Throttle::per_minute(10).bucket("handle-change"));
+    route.delete("/settings/handle-redirects/{id}", handle::destroy_redirect);
+    route
+        .post("/settings/handle-disputes", handle::store_dispute)
+        .middleware(Throttle::per_hour(5).bucket("handle-dispute"));
 }

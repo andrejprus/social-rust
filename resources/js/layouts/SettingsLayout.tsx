@@ -7,6 +7,7 @@ import AppLayout from './AppLayout';
 
 const links: { href: string; label: Key; icon: IconName }[] = [
     { href: '/settings/profile', icon: 'user', label: 'settings.profile' },
+    { href: '/settings/name', icon: 'at', label: 'settings.name' },
     { href: '/settings/security', icon: 'lock', label: 'settings.security' },
     { href: '/settings/two-factor', icon: 'shield', label: 'settings.two_factor' },
     { href: '/settings/delete-account', icon: 'delete', label: 'settings.delete_account' },

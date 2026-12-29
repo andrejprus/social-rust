@@ -18,7 +18,10 @@ export interface User {
 export type Audience = 'everyone' | 'members' | 'only_me';
 
 export interface PublicCard {
+    id: number;
     name: string;
+    latinName: string | null;
+    pronunciation: string | null;
     handle: string;
     avatarUrl: string | null;
     bio: string | null;

@@ -1,6 +1,7 @@
-import { router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
+import { AppIcon } from '../../components/AppIcon';
 import { AudienceSelect, audiences } from '../../components/AudienceSelect';
 import { ProfileDetails } from '../../components/ProfileDetails';
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
@@ -12,7 +13,6 @@ import { useT } from '../../lib/i18n';
 import type { Audience, PublicCard } from '../../types';
 
 interface Editable {
-    handle: string;
     bio: string | null;
     cardAudience: Audience;
     bioAudience: Audience;
@@ -32,11 +32,8 @@ export default function ProfileSettings({
     const [removing, setRemoving] = useState(false);
     const photo = useForm<{ avatar: File | null }>({ avatar: null });
     const form = useForm({
-        first_name: user.firstName,
-        last_name: user.lastName,
         birth_date: user.birthDate ?? '',
         gender: user.gender ?? '',
-        handle: profile.handle,
         bio: profile.bio ?? '',
         card_audience: profile.cardAudience,
         bio_audience: profile.bioAudience,
@@ -104,30 +101,10 @@ export default function ProfileSettings({
                     }}
                     className="form-stack"
                 >
-                    <div className="form-pair">
-                        <Field
-                            label={t('field.first_name')}
-                            name="first_name"
-                            icon="user"
-                            autoComplete="given-name"
-                            required
-                            maxLength={100}
-                            value={form.data.first_name}
-                            onChange={(event) => form.setData('first_name', event.target.value)}
-                            error={form.errors.first_name}
-                        />
-                        <Field
-                            label={t('field.last_name')}
-                            name="last_name"
-                            icon="user"
-                            autoComplete="family-name"
-                            required
-                            maxLength={100}
-                            value={form.data.last_name}
-                            onChange={(event) => form.setData('last_name', event.target.value)}
-                            error={form.errors.last_name}
-                        />
-                    </div>
+                    <Link href="/settings/name" className="link">
+                        <AppIcon name="at" />
+                        {t('settings.name')}
+                    </Link>
                     <GenderAndBirthDate
                         birthDateRequired
                         birthDate={form.data.birth_date}
@@ -135,15 +112,6 @@ export default function ProfileSettings({
                         errors={form.errors}
                         onBirthDate={(value) => form.setData('birth_date', value)}
                         onGender={(value) => form.setData('gender', value)}
-                    />
-                    <Field
-                        label={t('field.handle')}
-                        name="handle"
-                        icon="user"
-                        autoCapitalize="none"
-                        value={form.data.handle}
-                        onChange={(event) => form.setData('handle', event.target.value)}
-                        error={form.errors.handle}
                     />
                     <Field
                         label={t('field.bio')}

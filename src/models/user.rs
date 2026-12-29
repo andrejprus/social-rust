@@ -44,7 +44,7 @@ pub struct User {
 
 impl User {
     pub fn full_name(first_name: &str, last_name: &str) -> String {
-        format!("{first_name} {last_name}")
+        format!("{first_name} {last_name}").trim().to_owned()
     }
 }
 

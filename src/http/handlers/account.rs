@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, invalid};
 use laravel::{db, lang};
 
+use crate::domain::handles;
 use crate::domain::passwords::{self, NewPassword, POLICY};
 use crate::domain::registration::normalize_email;
 use crate::http::handlers::profile::delete_avatar_file;
@@ -109,7 +110,12 @@ pub async fn destroy(
     let avatar = user.avatar.clone();
 
     auth.logout().await?;
-    user.delete().await?;
+    // The handle stays reserved after the account is gone.
+    laravel::db::transaction(async |_| {
+        handles::retire(id).await?;
+        user.delete().await
+    })
+    .await?;
     laravel::db::query!("DELETE FROM sessions WHERE user_id = {id}")
         .delete()
         .await?;

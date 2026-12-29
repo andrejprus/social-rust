@@ -44,9 +44,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.27**
+**Current version 01.28**
 
 ### 2026-12-29
+
+#### Profile
+
+- **01.28** · Separate display name and handle with availability checks, a reservation period for old handles, temporary redirects, a QR code and a settings page for names.
+- **01.13** · Profile page with cover, photo and tabs.
+- **01.12** · Edit your name, email address and profile photo, or delete your account.
 
 #### Interface
 
@@ -86,11 +92,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **01.04** · Fixed the continuous integration workflow file.
 - **01.01** · Switched the database to SQLite and removed the Redis and SQS features.
 - **01.00** · Created the project from the official Laravel for Rust starter application.
-
-#### Profile
-
-- **01.13** · Profile page with cover, photo and tabs.
-- **01.12** · Edit your name, email address and profile photo, or delete your account.
 
 #### Authentication
 

@@ -28,8 +28,8 @@ pub struct Login {
 pub struct Register {
     #[validate(required, max_length(100), VisibleText, label = "attribute.first_name")]
     first_name: String,
-    #[validate(required, max_length(100), VisibleText, label = "attribute.last_name")]
-    last_name: String,
+    #[validate(max_length(100), VisibleText, label = "attribute.last_name")]
+    last_name: Option<String>,
     #[validate(required, email, max_length(255), label = "attribute.email")]
     email: String,
     #[validate(required, NewPassword, label = "attribute.password")]
@@ -88,7 +88,7 @@ pub async fn register(
     let email = normalize_email(&form.email);
     let account = NewAccount {
         first_name: &form.first_name,
-        last_name: &form.last_name,
+        last_name: form.last_name.as_deref().unwrap_or_default(),
         email: &email,
         password: &form.password,
         birth_date,

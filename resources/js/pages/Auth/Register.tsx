@@ -56,11 +56,10 @@ export default function Register({
                         error={form.errors.first_name}
                     />
                     <Field
-                        label={t('field.last_name')}
+                        label={t('field.last_name_optional')}
                         name="last_name"
                         icon="user"
                         autoComplete="family-name"
-                        required
                         maxLength={100}
                         value={form.data.last_name}
                         onChange={(event) => form.setData('last_name', event.target.value)}

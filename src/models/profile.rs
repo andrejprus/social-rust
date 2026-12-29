@@ -12,11 +12,22 @@ pub enum Audience {
     OnlyMe,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum NameOrder {
+    GivenFirst,
+    FamilyFirst,
+}
+
 #[model]
 pub struct Profile {
     pub id: u64,
     pub user_id: u64,
     pub handle: String,
+    pub handle_display: Option<String>,
+    pub latin_name: Option<String>,
+    pub pronunciation: Option<String>,
+    pub name_order: Option<NameOrder>,
     pub bio: Option<String>,
     pub card_audience: Audience,
     pub bio_audience: Audience,
@@ -47,6 +58,33 @@ pub struct HandleHistory {
     pub id: u64,
     pub user_id: u64,
     pub handle: String,
+    /// Nobody else may take the handle before this; `None` means never.
+    pub reserved_until: Option<Timestamp>,
+    pub redirect_until: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// A handle kept back after its account was deleted.
+#[model]
+pub struct HandleHold {
+    pub id: u64,
+    pub handle: String,
+    pub reserved_until: Timestamp,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// Someone's claim to a handle another account holds. People decide it, never the site.
+#[model]
+pub struct HandleDispute {
+    pub id: u64,
+    pub user_id: u64,
+    pub handle: String,
+    pub brand: String,
+    pub details: String,
+    #[default]
+    pub status: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

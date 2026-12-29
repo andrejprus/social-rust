@@ -99,7 +99,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                             items={[
                                 {
                                     label: user.name,
-                                    href: user.handle ? `/u/${user.handle}` : '/onboarding',
+                                    href: user.handle ? `/profiles/${user.id}` : '/onboarding',
                                     icon: <Avatar user={user} />,
                                 },
                                 { label: t('nav.saved'), href: '/saved', icon: 'saved', className: 'lg:hidden' },
@@ -115,7 +115,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
             <div className="shell">
                 {sidebars && (
                     <aside className="sidebar lg:block">
-                        <Link href={user.handle ? `/u/${user.handle}` : '/onboarding'} className="nav-row">
+                        <Link href={user.handle ? `/profiles/${user.id}` : '/onboarding'} className="nav-row">
                             <Avatar user={user} className="avatar-small" />
                             <span className="truncate">{user.name}</span>
                         </Link>
