@@ -103,7 +103,7 @@ function beyond(doc: Node, max: number): Decoration[] {
 function code(doc: Node): Decoration[] {
     const found: Decoration[] = [];
     doc.descendants((node, pos) => {
-        if (node.type.name !== 'code') return !node.isTextblock;
+        if (node.type.name !== 'codeBlock') return !node.isTextblock;
         const text = node.textContent;
         let at = pos + 1;
         for (const token of highlight(text, node.attrs.language as string)) {
@@ -262,7 +262,7 @@ export function typing(): Plugin {
             textblockTypeInputRule(/^## $/, schema.nodes.heading, { level: 2 }),
             textblockTypeInputRule(/^### $/, schema.nodes.heading, { level: 3 }),
             textblockTypeInputRule(/^> $/, schema.nodes.quote),
-            textblockTypeInputRule(/^```$/, schema.nodes.code),
+            textblockTypeInputRule(/^```$/, schema.nodes.codeBlock),
             new InputRule(
                 /^---$/,
                 (state, _match, from, to) => {

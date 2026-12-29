@@ -89,7 +89,7 @@ function built(target: Target, lines: Fragment[], key: string): Node[] {
     if (target === 'code') {
         const text = lines.map(plain).join('\n');
 
-        return [schema.node('code', { key }, text ? [schema.text(text)] : [])];
+        return [schema.node('codeBlock', { key }, text ? [schema.text(text)] : [])];
     }
     const [name, attrs] =
         target === 'heading2'
@@ -111,8 +111,9 @@ export const targetOf = (node: Node): Target | null => {
         case 'paragraph':
         case 'quote':
         case 'card':
-        case 'code':
             return node.type.name;
+        case 'codeBlock':
+            return 'code';
         default:
             return null;
     }

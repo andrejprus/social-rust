@@ -1,8 +1,13 @@
 # Changelog
 
-**Current version 03.98**
+**Current version 03.99**
 
 ## 2026-12-30
+
+### Posts
+
+- **03.99** · The post editor opens again: writing and correcting a post failed on loading
+- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 ### Design
 
@@ -19,10 +24,6 @@
 ### Blocking
 
 - **03.96** · After blocking somebody, or signing in, going back in the browser no longer shows pages saved before
-
-### Posts
-
-- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 ### Errors
 

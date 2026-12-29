@@ -139,7 +139,8 @@ const nodes: Record<string, NodeSpec> = {
             0,
         ],
     },
-    code: {
+    // Not `code`: that is the mark, and ProseMirror refuses one name for both.
+    codeBlock: {
         group: 'block',
         content: 'text*',
         marks: '',

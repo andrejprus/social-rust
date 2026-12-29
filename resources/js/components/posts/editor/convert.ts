@@ -81,7 +81,7 @@ export function toNode(block: PostBlock): Node {
             );
         case 'code':
             return schema.node(
-                'code',
+                'codeBlock',
                 { key: block.key, language: block.language, lineNumbers: block.line_numbers },
                 block.text ? [schema.text(block.text)] : [],
             );
@@ -119,7 +119,7 @@ export function toNode(block: PostBlock): Node {
 }
 
 /** Whether one can carry on writing after this block. */
-export const writable = (node: Node) => node.isTextblock && node.type.name !== 'code';
+export const writable = (node: Node) => node.isTextblock && node.type.name !== 'codeBlock';
 
 /** The document always ends where one can write. */
 export function toDoc(blocks: PostBlock[]): Node {
@@ -160,7 +160,7 @@ export function toBlock(node: Node): PostBlock {
                 items,
             };
         }
-        case 'code':
+        case 'codeBlock':
             return {
                 type: 'code',
                 key,

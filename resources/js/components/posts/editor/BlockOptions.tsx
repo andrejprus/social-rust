@@ -96,7 +96,7 @@ export function BlockOptions({ state, dispatch }: { state: EditorState; dispatch
                     )}
                 </div>
             )}
-            {node.type.name === 'code' && (
+            {node.type.name === 'codeBlock' && (
                 <div className="editor-options">
                     <Select
                         label={t('block.code_language')}
