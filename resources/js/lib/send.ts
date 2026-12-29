@@ -30,3 +30,14 @@ export async function sendJson<T>(
 
     return { status: response.status, data };
 }
+
+/** Asks for data without a visit. */
+export async function getJson<T>(url: string, headers: Record<string, string> = {}): Promise<Answer<T>> {
+    const response = await fetch(url, {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', ...headers },
+    });
+    const data = (await response.json().catch(() => null)) as T | null;
+
+    return { status: response.status, data };
+}

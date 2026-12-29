@@ -1,0 +1,621 @@
+import { InfiniteScroll, router, usePage, useRemember, WhenVisible } from '@inertiajs/react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+
+import { useT } from '../../lib/i18n';
+import { BACKGROUND } from '../../lib/poll';
+import { getJson, sendJson } from '../../lib/send';
+import { toast } from '../../lib/toast';
+import { AppIcon } from '../AppIcon';
+import { ConfirmDialog } from '../Dialog';
+import { Pending, Skeleton } from '../Loading';
+import { Menu, type MenuItem } from '../Menu';
+import { ErrorState } from '../States';
+import { Button } from '../ui';
+import { Composer, selectionWithin } from './Composer';
+import { EditReply } from './EditReply';
+import { Reply } from './Reply';
+import { anchorOf, type Branch, type Picked, type ReplyView, type ThreadMeta, type ThreadProps } from './types';
+
+const PROPS = ['thread', 'roots'];
+/** Replies read are reported together, this long after the last one. */
+const REPORT_AFTER = 1500;
+
+/** Asks for the thread again, from its first page. */
+const refresh = (address: string, data: Record<string, string> = {}, options: object = {}) =>
+    router.get(address, data, {
+        only: PROPS,
+        reset: ['roots'],
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+        ...options,
+    });
+
+/** Collects what has been read and reports it in one request. */
+function useReadReport(post: string) {
+    const waiting = useRef<number[]>([]);
+    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+    const flush = useCallback(() => {
+        const ids = waiting.current.splice(0, 100);
+        if (ids.length === 0) return;
+
+        // Lost reports only leave a reply marked new for one more visit.
+        void sendJson('PUT', `/posts/${post}/comment-reads`, { ids }, true).catch(() => {});
+    }, [post]);
+
+    useEffect(
+        () => () => {
+            clearTimeout(timer.current);
+            flush();
+        },
+        [flush],
+    );
+
+    return useCallback(
+        (id: number) => {
+            waiting.current.push(id);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(flush, REPORT_AFTER);
+        },
+        [flush],
+    );
+}
+
+interface Target {
+    /** `0` is the post itself. */
+    parent: number;
+}
+
+export function Discussion({ post }: { post: string }) {
+    const t = useT();
+
+    return (
+        <section className="thread form-stack" aria-labelledby="replies-title">
+            <WhenVisible
+                data={PROPS}
+                fallback={
+                    <div className="card-body form-stack">
+                        <h2 id="replies-title" className="title-card label-icon">
+                            <AppIcon name="messages" />
+                            {t('comments.title')}
+                        </h2>
+                        <Skeleton shape="thread" />
+                    </div>
+                }
+            >
+                <Thread post={post} />
+            </WhenVisible>
+        </section>
+    );
+}
+
+function Thread({ post }: { post: string }) {
+    const t = useT();
+    const { thread, roots } = usePage<ThreadProps>().props;
+    const [retrying, setRetrying] = useState(false);
+    const address = `/posts/${post}`;
+
+    if (!thread || !roots) {
+        return (
+            <div className="card-body">
+                <h2 id="replies-title" className="sr-only">
+                    {t('comments.title')}
+                </h2>
+                <ErrorState
+                    text={t('comments.load_failed')}
+                    onRetry={() => {
+                        setRetrying(true);
+                        router.reload({ only: PROPS, reset: ['roots'], onFinish: () => setRetrying(false) });
+                    }}
+                />
+                {retrying && <Skeleton shape="thread" />}
+            </div>
+        );
+    }
+
+    return <Branches post={post} address={address} meta={thread} branches={roots.data} />;
+}
+
+function Branches({
+    post,
+    address,
+    meta,
+    branches,
+}: {
+    post: string;
+    address: string;
+    meta: ThreadMeta;
+    branches: Branch[];
+}) {
+    const t = useT();
+    const report = useReadReport(post);
+    const [target, setTarget] = useRemember<Target | null>(null, `composer:${post}`);
+    const [drafts, setDrafts] = useRemember<number[]>([], `drafts:${post}`);
+    const [folds, setFolds] = useRemember<Record<number, boolean>>({}, `folds:${post}`);
+    const [extra, setExtra] = useState<Record<number, ReplyView[]>>({});
+    const [fetching, setFetching] = useState<number | null>(null);
+    const [failed, setFailed] = useState<number | null>(null);
+    const [alone, setAlone] = useState<number | null>(null);
+    const [marked, setMarked] = useState<number[]>([]);
+    const [picked, setPicked] = useState<Picked | null>(null);
+    const [editing, setEditing] = useState<number | null>(null);
+    const [doomed, setDoomed] = useState<number | null>(null);
+    const [deleting, setDeleting] = useState(false);
+    const [looking, setLooking] = useState(false);
+    const current = useRef<number | null>(null);
+    const container = useRef<HTMLDivElement>(null);
+    const pickedUp = useCallback(() => setPicked(null), []);
+
+    // A fresh list from the server replaces what was fetched beside it.
+    useEffect(() => setExtra({}), [branches]);
+
+    /** Brings a reply into view: unfolded if it is here, asked for by its address if not. */
+    const jump = useCallback(
+        (id: number) => {
+            const show = () => {
+                const element = document.getElementById(anchorOf(id));
+                if (!element) return false;
+
+                current.current = id;
+                element.scrollIntoView({ block: 'center' });
+                element.focus({ preventScroll: true });
+
+                return true;
+            };
+            if (show()) return;
+
+            const nodes = new Map(branches.flatMap((held) => held.nodes).map((node) => [node.id, node]));
+            const above: Record<number, boolean> = {};
+            for (let at = nodes.get(id)?.parentId; at; at = nodes.get(at)?.parentId) above[at] = false;
+            if (!nodes.has(id)) {
+                refresh(address, { focus: String(id) }, { preserveScroll: false });
+
+                return;
+            }
+            setFolds((all) => ({ ...all, ...above }));
+            setAlone(null);
+            requestAnimationFrame(show);
+        },
+        [address, branches, setFolds],
+    );
+
+    // The reply an address names, or the one just written, is brought into view once.
+    const shown = meta.written ?? meta.focus;
+    const brought = useRef<number | null>(null);
+    useEffect(() => {
+        if (!shown || brought.current === shown) return;
+
+        brought.current = shown;
+        jump(shown);
+    }, [shown, jump]);
+
+    const open = (parent: number, quote: Picked | null = null) => {
+        setTarget({ parent });
+        setPicked(quote);
+    };
+    const collapse = (parent: number, kept: boolean) => {
+        setTarget(null);
+        setDrafts((list) => [...list.filter((id) => id !== parent), ...(kept ? [parent] : [])]);
+    };
+
+    const load = async (id: number) => {
+        setFetching(id);
+        setFailed(null);
+        const query = new URLSearchParams({ order: meta.order });
+        const answer = await getJson<{ nodes: ReplyView[] }>(`/comments/${id}/branch?${query}`, BACKGROUND).catch(
+            () => null,
+        );
+        setFetching(null);
+        if (answer?.status !== 200 || !answer.data) {
+            setFailed(id);
+
+            return;
+        }
+        const nodes = answer.data.nodes;
+        setExtra((held) => ({ ...held, [id]: nodes }));
+    };
+
+    /** How a whole branch is left is kept with the account. */
+    const keep = (root: number, view: 'open' | 'closed') => {
+        void sendJson('PUT', `/threads/${root}/state`, { view }).then(
+            ({ status }) => status !== 200 && toast('comments.state_failed', 'error'),
+            () => toast('comments.state_failed', 'error'),
+        );
+    };
+
+    const markBranch = (root: number) => {
+        setMarked((list) => [...list, root]);
+        const undo = () => {
+            setMarked((list) => list.filter((id) => id !== root));
+            toast('comments.state_failed', 'error', () => markBranch(root));
+        };
+        void sendJson('PUT', `/threads/${root}/read`, {}).then(({ status }) => status !== 200 && undo(), undo);
+    };
+
+    const nextUnread = async () => {
+        setLooking(true);
+        const query = new URLSearchParams({ order: meta.order });
+        if (current.current) query.set('after', String(current.current));
+        const answer = await getJson<{ id: number | null }>(`${address}/next-unread?${query}`).catch(() => null);
+        setLooking(false);
+        if (answer?.status !== 200 || !answer.data) toast('comments.load_failed', 'error');
+        else if (answer.data.id === null) toast('comments.no_unread');
+        else jump(answer.data.id);
+    };
+
+    const copy = (id: number) => {
+        const url = new URL(`/comments/${id}`, window.location.origin).href;
+        Promise.resolve()
+            .then(() => navigator.clipboard.writeText(url))
+            .then(
+                () => toast('handle.copied'),
+                () => toast('handle.copy_failed', 'error'),
+            );
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+        const element = event.target as HTMLElement;
+        const typing = element.closest('input, textarea, [contenteditable=true], [role=menu], dialog');
+        if (!meta.keys || typing || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.key !== 'j' && event.key !== 'k') return;
+
+        const all = [...(container.current?.querySelectorAll<HTMLElement>('[data-branch]') ?? [])];
+        const at = all.findIndex((branch) => branch.contains(document.activeElement));
+        const next = all[event.key === 'j' ? at + 1 : Math.max(at - 1, 0)];
+        const first = next?.querySelector<HTMLElement>('.reply');
+        if (!first) return;
+
+        event.preventDefault();
+        first.scrollIntoView({ block: 'start' });
+        first.focus({ preventScroll: true });
+    };
+
+    const branch = (held: Branch) => {
+        const known = new Map<number, ReplyView>();
+        for (const node of held.nodes) known.set(node.id, node);
+        for (const nodes of held.nodes.flatMap((node) => (extra[node.id] ? [extra[node.id]!] : []))) {
+            for (const node of nodes) known.set(node.id, node);
+        }
+        const children = new Map<number, ReplyView[]>();
+        const tops: ReplyView[] = [];
+        for (const node of [...known.values()].sort((a, b) =>
+            meta.order === 'newest_first' ? b.id - a.id : a.id - b.id,
+        )) {
+            if (node.parentId !== null && known.has(node.parentId)) {
+                children.set(node.parentId, [...(children.get(node.parentId) ?? []), node]);
+            } else {
+                tops.push(node);
+            }
+        }
+        const present = (node: ReplyView): number =>
+            (children.get(node.id) ?? []).reduce((sum, child) => sum + (child.gone ? 0 : 1) + present(child), 0);
+        const read = marked.includes(held.id);
+        const talk = meta.between !== null;
+
+        const render = (node: ReplyView): ReactNode => {
+            const under = children.get(node.id) ?? [];
+            const isRoot = node.id === held.id;
+            const folded = folds[node.id] ?? (isRoot && held.view === 'closed');
+            const hidden = talk ? 0 : Math.max(0, node.replies - present(node));
+            const unread = read ? null : node.unread;
+            const fold = (closed: boolean) => {
+                setFolds((all) => ({ ...all, [node.id]: closed }));
+                if (isRoot) keep(held.id, closed ? 'closed' : 'open');
+                if (!closed && hidden > 0) void load(node.id);
+            };
+            const name = node.anonymous ? t('comments.anonymous_name') : (node.author?.name ?? '');
+            const items: MenuItem[] = [{ label: t('comments.permalink'), icon: 'link', onSelect: () => copy(node.id) }];
+            if (node.parentId !== null) {
+                items.push({ label: t('comments.to_parent'), icon: 'move-up', onSelect: () => jump(node.parentId!) });
+            }
+            if (node.depth > 1) {
+                items.push({ label: t('comments.to_root'), icon: 'back', onSelect: () => jump(held.id) });
+            }
+            if (meta.closed === null) {
+                items.push({
+                    label: t('comments.quote_reply'),
+                    icon: 'quote',
+                    onSelect: () => {
+                        const body = document.querySelector(`#${anchorOf(node.id)} [data-reply-body]`);
+                        const text = selectionWithin(body) || node.body;
+                        open(node.id, { source: node.id, text, short: false });
+                    },
+                });
+            }
+            if (!node.anonymous && node.replyingTo?.name) {
+                items.push({
+                    label: t('comments.conversation'),
+                    icon: 'messages',
+                    onSelect: () => refresh(address, { between: `${node.id}.${node.replyingTo!.id}` }),
+                });
+            }
+            if (under.length > 0 || node.replies > 0) {
+                items.push({
+                    label: t(folded ? 'comments.unfold' : 'comments.hide_replies'),
+                    icon: folded ? 'expand' : 'collapse',
+                    onSelect: () => fold(!folded),
+                });
+            }
+            if (isRoot && branches.length > 1) {
+                items.push({
+                    label: t(alone === held.id ? 'comments.all_branches' : 'comments.focus_branch'),
+                    icon: 'filter',
+                    onSelect: () => setAlone(alone === held.id ? null : held.id),
+                });
+            }
+            if (isRoot) {
+                items.push({
+                    label: t('comments.mark_branch'),
+                    icon: 'list-check',
+                    onSelect: () => markBranch(held.id),
+                });
+            }
+            if (node.own) {
+                items.push(
+                    { label: t('comments.edit'), icon: 'edit', onSelect: () => setEditing(node.id) },
+                    { label: t('comments.delete'), icon: 'delete', onSelect: () => setDoomed(node.id) },
+                );
+            }
+
+            return (
+                <li key={node.id}>
+                    <Reply
+                        reply={node}
+                        unread={unread}
+                        items={items}
+                        canReply={meta.closed === null}
+                        onReply={() => open(node.id)}
+                        onSeen={report}
+                        onSource={() => {
+                            if (node.quote?.source) return jump(node.quote.source);
+
+                            const source = document.querySelector<HTMLElement>('[data-post-text]');
+                            source?.scrollIntoView({ block: 'center' });
+                        }}
+                    >
+                        {editing === node.id ? (
+                            <EditReply reply={node} onClose={() => setEditing(null)} />
+                        ) : (
+                            <p data-reply-body className="whitespace-pre-wrap break-words">
+                                {node.body}
+                            </p>
+                        )}
+                    </Reply>
+                    {target?.parent === node.id && meta.closed === null ? (
+                        <Composer
+                            post={post}
+                            parent={node}
+                            meta={meta}
+                            picked={picked}
+                            onPick={pickedUp}
+                            onDone={() => collapse(node.id, false)}
+                            onCollapse={(kept) => collapse(node.id, kept)}
+                            onShowNew={() => refresh(address)}
+                            autoFocus
+                        />
+                    ) : (
+                        drafts.includes(node.id) &&
+                        meta.closed === null && (
+                            <Button type="button" variant="link" icon="edit" onClick={() => open(node.id)}>
+                                {t('comments.continue')}
+                            </Button>
+                        )
+                    )}
+                    {folded && node.replies > 0 ? (
+                        <p className="reply-more">
+                            <Button type="button" variant="link" icon="expand" onClick={() => fold(false)}>
+                                {t('comments.show_replies', { count: node.replies })}
+                            </Button>
+                            {!read && node.newBelow > 0 && (
+                                <span className="status unread-mark">
+                                    <span aria-hidden="true" className="unread-dot" />
+                                    {t('comments.new_inside', { count: node.newBelow })}
+                                </span>
+                            )}
+                        </p>
+                    ) : (
+                        <>
+                            {under.length > 0 && (
+                                <ul
+                                    className={`replies ${node.depth >= 6 ? 'replies-flat' : node.depth >= 3 ? 'replies-narrow' : ''}`}
+                                    aria-label={t('comments.replies_to', { name })}
+                                >
+                                    {under.map(render)}
+                                </ul>
+                            )}
+                            {(hidden > 0 || fetching === node.id || failed === node.id) && (
+                                <div className="reply-more">
+                                    <Pending
+                                        busy={fetching === node.id}
+                                        label={t('comments.loading')}
+                                        error={failed === node.id ? t('comments.load_failed') : undefined}
+                                        onRetry={() => void load(node.id)}
+                                    >
+                                        <Button
+                                            type="button"
+                                            variant="link"
+                                            icon="expand"
+                                            onClick={() => {
+                                                if (isRoot) keep(held.id, 'open');
+                                                void load(node.id);
+                                            }}
+                                        >
+                                            {t('comments.show_more', { count: hidden })}
+                                        </Button>
+                                    </Pending>
+                                </div>
+                            )}
+                            {under.length > 1 && !node.gone && (
+                                <p className="reply-end muted">
+                                    <Button type="button" variant="link" icon="move-up" onClick={() => jump(node.id)}>
+                                        {t('comments.end_of', { name })}
+                                    </Button>
+                                </p>
+                            )}
+                        </>
+                    )}
+                </li>
+            );
+        };
+
+        return (
+            <li key={held.id} data-branch className="card-body form-stack">
+                <ul className="form-stack">{tops.map(render)}</ul>
+                {held.position !== null && held.view === 'open' && (
+                    <Button type="button" variant="link" icon="history" onClick={() => jump(held.position!)}>
+                        {t('comments.continue_at')}
+                    </Button>
+                )}
+            </li>
+        );
+    };
+
+    const narrowed = meta.focus !== null || meta.between !== null || meta.missing;
+    const orders = [
+        ['chronological', 'move-down', 'comments.oldest'],
+        ['newest_first', 'move-up', 'comments.newest'],
+    ] as const;
+    const list = alone === null ? branches : branches.filter((held) => held.id === alone);
+
+    return (
+        <div ref={container} className="stack" onKeyDown={onKeyDown}>
+            <header className="card-body form-stack">
+                <h2 id="replies-title" className="title-card label-icon">
+                    <AppIcon name="messages" />
+                    {t('comments.count', { count: meta.total })}
+                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Menu
+                        label={t('comments.order')}
+                        icon="filter"
+                        trigger={t(meta.order === 'newest_first' ? 'comments.newest' : 'comments.oldest')}
+                        triggerClass="btn btn-secondary"
+                        items={orders.map(([value, icon, label]) => ({
+                            label: t(label),
+                            icon,
+                            current: meta.order === value ? 'true' : undefined,
+                            onSelect: () => refresh(address, { order: value }),
+                        }))}
+                    />
+                    {meta.authorFirst !== null && (
+                        <Button type="button" variant="secondary" icon="user" onClick={() => jump(meta.authorFirst!)}>
+                            {t('comments.author_first')}
+                        </Button>
+                    )}
+                    {meta.unread > 0 && (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            icon="expand"
+                            busy={looking}
+                            onClick={() => void nextUnread()}
+                        >
+                            {t('comments.next_unread')}
+                        </Button>
+                    )}
+                    {alone !== null && (
+                        <Button type="button" variant="secondary" icon="clear" onClick={() => setAlone(null)}>
+                            {t('comments.all_branches')}
+                        </Button>
+                    )}
+                </div>
+                {meta.keys && meta.total > 1 && <p className="muted hidden lg:block">{t('comments.shortcuts')}</p>}
+                {narrowed && (
+                    <div role="status" className="alert-info">
+                        <span>
+                            {meta.missing
+                                ? t('comments.linked_missing')
+                                : meta.between
+                                  ? t('comments.conversation_of', {
+                                        one: meta.between[0] ?? '',
+                                        two: meta.between[1] ?? '',
+                                    })
+                                  : t('comments.linked_shown')}
+                        </span>
+                        <Button type="button" variant="link" icon="list" onClick={() => refresh(address)}>
+                            {t('comments.show_all')}
+                        </Button>
+                    </div>
+                )}
+                {meta.closed !== null ? (
+                    <p className="muted label-icon">
+                        <AppIcon name="lock" />
+                        {t(meta.closed === 'post' ? 'comments.closed_post' : 'comments.closed_audience')}
+                    </p>
+                ) : (
+                    target?.parent !== 0 && (
+                        <div>
+                            <Button type="button" icon="reply" onClick={() => open(0)}>
+                                {t(drafts.includes(0) ? 'comments.continue' : 'comments.write')}
+                            </Button>
+                        </div>
+                    )
+                )}
+            </header>
+            {target?.parent === 0 && meta.closed === null && (
+                <Composer
+                    post={post}
+                    parent={null}
+                    meta={meta}
+                    picked={picked}
+                    onPick={pickedUp}
+                    onDone={() => {
+                        collapse(0, false);
+                        // A branch linked to would hide the new one.
+                        if (narrowed) refresh(address);
+                    }}
+                    onCollapse={(kept) => collapse(0, kept)}
+                    onShowNew={() => refresh(address)}
+                    autoFocus
+                />
+            )}
+            {branches.length === 0 && !meta.missing && <p className="card-body muted">{t('comments.none')}</p>}
+            <InfiniteScroll
+                data="roots"
+                manual
+                preserveUrl
+                next={({ fetch, hasMore, loading }) =>
+                    hasMore && (
+                        <div className="form-stack">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                icon="expand"
+                                busy={loading}
+                                className="w-full"
+                                onClick={fetch}
+                            >
+                                {t('comments.more_branches')}
+                            </Button>
+                            {loading && <Skeleton shape="thread" />}
+                        </div>
+                    )
+                }
+            >
+                <ul className="stack">{list.map(branch)}</ul>
+            </InfiniteScroll>
+            <ConfirmDialog
+                open={doomed !== null}
+                title={t('comments.delete_title')}
+                text={t('comments.delete_text')}
+                confirmLabel={t('comments.delete')}
+                icon="delete"
+                busy={deleting}
+                onClose={() => setDoomed(null)}
+                onConfirm={() => {
+                    setDeleting(true);
+                    router.delete(`/comments/${doomed}`, {
+                        preserveScroll: true,
+                        preserveState: true,
+                        only: PROPS,
+                        reset: ['roots'],
+                        onSuccess: () => setDoomed(null),
+                        onError: () => toast('comments.state_failed', 'error'),
+                        onFinish: () => setDeleting(false),
+                    });
+                }}
+            />
+        </div>
+    );
+}

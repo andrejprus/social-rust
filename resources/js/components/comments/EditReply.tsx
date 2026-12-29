@@ -1,0 +1,68 @@
+import { router } from '@inertiajs/react';
+import { useState } from 'react';
+
+import { useT } from '../../lib/i18n';
+import { Form } from '../Form';
+import { Button, ErrorText, Field, TextArea } from '../ui';
+import type { ReplyView } from './types';
+
+/** Changing the words of one's own reply, with why if it is worth saying. */
+export function EditReply({ reply, onClose }: { reply: ReplyView; onClose: () => void }) {
+    const t = useT();
+    const [body, setBody] = useState(reply.body);
+    const [note, setNote] = useState(reply.note ?? '');
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [busy, setBusy] = useState(false);
+
+    return (
+        <div className="composer card-body form-stack">
+            <Form
+                title={t('comments.edit')}
+                icon="edit"
+                level={3}
+                onSubmit={() => {
+                    setBusy(true);
+                    router.patch(
+                        `/comments/${reply.id}`,
+                        { body, note, version: reply.version },
+                        {
+                            preserveScroll: true,
+                            preserveState: true,
+                            only: ['thread', 'roots'],
+                            reset: ['roots'],
+                            onSuccess: onClose,
+                            onError: setErrors,
+                            onFinish: () => setBusy(false),
+                        },
+                    );
+                }}
+            >
+                <TextArea
+                    label={t('comments.body')}
+                    icon="messages"
+                    value={body}
+                    autoFocus
+                    error={errors.body}
+                    onChange={(event) => setBody(event.target.value)}
+                />
+                <Field
+                    label={t('comments.note_label')}
+                    icon="about"
+                    value={note}
+                    maxLength={200}
+                    error={errors.note}
+                    onChange={(event) => setNote(event.target.value)}
+                />
+                <ErrorText>{errors.version}</ErrorText>
+                <div className="flex flex-wrap gap-2">
+                    <Button icon="save" busy={busy}>
+                        {t('comments.edit_save')}
+                    </Button>
+                    <Button type="button" variant="secondary" icon="clear" onClick={onClose}>
+                        {t('common.cancel')}
+                    </Button>
+                </div>
+            </Form>
+        </div>
+    );
+}

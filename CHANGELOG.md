@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 03.58**
+**Current version 03.61**
 
 ## 2026-12-29
 
 ### Comments
 
+- **03.61** · New and edited replies are marked, with a jump to the next unread one and marking a whole branch read
+- **03.60** · Write replies with a picture, a quoted line, named people, without your name or for the post author only; what you type is kept and long replies can be trimmed
+- **03.59** · A post's page shows its discussion as branches with folding, a way up from deep replies, links to a single reply and a view of a conversation between two people
 - **03.58** · Every reply has a permanent link, edits are marked with an optional correction note, and demo posts come with ready discussions
 - **03.57** · Replies under posts are stored with their place in a discussion: who may read and write them follows the post, a reply can be private to the post author, and deleting one keeps the replies under it
 

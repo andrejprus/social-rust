@@ -35,14 +35,14 @@ export function useLatched(busy: boolean) {
     return shown;
 }
 
-export type Shape = 'form' | 'list' | 'post' | 'profile';
+export type Shape = 'form' | 'list' | 'post' | 'profile' | 'thread';
 
 /** The layout of the page at `path`, for the placeholder shown while it loads. */
 export function shapeOf(path: string): Shape {
     if (/^\/(u|profiles)\//.test(path)) return 'profile';
     if (path === '/posts/create' || /^\/posts\/[^/]+\/(edit|audience|versions|compare)$/.test(path)) return 'form';
     if (path === '/posts/mentions' || path === '/posts/scheduled' || path === '/posts/coauthoring') return 'list';
-    if (/^\/posts(\/|$)/.test(path)) return 'post';
+    if (/^\/(posts|comments)(\/|$)/.test(path)) return 'post';
     if (
         path === '/settings/blocks' ||
         path === '/feed/sources' ||

@@ -102,6 +102,9 @@ Signed-in members reply to a post and to each other. A reply follows the post: i
 - Between two people with a block, neither sees the other's replies. A removed or hidden reply that has replies under it stays as an empty place.
 - `/comments/{id}` is the permanent address of a reply.
 - Deleting a reply removes its words, picture and quotes of it; the replies under it stay. Deleting an account does the same for all of its replies.
+- The discussion is shown under the post on its page: branches joined by lines, the one spoken in last first, with further branches and longer ones opened on request. Branches can be folded (remembered with the account), shown one at a time, or narrowed to a conversation between two people. J and K move between branches unless single-key shortcuts are off.
+- The reply form keeps what was typed, takes a picture (also pasted) and a quoted line of the post or of a reply, names others by handle, and can post without your name or for the post author only. It warns of replies that arrived while you were writing.
+- New and edited replies are marked apart, counted inside folded branches, and can be walked one by one or marked read for a whole branch.
 
 ## Blocking
 
@@ -155,12 +158,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.58**
+**Current version 03.61**
 
 ### 2026-12-29
 
 #### Comments
 
+- **03.61** · New and edited replies are marked, with a jump to the next unread one and marking a whole branch read
+- **03.60** · Write replies with a picture, a quoted line, named people, without your name or for the post author only; what you type is kept and long replies can be trimmed
+- **03.59** · A post's page shows its discussion as branches with folding, a way up from deep replies, links to a single reply and a view of a conversation between two people
 - **03.58** · Every reply has a permanent link, edits are marked with an optional correction note, and demo posts come with ready discussions
 - **03.57** · Replies under posts are stored with their place in a discussion: who may read and write them follows the post, a reply can be private to the post author, and deleting one keeps the replies under it
 

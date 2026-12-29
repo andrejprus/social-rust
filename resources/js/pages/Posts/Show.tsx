@@ -2,6 +2,7 @@ import { Link, usePage, usePoll } from '@inertiajs/react';
 import { useEffect } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
+import { Discussion } from '../../components/comments/Thread';
 import { CopyLink } from '../../components/CopyLink';
 import { CoauthorCard, type Signing } from '../../components/posts/CoauthorCard';
 import { ExpiryCard, type Ending } from '../../components/posts/ExpiryCard';
@@ -32,7 +33,10 @@ export default function Show({
     schedule = null,
     expiry = null,
     signing = null,
+    discussed = false,
 }: {
+    /** The reader may see the replies under the post. */
+    discussed?: boolean;
     expiry?: Ending | null;
     signing?: Signing | null;
     /** Of one's own post, for the changes that name it. */
@@ -128,6 +132,15 @@ export default function Show({
                     />
                     {post.stage === 'published' && <CopyLink path={`/posts/${post.id}`} />}
                 </section>
+            )}
+            {discussed && <Discussion key={post.id} post={post.id} />}
+            {!user && !shared && (
+                <p className="muted">
+                    <Link href="/login" className="link label-icon">
+                        <AppIcon name="login" />
+                        {t('comments.log_in')}
+                    </Link>
+                </p>
             )}
         </>
     );

@@ -21,6 +21,7 @@ const blocks: Record<Shape, string[]> = {
     list: ['skeleton-row', 'skeleton-card', 'skeleton-card'],
     profile: ['skeleton-cover', 'skeleton-row', 'skeleton-card'],
     post: ['skeleton-row', 'skeleton-card', 'skeleton-label'],
+    thread: ['skeleton-row', 'skeleton-label', 'skeleton-row', 'skeleton-label', 'skeleton-button'],
 };
 
 /** The one placeholder for content on its way, in the outline of what will come. */

@@ -11,6 +11,7 @@ use serde::Serialize;
 
 use super::tree::{self, Tree};
 use super::{Access, MAX_BODY, hidden_handles, quote, without_handles};
+use crate::domain::feed::prefs;
 use crate::domain::posts::mentions;
 use crate::domain::privacy::profile::may_see_card;
 use crate::models::{
@@ -113,6 +114,8 @@ pub struct View {
     pub depth: usize,
     /// Shown replies anywhere below, whether they are on the page or not.
     pub replies: u64,
+    /// Of those, the ones new or edited since the reader saw them.
+    pub new_below: u64,
     pub gone: bool,
     /// Nothing for an anonymous reply, to everybody: its writer is told by `own`.
     pub author: Option<Person>,
@@ -180,6 +183,10 @@ pub struct Meta {
     pub post_author: bool,
     pub latest: u64,
     pub limit: usize,
+    /// The reader takes single keys for moving about.
+    pub keys: bool,
+    /// The reply just written or corrected.
+    pub written: Option<u64>,
 }
 
 struct Loaded {
@@ -306,7 +313,24 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
     );
     wanted.extend(mentioned.iter().map(|row| row.user_id));
     let people = People::of(viewer, wanted).await?;
-    let read = seen(viewer, ids).await?;
+    let every = loaded.tree.reading_order();
+    let read = seen(viewer, &every).await?;
+    let mut below: HashMap<u64, u64> = HashMap::new();
+    // Replies come after what they answer, so going backwards sums them up.
+    for id in every.iter().rev() {
+        let Some(node) = loaded.tree.nodes.get(id) else {
+            continue;
+        };
+        let own = loaded
+            .rows
+            .get(id)
+            .filter(|_| node.row.shown)
+            .is_some_and(|row| unread(viewer, row, read.get(id).copied()).is_some());
+        let total = below.get(id).copied().unwrap_or_default() + u64::from(own);
+        if let Some(parent) = node.row.parent {
+            *below.entry(parent).or_default() += total;
+        }
+    }
     // The words a quote may be taken from, as this reader has them.
     let quoted: Vec<&Comment> = found
         .iter()
@@ -336,6 +360,7 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
                 parent_id: node.row.parent,
                 depth: node.depth,
                 replies: node.replies,
+                new_below: below.get(id).copied().unwrap_or_default(),
                 gone: true,
                 ..View::default()
             };
@@ -484,6 +509,10 @@ pub async fn meta(access: &Access, wanted: Wanted) -> laravel::Result<Meta> {
         post_author: access.viewer == access.post.author_id,
         latest: loaded.latest,
         limit: MAX_BODY,
+        keys: prefs::settings(access.viewer).await?.keys,
+        written: wanted
+            .highlight
+            .filter(|id| listed.iter().any(|row| row.id == *id)),
     })
 }
 
@@ -566,6 +595,7 @@ pub async fn roots(access: &Access, wanted: Wanted) -> laravel::Result<Roots> {
                 .and_then(|parent| depths.get(&parent))
                 .map_or(0, |depth| depth + 1);
             node.replies = 0;
+            node.new_below = 0;
             depths.insert(node.id, node.depth);
         }
 
@@ -576,6 +606,9 @@ pub async fn roots(access: &Access, wanted: Wanted) -> laravel::Result<Roots> {
         if let Some(root) = path.first().copied() {
             let mut kept: HashSet<u64> = path.iter().copied().collect();
             kept.extend(loaded.tree.around(focus, AROUND));
+            if let Some(written) = wanted.highlight {
+                kept.extend(loaded.tree.path(written));
+            }
             kept.extend(loaded.tree.branch(focus).into_iter().take(MOST));
             let held: Vec<u64> = loaded
                 .tree

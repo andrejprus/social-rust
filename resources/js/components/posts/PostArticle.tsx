@@ -103,14 +103,16 @@ export function PostArticle({
             {view.details}
             <span id={`${id}-text`} tabIndex={-1} />
             {post.linkCard?.position === 'above' && <LinkCard card={post.linkCard} />}
-            {view.body ?? (
-                <PostBody
-                    blocks={post.blocks}
-                    language={post.language}
-                    level={level}
-                    post={voting ? post.id : undefined}
-                />
-            )}
+            <div data-post-text className="form-stack">
+                {view.body ?? (
+                    <PostBody
+                        blocks={post.blocks}
+                        language={post.language}
+                        level={level}
+                        post={voting ? post.id : undefined}
+                    />
+                )}
+            </div>
             {post.linkCard?.position === 'below' && <LinkCard card={post.linkCard} />}
             {post.editedAt && post.editNote && (
                 <p className="muted break-words">{t('posts.edit_note_shown', { note: post.editNote })}</p>

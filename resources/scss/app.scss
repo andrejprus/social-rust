@@ -250,6 +250,10 @@
         @apply flex items-center gap-2 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok;
     }
 
+    .alert-info {
+        @apply flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-accent-soft px-3 py-2 text-sm text-accent-ink;
+    }
+
     /* Forms */
     .form-stack {
         @apply space-y-4;
@@ -1856,6 +1860,69 @@
         &[data-state='disabled'] {
             @apply border-dashed opacity-50;
         }
+    }
+
+    /* A discussion: replies hang under what they answer, joined by a line. */
+    .reply {
+        @apply scroll-mt-24 space-y-2 rounded-control py-2 focus:outline-2 focus:outline-offset-2 focus:outline-accent;
+    }
+
+    .reply-gone {
+        @apply border border-dashed border-line px-3 text-sm;
+    }
+
+    .reply-head {
+        @apply flex flex-wrap items-center gap-x-2 gap-y-1;
+    }
+
+    .reply-avatar {
+        @apply size-8 text-xs;
+    }
+
+    .replies {
+        @apply ml-2 space-y-2 border-l-2 border-line pl-3 sm:ml-4;
+    }
+
+    /* Deep branches stop moving right: on a phone first, on wide screens later. */
+    .replies-narrow {
+        @apply max-sm:ml-0 max-sm:border-l max-sm:pl-2;
+    }
+
+    .replies-flat {
+        @apply ml-0 border-l pl-2 sm:ml-0;
+    }
+
+    .reply-actions,
+    .reply-more {
+        @apply flex flex-wrap items-center gap-x-4 gap-y-1;
+    }
+
+    .reply-end {
+        @apply border-t border-line;
+    }
+
+    .reply-quote {
+        @apply space-y-1 rounded-control border-l-4 border-accent bg-accent-soft px-3 py-2 text-sm;
+    }
+
+    .reply-picture {
+        @apply h-auto max-h-96 w-auto max-w-full rounded-control border border-line;
+    }
+
+    .quote-line {
+        @apply min-h-11 w-full cursor-pointer rounded-control border border-line px-3 py-2 text-left text-sm break-words hover:bg-accent-soft;
+    }
+
+    .composer {
+        @apply my-2;
+    }
+
+    .unread-mark {
+        @apply text-accent-ink;
+    }
+
+    .unread-dot {
+        @apply size-2 rounded-full bg-accent;
     }
 
     /* Full-page messages */
