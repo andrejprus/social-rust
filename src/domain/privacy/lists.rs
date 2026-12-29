@@ -3,7 +3,7 @@
 
 use laravel::model::{create, update};
 
-use crate::models::{AudienceListEntry, AudienceMemberEntry, CircleMember};
+use crate::models::{Audience, AudienceListEntry, AudienceMemberEntry, AudienceRule, CircleMember};
 
 /// Keeps one person out of everything the circle keeps out, before they leave it.
 pub async fn keep_excluded(owner: u64, list: u64, member: u64) -> laravel::Result<()> {
@@ -85,15 +85,29 @@ pub async fn on_list_deleted(owner: u64, list: u64, replacement: Option<u64>) ->
     Ok(())
 }
 
-/// The subjects whose rules name the circle.
+/// The subjects whose rules the circle counts in now. A permission is only read while the
+/// audience is the chosen circles; an exclusion always.
 pub async fn used_in(owner: u64, list: u64) -> laravel::Result<Vec<String>> {
-    let mut subjects: Vec<String> = AudienceListEntry::query()
+    let entries = AudienceListEntry::query()
         .filter(AudienceListEntry::user_id.eq(owner) & AudienceListEntry::list_id.eq(list))
         .get()
-        .await?
-        .iter()
-        .map(|entry| entry.subject_type.clone())
-        .collect();
+        .await?;
+    let mut subjects = Vec::new();
+    for entry in entries.iter() {
+        let counts = entry.effect != "allow"
+            || AudienceRule::query()
+                .filter(AudienceRule::user_id.eq(owner))
+                .filter(AudienceRule::subject_type.eq(entry.subject_type.as_str()))
+                .filter(AudienceRule::subject_id.eq(entry.subject_id))
+                .filter(AudienceRule::ability.eq(entry.ability.as_str()))
+                .filter(AudienceRule::audience.eq(Audience::Custom.as_str()))
+                .first()
+                .await?
+                .is_some();
+        if counts {
+            subjects.push(entry.subject_type.clone());
+        }
+    }
     subjects.sort();
     subjects.dedup();
 

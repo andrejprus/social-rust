@@ -130,8 +130,8 @@ function Combine({ options }: { options: { value: string; label: string; icon: '
                         '/circles/combinations',
                         {
                             how: values.how,
-                            first: values.first,
-                            second: values.how === 'copy' ? null : values.second,
+                            first: values.first ? Number(values.first) : null,
+                            second: values.how !== 'copy' && values.second ? Number(values.second) : null,
                             name: values.name,
                         },
                         action.track('combine', { preserveScroll: true, preserveState: 'errors' }),

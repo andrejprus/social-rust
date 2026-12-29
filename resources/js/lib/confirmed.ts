@@ -13,14 +13,15 @@ export function useConfirmed() {
         method: 'post' | 'put' | 'delete',
         url: string,
         data: Record<string, FormDataConvertible>,
-        { onSuccess, preserveState = true }: { onSuccess?: () => void; preserveState?: boolean } = {},
+        { onSuccess }: { onSuccess?: () => void } = {},
     ) => {
         const run = (confirmed: boolean) =>
             router.visit(url, {
                 method,
                 data: { ...data, confirmed },
                 preserveScroll: true,
-                preserveState: preserveState,
+                // The page has to live on to ask the question a refusal brings.
+                preserveState: true,
                 onStart: () => setBusy(true),
                 onFinish: () => setBusy(false),
                 onSuccess: () => {

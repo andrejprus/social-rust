@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 02.07**
+**Current version 02.10**
 
 ## 2026-12-29
 
 ### Friends
 
+- **02.10** · "Where this circle counts" lists only the rules in force
+- **02.09** · Combining circles reports a missing choice on the form
+- **02.08** · Deleting a restricted circle now asks for your agreement instead of doing nothing
 - **02.07** · Compare and combine is offered from the first circle, with a placeholder while comparing
 - **02.05** · Keep or drop your follow when ending a friendship
 - **02.04** · Public starter sets of authors that can be previewed and followed at once

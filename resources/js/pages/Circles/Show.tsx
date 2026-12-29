@@ -340,9 +340,7 @@ function Delete({ base, name, others }: { base: string; name: string; others: Ci
                 onClose={() => setAsking(false)}
                 onConfirm={() => {
                     setAsking(false);
-                    change.send('delete', base, replacement ? { replacement: Number(replacement) } : {}, {
-                        preserveState: false,
-                    });
+                    change.send('delete', base, replacement ? { replacement: Number(replacement) } : {});
                 }}
             />
             <Confirmation of={change} />

@@ -94,7 +94,11 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<u
 
     Ok(inertia::render(
         "Friends/Show",
-        props! { "friend" => friend, "today" => requests::today() },
+        props! {
+            "friend" => friend,
+            "today" => requests::today(),
+            "pinned" => circles::pinned(user.id).await?,
+        },
     ))
 }
 

@@ -87,7 +87,7 @@ pub struct Transfer {
 #[validate(authenticated)]
 pub struct Combination {
     how: Combine,
-    first: u64,
+    first: Option<u64>,
     second: Option<u64>,
     #[validate(required, max_length(50), VisibleText, label = "attribute.circle_name")]
     name: String,
@@ -292,8 +292,15 @@ pub async fn combine(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<Combination>,
 ) -> laravel::Result<Redirect> {
+    let Some(first) = form.first else {
+        return Err(invalid("first", lang::get!("circles.choose_circle")));
+    };
+    if form.how != Combine::Copy && form.second.is_none() {
+        return Err(invalid("second", lang::get!("circles.choose_circle")));
+    }
+
     answer(
-        circles::combine(user.id, form.how, form.first, form.second, &form.name).await?,
+        circles::combine(user.id, form.how, first, form.second, &form.name).await?,
         |id| Redirect::to(format!("/circles/{id}")).with("status", lang::get!("flash.circle_created")),
     )
 }

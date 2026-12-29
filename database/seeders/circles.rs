@@ -1,10 +1,11 @@
 //! Circles of the demo accounts: pinned, restricted, one that takes new friends and an empty
 //! one, with a little history and one named in an audience rule. Rows are written directly.
 
-use laravel::model::create;
+use laravel::model::{create, update};
 
 use crate::models::{
-    AudienceListEntry, Circle, CircleAction, CircleChange, CircleColor, CircleMember, CircleSymbol, User,
+    Audience, AudienceListEntry, AudienceRule, Circle, CircleAction, CircleChange, CircleColor, CircleMember,
+    CircleSymbol, User,
 };
 
 use super::Demo;
@@ -127,6 +128,22 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
             }),
         )
         .await?;
+    }
+
+    // The first two have chosen circles for it, so that the screens show one in use.
+    for number in [1, 2] {
+        if let Some(mut rule) = AudienceRule::first_where(
+            AudienceRule::user_id.eq(id(number))
+                & AudienceRule::subject_type.eq("follow_list")
+                & AudienceRule::ability.eq("view"),
+        )
+        .await?
+        {
+            update!(rule {
+                audience: Audience::Custom.as_str(),
+            })
+            .await?;
+        }
     }
 
     Ok(())
