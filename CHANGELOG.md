@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 01.19**
+**Current version 01.20**
 
 ## 2026-12-29
 
 ### Setup
 
+- **01.20** · Lock files are no longer kept in git.
 - **01.19** · Server-side rendering uses its own port, so it cannot collide with another application.
 - **01.18** · The development server is served from the site's own address, so the browser contacts no other host.
 - **01.05** · The Vite development server now uses port 5273.

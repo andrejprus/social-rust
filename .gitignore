@@ -43,3 +43,9 @@ CLAUDE.md
 
 # Local developer tools installed by the verify script
 /.tools/
+
+# Lock files stay local
+*.lock
+*lock.json
+*-lock.yaml
+*.lockb

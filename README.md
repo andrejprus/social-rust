@@ -13,27 +13,30 @@ SocialRust is a social network built with Laravel for Rust, Inertia, React, Type
 ```sh
 cp .env.example .env
 cargo run -- key:generate
-npm ci
+npm install
 cargo run -- migrate
 npm run dev
 ```
 
 The application listens on `127.0.0.1:3010` (change `SERVER_PORT` in `.env`) and Vite on `127.0.0.1:5273`. Set `APP_URL` in `.env` to the address you open in the browser. When it is an HTTPS address served by a local proxy, forward `/__vite` (including WebSocket upgrades) on that host to port `5273`, so assets and hot reload come from the same origin.
 
+Lock files are not kept in git: a fresh clone installs the newest versions allowed by `package.json` and `Cargo.toml`, and the lock files created on your machine stay there.
+
 ## Styles
 
 All styling lives in `resources/css/app.css` (Tailwind CSS 4, without Sass, which Tailwind does not support). Supported browsers follow Tailwind 4: Chrome and Edge 111+, Safari 16.4+, Firefox 128+.
 
-To upgrade Tailwind, run `npm install -D tailwindcss@latest @tailwindcss/vite@latest`, then `npm run build`, and commit `package.json` with `package-lock.json`. For a new major version run `npx @tailwindcss/upgrade` first.
+To upgrade Tailwind, run `npm install -D tailwindcss@latest @tailwindcss/vite@latest`, then `npm run build`, and commit `package.json`. For a new major version run `npx @tailwindcss/upgrade` first.
 
 ## Changelog
 
-**Current version 01.19**
+**Current version 01.20**
 
 ### 2026-12-29
 
 #### Setup
 
+- **01.20** · Lock files are no longer kept in git.
 - **01.19** · Server-side rendering uses its own port, so it cannot collide with another application.
 - **01.18** · The development server is served from the site's own address, so the browser contacts no other host.
 - **01.05** · The Vite development server now uses port 5273.
