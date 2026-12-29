@@ -1,4 +1,5 @@
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan};
 
 use crate::models::{Post, User};
@@ -113,6 +114,66 @@ pub struct FeedReadRange {
     pub to_at: Timestamp,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+/// One of the reader's own rules for what stays out of their feeds.
+#[model]
+pub struct FeedRule {
+    pub id: u64,
+    pub user_id: u64,
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+    /// `word`, `gallery`, `attachments` or `domain`.
+    pub kind: String,
+    /// The words one per line, the number of pictures or the host.
+    pub value: String,
+    /// `hide` or `keep`.
+    pub action: String,
+    /// `body` or `title`.
+    pub field: String,
+    pub case_sensitive: bool,
+    pub whole_word: bool,
+    pub include_quotes: bool,
+    /// An author the rule leaves alone.
+    pub except_author_id: Option<u64>,
+    /// The last day it holds.
+    pub active_until: Option<Date>,
+    /// Rules are tried in this order; the first that fits a post decides.
+    pub position: i64,
+    /// The feeds it rests in, as a JSON list.
+    pub paused_tabs: String,
+    pub enabled: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(FeedRule)]
+pub struct FeedRuleFactory;
+
+/// A word to hide, unless a state says otherwise.
+impl FeedRuleFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<FeedRule> {
+        create!(FeedRule {
+            user: User::factory(),
+            kind: "word".to_owned(),
+            value: "spoiler".to_owned(),
+            action: "hide".to_owned(),
+            field: "body".to_owned(),
+            case_sensitive: false,
+            whole_word: true,
+            include_quotes: false,
+            position: 1_i64,
+            paused_tabs: "[]".to_owned(),
+            enabled: true,
+        })
+    }
+
+    pub fn expired(self) -> Self {
+        self.state(|rule, _| {
+            let yesterday = laravel::now().timestamp() - 48.hours();
+            rule.active_until(yesterday.in_tz("UTC").ok().map(|zoned| zoned.date()))
+        })
+    }
 }
 
 /// One change of one post, numbered in the order it happened.

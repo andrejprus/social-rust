@@ -494,6 +494,8 @@ pub enum Empty {
     NoSources,
     /// There are posts, and the reader's own mutes keep them out.
     Muted,
+    /// There are posts, and the reader's own rules keep them out.
+    Rules,
     /// Sources there are; they wrote nothing the reader may read.
     Quiet,
 }
@@ -507,12 +509,38 @@ pub async fn why_empty(scope: &Scope, tab: Tab, filters: &Filters, slice: Timest
     if !scope.has_sources(tab).await? {
         return Ok(Empty::NoSources);
     }
-    let unmuted = Post::query()
-        .filter(readable(scope.viewer, slice) & scope.sources(tab))
-        .exists()
-        .await?;
+    let held = || readable(scope.viewer, slice) & scope.sources(tab);
+    if !Post::query().filter(held()).exists().await? {
+        return Ok(Empty::Quiet);
+    }
+    let unmuted = Post::query().filter(held() & scope.unmuted(tab)).exists().await?;
 
-    Ok(if unmuted { Empty::Muted } else { Empty::Quiet })
+    Ok(if unmuted { Empty::Rules } else { Empty::Muted })
+}
+
+/// How many posts of the reader's choice their rules keep out, and the newest of them.
+pub async fn skipped(scope: &Scope, tab: Tab, filters: &Filters) -> laravel::Result<(u64, Option<String>)> {
+    let ids: Vec<u64> = scope.skipped(tab).iter().map(|skip| skip.post).collect();
+    if ids.is_empty() {
+        return Ok((0, None));
+    }
+    let wanted = || {
+        readable(scope.viewer, now())
+            & scope.sources(tab)
+            & scope.unmuted(tab)
+            & narrowed(scope, tab, filters)
+            & col("posts.id").is_in(ids.clone())
+    };
+    let count = counted(wanted()).await?;
+    let newest = Post::query()
+        .filter(wanted())
+        .order_by(Post::published_at.desc())
+        .order_by(Post::id.desc())
+        .first()
+        .await?
+        .map(|post| post.public_id.clone());
+
+    Ok((count, newest))
 }
 
 /// Whether `tab` holds something unseen that came out after `visit`.

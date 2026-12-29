@@ -56,6 +56,8 @@ Shown is not read: a post counts as read when it stays on the screen or is opene
 
 `/feed/sources` adds a source by the address of a profile or topic on this site, with a look at its posts first; raises favourite authors and orders them; hides an author or topic for a month or until brought back, from every tab or one; shows when hidden sources return; points out silent, never opened, doubled and no longer readable follows; compares how often two authors post; and unfollows several at once. Hiding is private: the author is never told. Under Settings, Feed a member chooses the tab to start with, whether each device remembers the last one, whether to open at the top or where reading stopped, whether entering loads the latest posts, whether favourites come first, when the feed pauses, the J and K keys, private reading and how long history is kept.
 
+`/feed/rules` holds a member's own rules for what stays out: words or phrases (with letter case, whole words and quoted text as options, in the whole text or the title), galleries above a chosen number of pictures, any attached picture, or links to a site and its subdomains. A rule can spare one author, end on a day and rest for single feeds; rules are tried in order and may also keep a post despite the ones below. Repeating or contradicting rules are pointed out, word rules can be merged, and a rule can be tried on recent posts with the matches marked before it is saved. Rules apply before anything is counted or paged; the feed says how many posts they keep out, can show one, and all filtering can be undone for the current visit.
+
 ## Privacy
 
 One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
@@ -134,12 +136,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.19**
+**Current version 03.23**
 
 ### 2026-12-29
 
 #### Feed
 
+- **03.23** · See how many posts your rules keep out, show one of them once, or undo all filtering for the visit
+- **03.22** · Try a rule on recent posts and see the matching words marked before saving it
+- **03.21** · Rules are tried in your order, repeats and conflicts are pointed out and word rules can be merged
+- **03.20** · Your own rules keep posts out of the feed by words or phrases, picture galleries, attached pictures or linked sites, with exceptions, an end date and rest for single feeds
 - **03.19** · Find an author opens the search by address
 - **03.18** · A post just published shows in the feed at once, and an older view no longer claims everything is hidden
 - **03.17** · A follow request that is still waiting is shown as waiting when looking a source up

@@ -6,7 +6,8 @@ use std::collections::HashMap;
 use laravel::db::{self, Condition, col};
 
 use super::reads::Marks;
-use super::{EVERY_TAB, Tab};
+use super::rules::{self, Rule, Skip};
+use super::{EVERY_TAB, Tab, window};
 use crate::domain::{blocking, follows, friends, onboarding};
 use crate::models::{FeedSubscription, Follow, Mute};
 
@@ -24,6 +25,10 @@ pub struct Scope {
     pub mutes: Vec<Mute>,
     /// What counts as read.
     pub marks: Marks,
+    /// The reader's rules that hold today, in order; none where they are set aside.
+    pub rules: Vec<Rule>,
+    /// What those rules keep out of each feed.
+    skipped: [Vec<Skip>; 4],
 }
 
 /// Mutes without an end, or whose end is still ahead.
@@ -71,7 +76,12 @@ pub(super) fn of_topics(topics: Vec<String>) -> Condition {
 
 impl Scope {
     pub async fn of(viewer: u64) -> laravel::Result<Self> {
-        Ok(Self {
+        Self::with_rules(viewer, true).await
+    }
+
+    /// `apply` is false where the reader asked for everything, their rules set aside.
+    pub async fn with_rules(viewer: u64, apply: bool) -> laravel::Result<Self> {
+        let mut scope = Self {
             viewer,
             follows: follows::reaching(viewer).await?,
             close: friends::close_ids(viewer).await?,
@@ -79,7 +89,25 @@ impl Scope {
             topics: subscribed_topics(viewer).await?,
             mutes: running_mutes(viewer).await?,
             marks: Marks::of(viewer).await?,
+            rules: match apply {
+                true => rules::active(viewer).await?,
+                false => Vec::new(),
+            },
+            skipped: Default::default(),
+        };
+        let now = laravel::now().timestamp();
+        // Every tab holds a part of the common one, so one look covers them all.
+        scope.skipped = rules::sift(&scope.rules, || {
+            window::readable(viewer, now) & scope.sources(Tab::All) & col("posts.author_id").ne(viewer)
         })
+        .await?;
+
+        Ok(scope)
+    }
+
+    /// What the reader's rules keep out of `tab`, the newest first.
+    pub fn skipped(&self, tab: Tab) -> &[Skip] {
+        &self.skipped[tab as usize]
     }
 
     /// The followed authors whose follow is not paused.
@@ -141,8 +169,16 @@ impl Scope {
         })
     }
 
-    /// What the reader keeps out of `tab`. Their own posts are never kept from them.
+    /// What the reader keeps out of `tab`, by mutes and by rules. Their own posts are never
+    /// kept from them.
     pub fn allowed(&self, tab: Tab) -> Condition {
+        let skipped: Vec<u64> = self.skipped(tab).iter().map(|skip| skip.post).collect();
+
+        self.unmuted(tab) & !col("posts.id").is_in(skipped)
+    }
+
+    /// The same without the rules.
+    pub fn unmuted(&self, tab: Tab) -> Condition {
         let mut authors: Vec<u64> = self.quiet_friends.clone();
         authors.extend(
             self.follows

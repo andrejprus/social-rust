@@ -39,6 +39,8 @@ interface Props {
     order: 'newest' | 'faves';
     welcome: { first: boolean; starting: boolean };
     resumed: boolean;
+    /** What the reader's own rules keep out here, and whether they are set aside. */
+    rules: { skipped: number; first: string | null; off: boolean };
     linked: { post: PostView | null } | null;
     published?: { id: string; undoUntil: string | null } | null;
     window: FeedWindow;
@@ -77,6 +79,7 @@ const emptyIcons: Record<NonNullable<FeedPosts['empty']>, IconName> = {
     no_sources: 'user-plus',
     muted: 'hide',
     quiet: 'posts',
+    rules: 'filter',
 };
 
 export default function Feed({
@@ -89,6 +92,7 @@ export default function Feed({
     order,
     welcome,
     resumed,
+    rules,
     linked,
     published = null,
     window: slice,
@@ -103,7 +107,7 @@ export default function Feed({
     const t = useT();
     const { locale } = usePage().props;
     const user = usePage().props.user!;
-    const action = useAction<'refresh' | 'filters' | 'day'>();
+    const action = useAction<'refresh' | 'filters' | 'day' | 'rules'>();
     // Days are cut where the reader's own clock cuts them, known once the page is in the browser.
     const [zone, setZone] = useState(cut);
     useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone || cut), [cut]);
@@ -190,7 +194,7 @@ export default function Feed({
             '/feed',
             { tab, ...filled(values) },
             action.track('filters', {
-                only: ['posts', 'filters', 'resumed', 'window', 'day'],
+                only: ['posts', 'filters', 'resumed', 'window', 'day', 'rules'],
                 reset: ['posts'],
                 preserveState: true,
                 preserveScroll: true,
@@ -204,7 +208,7 @@ export default function Feed({
             '/feed',
             { tab, ...filled({ ...filters }), zone, ...where },
             action.track('day', {
-                only: ['posts', 'filters', 'resumed', 'window', 'day'],
+                only: ['posts', 'filters', 'resumed', 'window', 'day', 'rules'],
                 reset: ['posts'],
                 preserveState: true,
             }),
@@ -294,6 +298,10 @@ export default function Feed({
                             <AppIcon name="history" />
                             {t('feed.history')}
                         </Link>
+                        <Link href="/feed/rules" className={buttonClass('secondary')}>
+                            <AppIcon name="filter" />
+                            {t('feed.rules')}
+                        </Link>
                     </div>
                 ) : (
                     <>
@@ -375,6 +383,38 @@ export default function Feed({
                             {t('feed.return')}
                         </Button>
                     )}
+                </div>
+            )}
+            {(rules.skipped > 0 || rules.off) && (
+                <div className="card-body flex flex-wrap items-center justify-between gap-2">
+                    <span className="label-icon">
+                        <AppIcon name={rules.off ? 'pause' : 'hide'} />
+                        {rules.off ? t('feed.rules_off') : t('feed.rules_skipped', { count: rules.skipped })}
+                    </span>
+                    {rules.off && (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            icon="play"
+                            busy={action.running === 'rules'}
+                            onClick={() => router.put('/feed/rules/session', {}, action.track('rules', {}))}
+                        >
+                            {t('feed.rules_restore')}
+                        </Button>
+                    )}
+                    {rules.first && (
+                        <Link
+                            href={`/feed?${new URLSearchParams({ tab, post: rules.first })}`}
+                            className={buttonClass('secondary')}
+                        >
+                            <AppIcon name="reveal" />
+                            {t('feed.rules_show_one')}
+                        </Link>
+                    )}
+                    <Link href="/feed/rules" className={buttonClass('secondary')}>
+                        <AppIcon name="filter" />
+                        {t('feed.rules')}
+                    </Link>
                 </div>
             )}
             {historyPrivate && (

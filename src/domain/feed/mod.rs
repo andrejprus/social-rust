@@ -7,6 +7,7 @@ pub mod manage;
 pub mod prefs;
 pub mod rank;
 pub mod reads;
+pub mod rules;
 pub mod scope;
 pub mod sync;
 pub mod window;

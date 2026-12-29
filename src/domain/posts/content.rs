@@ -342,7 +342,7 @@ impl Block {
     }
 
     /// The words of this block alone, without those of blocks inside it.
-    fn texts(&self) -> Vec<&str> {
+    pub(crate) fn texts(&self) -> Vec<&str> {
         match self {
             Self::Paragraph { text, .. }
             | Self::Heading { text, .. }

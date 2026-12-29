@@ -1,11 +1,15 @@
 # Changelog
 
-**Current version 03.19**
+**Current version 03.23**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.23** · See how many posts your rules keep out, show one of them once, or undo all filtering for the visit
+- **03.22** · Try a rule on recent posts and see the matching words marked before saving it
+- **03.21** · Rules are tried in your order, repeats and conflicts are pointed out and word rules can be merged
+- **03.20** · Your own rules keep posts out of the feed by words or phrases, picture galleries, attached pictures or linked sites, with exceptions, an end date and rest for single feeds
 - **03.19** · Find an author opens the search by address
 - **03.18** · A post just published shows in the feed at once, and an older view no longer claims everything is hidden
 - **03.17** · A follow request that is still waiting is shown as waiting when looking a source up

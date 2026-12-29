@@ -19,6 +19,13 @@ use crate::models::User;
 /// Remembers the feed last chosen on this device, where the reader asked for that.
 const DEVICE_TAB: &str = "feed_tab";
 
+/// Set while the reader looks at everything, their own rules aside, for this visit.
+pub const RULES_OFF: &str = "feed_rules_off";
+
+fn rules_apply(session: &Session) -> bool {
+    !session.get::<bool>(RULES_OFF).unwrap_or(false)
+}
+
 /// What of the feed to show, taken from the address as it is.
 #[laravel::query]
 pub struct Reading {
@@ -127,6 +134,15 @@ async fn source_choices(scope: &Scope) -> laravel::Result<Vec<Value>> {
     Ok(choices)
 }
 
+/// What the page says of the reader's rules: how much they keep out here, and whether they
+/// are set aside.
+async fn rules_told(scope: &Scope, tab: Tab, filters: &Filters, applied: bool) -> laravel::Result<Value> {
+    let (skipped, first) = window::skipped(scope, tab, filters).await?;
+    let off = !applied && !crate::domain::feed::rules::active(scope.viewer).await?.is_empty();
+
+    Ok(json!({ "skipped": skipped, "first": first, "off": off }))
+}
+
 #[laravel::auth::page(home)]
 pub async fn show(
     Authenticated(user): Authenticated<User>,
@@ -162,7 +178,8 @@ pub async fn show(
     };
     let mut cursor = paging.unwrap_or_else(|| Cursor::start(visit.slice));
     let mut resumed = false;
-    let scope = Scope::of(user.id).await?;
+    let rules = rules_apply(&session);
+    let scope = Scope::with_rules(user.id, rules).await?;
     let zone = prefs::find(user.id).await?.map(|row| row.zone);
     let zone = Some(filters.zone.clone())
         .filter(|zone| prefs::known_zone(zone))
@@ -247,7 +264,7 @@ pub async fn show(
         "Feed/Index",
         props! {
             posts => inertia::scroll_with(async move || -> laravel::Result<Posts> {
-                let scope = Scope::of(viewer).await?;
+                let scope = Scope::with_rules(viewer, rules).await?;
                 let found = window::page(&scope, tab, &narrowing, cursor, arrangement).await?;
                 let empty = match found.items.is_empty() && first_page {
                     true => Some(window::why_empty(&scope, tab, &narrowing, cursor.slice).await?),
@@ -269,6 +286,7 @@ pub async fn show(
             .match_on("data.id")
             .rescue(),
             "tab" => tab,
+            "rules" => rules_told(&scope, tab, &filters, rules).await?,
             "tabs" => tabs(&scope, tab, visit.previous).await?,
             "filters" => filters,
             "sources" => source_choices(&scope).await?,
@@ -307,10 +325,12 @@ pub async fn show(
 /// How many posts a choice of filters would leave.
 pub async fn count(
     Authenticated(user): Authenticated<User>,
+    session: Session,
     Query(reading): Query<Reading>,
 ) -> laravel::Result<Json<Value>> {
     let tab = reading.tab.as_deref().and_then(Tab::parse).unwrap_or_default();
-    let count = window::count(&Scope::of(user.id).await?, tab, &reading.filters()).await?;
+    let scope = Scope::with_rules(user.id, rules_apply(&session)).await?;
+    let count = window::count(&scope, tab, &reading.filters()).await?;
 
     Ok(Json(json!({ "count": count })))
 }
@@ -383,6 +403,7 @@ pub struct Watching {
 /// is no visit and moves nothing of the reader's feed.
 pub async fn updates(
     Authenticated(user): Authenticated<User>,
+    session: Session,
     Valid(form): Valid<Watching>,
 ) -> laravel::Result<Json<sync::Delta>> {
     let since = form
@@ -412,5 +433,7 @@ pub async fn updates(
         reveal: form.reveal,
     };
 
-    Ok(Json(sync::check(&Scope::of(user.id).await?, check).await?))
+    let scope = Scope::with_rules(user.id, rules_apply(&session)).await?;
+
+    Ok(Json(sync::check(&scope, check).await?))
 }

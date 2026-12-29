@@ -83,7 +83,12 @@ async fn friend_ids(reader: u64) -> laravel::Result<Vec<u64>> {
 /// the reader is not named, not even by a list the reader made earlier.
 async fn visible(reader: u64, ids: &[u64]) -> laravel::Result<Vec<PersonSummary>> {
     let mut open = Vec::new();
-    for user in User::query().filter(User::id.is_in(ids.to_vec())).get().await?.into_iter() {
+    for user in User::query()
+        .filter(User::id.is_in(ids.to_vec()))
+        .get()
+        .await?
+        .into_iter()
+    {
         if may_see_card(&user, Some(reader)).await? {
             open.push(user.id);
         }

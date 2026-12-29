@@ -16,7 +16,7 @@ export interface FeedItem {
     fave: boolean;
 }
 
-export type EmptyReason = 'filtered' | 'no_sources' | 'muted' | 'quiet';
+export type EmptyReason = 'filtered' | 'no_sources' | 'muted' | 'quiet' | 'rules';
 
 export interface FeedPosts {
     data: FeedItem[];

@@ -6,11 +6,11 @@ use laravel::prelude::*;
 use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, circles, confirmation, feed, feed_reads, feed_settings, feed_sources, follows,
-    friend_requests, friend_settings, friends, handle, introductions, name, navigation_preferences, onboarding, pages,
-    passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions,
-    post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach,
-    profile, recovery, starter_sets, two_factor, verification,
+    account, auth, avatar, blocks, circles, confirmation, feed, feed_reads, feed_rules, feed_settings, feed_sources,
+    follows, friend_requests, friend_settings, friends, handle, introductions, name, navigation_preferences,
+    onboarding, pages, passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards,
+    post_mentions, post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts,
+    privacy_reach, profile, recovery, starter_sets, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -210,6 +210,31 @@ fn feeds(route: &mut Router) {
         .middleware(Throttle::per_minute(30).bucket("feed-mute"));
     route.put("/feed/mutes/{id}", feed_sources::extend);
     route.delete("/feed/mutes/{id}", feed_sources::resume);
+    route.get("/feed/rules", feed_rules::index);
+    route
+        .post("/feed/rules", feed_rules::store)
+        .middleware(Throttle::per_minute(30).bucket("feed-rule"));
+    route
+        .put("/feed/rules/order", feed_rules::order)
+        .middleware(Throttle::per_minute(60).bucket("feed-rule-order"));
+    route
+        .post("/feed/rules/preview", feed_rules::preview)
+        .middleware(Throttle::per_minute(30).bucket("feed-rule-preview"));
+    route
+        .post("/feed/rules/merge", feed_rules::merge)
+        .middleware(Throttle::per_minute(30).bucket("feed-rule"));
+    route
+        .put("/feed/rules/session", feed_rules::restore)
+        .middleware(Throttle::per_minute(30).bucket("feed-rule"));
+    route
+        .delete("/feed/rules/session", feed_rules::set_aside)
+        .middleware(Throttle::per_minute(30).bucket("feed-rule"));
+    route
+        .put("/feed/rules/{id}", feed_rules::update)
+        .middleware(Throttle::per_minute(60).bucket("feed-rule"));
+    route
+        .delete("/feed/rules/{id}", feed_rules::destroy)
+        .middleware(Throttle::per_minute(30).bucket("feed-rule"));
     route.get("/settings/feed", feed_settings::edit);
     route.put("/settings/feed", feed_settings::update);
 }

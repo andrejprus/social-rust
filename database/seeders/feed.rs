@@ -8,7 +8,7 @@ use laravel::time::ToSpan;
 use crate::domain::feed::EVERY_TAB;
 use crate::domain::onboarding;
 use crate::domain::posts::audience;
-use crate::models::{FeedPreference, FeedRead, FeedReadRange, FeedSubscription, Follow, Mute, Post, User};
+use crate::models::{FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedSubscription, Follow, Mute, Post, User};
 
 use super::Demo;
 
@@ -44,6 +44,14 @@ const READING: [(i64, i64, bool); 5] = [
     (365, 200, false),
     (7, 100, true),
     (0, 0, true),
+];
+
+/// Kind, words or value, what happens and where it is looked for. None of them empties a demo
+/// feed.
+const RULES: [(&str, &str, &str, &str); 3] = [
+    ("word", "lottery\ncrypto giveaway", "hide", "body"),
+    ("domain", "ads.example.net", "hide", "body"),
+    ("word", "community", "keep", "title"),
 ];
 
 /// Running it again brings the same rows up to date.
@@ -113,6 +121,41 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
             reason: reason.clone(),
         })
         .await?;
+
+        // Somebody the reader follows is left alone by the rules, or else the next one along.
+        let except = Follow::first_where(Follow::follower_id.eq(user))
+            .await?
+            .map_or(ids[(number + 1) % ids.len()], |follow| follow.followed_id);
+        let until = (now + (60 * 24).hours()).in_tz("UTC")?.date();
+        for (place, (kind, value, action, field)) in RULES.into_iter().enumerate() {
+            let mut rule = FeedRule::first_or_create(
+                FeedRule::user_id.eq(user)
+                    & col("feed_rules.kind").eq(kind)
+                    & col("feed_rules.value").eq(value)
+                    & col("feed_rules.action").eq(action),
+                create!(FeedRule {
+                    user_id: user,
+                    kind: kind.to_owned(),
+                    value: value.to_owned(),
+                    action: action.to_owned(),
+                    field: field.to_owned(),
+                    case_sensitive: false,
+                    whole_word: true,
+                    include_quotes: false,
+                    position: place as i64 + 1,
+                    paused_tabs: "[]".to_owned(),
+                    enabled: true,
+                }),
+            )
+            .await?;
+            let paused = if place == 1 { r#"["close"]"# } else { "[]" };
+            update!(rule {
+                except_author_id: Some(except),
+                active_until: Some(until),
+                paused_tabs: paused.to_owned(),
+            })
+            .await?;
+        }
 
         let posts = Post::query()
             .filter(audience::readable_by(Some(user)) & col("posts.stage").eq("published"))

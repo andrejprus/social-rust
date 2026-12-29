@@ -19,8 +19,8 @@ pub use circle::{
     Circle, CircleAction, CircleChange, CircleColor, CircleFactory, CircleMember, CircleMemberFactory, CircleSymbol,
 };
 pub use feed::{
-    FeedChange, FeedChangeFactory, FeedPreference, FeedRead, FeedReadRange, FeedSubscription, FeedSubscriptionFactory,
-    Mute, MuteFactory,
+    FeedChange, FeedChangeFactory, FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedRuleFactory,
+    FeedSubscription, FeedSubscriptionFactory, Mute, MuteFactory,
 };
 pub use follow::{Follow, FollowFactory, FollowPolicy, FollowStatus, StarterSet, StarterSetAuthor, StarterSetFactory};
 pub use friendship::{
