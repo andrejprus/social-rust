@@ -1,6 +1,8 @@
 pub mod account;
 pub mod auth;
 pub mod confirmation;
+pub mod handle;
+pub mod name;
 pub mod onboarding;
 pub mod pages;
 pub mod passwords;

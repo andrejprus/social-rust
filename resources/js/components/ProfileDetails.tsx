@@ -12,6 +12,8 @@ export function ProfileDetails({ card }: { card: PublicCard }) {
             new Date(value),
         );
     const details: [Key, string | null][] = [
+        ['field.latin_name', card.latinName],
+        ['field.pronunciation', card.pronunciation],
         ['field.bio', card.bio],
         ['field.birth_date', card.birthDate && date(card.birthDate)],
         ['field.gender', card.gender && t(`gender.${card.gender}`)],

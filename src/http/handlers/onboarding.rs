@@ -1,10 +1,10 @@
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, props};
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
 use crate::domain::profiles::{self, Audiences, Finish, Step};
-use crate::http::handlers::pages;
+use crate::http::handlers::{handle, pages};
 use crate::models::{Audience, User};
 
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
@@ -100,14 +100,21 @@ pub async fn finish(Authenticated(user): Authenticated<User>) -> laravel::Result
     })
 }
 
-pub async fn card(auth: laravel::auth::Auth<User>, Params(handle): Params<String>) -> laravel::Result<Page> {
+pub async fn card(
+    auth: laravel::auth::Auth<User>,
+    Params(address): Params<String>,
+) -> laravel::Result<Response> {
     let visitor = auth.user().await?.map(|user| user.id);
-    let Some((card, viewer)) = profiles::card_by_handle(&handle.to_lowercase(), visitor).await? else {
-        laravel::abort!(404);
+    let Some((card, viewer)) = profiles::card_by_handle(&address.to_lowercase(), visitor).await? else {
+        return Ok(handle::former_address(&address, visitor).await?.into_response());
     };
 
     Ok(inertia::render(
         "Profile",
-        props! { "card" => card, "own" => viewer == profiles::Viewer::Owner },
-    ))
+        props! {
+            "card" => card,
+            "own" => viewer == profiles::Viewer::Owner,
+        },
+    )
+    .into_response())
 }

@@ -340,6 +340,10 @@
         -webkit-font-smoothing: antialiased;
     }
 
+    .fa-at::before {
+        content: '\40';
+    }
+
     .fa-chevron-down::before {
         content: '\f078';
     }

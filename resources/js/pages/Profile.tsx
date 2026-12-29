@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 
+import { CopyLink } from '../components/CopyLink';
 import { Icon } from '../components/icons';
 import { ProfileDetails } from '../components/ProfileDetails';
 import { Avatar, buttonClass } from '../components/ui';
@@ -43,6 +44,7 @@ export default function Profile({ card, own }: { card: PublicCard; own: boolean 
                         <h1 className="text-2xl font-bold break-words">{card.name}</h1>
                         <p className="muted">@{card.handle}</p>
                     </div>
+                    <CopyLink path={`/u/${card.handle}`} />
                     {own && (
                         <Link href="/settings/profile" className={buttonClass('secondary')}>
                             <Icon name="gear" />

@@ -1,4 +1,4 @@
-import { router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { useId } from 'react';
 
 import { AudienceSelect, audiences } from '../../components/AudienceSelect';
@@ -100,28 +100,10 @@ export default function ProfileSettings({
                     }}
                     className="form-stack"
                 >
-                    <div className="form-pair">
-                        <Field
-                            label={t('field.first_name')}
-                            name="first_name"
-                            autoComplete="given-name"
-                            required
-                            maxLength={100}
-                            value={form.data.first_name}
-                            onChange={(event) => form.setData('first_name', event.target.value)}
-                            error={form.errors.first_name}
-                        />
-                        <Field
-                            label={t('field.last_name')}
-                            name="last_name"
-                            autoComplete="family-name"
-                            required
-                            maxLength={100}
-                            value={form.data.last_name}
-                            onChange={(event) => form.setData('last_name', event.target.value)}
-                            error={form.errors.last_name}
-                        />
-                    </div>
+                    <Link href="/settings/name" className="link">
+                        {t('settings.name')}
+                    </Link>
+                    <ErrorText>{form.errors.first_name ?? form.errors.last_name ?? form.errors.handle}</ErrorText>
                     <GenderAndBirthDate
                         birthDateRequired
                         birthDate={form.data.birth_date}
@@ -129,14 +111,6 @@ export default function ProfileSettings({
                         errors={form.errors}
                         onBirthDate={(value) => form.setData('birth_date', value)}
                         onGender={(value) => form.setData('gender', value)}
-                    />
-                    <Field
-                        label={t('field.handle')}
-                        name="handle"
-                        autoCapitalize="none"
-                        value={form.data.handle}
-                        onChange={(event) => form.setData('handle', event.target.value)}
-                        error={form.errors.handle}
                     />
                     <Field
                         label={t('field.bio')}

@@ -115,7 +115,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                                 <Avatar user={user} />
                             </summary>
                             <div className="popover">
-                                <Link href={user.handle ? `/u/${user.handle}` : '/onboarding'} className="nav-row">
+                                <Link href={user.handle ? `/profiles/${user.id}` : '/onboarding'} className="nav-row">
                                     <Avatar user={user} />
                                     <span className="truncate">{user.name}</span>
                                 </Link>
@@ -145,7 +145,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
             <div className="shell">
                 {sidebars && (
                     <aside className="sidebar lg:block">
-                        <Link href={user.handle ? `/u/${user.handle}` : '/onboarding'} className="nav-row">
+                        <Link href={user.handle ? `/profiles/${user.id}` : '/onboarding'} className="nav-row">
                             <Avatar user={user} className="avatar-small" />
                             <span className="truncate">{user.name}</span>
                         </Link>
