@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 01.41**
+**Current version 01.43**
 
 ## 2026-12-29
 
 ### Design
 
+- **01.43** · Long file names and the search field fit very narrow phones
+- **01.42** · The key, clear and show buttons of password fields sit inside the field
 - **01.41** · Pages fade in softly when you move between them
 - **01.40** · Every drop-down, menu entry and date picker month and year has an icon
 - **01.37** · Every form has a visible heading that names it

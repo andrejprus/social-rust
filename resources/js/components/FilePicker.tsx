@@ -85,7 +85,7 @@ export function FilePicker({
                 >
                     <span id={`${id}-choose`}>{t('file.choose')}</span>
                 </Button>
-                <span className="muted min-w-0 flex-1 break-all">{value?.name ?? t('file.none')}</span>
+                <span className="muted min-w-0 flex-1 basis-32 wrap-anywhere">{value?.name ?? t('file.none')}</span>
                 {value && (
                     <ClearButton
                         label={label}

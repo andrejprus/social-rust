@@ -87,11 +87,11 @@ export function PasswordField({
 
     return (
         <div>
-            <label htmlFor={id} className={hideLabel ? 'sr-only' : 'label label-icon'}>
-                {!hideLabel && <AppIcon name="key" />}
+            <label htmlFor={id} className={hideLabel ? 'sr-only' : 'label'}>
                 {label}
             </label>
-            <div className="password-control">
+            <div className="control password-control">
+                <AppIcon name="key" className="control-icon" />
                 <input
                     {...input}
                     data-autofocus={input.autoFocus || undefined}
@@ -117,7 +117,7 @@ export function PasswordField({
                 {value !== '' && (
                     <button
                         type="button"
-                        className="password-action"
+                        className="control-button password-action"
                         aria-label={t('password.clear', { field: label })}
                         onClick={() => {
                             onChange('');
@@ -129,7 +129,7 @@ export function PasswordField({
                 )}
                 <button
                     type="button"
-                    className="password-action"
+                    className="control-button password-action"
                     aria-label={`${t(revealed ? 'password.hide' : 'password.show')}: ${label}`}
                     aria-controls={id}
                     onClick={() => setRevealed(!revealed && value !== '')}

@@ -29,6 +29,7 @@
     --danger-soft: #fdeceb;
     --ok: #12643b;
     --ok-soft: #e3f4ea;
+    --warn: #8a4b00;
 }
 
 :root.dark {
@@ -49,6 +50,7 @@
     --danger-soft: #3b1a18;
     --ok: #7fd6a4;
     --ok-soft: #122f21;
+    --warn: #f5c265;
 }
 
 @theme inline {
@@ -69,6 +71,7 @@
     --color-danger-soft: var(--danger-soft);
     --color-ok: var(--ok);
     --color-ok-soft: var(--ok-soft);
+    --color-warn: var(--warn);
     --radius-control: 0.625rem;
     --radius-card: 1rem;
 }
@@ -274,26 +277,13 @@
         @apply flex items-center gap-1.5;
     }
 
-    /* Password field: the input shares its row with the clear and reveal buttons. */
-    .password-control {
-        @apply flex items-center gap-1;
-
-        .input {
-            @apply flex-1;
-        }
-
-        /* Browsers that add their own reveal button would show the value without the timeout. */
-        input::-ms-reveal {
-            display: none;
-        }
-    }
-
-    .password-action {
-        @apply flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink;
+    /* Browsers that add their own reveal button would show the value without the timeout. */
+    .password-control input::-ms-reveal {
+        display: none;
     }
 
     .password-caps {
-        @apply flex items-center gap-1 text-sm font-medium text-amber-800 dark:text-amber-300;
+        @apply flex items-center gap-1 text-sm font-medium text-warn;
     }
 
     .password-rules {
@@ -304,11 +294,11 @@
         }
 
         li[data-state='met'] {
-            @apply text-emerald-800 dark:text-emerald-300;
+            @apply text-ok;
         }
 
         li[data-state='unmet'] {
-            @apply font-medium text-red-700 dark:text-red-400;
+            @apply font-medium text-danger;
         }
 
         .app-icon {
@@ -697,6 +687,13 @@
 
             &::-webkit-search-cancel-button {
                 appearance: none;
+            }
+        }
+
+        // Too narrow for the whole word: the magnifier says it, and the field keeps its name.
+        @media (max-width: 359px) {
+            input::placeholder {
+                color: transparent;
             }
         }
     }
