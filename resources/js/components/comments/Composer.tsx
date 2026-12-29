@@ -43,6 +43,9 @@ export function selectionWithin(element: Element | null) {
     return inside ? selection.toString().trim() : '';
 }
 
+/** What the server keeps of a quote cut to one sentence, shown before it is sent. */
+const firstSentence = (text: string) => /^[^\n]*?[.!?…](?=\s|$)|^[^\n]*/.exec(text.trim())?.[0] ?? text;
+
 /** The lines of the post as it stands on the page. */
 const postLines = () =>
     (document.querySelector<HTMLElement>('[data-post-text]')?.innerText ?? '')
@@ -85,6 +88,9 @@ export function Composer({
     const [preview, setPreview] = useState<string>();
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
+    // Moved to answer the post itself, with the words typed so far.
+    const [loose, setLoose] = useState(false);
+    const answered = loose ? null : parent;
     const [since] = useState(meta.latest);
     const [arrived, setArrived] = useState(0);
     const [choosing, setChoosing] = useState<string[] | null>(null);
@@ -111,7 +117,7 @@ export function Composer({
 
     const status = () => {
         const query = new URLSearchParams({ after: String(since) });
-        if (parent) query.set('parent', String(parent.id));
+        if (answered) query.set('parent', String(answered.id));
 
         return getJson<Status>(`/posts/${post}/thread-status?${query}`, BACKGROUND);
     };
@@ -159,7 +165,7 @@ export function Composer({
             {
                 client_token: token,
                 body: draft.body,
-                ...(parent ? { parent: parent.id } : {}),
+                ...(answered ? { parent: answered.id } : {}),
                 private: draft.private,
                 anonymous: draft.anonymous,
                 handles: draft.handles,
@@ -193,21 +199,38 @@ export function Composer({
         );
     };
 
-    const title = !parent
+    const title = !answered
         ? t('comments.reply_to_post')
-        : parent.anonymous
+        : answered.anonymous
           ? t('comments.reply_to_anonymous')
-          : t('comments.reply_to', { name: parent.author?.name ?? '' });
+          : t('comments.reply_to', { name: answered.author?.name ?? '' });
 
     return (
         <div className="composer card-body form-stack">
             <Form title={title} icon="reply" level={3} onSubmit={() => void submit()}>
+                {/* The post author has no private reply to the post, so theirs stays in the branch. */}
+                {answered && !(answered.private && meta.postAuthor) && (
+                    <Button
+                        type="button"
+                        variant="link"
+                        icon="move-up"
+                        onClick={() => {
+                            // Words meant for a private branch stay private outside it.
+                            if (answered.private) change({ private: true });
+                            setLoose(true);
+                        }}
+                    >
+                        {t('comments.to_post_instead')}
+                    </Button>
+                )}
                 {draft.quote && (
                     <figure className="reply-quote">
                         <figcaption className="muted">
                             {t(draft.quote.source ? 'comments.quote_of_reply' : 'comments.quote_of_post')}
                         </figcaption>
-                        <blockquote className="whitespace-pre-wrap break-words">{draft.quote.text}</blockquote>
+                        <blockquote className="whitespace-pre-wrap break-words">
+                            {draft.quote.short ? firstSentence(draft.quote.text) : draft.quote.text}
+                        </blockquote>
                         <Checkbox
                             label={t('comments.quote_first_sentence')}
                             checked={draft.quote.short}
@@ -320,7 +343,7 @@ export function Composer({
                     checked={draft.anonymous}
                     onChange={(event) => change({ anonymous: event.target.checked })}
                 />
-                {parent?.private ? (
+                {answered?.private ? (
                     <p className="muted">{t('comments.private_branch')}</p>
                 ) : (
                     !meta.postAuthor && (

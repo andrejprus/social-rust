@@ -143,6 +143,8 @@ function Branches({
     const [doomed, setDoomed] = useState<number | null>(null);
     const [deleting, setDeleting] = useState(false);
     const [looking, setLooking] = useState(false);
+    const [refused, setRefused] = useState(false);
+    const { rescuedProps } = usePage();
     const current = useRef<number | null>(null);
     const container = useRef<HTMLDivElement>(null);
     const pickedUp = useCallback(() => setPicked(null), []);
@@ -218,10 +220,11 @@ function Branches({
 
     /** How a whole branch is left is kept with the account. */
     const keep = (root: number, view: 'open' | 'closed') => {
-        void sendJson('PUT', `/threads/${root}/state`, { view }).then(
-            ({ status }) => status !== 200 && toast('comments.state_failed', 'error'),
-            () => toast('comments.state_failed', 'error'),
-        );
+        const back = () => {
+            setFolds((all) => ({ ...all, [root]: view === 'open' }));
+            toast('comments.state_failed', 'error');
+        };
+        void sendJson('PUT', `/threads/${root}/state`, { view }).then(({ status }) => status !== 200 && back(), back);
     };
 
     const markBranch = (root: number) => {
@@ -260,15 +263,24 @@ function Branches({
         if (!meta.keys || typing || event.ctrlKey || event.metaKey || event.altKey) return;
         if (event.key !== 'j' && event.key !== 'k') return;
 
-        const all = [...(container.current?.querySelectorAll<HTMLElement>('[data-branch]') ?? [])];
-        const at = all.findIndex((branch) => branch.contains(document.activeElement));
-        const next = all[event.key === 'j' ? at + 1 : Math.max(at - 1, 0)];
-        const first = next?.querySelector<HTMLElement>('.reply');
-        if (!first) return;
+        if (step(event.key === 'j' ? 1 : -1)) event.preventDefault();
+    };
 
-        event.preventDefault();
+    /** Moves to the start of the branch after or before the one the reader is in. */
+    const step = (by: 1 | -1) => {
+        const all = [...(container.current?.querySelectorAll<HTMLElement>('[data-branch]') ?? [])];
+        const held = all.findIndex((branch) => branch.contains(document.activeElement));
+        const at =
+            held >= 0 ? held : all.findIndex((branch) => branch.querySelector(`#${anchorOf(current.current ?? 0)}`));
+        const next = all[by > 0 ? at + 1 : Math.max(at - 1, 0)];
+        const first = next?.querySelector<HTMLElement>('.reply');
+        if (!first) return false;
+
+        current.current = Number(first.id.replace('comment-', ''));
         first.scrollIntoView({ block: 'start' });
         first.focus({ preventScroll: true });
+
+        return true;
     };
 
     const branch = (held: Branch) => {
@@ -323,7 +335,11 @@ function Branches({
                     },
                 });
             }
-            if (!node.anonymous && node.replyingTo?.name) {
+            const above = node.parentId === null ? undefined : known.get(node.parentId);
+            const toSelf =
+                (node.own && above?.own) ||
+                (node.author?.handle != null && node.author.handle === above?.author?.handle);
+            if (!node.anonymous && node.replyingTo?.name && !toSelf) {
                 items.push({
                     label: t('comments.conversation'),
                     icon: 'messages',
@@ -446,7 +462,7 @@ function Branches({
                                     </Pending>
                                 </div>
                             )}
-                            {under.length > 1 && !node.gone && (
+                            {(under.length > 1 || (isRoot && under.length > 0)) && !node.gone && (
                                 <p className="reply-end muted">
                                     <Button type="button" variant="link" icon="move-up" onClick={() => jump(node.id)}>
                                         {t('comments.end_of', { name })}
@@ -462,7 +478,7 @@ function Branches({
         return (
             <li key={held.id} data-branch className="card-body form-stack">
                 <ul className="form-stack">{tops.map(render)}</ul>
-                {held.position !== null && held.view === 'open' && (
+                {held.position !== null && (
                     <Button type="button" variant="link" icon="history" onClick={() => jump(held.position!)}>
                         {t('comments.continue_at')}
                     </Button>
@@ -471,6 +487,8 @@ function Branches({
         );
     };
 
+    // A page the server could not read comes back without the branches, named as rescued.
+    const broken = refused || (rescuedProps?.includes('roots') ?? false);
     const narrowed = meta.focus !== null || meta.between !== null || meta.missing;
     const orders = [
         ['chronological', 'move-down', 'comments.oldest'],
@@ -513,6 +531,16 @@ function Branches({
                         >
                             {t('comments.next_unread')}
                         </Button>
+                    )}
+                    {list.length > 1 && (
+                        <>
+                            <Button type="button" variant="secondary" icon="move-up" onClick={() => step(-1)}>
+                                {t('comments.previous_branch')}
+                            </Button>
+                            <Button type="button" variant="secondary" icon="move-down" onClick={() => step(1)}>
+                                {t('comments.next_branch')}
+                            </Button>
+                        </>
                     )}
                     {alone !== null && (
                         <Button type="button" variant="secondary" icon="clear" onClick={() => setAlone(null)}>
@@ -575,18 +603,29 @@ function Branches({
                 data="roots"
                 manual
                 preserveUrl
+                params={{
+                    onStart: () => setRefused(false),
+                    onHttpException: () => setRefused(true),
+                    onNetworkError: () => setRefused(true),
+                }}
                 next={({ fetch, hasMore, loading }) =>
                     hasMore && (
                         <div className="form-stack">
+                            {broken && !loading && (
+                                <p role="alert" className="field-error">
+                                    <AppIcon name="error" />
+                                    <span>{t('comments.load_failed')}</span>
+                                </p>
+                            )}
                             <Button
                                 type="button"
                                 variant="secondary"
-                                icon="expand"
+                                icon={broken ? 'refresh' : 'expand'}
                                 busy={loading}
                                 className="w-full"
                                 onClick={fetch}
                             >
-                                {t('comments.more_branches')}
+                                {t(broken ? 'state.retry' : 'comments.more_branches')}
                             </Button>
                             {loading && <Skeleton shape="thread" />}
                         </div>

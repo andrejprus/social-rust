@@ -2708,5 +2708,8 @@
     "feed.order_friend_replies": "Friends' new replies",
     "feed.order_discussed": "Most discussed now",
     "feed.why_bumped_friend_reply": "Raised by a recent reply of a friend.",
-    "feed.why_bumped_discussion": "Raised because replies were written under it in the past day."
+    "feed.why_bumped_discussion": "Raised because replies were written under it in the past day.",
+    "comments.to_post_instead": "Reply to the post instead",
+    "comments.previous_branch": "Previous branch",
+    "comments.next_branch": "Next branch"
 }
