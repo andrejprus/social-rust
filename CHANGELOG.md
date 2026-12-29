@@ -1,11 +1,15 @@
 # Changelog
 
-**Current version 03.42**
+**Current version 03.46**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.46** · A post edited so that one of your rules hides it now leaves the open feed, and merge suggestions and overlap warnings take rules in between into account.
+- **03.45** · Counting old posts for less now also lowers the ones already seen.
+- **03.44** · A list kept in your own order follows your rules and hidden sources as soon as you change them, and keeps pinned places.
+- **03.43** · Hiding rules are now kept in mind between visits, so long feeds open without checking every post again.
 - **03.42** · Turning a hiding rule on or off and reordering rules now shows at once, and is put back if the server refuses.
 - **03.41** · Folded and withdrawn posts are no longer marked read in passing, and summaries and stacks stay steady when posts are withdrawn or choices change
 - **03.40** · Night posts and several posts of one author in a day fold into a summary that opens from the first, hour by hour

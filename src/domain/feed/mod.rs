@@ -12,6 +12,7 @@ pub mod ranked;
 pub mod reads;
 pub mod rules;
 pub mod scope;
+pub mod sets;
 pub mod sync;
 pub mod window;
 
@@ -33,6 +34,9 @@ pub enum Tab {
     Close,
     /// Favourite authors.
     Faves,
+    /// One of the reader's own sets. It is not among [`Tab::EVERY`]: which set is said
+    /// beside it, and nothing kept per feed is kept for it.
+    Set,
 }
 
 impl Tab {
@@ -44,6 +48,7 @@ impl Tab {
             Self::Following => "following",
             Self::Close => "close",
             Self::Faves => "faves",
+            Self::Set => "set",
         }
     }
 

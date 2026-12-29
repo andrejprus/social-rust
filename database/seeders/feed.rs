@@ -11,7 +11,8 @@ use crate::domain::feed::merge;
 use crate::domain::onboarding;
 use crate::domain::posts::audience;
 use crate::models::{
-    FeedChoice, FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedSubscription, Follow, Mute, Post, User,
+    FeedChoice, FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedSet, FeedSetCriterion, FeedSetSource,
+    FeedSubscription, Follow, Mute, Post, User,
 };
 
 use super::Demo;
@@ -310,6 +311,152 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
             view: view,
         })
         .await?;
+    }
+
+    sets(&ids, &topics).await
+}
+
+/// Name, description and cover of each reader's own set.
+const SETS: [(&str, &str, &str); 10] = [
+    ("Morning light", "Photographs and the places they were taken.", "art"),
+    (
+        "Kitchen and code",
+        "Bread, side projects and what goes wrong with both.",
+        "food",
+    ),
+    ("Buildings worth a walk", "Architecture seen on foot.", "travel"),
+    (
+        "Trail notes",
+        "Routes, weather and gear from people who go out.",
+        "sport",
+    ),
+    ("Sound and vision", "Music and film from those I trust.", "music"),
+    ("Green corner", "Gardens, parks and slow weekends.", "nature"),
+    ("Workbench", "Tools, fixes and things people built.", "technology"),
+    ("Book shelf", "What friends are reading this month.", "general"),
+    (
+        "Weekend away",
+        "Short trips that fit between two working days.",
+        "travel",
+    ),
+    ("Good news only", "The cheerful side of the people I follow.", "general"),
+];
+
+async fn set_of(user: u64, name: &str, description: &str, cover: &str) -> laravel::Result<FeedSet> {
+    FeedSet::first_or_create(
+        FeedSet::user_id.eq(user) & col("feed_sets.name").eq(name.to_owned()),
+        create!(FeedSet {
+            user_id: user,
+            name: name.to_owned(),
+            description: description.to_owned(),
+            cover: cover.to_owned(),
+            match_all: false,
+            window_days: 90_i64,
+            follow_updates: false,
+            inherit_criteria: true,
+            origin_revision: 0_i64,
+            position: 1_i64,
+        }),
+    )
+    .await
+}
+
+/// How a demo set is reached; its link is kept once made.
+async fn reached(set: &mut FeedSet, place: i64, on_home: bool) -> laravel::Result<()> {
+    let now = laravel::now().timestamp();
+    // A season that has begun: the set shows.
+    let season = (now - (10 * 24).hours()).in_tz("UTC")?.date();
+    let token = set.share_token.clone().unwrap_or_else(|| laravel::str::random(32));
+    update!(set {
+        share_token: Some(token),
+        hotkey: Some(place),
+        position: place,
+        on_home: on_home,
+        hidden_until: Some(season),
+        last_opened_at: Some(now - 20.hours()),
+    })
+    .await?;
+
+    Ok(())
+}
+
+async fn source_of(set: u64, kind: &str, key: &str, private: bool, inherited: bool) -> laravel::Result<()> {
+    FeedSetSource::first_or_create(
+        FeedSetSource::feed_set_id.eq(set)
+            & col("feed_set_sources.kind").eq(kind.to_owned())
+            & col("feed_set_sources.key").eq(key.to_owned()),
+        create!(FeedSetSource {
+            feed_set_id: set,
+            kind: kind.to_owned(),
+            key: key.to_owned(),
+            private: private,
+            inherited: inherited,
+        }),
+    )
+    .await?;
+
+    Ok(())
+}
+
+async fn condition_of(set: u64, group_no: i64, field: &str, value: &str) -> laravel::Result<()> {
+    FeedSetCriterion::first_or_create(
+        FeedSetCriterion::feed_set_id.eq(set)
+            & col("feed_set_criteria.field").eq(field.to_owned())
+            & col("feed_set_criteria.value").eq(value.to_owned()),
+        create!(FeedSetCriterion {
+            feed_set_id: set,
+            group_no: group_no,
+            field: field.to_owned(),
+            value: value.to_owned(),
+        }),
+    )
+    .await?;
+
+    Ok(())
+}
+
+/// One set of each reader's own, and a copy of the next reader's.
+async fn sets(ids: &[u64], topics: &[String]) -> laravel::Result<()> {
+    let mut own = Vec::new();
+    for (number, user) in ids.iter().copied().enumerate() {
+        let (name, description, cover) = SETS[number % SETS.len()];
+        let mut set = set_of(user, name, description, cover).await?;
+        reached(&mut set, 1, true).await?;
+        let followed = Follow::query()
+            .filter(Follow::follower_id.eq(user))
+            .order_by(Follow::id)
+            .limit(2)
+            .get()
+            .await?;
+        for (place, follow) in followed.iter().enumerate() {
+            source_of(set.id, "author", &follow.followed_id.to_string(), place == 1, false).await?;
+        }
+        source_of(set.id, "topic", &topics[number % topics.len()], false, false).await?;
+        source_of(set.id, "topic", &topics[(number + 3) % topics.len()], false, false).await?;
+        condition_of(set.id, 1, "language", "en").await?;
+        condition_of(set.id, 2, "link", "yes").await?;
+        own.push(set);
+    }
+
+    for (number, user) in ids.iter().copied().enumerate() {
+        let origin = &own[(number + 1) % own.len()];
+        let name = format!("{} (copy)", origin.name);
+        let mut copy = set_of(user, &name, &origin.description, &origin.cover).await?;
+        reached(&mut copy, 2, false).await?;
+        update!(copy {
+            forked_from_id: Some(origin.id),
+            follow_updates: true,
+            origin_revision: origin.revision,
+        })
+        .await?;
+        for key in [
+            &topics[(number + 1) % topics.len()],
+            &topics[(number + 4) % topics.len()],
+        ] {
+            source_of(copy.id, "topic", key, false, true).await?;
+        }
+        // The reader's own set inside the copy.
+        source_of(copy.id, "set", &own[number].id.to_string(), true, false).await?;
     }
 
     Ok(())

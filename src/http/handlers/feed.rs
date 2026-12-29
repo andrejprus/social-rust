@@ -1,6 +1,8 @@
 //! The feed as its reader opens and pages it. Everything shown is found again on every
 //! request with the reader's rights of that moment.
 
+use std::sync::Arc;
+
 use laravel::cookie::Cookie;
 use laravel::inertia::{self, ProvidesScrollMetadata, ScrollMetadata, props};
 use laravel::prelude::*;
@@ -11,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::domain::feed::scope::Scope;
 use crate::domain::feed::window::{self, Arrangement, Cursor, Empty, Filters, Item};
-use crate::domain::feed::{Tab, display, prefs, rank, ranked, reads, sync};
+use crate::domain::feed::{Tab, display, prefs, rank, ranked, reads, rules, sets, sync};
 use crate::domain::friends;
 use crate::domain::posts::LANGUAGES;
 use crate::models::User;
@@ -40,6 +42,8 @@ pub struct Reading {
     read: Option<String>,
     language: Option<String>,
     zone: Option<String>,
+    /// One of the reader's own sets.
+    set: Option<String>,
     /// A post a link from elsewhere points at.
     post: Option<String>,
     /// Opens the feed on a day, `YYYY-MM-DD`.
@@ -63,8 +67,64 @@ impl Reading {
             read: value(&self.read),
             language: value(&self.language),
             zone: value(&self.zone),
+            set: value(&self.set),
         }
     }
+}
+
+/// The set asked for; another's number, like text that is none, is not found.
+async fn chosen(user: u64, value: &str) -> laravel::Result<Option<sets::Resolved>> {
+    if value.is_empty() {
+        return Ok(None);
+    }
+    let found = match value.parse() {
+        Ok(id) => sets::Library::of(user).await?.resolve(id),
+        Err(_) => None,
+    };
+    let Some(found) = found else {
+        laravel::abort!(404);
+    };
+
+    Ok(Some(found))
+}
+
+/// The feed asked for: a set, or the tab named.
+fn asked_tab(tab: Option<&str>, set: Option<&sets::Resolved>) -> Tab {
+    match set {
+        Some(_) => Tab::Set,
+        None => tab.and_then(Tab::parse).unwrap_or_default(),
+    }
+}
+
+/// What the feed page says of the reader's sets: the tabs, their keys and the open one.
+async fn sets_told(user: u64, library: &sets::Library, open: Option<&sets::Resolved>) -> laravel::Result<Value> {
+    let today = rules::today(user).await?;
+    let tabs: Vec<Value> = library
+        .sets
+        .iter()
+        .filter(|set| !sets::out_of_season(set, today))
+        .map(|set| {
+            json!({
+                "id": set.id,
+                "name": set.name,
+                "cover": set.cover,
+                "hotkey": set.hotkey,
+                "onHome": set.on_home,
+            })
+        })
+        .collect();
+    let mut current = None;
+    if let Some(set) = open.and_then(|open| library.set(open.id)) {
+        current = Some(json!({
+            "id": set.id,
+            "name": set.name,
+            "description": set.description,
+            "cover": set.cover,
+            "updates": sets::update_waits(user, set).await?,
+        }));
+    }
+
+    Ok(json!({ "tabs": tabs, "open": current }))
 }
 
 /// One page as the infinite scroll reads it.
@@ -171,16 +231,43 @@ pub async fn show(
         .then(|| request.cookie(DEVICE_TAB))
         .flatten()
         .and_then(|tab| Tab::parse(&tab));
-    let tab = asked
-        .or(device)
-        .or_else(|| Tab::parse(&settings.tab))
-        .unwrap_or_default();
-    let filters = reading.filters();
+    let mut filters = reading.filters();
     // After publishing the reader has to find the post here, whatever slice was kept.
     let published = super::posts::published_notice(user.id, &session).await?;
     let fresh = reading.fresh.is_some() || published.is_some();
-    // Every order but the newest is worked out once and kept.
-    let ordered = settings.order_by != "newest";
+    let library = sets::Library::of(user.id).await?;
+    // Asked for nothing in particular, the home screen opens on the set chosen for that.
+    let bare = published.is_none()
+        && [
+            &reading.tab,
+            &reading.set,
+            &reading.cursor,
+            &reading.date,
+            &reading.at,
+            &reading.post,
+            &reading.fresh,
+        ]
+        .iter()
+        .all(|value| value.is_none());
+    if bare {
+        let today = rules::today(user.id).await?;
+        filters.set = library
+            .sets
+            .iter()
+            .find(|set| set.starts_home && !sets::out_of_season(set, today))
+            .map(|set| set.id.to_string())
+            .unwrap_or_default();
+    }
+    let set = chosen(user.id, &filters.set).await?;
+    let tab = match set {
+        Some(_) => Tab::Set,
+        None => asked
+            .or(device)
+            .or_else(|| Tab::parse(&settings.tab))
+            .unwrap_or_default(),
+    };
+    // Every order but the newest is worked out once and kept; a set is read by time.
+    let ordered = settings.order_by != "newest" && tab != Tab::Set;
     let setup = setup(user.id, &settings).await?;
     let asked_place = reading.cursor.as_deref().filter(|_| ordered).and_then(ranked::decode);
     // A list that is gone is read again from the top.
@@ -208,7 +295,14 @@ pub async fn show(
     let mut cursor = paging.unwrap_or_else(|| Cursor::start(visit.slice));
     let mut resumed = false;
     let rules = rules_apply(&session);
-    let scope = Scope::with_rules(user.id, rules).await?;
+    let scope = Arc::new(Scope::reading(user.id, rules, set.clone()).await?);
+    // What is new in a set is counted from when it was last opened.
+    if let Some(set) = &set
+        && paging.is_none()
+    {
+        sets::opened(user.id, set.id).await?;
+    }
+    let told = sets_told(user.id, &library, set.as_ref()).await?;
     let zone = prefs::find(user.id).await?.map(|row| row.zone);
     let zone = Some(filters.zone.clone())
         .filter(|zone| prefs::known_zone(zone))
@@ -245,6 +339,7 @@ pub async fn show(
         && settings.open_at == "resume"
         && !fresh
         && !filters.active()
+        && tab != Tab::Set
         && reading.post.is_none();
     if resume
         && !ordered
@@ -262,8 +357,15 @@ pub async fn show(
     }
     if ordered {
         pinned = session.get::<String>(PINNED);
+        // A list made under other rules, mutes or sources holds back what is wanted now.
+        if kept
+            .as_ref()
+            .is_some_and(|window| !ranked::current(window, &scope.stamp()))
+        {
+            kept = None;
+        }
         if kept.is_none() {
-            let key = ranked::list_key(tab, &filters, &setup, cursor.after);
+            let key = ranked::list_key(tab, &filters, &setup, cursor.after, &scope.stamp());
             // The pinned list, or the one the reading stopped in, while it still exists.
             if !fresh
                 && let Some(token) = pinned.as_deref()
@@ -273,8 +375,9 @@ pub async fn show(
                 kept = Some(window);
             }
             if resume && let Some(id) = visit.last_post {
-                let held = match kept.take() {
-                    Some(window) => Some(window),
+                // A pinned list stays whether or not it holds the last post read.
+                let held = match &kept {
+                    Some(window) => Some(window.clone()),
                     None => ranked::latest(user.id, &key).await?,
                 };
                 if let Some(window) = held
@@ -309,6 +412,7 @@ pub async fn show(
         previous_visit: visit.previous,
     };
     let viewer = user.id;
+    let listed = Arc::clone(&scope);
     let narrowing = filters.clone();
     let first_page = paging.is_none();
     let current = match &token {
@@ -319,7 +423,8 @@ pub async fn show(
     let window_of = json!({
         // A page that starts elsewhere is another list; the pages after it are the same one.
         "key": format!(
-            "{tab}.{slice}.{day}.{at}.{source}.{format}.{period}.{read}.{language}.{list}",
+            "{tab}.{set}.{slice}.{day}.{at}.{source}.{format}.{period}.{read}.{language}.{list}",
+            set = filters.set,
             list = token.as_deref().unwrap_or_default(),
             source = filters.source,
             format = filters.format,
@@ -343,7 +448,7 @@ pub async fn show(
         "Feed/Index",
         props! {
             posts => inertia::scroll_with(async move || -> laravel::Result<Posts> {
-                let scope = Scope::with_rules(viewer, rules).await?;
+                let scope = listed;
                 let slice = window_kept.as_ref().map_or(cursor.slice, |window| window.slice_at);
                 let (found, above) = match window_kept {
                     Some(window) => {
@@ -405,6 +510,10 @@ pub async fn show(
             "historyPrivate" => settings.history_private,
             "linked" => linked.map(|post| json!({ "post": post })),
             "published" => published,
+            "sets" => told,
+            setCounts => inertia::defer(async move || sets::new_counts(viewer, rules).await)
+                .group("sets")
+                .rescue(),
             if starting {
                 suggestions => inertia::defer(async move || window::suggestions(viewer).await)
                     .group("start")
@@ -432,24 +541,21 @@ pub async fn explain(
     Params(post): Params<String>,
     Query(reading): Query<Reading>,
 ) -> laravel::Result<Json<Value>> {
-    let tab = reading.tab.as_deref().and_then(Tab::parse).unwrap_or_default();
+    let filters = reading.filters();
+    let set = chosen(user.id, &filters.set).await?;
+    let tab = asked_tab(reading.tab.as_deref(), set.as_ref());
     let settings = prefs::settings(user.id).await?;
     let setup = setup(user.id, &settings).await?;
     let window = match reading.window.as_deref() {
         Some(token) => ranked::find(user.id, token).await?,
         None => None,
     };
-    let scope = Scope::with_rules(user.id, rules_apply(&session)).await?;
-    let found = ranked::explain(
-        &scope,
-        tab,
-        &reading.filters(),
-        &post,
-        &settings.order_by,
-        setup,
-        window.as_ref(),
-    )
-    .await?;
+    let order = match tab {
+        Tab::Set => "newest",
+        _ => &settings.order_by,
+    };
+    let scope = Scope::reading(user.id, rules_apply(&session), set).await?;
+    let found = ranked::explain(&scope, tab, &filters, &post, order, setup, window.as_ref()).await?;
     let Some(found) = found else {
         laravel::abort!(404);
     };
@@ -489,9 +595,11 @@ pub async fn count(
     session: Session,
     Query(reading): Query<Reading>,
 ) -> laravel::Result<Json<Value>> {
-    let tab = reading.tab.as_deref().and_then(Tab::parse).unwrap_or_default();
-    let scope = Scope::with_rules(user.id, rules_apply(&session)).await?;
-    let count = window::count(&scope, tab, &reading.filters()).await?;
+    let filters = reading.filters();
+    let set = chosen(user.id, &filters.set).await?;
+    let tab = asked_tab(reading.tab.as_deref(), set.as_ref());
+    let scope = Scope::reading(user.id, rules_apply(&session), set).await?;
+    let count = window::count(&scope, tab, &filters).await?;
 
     Ok(Json(json!({ "count": count })))
 }
@@ -523,12 +631,14 @@ pub async fn seen(Authenticated(user): Authenticated<User>, Valid(form): Valid<S
         [first, last] => Some((first.clone(), last.clone())),
         _ => None,
     };
+    // A place in a set is no place to come back to in the feed.
+    let position = form.position.filter(|_| form.tab.as_deref() != Some(Tab::Set.as_str()));
     reads::report(
         user.id,
         reads::Report {
             seen: form.posts,
             read: form.read,
-            position: form.position,
+            position,
             range,
             tab: form.tab.as_deref().and_then(Tab::parse),
             zone: form.zone,
@@ -549,6 +659,7 @@ pub struct Watching {
     read: Option<String>,
     language: Option<String>,
     zone: Option<String>,
+    set: Option<String>,
     /// The number of the last change the page knows of.
     #[serde(default)]
     after: u64,
@@ -578,8 +689,9 @@ pub async fn updates(
         return Err(errors.into());
     };
     let value = |value: Option<String>| value.unwrap_or_default();
+    let set = chosen(user.id, form.set.as_deref().unwrap_or_default()).await?;
     let check = sync::Check {
-        tab: form.tab.as_deref().and_then(Tab::parse).unwrap_or_default(),
+        tab: asked_tab(form.tab.as_deref(), set.as_ref()),
         filters: Filters {
             source: value(form.source),
             format: value(form.format),
@@ -587,6 +699,7 @@ pub async fn updates(
             read: value(form.read),
             language: value(form.language),
             zone: value(form.zone),
+            set: value(form.set),
         },
         after: form.after,
         since,
@@ -594,7 +707,7 @@ pub async fn updates(
         reveal: form.reveal,
     };
 
-    let scope = Scope::with_rules(user.id, rules_apply(&session)).await?;
+    let scope = Scope::reading(user.id, rules_apply(&session), set).await?;
 
     Ok(Json(sync::check(&scope, check).await?))
 }

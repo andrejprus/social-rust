@@ -6,11 +6,12 @@ use laravel::prelude::*;
 use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, circles, confirmation, feed, feed_choices, feed_reads, feed_rules, feed_settings,
-    feed_sources, follows, friend_requests, friend_settings, friends, handle, introductions, name,
-    navigation_preferences, onboarding, pages, passwords, post_audience, post_coauthors, post_drafts, post_expiry,
-    post_life, post_link_cards, post_mentions, post_polls, post_schedule, posts, privacy, privacy_check,
-    privacy_exceptions, privacy_posts, privacy_reach, profile, recovery, starter_sets, two_factor, verification,
+    account, auth, avatar, blocks, circles, confirmation, feed, feed_choices, feed_reads, feed_rules, feed_set_parts,
+    feed_set_sharing, feed_sets, feed_settings, feed_sources, follows, friend_requests, friend_settings, friends,
+    handle, introductions, name, navigation_preferences, onboarding, pages, passwords, post_audience, post_coauthors,
+    post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls, post_schedule, posts, privacy,
+    privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery, starter_sets, two_factor,
+    verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -167,6 +168,69 @@ fn members(route: &mut Router) {
     route.middleware(require_friends_module).group(starter_set_pages);
 }
 
+/// The reader's own sets. The fixed addresses come before the ones with a number.
+fn feed_set_pages(route: &mut Router) {
+    route.get("/feed/sets", feed_sets::index);
+    route
+        .post("/feed/sets", feed_sets::store)
+        .middleware(Throttle::per_minute(30).bucket("feed-set"));
+    route
+        .put("/feed/sets/order", feed_sets::order)
+        .middleware(Throttle::per_minute(60).bucket("feed-set-order"));
+    route
+        .get("/feed/sets/compare", feed_sets::compare)
+        .middleware(Throttle::per_minute(30).bucket("feed-set-compare"));
+    route.get("/feed/sets/{id}", feed_sets::show);
+    route
+        .put("/feed/sets/{id}", feed_sets::update)
+        .middleware(Throttle::per_minute(60).bucket("feed-set"));
+    route
+        .delete("/feed/sets/{id}", feed_sets::destroy)
+        .middleware(Throttle::per_minute(30).bucket("feed-set"));
+    route
+        .put("/feed/sets/{id}/menu", feed_sets::menu)
+        .middleware(Throttle::per_minute(60).bucket("feed-set"));
+    route
+        .post("/feed/sets/{id}/fork", feed_set_sharing::fork)
+        .middleware(Throttle::per_minute(10).bucket("feed-set-copy"));
+    route
+        .post("/feed/sets/{id}/sources", feed_set_parts::store_source)
+        .middleware(Throttle::per_minute(60).bucket("feed-set-part"));
+    route
+        .put("/feed/sets/{id}/sources/{source}", feed_set_parts::update_source)
+        .middleware(Throttle::per_minute(60).bucket("feed-set-part"));
+    route
+        .delete("/feed/sets/{id}/sources/{source}", feed_set_parts::destroy_source)
+        .middleware(Throttle::per_minute(60).bucket("feed-set-part"));
+    route
+        .post("/feed/sets/{id}/criteria", feed_set_parts::store_criterion)
+        .middleware(Throttle::per_minute(60).bucket("feed-set-part"));
+    route
+        .delete(
+            "/feed/sets/{id}/criteria/{criterion}",
+            feed_set_parts::destroy_criterion,
+        )
+        .middleware(Throttle::per_minute(60).bucket("feed-set-part"));
+    route
+        .post("/feed/sets/{id}/test", feed_set_parts::test)
+        .middleware(Throttle::per_minute(30).bucket("feed-set-test"));
+    route
+        .put("/feed/sets/{id}/share", feed_set_sharing::publish)
+        .middleware(Throttle::per_minute(30).bucket("feed-set"));
+    route
+        .delete("/feed/sets/{id}/share", feed_set_sharing::unpublish)
+        .middleware(Throttle::per_minute(30).bucket("feed-set"));
+    route
+        .post("/feed/sets/{id}/updates", feed_set_sharing::apply)
+        .middleware(Throttle::per_minute(30).bucket("feed-set"));
+    route
+        .get("/feed/shared/{token}", feed_set_sharing::show)
+        .middleware(Throttle::per_minute(60).bucket("feed-shared"));
+    route
+        .post("/feed/shared/{token}", feed_set_sharing::copy)
+        .middleware(Throttle::per_minute(10).bucket("feed-set-copy"));
+}
+
 /// The feed, its sources and how it opens. Every row belongs to the reader who asks.
 fn feeds(route: &mut Router) {
     route.get("/feed", feed::show);
@@ -250,6 +314,7 @@ fn feeds(route: &mut Router) {
     route
         .delete("/feed/rules/{id}", feed_rules::destroy)
         .middleware(Throttle::per_minute(30).bucket("feed-rule"));
+    route.group(feed_set_pages);
     route.get("/settings/feed", feed_settings::edit);
     route.put("/settings/feed", feed_settings::update);
     route

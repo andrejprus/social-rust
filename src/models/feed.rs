@@ -244,6 +244,175 @@ impl FeedChoiceFactory {
     }
 }
 
+/// A feed the reader puts together.
+#[model]
+pub struct FeedSet {
+    pub id: u64,
+    pub user_id: u64,
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+    pub name: String,
+    /// How its posts are chosen, in the owner's words.
+    pub description: String,
+    /// One of the built-in covers.
+    pub cover: String,
+    pub match_all: bool,
+    /// How many days back it reaches from now; nought has no end.
+    pub window_days: i64,
+    /// Set while its composition can be copied by link.
+    pub share_token: Option<String>,
+    pub forked_from_id: Option<u64>,
+    /// The changes of the set it was copied from are offered.
+    pub follow_updates: bool,
+    /// Those of its conditions too.
+    pub inherit_criteria: bool,
+    /// The revision of the origin last taken over.
+    pub origin_revision: i64,
+    /// Counts the changes of what it is made of.
+    #[default]
+    pub revision: i64,
+    /// The digit that opens it.
+    pub hotkey: Option<i64>,
+    pub position: i64,
+    /// A tab of the home screen.
+    #[default]
+    pub on_home: bool,
+    /// The home screen opens on it.
+    #[default]
+    pub starts_home: bool,
+    /// Not shown before this day.
+    pub hidden_until: Option<Date>,
+    pub last_opened_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(FeedSet)]
+pub struct FeedSetFactory;
+
+/// A set with no source yet, unless a state says otherwise.
+impl FeedSetFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<FeedSet> {
+        create!(FeedSet {
+            user: User::factory(),
+            name: "Reading list".to_owned(),
+            description: String::new(),
+            cover: "general".to_owned(),
+            match_all: false,
+            window_days: 0_i64,
+            follow_updates: false,
+            inherit_criteria: true,
+            origin_revision: 0_i64,
+            position: 1_i64,
+        })
+    }
+
+    /// Not shown until next month.
+    pub fn out_of_season(self) -> Self {
+        self.state(|set, _| {
+            let later = laravel::now().timestamp() + (30 * 24).hours();
+            set.hidden_until(later.in_tz("UTC").ok().map(|zoned| zoned.date()))
+        })
+    }
+
+    pub fn shared(self) -> Self {
+        self.state(|set, _| set.share_token(Some(laravel::str::random(32))))
+    }
+}
+
+/// Something a set draws from.
+#[model]
+pub struct FeedSetSource {
+    pub id: u64,
+    pub feed_set_id: u64,
+    #[belongs_to]
+    pub feed_set: BelongsTo<FeedSet>,
+    /// `author`, `topic` or `set`.
+    pub kind: String,
+    /// The account's or the set's id, or the topic's key.
+    pub key: String,
+    /// Left out when the composition is shared.
+    #[default]
+    pub private: bool,
+    /// Came with a copy.
+    #[default]
+    pub inherited: bool,
+    /// Came with a copy and was taken off.
+    #[default]
+    pub dropped: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(FeedSetSource)]
+pub struct FeedSetSourceFactory;
+
+impl FeedSetSourceFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<FeedSetSource> {
+        create!(FeedSetSource {
+            feed_set: FeedSet::factory(),
+            kind: "topic".to_owned(),
+            key: "music".to_owned(),
+        })
+    }
+}
+
+/// A condition of a set.
+#[model]
+pub struct FeedSetCriterion {
+    pub id: u64,
+    pub feed_set_id: u64,
+    #[belongs_to]
+    pub feed_set: BelongsTo<FeedSet>,
+    pub group_no: i64,
+    /// `topic`, `author`, `language`, `format` or `link`.
+    pub field: String,
+    pub value: String,
+    #[default]
+    pub inherited: bool,
+    #[default]
+    pub dropped: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(FeedSetCriterion)]
+pub struct FeedSetCriterionFactory;
+
+impl FeedSetCriterionFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<FeedSetCriterion> {
+        create!(FeedSetCriterion {
+            feed_set: FeedSet::factory(),
+            group_no: 1_i64,
+            field: "language".to_owned(),
+            value: "en".to_owned(),
+        })
+    }
+}
+
+/// What a reader's hiding rules say of one post, kept until the post or the rules change.
+#[model]
+pub struct FeedVerdict {
+    pub id: u64,
+    pub user_id: u64,
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+    pub post_id: u64,
+    #[belongs_to]
+    pub post: BelongsTo<Post>,
+    /// The rules and blocks it was worked out under.
+    pub digest: String,
+    /// The rule that keeps it out of each feed, where one does.
+    pub all_rule: Option<i64>,
+    pub following_rule: Option<i64>,
+    pub close_rule: Option<i64>,
+    pub faves_rule: Option<i64>,
+    /// The same for a set of one's own, where no rule rests.
+    pub set_rule: Option<i64>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
 /// One change of one post, numbered in the order it happened.
 #[model]
 pub struct FeedChange {

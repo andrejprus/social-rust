@@ -8,7 +8,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
 use super::scope::{Scope, of_topics};
-use super::{Tab, merge, ranked};
+use super::{Tab, merge, ranked, sets};
 use crate::domain::day_start;
 use crate::domain::follows::{self, State};
 use crate::domain::friends::{self, PersonSummary};
@@ -108,6 +108,8 @@ pub struct Filters {
     pub read: String,
     pub language: String,
     pub zone: String,
+    /// The reader's own set being read. It chooses the list and narrows nothing.
+    pub set: String,
 }
 
 impl Filters {
@@ -166,7 +168,10 @@ pub(super) async fn marked_with(posts: &[u64]) -> laravel::Result<HashMap<u64, V
 
 /// Everything `tab` holds for the reader, repeats stacked as these filters leave them.
 fn held(scope: &Scope, tab: Tab, filters: &Filters, as_of: Timestamp) -> Condition {
-    readable(scope.viewer, as_of) & scope.sources(tab) & scope.allowed(tab) & scope.unfolded(tab, filters.narrows())
+    readable(scope.viewer, as_of)
+        & scope.drawn(tab, as_of)
+        & scope.allowed(tab)
+        & scope.unfolded(tab, filters.narrows())
 }
 
 /// The first moment of the period, in the reader's zone.
@@ -321,7 +326,7 @@ pub(super) async fn items(
         let own = post.author_id == scope.viewer;
         let mark = marks.get(&post.id);
         let marked = topics.get(&post.id).map_or(&[][..], Vec::as_slice);
-        let from = ranked::source_of(scope, &post, marked);
+        let from = ranked::source_of(scope, tab, &post, marked);
         let stack = match scope.stack(tab, post.id).filter(|_| !filters.narrows()) {
             Some(stack) => merge::told(scope, stack).await?,
             None => None,
@@ -545,6 +550,12 @@ pub enum Empty {
     Rules,
     /// Sources there are; they wrote nothing the reader may read.
     Quiet,
+    /// A set: none of its posts meets its conditions.
+    Criteria,
+    /// A set: what meets them is older than it reaches back.
+    Window,
+    /// A set: its sources are not there for the reader any more.
+    Unavailable,
 }
 
 /// `slice` is the moment the list was read at: an older slice may be empty where the feed is
@@ -552,6 +563,9 @@ pub enum Empty {
 pub async fn why_empty(scope: &Scope, tab: Tab, filters: &Filters, slice: Timestamp) -> laravel::Result<Empty> {
     if filters.active() {
         return Ok(Empty::Filtered);
+    }
+    if tab == Tab::Set {
+        return sets::why_empty(scope, slice).await;
     }
     if !scope.has_sources(tab).await? {
         return Ok(Empty::NoSources);
@@ -565,19 +579,25 @@ pub async fn why_empty(scope: &Scope, tab: Tab, filters: &Filters, slice: Timest
     Ok(if unmuted { Empty::Rules } else { Empty::Muted })
 }
 
+/// What of the reader's choice their rules keep out of `tab`; nothing where none does. What
+/// they muted anyway is not counted.
+pub fn skipped_from(scope: &Scope, tab: Tab) -> Option<Condition> {
+    let verdicts = scope.verdicts.as_ref()?;
+
+    Some(
+        readable(scope.viewer, now())
+            & scope.drawn(tab, now())
+            & scope.unmuted(tab)
+            & col("posts.id").is_in(verdicts.hidden(tab)),
+    )
+}
+
 /// How many posts of the reader's choice their rules keep out, and the newest of them.
 pub async fn skipped(scope: &Scope, tab: Tab, filters: &Filters) -> laravel::Result<(u64, Option<String>)> {
-    let ids: Vec<u64> = scope.skipped(tab).iter().map(|skip| skip.post).collect();
-    if ids.is_empty() {
+    let Some(held) = skipped_from(scope, tab) else {
         return Ok((0, None));
-    }
-    let wanted = || {
-        readable(scope.viewer, now())
-            & scope.sources(tab)
-            & scope.unmuted(tab)
-            & narrowed(scope, tab, filters)
-            & col("posts.id").is_in(ids.clone())
     };
+    let wanted = || held.clone() & narrowed(scope, tab, filters);
     let count = counted(wanted()).await?;
     let newest = Post::query()
         .filter(wanted())

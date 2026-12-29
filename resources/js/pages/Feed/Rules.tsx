@@ -19,7 +19,7 @@ interface Props {
     rules: Rule[];
     conflicts: { kind: 'duplicate' | 'contradicts' | 'covered' | 'shadowed'; rule: number; with: number }[];
     merges: number[][];
-    skipped: { count: number; posts: { id: string; author: PersonSummary; excerpt: string; rule: number }[] };
+    skipped: { count: number; posts: { id: string; author: PersonSummary; rule: number }[] };
     shown: { post: PostView | null } | null;
     off: boolean;
     authors: PersonSummary[];

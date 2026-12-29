@@ -5,17 +5,18 @@
 use std::collections::HashMap;
 
 use laravel::db::{self, Condition, col};
-use laravel::model::{create, update};
+use laravel::model::{create, row, update};
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 
 use super::{Tab, prefs, window};
 use crate::domain::blocking;
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::posts::content::{self, Block, MarkKind};
 use crate::domain::posts::{list, mentions, revisions};
-use crate::models::{FeedRule, Post, PostAttachment, PostRevision};
+use crate::models::{FeedRule, FeedVerdict, Post, PostAttachment, PostRevision, User};
 
 /// What a rule can look at. Video, galleries of video, players, rubrics and reposts are not
 /// built, so no rule names them.
@@ -346,23 +347,104 @@ pub async fn stored(reader: u64) -> laravel::Result<Vec<FeedRule>> {
         .collect())
 }
 
-/// A post the rules keep out of a feed, and the rule that does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Skip {
-    pub post: u64,
-    pub rule: u64,
+/// The verdicts that hold for one reader now.
+#[derive(Clone, Debug)]
+pub struct Verdicts {
+    viewer: u64,
+    digest: String,
 }
 
-/// What the rules hide from each feed, out of the posts `within` lets through. The newest come
-/// first. Every such post is looked at: one left out here would show.
-pub async fn sift(viewer: u64, rules: &[Rule], within: impl Fn() -> Condition) -> laravel::Result<[Vec<Skip>; 4]> {
-    let mut found: [Vec<Skip>; 4] = Default::default();
-    if rules.iter().all(|rule| rule.keep) {
-        return Ok(found);
+fn column(tab: Tab) -> &'static str {
+    match tab {
+        Tab::All => "feed_verdicts.all_rule",
+        Tab::Following => "feed_verdicts.following_rule",
+        Tab::Close => "feed_verdicts.close_rule",
+        Tab::Faves => "feed_verdicts.faves_rule",
+        Tab::Set => "feed_verdicts.set_rule",
     }
+}
+
+impl Verdicts {
+    fn kept(&self) -> Condition {
+        col("feed_verdicts.user_id").eq(self.viewer) & col("feed_verdicts.digest").eq(self.digest.clone())
+    }
+
+    /// The posts the rules keep out of `tab`.
+    pub fn hidden(&self, tab: Tab) -> db::Builder {
+        db::table("feed_verdicts")
+            .select(["post_id"])
+            .filter(self.kept() & col(column(tab)).is_not_null())
+    }
+
+    /// Which rule keeps each of `posts` out of `tab`.
+    pub async fn reasons(&self, tab: Tab, posts: &[u64]) -> laravel::Result<HashMap<u64, u64>> {
+        Ok(FeedVerdict::query()
+            .filter(self.kept() & col("feed_verdicts.post_id").is_in(posts.to_vec()) & col(column(tab)).is_not_null())
+            .get()
+            .await?
+            .iter()
+            .filter_map(|row| {
+                let rule = match tab {
+                    Tab::All => row.all_rule,
+                    Tab::Following => row.following_rule,
+                    Tab::Close => row.close_rule,
+                    Tab::Faves => row.faves_rule,
+                    Tab::Set => row.set_rule,
+                };
+
+                Some((row.post_id, u64::try_from(rule?).ok()?))
+            })
+            .collect())
+    }
+}
+
+/// Changes with the rules that hold and with the people a block keeps from the reader, whose
+/// names no rule then sees.
+async fn digest(viewer: u64, rules: &[Rule]) -> laravel::Result<String> {
+    let mut blocked = Vec::new();
+    if blocking::involves(viewer).await? {
+        let (mine, theirs) = blocking::hidden_from(viewer);
+        blocked = User::query()
+            .filter(col("users.id").is_in(mine) | col("users.id").is_in(theirs))
+            .order_by(User::id)
+            .get()
+            .await?
+            .iter()
+            .map(|user| user.id)
+            .collect();
+    }
+
+    Ok(Sha256::digest(format!("{rules:?}|{blocked:?}"))
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+/// Forgets what was decided about a post: its words may be others now.
+pub async fn forget(post: u64) -> laravel::Result<()> {
+    FeedVerdict::query()
+        .filter(FeedVerdict::post_id.eq(post))
+        .delete()
+        .await?;
+
+    Ok(())
+}
+
+/// Sees to it that every post `within` lets through has its verdict, and gives the way to
+/// them; nothing where no rule hides anything. Each post is looked at once for the rules as
+/// they are: only those new since, or changed since, are looked at again.
+pub async fn sift(viewer: u64, rules: &[Rule], within: impl Fn() -> Condition) -> laravel::Result<Option<Verdicts>> {
+    if rules.iter().all(|rule| rule.keep) {
+        return Ok(None);
+    }
+    let verdicts = Verdicts {
+        viewer,
+        digest: digest(viewer, rules).await?,
+    };
     let mut below = None;
     loop {
-        let mut wanted = within();
+        let decided = db::table("feed_verdicts").select(["post_id"]).filter(verdicts.kept());
+        let mut wanted = within() & !col("posts.id").is_in(decided);
         if let Some(id) = below {
             wanted &= col("posts.id").lt(id);
         }
@@ -374,23 +456,52 @@ pub async fn sift(viewer: u64, rules: &[Rule], within: impl Fn() -> Condition) -
             .await?
             .into_iter()
             .collect();
-        for subject in subjects(viewer, &batch).await? {
-            for (skipped, tab) in found.iter_mut().zip(Tab::EVERY) {
-                if let Some((rule, _)) = decide(rules, tab, &subject)
-                    && !rule.keep
-                {
-                    skipped.push(Skip {
-                        post: subject.post,
-                        rule: rule.id,
-                    });
-                }
-            }
+        if batch.is_empty() {
+            break;
         }
+        let rows: Vec<_> = subjects(viewer, &batch)
+            .await?
+            .iter()
+            .map(|subject| {
+                let [all, following, close, faves, set] = [Tab::All, Tab::Following, Tab::Close, Tab::Faves, Tab::Set]
+                    .map(|tab| {
+                        decide(rules, tab, subject)
+                            .filter(|(rule, _)| !rule.keep)
+                            .and_then(|(rule, _)| i64::try_from(rule.id).ok())
+                    });
+
+                row!(FeedVerdict {
+                    user_id: viewer,
+                    post_id: subject.post,
+                    digest: verdicts.digest.clone(),
+                    all_rule: all,
+                    following_rule: following,
+                    close_rule: close,
+                    faves_rule: faves,
+                    set_rule: set,
+                })
+            })
+            .collect();
+        FeedVerdict::upsert(
+            rows,
+            [FeedVerdict::user_id, FeedVerdict::post_id],
+            (
+                FeedVerdict::digest,
+                FeedVerdict::all_rule,
+                FeedVerdict::following_rule,
+                FeedVerdict::close_rule,
+                FeedVerdict::faves_rule,
+                FeedVerdict::set_rule,
+            ),
+        )
+        .await?;
         below = batch.last().map(|post| post.id);
         if (batch.len() as u64) < BATCH {
-            return Ok(found);
+            break;
         }
     }
+
+    Ok(Some(verdicts))
 }
 
 /// A rule as a form sends it.
@@ -681,10 +792,7 @@ pub async fn reorder(reader: u64, ids: &[u64]) -> laravel::Result<bool> {
     .await
 }
 
-/// What must be the same for two word rules to become one.
-fn shape(
-    rule: &FeedRule,
-) -> (
+type Shape = (
     String,
     String,
     bool,
@@ -694,7 +802,10 @@ fn shape(
     Option<Date>,
     String,
     bool,
-) {
+);
+
+/// What must be the same for two word rules to become one.
+fn shape(rule: &FeedRule) -> Shape {
     (
         rule.action.clone(),
         rule.field.clone(),
@@ -708,19 +819,29 @@ fn shape(
     )
 }
 
-/// Groups of word rules that differ in their words alone and fit in one.
+/// Groups of word rules that differ in their words alone and fit in one. A rule that does the
+/// opposite ends a group: the first rule that fits decides, so words moved above it would win
+/// where they lost before.
 pub fn mergeable(rules: &[FeedRule]) -> Vec<Vec<u64>> {
-    let mut groups: Vec<(_, Vec<&FeedRule>)> = Vec::new();
-    for rule in rules.iter().filter(|rule| rule.kind == "word") {
-        match groups.iter_mut().find(|(of, _)| *of == shape(rule)) {
-            Some((_, group)) => group.push(rule),
-            None => groups.push((shape(rule), vec![rule])),
+    let mut groups: Vec<(Shape, bool, Vec<&FeedRule>)> = Vec::new();
+    for rule in rules {
+        if rule.enabled {
+            for (of, open, _) in &mut groups {
+                *open &= of.0 == rule.action;
+            }
+        }
+        if rule.kind != "word" {
+            continue;
+        }
+        match groups.iter_mut().find(|(of, open, _)| *open && *of == shape(rule)) {
+            Some((_, _, group)) => group.push(rule),
+            None => groups.push((shape(rule), true, vec![rule])),
         }
     }
 
     groups
         .into_iter()
-        .map(|(_, group)| group)
+        .map(|(_, _, group)| group)
         .filter(|group| group.len() > 1)
         .filter(|group| {
             let words: Vec<&str> = group.iter().map(|rule| rule.value.as_str()).collect();
@@ -735,12 +856,12 @@ pub fn mergeable(rules: &[FeedRule]) -> Vec<Vec<u64>> {
 pub async fn merge(reader: u64, ids: &[u64]) -> laravel::Result<bool> {
     db::transaction(async |_| {
         let rules = stored(reader).await?;
+        // Only what is offered: rules with one of the opposite action between them stay apart.
+        let offered = mergeable(&rules)
+            .iter()
+            .any(|group| ids.iter().all(|id| group.contains(id)));
         let chosen: Vec<FeedRule> = rules.into_iter().filter(|rule| ids.contains(&rule.id)).collect();
-        let same = chosen.len() > 1
-            && chosen.len() == ids.len()
-            && chosen
-                .iter()
-                .all(|rule| rule.kind == "word" && shape(rule) == shape(&chosen[0]));
+        let same = offered && chosen.len() > 1 && chosen.len() == ids.len();
         let words: Vec<&str> = chosen.iter().map(|rule| rule.value.as_str()).collect();
         let Some(value) = terms(&words.join("\n")).filter(|_| same) else {
             return Ok(false);
@@ -811,15 +932,18 @@ fn covers(wider: &Rule, narrower: &Rule) -> bool {
 pub fn conflicts(rules: &[Rule]) -> Vec<Conflict> {
     let mut found = Vec::new();
     for (at, first) in rules.iter().enumerate() {
-        for second in &rules[at + 1..] {
+        for (later, second) in rules.iter().enumerate().skip(at + 1) {
             let same = first.keep == second.keep;
+            // Where a rule in between does the opposite, the earlier one still decides some
+            // posts before that one can.
+            let apart = || rules[at + 1..later].iter().all(|between| between.keep == first.keep);
             let (down, up) = (covers(first, second), covers(second, first));
             let kind = match (down, up) {
                 (true, true) if same => "duplicate",
                 (true, true) => "contradicts",
                 (true, false) if same => "covered",
                 (true, false) => "shadowed",
-                (false, true) if same => "covered",
+                (false, true) if same && apart() => "covered",
                 _ => continue,
             };
             let (rule, with) = if down {

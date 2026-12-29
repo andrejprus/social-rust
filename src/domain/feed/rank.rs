@@ -32,7 +32,7 @@ pub struct Ranking {
     pub long_texts: i64,
     /// Posts that link elsewhere stand lower.
     pub external_links: i64,
-    /// Old posts count for less.
+    /// Old news counts for less: posts age faster, and what was already seen stands lower.
     pub old_decay: i64,
     pub author_gap: i64,
     pub topic_cap: i64,
@@ -50,11 +50,14 @@ impl Ranking {
     }
 
     /// The hours each factor moves a post up or down.
-    pub fn hours(&self) -> [(&'static str, i64); 3] {
+    pub fn hours(&self) -> [(&'static str, i64); 4] {
         [
             ("favourites", self.favourites * 24),
             ("long_texts", self.long_texts * 12),
             ("external_links", self.external_links * -12),
+            // Age alone would leave the order as time has it: what the reader has had before
+            // them is old news whenever it came out.
+            ("old_decay", self.old_decay * -24),
         ]
     }
 
@@ -77,6 +80,8 @@ pub struct Candidate {
     /// The author's place among the favourites, 1 the first and 0 none.
     pub fave_rank: i64,
     pub new_author: bool,
+    /// Was on the reader's screen before.
+    pub seen: bool,
     pub topics: Vec<String>,
 }
 
@@ -118,7 +123,7 @@ pub fn arrange(candidates: &[Candidate], setup: Setup, slice: i64, page: usize) 
         .iter()
         .enumerate()
         .map(|(chrono, of)| {
-            let applies = [of.fave_rank > 0, of.long, of.external];
+            let applies = [of.fave_rank > 0, of.long, of.external, of.seen];
             let factors: Vec<(String, i64)> = ranking
                 .hours()
                 .into_iter()

@@ -1,6 +1,5 @@
 //! The rules screen. Every rule is the signed-in reader's own; another's number is not found.
 
-use laravel::db::col;
 use laravel::inertia::{self, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
@@ -12,9 +11,9 @@ use serde_json::{Value, json};
 use super::feed::RULES_OFF;
 use crate::domain::feed::rules::{self, Draft, Refused};
 use crate::domain::feed::scope::Scope;
+use crate::domain::feed::window::Filters;
 use crate::domain::feed::{Tab, window};
 use crate::domain::friends::{self, PersonSummary};
-use crate::domain::posts::{list, mentions};
 use crate::models::{FeedRule, Post, User};
 
 /// The skipped posts the screen lists.
@@ -46,12 +45,12 @@ struct Row {
     enabled: bool,
 }
 
-/// A post the rules keep out of the common feed.
+/// A post the rules keep out of the common feed. Its words are not sent: they are what the
+/// reader chose not to see.
 #[derive(Serialize)]
 struct Skipped {
     id: String,
     author: PersonSummary,
-    excerpt: String,
     rule: u64,
 }
 
@@ -84,26 +83,35 @@ async fn rows(reader: u64, stored: &[FeedRule]) -> laravel::Result<Vec<Row>> {
         .collect())
 }
 
-async fn skipped(scope: &Scope) -> laravel::Result<(usize, Vec<Skipped>)> {
-    let all = scope.skipped(Tab::All);
-    let ids: Vec<u64> = all.iter().take(SKIPPED).map(|skip| skip.post).collect();
-    let posts = Post::query().filter(col("posts.id").is_in(ids)).get().await?;
+async fn skipped(scope: &Scope) -> laravel::Result<(u64, Vec<Skipped>)> {
+    let (count, _) = window::skipped(scope, Tab::All, &Filters::default()).await?;
+    let (Some(held), Some(verdicts)) = (window::skipped_from(scope, Tab::All), &scope.verdicts) else {
+        return Ok((0, Vec::new()));
+    };
+    let posts = Post::query()
+        .filter(held)
+        .order_by(Post::published_at.desc())
+        .order_by(Post::id.desc())
+        .limit(SKIPPED as u64)
+        .get()
+        .await?;
+    let rules = verdicts
+        .reasons(Tab::All, &posts.iter().map(|post| post.id).collect::<Vec<_>>())
+        .await?;
     let mut found = Vec::new();
-    for skip in all.iter().take(SKIPPED) {
-        let Some(post) = posts.iter().find(|post| post.id == skip.post) else {
-            continue;
-        };
-        if let Some(author) = friends::summary(scope.viewer, post.author_id).await? {
+    for post in posts.iter() {
+        if let Some(rule) = rules.get(&post.id).copied()
+            && let Some(author) = friends::summary(scope.viewer, post.author_id).await?
+        {
             found.push(Skipped {
                 id: post.public_id.clone(),
                 author,
-                excerpt: list::excerpt(&mentions::words(post, scope.viewer).await?),
-                rule: skip.rule,
+                rule,
             });
         }
     }
 
-    Ok((all.len(), found))
+    Ok((count, found))
 }
 
 pub async fn index(

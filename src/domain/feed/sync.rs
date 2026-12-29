@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use super::scope::Scope;
 use super::window::{self, Arrangement, Filters, Item};
-use super::{Tab, prefs};
+use super::{Tab, prefs, rules};
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::posts::view::{self, View};
 use crate::models::{FeedChange, Post};
@@ -30,6 +30,10 @@ fn now() -> Timestamp {
 
 /// Writes down that a post changed.
 pub async fn record(post: u64, kind: &str) -> laravel::Result<()> {
+    // Its words may be others now, so the reader's rules look at it again.
+    if kind != "counters" {
+        rules::forget(post).await?;
+    }
     create!(FeedChange {
         post_id: post,
         kind: kind.to_owned(),
@@ -128,7 +132,7 @@ pub async fn check(scope: &Scope, check: Check) -> laravel::Result<Delta> {
         .collect();
     let readable: HashSet<&str> = still.values().map(|post| post.public_id.as_str()).collect();
     // Gone and never there read the same.
-    let gone = shown
+    let mut gone: Vec<String> = shown
         .iter()
         .filter(|id| !readable.contains(id.as_str()))
         .cloned()
@@ -146,6 +150,18 @@ pub async fn check(scope: &Scope, check: Check) -> laravel::Result<Delta> {
             "counters" => counted.insert(change.post_id),
             _ => revised.insert(change.post_id),
         };
+    }
+    // A correction may bring in what the reader hides: the card goes, the new words with it.
+    if let Some(verdicts) = &scope.verdicts {
+        let rewritten: Vec<u64> = revised.iter().copied().collect();
+        for post in verdicts.reasons(check.tab, &rewritten).await?.keys() {
+            if revised.remove(post)
+                && let Some(post) = still.get(post)
+            {
+                counted.remove(&post.id);
+                gone.push(post.public_id.clone());
+            }
+        }
     }
     let patches = async |ids: Vec<u64>| -> laravel::Result<Vec<Patch>> {
         let mut patches = Vec::new();

@@ -58,7 +58,7 @@ Shown is not read: a post counts as read when it stays on the screen or is opene
 
 `/feed/rules` holds a member's own rules for what stays out: words or phrases (with letter case, whole words and quoted text as options, in the whole text or the title), galleries above a chosen number of pictures, any attached picture, or links to a site and its subdomains. A rule can spare one author, end on a day and rest for single feeds; rules are tried in order and may also keep a post despite the ones below. Repeating or contradicting rules are pointed out, word rules can be merged, and a rule can be tried on recent posts with the matches marked before it is saved. Rules apply before anything is counted or paged; the feed says how many posts they keep out, can show one, and all filtering can be undone for the current visit.
 
-The feed is read newest first, with favourite authors first, or in one's own order. Favourites first holds no more than the chosen share of favourites on a page. Under Settings, Feed the own order can raise favourites and long texts, lower posts that link elsewhere, count old news for less, space out one author, limit one topic, keep a place for authors followed lately and never push rare writers down; samples show the effect before saving, two profiles can be compared, the last change undone and everything set back to neutral. These orders are worked out over a stretch of the newest posts and kept, so positions stay while reading and can be pinned for the visit. Every post can say why it is where it is.
+The feed is read newest first, with favourite authors first, or in one's own order. Favourites first holds no more than the chosen share of favourites on a page. Under Settings, Feed the own order can raise favourites and long texts, lower posts that link elsewhere, count old and already seen posts for less, space out one author, limit one topic, keep a place for authors followed lately and never push rare writers down; samples show the effect before saving, two profiles can be compared, the last change undone and everything set back to neutral. These orders are worked out over a stretch of the newest posts and kept, so positions stay while reading and can be pinned for the visit. Every post can say why it is where it is.
 
 Under Settings, Feed a member also chooses how the feed looks: cards, two columns, image tiles or a text list, wider text, how much of a long post shows before asking for more, reading time, relative or full dates, the language of each post, photos or initials, why each post is there, where the card actions stand, whether rare ones sit in a menu, icon hints, a swipe that passes a post over (always with a button beside it) and dimming of the posts around the one in hand. Any post opens in a reading view without side panels, with a choice of line width, the current paragraph marked and turning by screens. Cards are numbered for screen readers, offer a way past the author to the text, and new posts never take the focus.
 
@@ -144,12 +144,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.42**
+**Current version 03.46**
 
 ### 2026-12-29
 
 #### Feed
 
+- **03.46** · A post edited so that one of your rules hides it now leaves the open feed, and merge suggestions and overlap warnings take rules in between into account.
+- **03.45** · Counting old posts for less now also lowers the ones already seen.
+- **03.44** · A list kept in your own order follows your rules and hidden sources as soon as you change them, and keeps pinned places.
+- **03.43** · Hiding rules are now kept in mind between visits, so long feeds open without checking every post again.
 - **03.42** · Turning a hiding rule on or off and reordering rules now shows at once, and is put back if the server refuses.
 - **03.41** · Folded and withdrawn posts are no longer marked read in passing, and summaries and stacks stay steady when posts are withdrawn or choices change
 - **03.40** · Night posts and several posts of one author in a day fold into a summary that opens from the first, hour by hour

@@ -13,7 +13,7 @@ use super::rank::{self, Candidate, Placed, Setup};
 use super::scope::Scope;
 use super::window::{self, Arrangement, Filters, Item, PER_PAGE};
 use super::{Tab, rules};
-use crate::models::{FeedWindow, Post, PostTopic};
+use crate::models::{FeedRead, FeedWindow, Post, PostTopic};
 
 /// The posts ordered together.
 pub const CHUNK: usize = 100;
@@ -26,7 +26,7 @@ fn now() -> Timestamp {
 
 /// Which list an order was made for: another feed, filter, priority or starting point (a chosen
 /// day or post) is another list.
-pub fn list_key(tab: Tab, filters: &Filters, setup: &Setup, from: Option<(Timestamp, u64)>) -> String {
+pub fn list_key(tab: Tab, filters: &Filters, setup: &Setup, from: Option<(Timestamp, u64)>, stamp: &str) -> String {
     let from = from
         .map(|(at, id)| format!("{}.{id}", at.as_second()))
         .unwrap_or_default();
@@ -41,10 +41,16 @@ pub fn list_key(tab: Tab, filters: &Filters, setup: &Setup, from: Option<(Timest
     .join("|");
 
     format!(
-        "{}|{from}|{filters}|{}",
+        "{}|{from}|{filters}|{}|{stamp}",
         tab.as_str(),
         serde_json::to_string(setup).unwrap_or_default()
     )
+}
+
+/// Whether the list was made under the rules, mutes and sources the reader has now. One made
+/// under others leaves out what is wanted since.
+pub fn current(window: &FeedWindow, stamp: &str) -> bool {
+    window.list_key.rsplit('|').next() == Some(stamp)
 }
 
 /// `w.<token>.<first place>`, with the place to stop before for the pages above.
@@ -154,6 +160,15 @@ pub async fn describe(scope: &Scope, posts: &[Post]) -> laravel::Result<Vec<Cand
         .collect();
     let own = rules::host(&laravel::config().app.url);
     let subjects = rules::subjects(scope.viewer, posts).await?;
+    let seen: Vec<u64> = FeedRead::query()
+        .filter(FeedRead::user_id.eq(scope.viewer))
+        .filter(FeedRead::post_id.is_in(posts.iter().map(|post| post.id).collect::<Vec<_>>()))
+        .filter(col("feed_reads.forced_unread").eq(false))
+        .get()
+        .await?
+        .iter()
+        .map(|mark| mark.post_id)
+        .collect();
 
     Ok(posts
         .iter()
@@ -166,6 +181,7 @@ pub async fn describe(scope: &Scope, posts: &[Post]) -> laravel::Result<Vec<Cand
             external: subject.hosts.iter().any(|host| Some(host) != own.as_ref()),
             fave_rank: faves.get(&post.author_id).copied().unwrap_or(0),
             new_author: new.contains(&post.author_id),
+            seen: seen.contains(&post.id),
             topics: topics.remove(&post.id).unwrap_or_default(),
         })
         .collect())
@@ -192,7 +208,7 @@ pub async fn open(
     create!(FeedWindow {
         user_id: scope.viewer,
         token: laravel::str::random(32),
-        list_key: list_key(tab, filters, &setup, from),
+        list_key: list_key(tab, filters, &setup, from, &scope.stamp()),
         entries: serde_json::to_string(&placed)?,
         rest_at: rest.map(|(at, _)| at),
         rest_id: rest.map(|(_, id)| id as i64),
@@ -338,6 +354,8 @@ pub enum From {
     Topic,
     /// Not subscribed to: there because of the friendship.
     Friend,
+    /// Neither: there because a set of the reader's own draws from it.
+    Set,
 }
 
 #[derive(Debug, Serialize)]
@@ -387,7 +405,7 @@ pub async fn explain(
     let Some(at) = post.published_at else {
         return Ok(None);
     };
-    let by_time =
+    let newer =
         window::counted(window::wanted(scope, tab, filters, slice) & window::beyond(at, post.id, true)).await? + 1;
     let ranked = order != "newest";
     let entry = window.filter(|_| ranked).and_then(|window| {
@@ -396,6 +414,8 @@ pub async fn explain(
             .enumerate()
             .find(|(_, entry)| entry.id == post.id)
     });
+    // A list that starts at a chosen day or post counts its places from there, by time too.
+    let by_time = entry.as_ref().map_or(newer, |(_, entry)| entry.chrono as u64 + 1);
     let ranking = if ranked { setup.ranking } else { Default::default() };
     let weights = ranking
         .hours()
@@ -414,7 +434,7 @@ pub async fn explain(
         order: order.to_owned(),
         position: entry.as_ref().map_or(by_time, |(place, _)| *place as u64 + 1),
         by_time,
-        source: source_of(scope, &post, topics.get(&post.id).map_or(&[][..], Vec::as_slice)),
+        source: source_of(scope, tab, &post, topics.get(&post.id).map_or(&[][..], Vec::as_slice)),
         favourite: scope.faves().contains_key(&post.author_id),
         weights,
         ageing: ranking.ageing(),
@@ -423,7 +443,7 @@ pub async fn explain(
     }))
 }
 
-pub(super) fn source_of(scope: &Scope, post: &Post, topics: &[String]) -> From {
+pub(super) fn source_of(scope: &Scope, tab: Tab, post: &Post, topics: &[String]) -> From {
     if post.author_id == scope.viewer {
         From::Own
     } else if scope.followed().contains(&post.author_id) {
@@ -432,6 +452,8 @@ pub(super) fn source_of(scope: &Scope, post: &Post, topics: &[String]) -> From {
         && topics.iter().any(|topic| scope.topics.contains(topic))
     {
         From::Topic
+    } else if tab == Tab::Set {
+        From::Set
     } else {
         From::Friend
     }

@@ -3,11 +3,15 @@
 
 use std::collections::HashMap;
 
+use laravel::time::Timestamp;
+
 use laravel::db::{self, Condition, col};
+use sha2::{Digest, Sha256};
 
 use super::merge::{self, Choices, Stack};
 use super::reads::Marks;
-use super::rules::{self, Rule, Skip};
+use super::rules::{self, Rule, Verdicts};
+use super::sets::Resolved;
 use super::{EVERY_TAB, Tab, window};
 use crate::domain::{blocking, follows, friends, onboarding};
 use crate::models::{FeedSubscription, Follow, Mute};
@@ -28,8 +32,10 @@ pub struct Scope {
     pub marks: Marks,
     /// The reader's rules that hold today, in order; none where they are set aside.
     pub rules: Vec<Rule>,
-    /// What those rules keep out of each feed.
-    skipped: [Vec<Skip>; 4],
+    /// What those rules keep out of each feed; nothing where none hides anything.
+    pub verdicts: Option<Verdicts>,
+    /// The reader's own set being read, where one is.
+    pub set: Option<Resolved>,
     /// What the reader decided about stacks of repeats.
     pub choices: Choices,
     /// The stacks of each feed.
@@ -66,7 +72,7 @@ pub(super) async fn subscribed_topics(viewer: u64) -> laravel::Result<Vec<String
 }
 
 /// Posts marked with one of `topics`.
-fn marked(topics: Vec<String>) -> Condition {
+pub(super) fn marked(topics: Vec<String>) -> Condition {
     col("posts.id").is_in(
         db::table("post_topics")
             .select(["post_id"])
@@ -81,11 +87,16 @@ pub(super) fn of_topics(topics: Vec<String>) -> Condition {
 
 impl Scope {
     pub async fn of(viewer: u64) -> laravel::Result<Self> {
-        Self::with_rules(viewer, true).await
+        Self::reading(viewer, true, None).await
     }
 
     /// `apply` is false where the reader asked for everything, their rules set aside.
     pub async fn with_rules(viewer: u64, apply: bool) -> laravel::Result<Self> {
+        Self::reading(viewer, apply, None).await
+    }
+
+    /// The same while one of the reader's own sets is read.
+    pub async fn reading(viewer: u64, apply: bool, set: Option<Resolved>) -> laravel::Result<Self> {
         let mut scope = Self {
             viewer,
             follows: follows::reaching(viewer).await?,
@@ -98,44 +109,81 @@ impl Scope {
                 true => rules::active(viewer).await?,
                 false => Vec::new(),
             },
-            skipped: Default::default(),
+            verdicts: None,
+            set,
             choices: Choices::of(viewer).await?,
             stacks: Default::default(),
         };
-        let now = laravel::now().timestamp();
-        // Every tab holds a part of the common one, so one look covers them all.
-        scope.skipped = rules::sift(viewer, &scope.rules, || {
-            window::readable(viewer, now) & scope.sources(Tab::All) & col("posts.author_id").ne(viewer)
-        })
-        .await?;
+        scope.sift().await?;
         scope.stacks = merge::of_feeds(&scope, &scope.choices).await?;
 
         Ok(scope)
     }
 
-    /// The stack whose card `post` is in `tab`.
+    /// Puts another of the reader's sets in the place of the one read, for counting.
+    pub async fn read_set(&mut self, set: Resolved) -> laravel::Result<()> {
+        self.set = Some(set);
+        self.sift().await
+    }
+
+    async fn sift(&mut self) -> laravel::Result<()> {
+        let now = laravel::now().timestamp();
+        // Every tab holds a part of the common one; a set may draw from elsewhere too.
+        let verdicts = rules::sift(self.viewer, &self.rules, || {
+            let mut sources = self.sources(Tab::All);
+            if self.set.is_some() {
+                sources |= self.sources(Tab::Set);
+            }
+
+            window::readable(self.viewer, now) & sources & col("posts.author_id").ne(self.viewer)
+        })
+        .await?;
+        self.verdicts = verdicts;
+
+        Ok(())
+    }
+
+    /// The stack whose card `post` is in `tab`. A set stacks nothing.
     pub fn stack(&self, tab: Tab, post: u64) -> Option<&Stack> {
-        self.stacks[tab as usize].iter().find(|stack| stack.lead == post)
+        self.stacks.get(tab as usize)?.iter().find(|stack| stack.lead == post)
     }
 
     /// What does not stand on its own in `tab`: the copies the reader hid, and, unless the
     /// list is narrowed, those stacked under another post.
     pub fn unfolded(&self, tab: Tab, narrowed: bool) -> Condition {
         let mut folded: Vec<u64> = self.choices.hidden.iter().copied().collect();
-        if !narrowed {
-            folded.extend(
-                self.stacks[tab as usize]
-                    .iter()
-                    .flat_map(|stack| stack.folded.iter().copied()),
-            );
+        if !narrowed && let Some(stacks) = self.stacks.get(tab as usize) {
+            folded.extend(stacks.iter().flat_map(|stack| stack.folded.iter().copied()));
         }
 
         !col("posts.id").is_in(folded)
     }
 
-    /// What the reader's rules keep out of `tab`, the newest first.
-    pub fn skipped(&self, tab: Tab) -> &[Skip] {
-        &self.skipped[tab as usize]
+    /// A short name for everything of the reader's own that decides what a list holds: a
+    /// list kept under another one may miss what is wanted now.
+    pub fn stamp(&self) -> String {
+        let mutes: Vec<(&str, &str, &str)> = self
+            .mutes
+            .iter()
+            .map(|mute| (mute.kind.as_str(), mute.key.as_str(), mute.tab.as_str()))
+            .collect();
+        let follows: Vec<(u64, bool, &str)> = self
+            .follows
+            .iter()
+            .map(|row| (row.followed_id, follows::is_paused(row), row.topics.as_str()))
+            .collect();
+        let mut hidden: Vec<u64> = self.choices.hidden.iter().copied().collect();
+        hidden.sort_unstable();
+        let held = format!(
+            "{:?}|{mutes:?}|{follows:?}|{:?}|{:?}|{hidden:?}",
+            self.rules, self.quiet_friends, self.topics
+        );
+
+        Sha256::digest(held)
+            .iter()
+            .take(12)
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
     }
 
     /// The followed authors whose follow is not paused.
@@ -182,6 +230,15 @@ impl Scope {
             Tab::Following => by(self.followed()) | of_topics(self.topics.clone()),
             Tab::Close => by(self.close.clone()),
             Tab::Faves => by(self.faves().into_keys().collect()),
+            Tab::Set => self.set.as_ref().map_or_else(|| by(Vec::new()), Resolved::sources),
+        }
+    }
+
+    /// What `tab` is made of as of `slice`: its sources, and for a set its conditions too.
+    pub fn drawn(&self, tab: Tab, slice: Timestamp) -> Condition {
+        match (&self.set, tab) {
+            (Some(set), Tab::Set) => set.condition(slice),
+            _ => self.sources(tab),
         }
     }
 
@@ -194,15 +251,19 @@ impl Scope {
             Tab::Following => followed,
             Tab::Close => !self.close.is_empty(),
             Tab::Faves => !self.faves().is_empty(),
+            Tab::Set => self.set.as_ref().is_some_and(Resolved::has_sources),
         })
     }
 
     /// What the reader keeps out of `tab`, by mutes and by rules. Their own posts are never
     /// kept from them.
     pub fn allowed(&self, tab: Tab) -> Condition {
-        let skipped: Vec<u64> = self.skipped(tab).iter().map(|skip| skip.post).collect();
+        let mut allowed = self.unmuted(tab);
+        if let Some(verdicts) = &self.verdicts {
+            allowed &= !col("posts.id").is_in(verdicts.hidden(tab));
+        }
 
-        self.unmuted(tab) & !col("posts.id").is_in(skipped)
+        allowed
     }
 
     /// The same without the rules.
