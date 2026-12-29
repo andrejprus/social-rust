@@ -16,11 +16,14 @@ export default function Login() {
                     form.post('/login', { onFinish: () => form.reset('password') });
                 }}
                 className="form-stack"
+                noValidate
             >
                 <Field
-                    label={t('field.email')}
+                    label={t('field.login')}
                     hideLabel
-                    type="email"
+                    type="text"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     name="email"
                     autoComplete="username"
                     required
@@ -48,6 +51,7 @@ export default function Login() {
                     />
                     {t('auth.remember')}
                 </label>
+                <p className="muted">{t('auth.shared_computer')}</p>
                 <Button disabled={form.processing} className="w-full">
                     {t('auth.login')}
                 </Button>

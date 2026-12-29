@@ -18,6 +18,7 @@ export default function TwoFactorChallenge() {
                     form.post('/two-factor-challenge', { onError: () => form.reset() });
                 }}
                 className="form-stack"
+                noValidate
             >
                 <Field
                     label={t('field.code')}
