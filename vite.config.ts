@@ -28,7 +28,7 @@ export default defineConfig(({ isSsrBuild }) => ({
     ssr: isSsrBuild ? { noExternal: true } : undefined,
     server: {
         host: 'localhost',
-        port: 5175,
+        port: 5273,
         strictPort: true,
         watch: { ignored: ['**/storage/**', '**/target/**'] },
     },

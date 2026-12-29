@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 01.04**
+**Current version 01.05**
 
 ## 2026-12-29
 
 ### Setup
 
+- **01.05** · The Vite development server now uses port 5273.
 - **01.04** · Fixed the continuous integration workflow file.
 - **01.01** · Switched the database to SQLite and removed the Redis and SQS features.
 - **01.00** · Created the project from the official Laravel for Rust starter application.
