@@ -84,12 +84,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.70**
+**Current version 01.72**
 
 ### 2026-12-29
 
 #### Design
 
+- **01.72** · Home links show their name on focus, and tabs are no longer offered as pins
+- **01.71** · Help on phones opens at the topic of the current screen
 - **01.70** · A slow page can be cancelled, is given up after 30 seconds and never replaces the screen afterwards
 - **01.69** · Breadcrumbs show where a screen sits and lead back to the section you came from
 - **01.68** · The side menu folds to icons, has three widths and keeps your choice

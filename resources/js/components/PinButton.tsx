@@ -1,3 +1,5 @@
+import { usePage } from '@inertiajs/react';
+
 import { useArrangement } from '../lib/arrangement';
 import { useT, type Key } from '../lib/i18n';
 import { IconButton } from './IconButton';
@@ -7,6 +9,8 @@ export function PinButton({ module }: { module: string }) {
     const t = useT();
     const { keys, running, full, toggle } = useArrangement();
     const pinned = keys.includes(module);
+    // The tabs are always in view.
+    if (usePage().props.navigation.tabs.some((tab) => tab.key === module)) return null;
 
     return (
         <IconButton

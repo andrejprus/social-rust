@@ -12,6 +12,7 @@ import { Logo } from './icons';
 import { Menu, type MenuItem } from './Menu';
 import { NetworkIndicator, OfflineBar } from './NetworkStatus';
 import { SearchForm } from './SearchForm';
+import { Tooltip } from './Tooltip';
 import { Avatar } from './ui';
 
 /** An empty panel of the header with the way to its full screen. */
@@ -78,6 +79,8 @@ export function AppHeader({ endless = false }: { endless?: boolean }) {
     });
     const has = (key: string) => navigation.modules.some((module) => module.key === key);
     const tasks = navigation.tasks;
+    // The menu's way to help opens at the topic of the screen one is on.
+    const helpHere = `/help#${helpTopicOf(url)}`;
 
     const account: MenuItem[] = [
         ...navigation.account.map((item) =>
@@ -99,9 +102,9 @@ export function AppHeader({ endless = false }: { endless?: boolean }) {
         ...(endless
             ? [...navigation.footer.help, ...navigation.footer.rules].map((item) => ({
                   ...entry(item),
-                  className: item.key === 'help' ? '' : 'xl:hidden',
+                  ...(item.key === 'help' ? { href: helpHere } : { className: 'xl:hidden' }),
               }))
-            : [{ label: t('nav.help'), href: '/help', icon: 'help' as const, className: 'lg:hidden' }]),
+            : [{ label: t('nav.help'), href: helpHere, icon: 'help' as const, className: 'lg:hidden' }]),
         { label: t('theme.toggle'), onSelect: toggleTheme, icon: 'theme' },
         {
             label: t('auth.logout'),
@@ -117,9 +120,11 @@ export function AppHeader({ endless = false }: { endless?: boolean }) {
         <header className="topbar">
             <div className="topbar-grid">
                 <div className="flex h-14 min-w-0 items-center gap-1 sm:gap-2">
-                    <Link href={member ? '/feed' : '/'} aria-label={t('nav.home')} className="rounded-xl">
-                        <Logo />
-                    </Link>
+                    <Tooltip text={t('nav.home')} align="start">
+                        <Link href={member ? '/feed' : '/'} aria-label={t('nav.home')} className="rounded-xl">
+                            <Logo />
+                        </Link>
+                    </Tooltip>
                     {member && (
                         <Disclosure
                             label={t('search.open', { name })}

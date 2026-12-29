@@ -378,11 +378,13 @@ impl Default for Sidebar {
     }
 }
 
-/// The keys that name a module of the portal, each once, in the order given.
+/// The keys that name a module of the portal, each once, in the order given. The tabs are
+/// always in view, so they are never pinned.
 pub fn known_pins<'a>(keys: impl IntoIterator<Item = &'a str>) -> Vec<&'static str> {
     let mut pins: Vec<&'static str> = Vec::new();
     for key in keys {
         if let Some(module) = MODULES.iter().find(|module| module.key == key)
+            && !TABS.contains(&module.key)
             && !pins.contains(&module.key)
             && pins.len() < MAX_PINS
         {

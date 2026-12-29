@@ -26,7 +26,7 @@ export function Sidebar() {
     const row = (item: NavItem, words: string) => {
         const link = (
             <Link href={item.path} aria-current={currentOf(url, item.path)} className="nav-row">
-                <AppIcon name={item.icon} className="nav-icon" />
+                <AppIcon name={item.icon} />
                 <span className={collapsed ? 'sr-only' : 'truncate'}>{words}</span>
             </Link>
         );

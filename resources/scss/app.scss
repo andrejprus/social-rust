@@ -855,7 +855,8 @@
         @apply absolute -top-0.5 -right-0.5;
     }
 
-    .tooltip-anchor:has([aria-expanded='true']) > .tooltip {
+    /* An opened popup needs no hint about its button. */
+    .tooltip-anchor:has(> [aria-expanded='true']:is([aria-controls], [aria-haspopup])) > .tooltip {
         @apply hidden!;
     }
 
@@ -938,14 +939,6 @@
     .nav-row[aria-current],
     .settings-link[aria-current] {
         box-shadow: inset 3px 0 0 currentcolor;
-    }
-
-    .nav-icon {
-        @apply text-muted;
-    }
-
-    .nav-row[aria-current='page'] .nav-icon {
-        @apply text-accent-ink;
     }
 
     .rail-title {

@@ -7,6 +7,7 @@ import { AppIcon } from './AppIcon';
 import { IconButton } from './IconButton';
 import { Logo } from './icons';
 import { OfflineBar } from './NetworkStatus';
+import { Tooltip } from './Tooltip';
 import { buttonClass } from './ui';
 
 /** The bar of every screen outside the application: home, signing in, joining and the theme. */
@@ -18,10 +19,12 @@ export function GuestHeader() {
     return (
         <header className="guest-bar">
             <div className="guest-bar-row">
-                <Link href="/" aria-label={`${name}: ${t('nav.home')}`} className="guest-home">
-                    <Logo />
-                    <span className="max-sm:hidden">{name}</span>
-                </Link>
+                <Tooltip text={t('nav.home')} align="start">
+                    <Link href="/" aria-label={`${name}: ${t('nav.home')}`} className="guest-home">
+                        <Logo />
+                        <span className="max-sm:hidden">{name}</span>
+                    </Link>
+                </Tooltip>
                 <div className="flex flex-wrap items-center justify-end gap-2">
                     {!user && (
                         <>
