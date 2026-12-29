@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../lib/i18n';
 import type { Audience, ProfilePart, Reach } from '../types';
 import { Pending } from './Loading';
+import { useLookup } from '../lib/lookup';
 
 /** Who sees something, in words. */
 export function ReachText({ reach }: { reach: Reach | undefined }) {
@@ -24,19 +25,17 @@ export function useReach(choices: Record<ProfilePart, Audience>) {
     const query = new URLSearchParams(choices).toString();
     const [answer, setAnswer] = useState<{ asked: string; reach: Record<ProfilePart, Reach> } | 'failed' | null>(null);
     const [attempt, setAttempt] = useState(0);
+    const lookup = useLookup();
 
     useEffect(() => {
-        const abort = new AbortController();
         setAnswer((previous) => (previous === 'failed' ? null : previous));
-        fetch(`/settings/privacy/reach?${query}`, { headers: { Accept: 'application/json' }, signal: abort.signal })
-            .then((response) => (response.ok ? response.json() : Promise.reject(response)))
-            .then((reach: Record<ProfilePart, Reach>) => setAnswer({ asked: query, reach }))
-            .catch(() => {
-                if (!abort.signal.aborted) setAnswer('failed');
-            });
+        lookup.get<Record<ProfilePart, Reach>>(`/settings/privacy/reach?${query}`).then(
+            (reach) => setAnswer({ asked: query, reach }),
+            () => setAnswer('failed'),
+        );
 
-        return () => abort.abort();
-    }, [query, attempt]);
+        return lookup.cancel;
+    }, [query, attempt, lookup]);
 
     const failed = answer === 'failed';
     const reach = answer !== null && answer !== 'failed' && answer.asked === query ? answer.reach : null;

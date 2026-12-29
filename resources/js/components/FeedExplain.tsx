@@ -7,6 +7,7 @@ import { orderIcons, type FeedOrder } from './feed/types';
 import { Skeleton } from './Loading';
 import { ErrorState } from './States';
 import { When } from './When';
+import { useLookup } from '../lib/lookup';
 
 export interface Explanation {
     order: FeedOrder;
@@ -47,21 +48,17 @@ function Reason({ url }: { url: string }) {
     const t = useT();
     const [asked, setAsked] = useState<State>({ state: 'loading' });
     const [attempt, setAttempt] = useState(0);
+    const lookup = useLookup();
 
     useEffect(() => {
-        const control = new AbortController();
         setAsked({ state: 'loading' });
-        fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: control.signal })
-            .then(async (answer) => {
-                if (!answer.ok) throw new Error(String(answer.status));
-                setAsked({ state: 'done', found: (await answer.json()) as Explanation });
-            })
-            .catch(() => {
-                if (!control.signal.aborted) setAsked({ state: 'failed' });
-            });
+        lookup.get<Explanation>(url).then(
+            (found) => setAsked({ state: 'done', found }),
+            () => setAsked({ state: 'failed' }),
+        );
 
-        return () => control.abort();
-    }, [url, attempt]);
+        return lookup.cancel;
+    }, [url, attempt, lookup]);
 
     if (asked.state !== 'done') {
         return asked.state === 'loading' ? (

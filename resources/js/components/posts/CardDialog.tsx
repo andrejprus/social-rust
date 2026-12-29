@@ -10,6 +10,7 @@ import { Form } from '../Form';
 import { Skeleton } from '../Loading';
 import { Select } from '../Select';
 import { Button, ErrorText, Field, TextArea } from '../ui';
+import { useLookup } from '../../lib/lookup';
 
 interface Editing {
     addresses: string[];
@@ -44,6 +45,8 @@ export function CardDialog({ post, open, onClose }: { post: string; open: boolea
 function CardLoader({ post }: { post: string }) {
     const t = useT();
     const [state, setState] = useState<{ editing: Editing | null; loaded: number } | 'loading' | 'failed'>('loading');
+    const first = useLookup();
+    const again = useLookup();
     const [version, setVersion] = useState(0);
     const reload = useCallback(() => setVersion((value) => value + 1), []);
     // The answer of a page asked on the queue: the fields being written stay as they are.
@@ -56,7 +59,6 @@ function CardLoader({ post }: { post: string }) {
 
     useEffect(() => {
         if (!waiting || looks >= LOOKS) return;
-        const stop = new AbortController();
         const timer = window.setTimeout(() => {
             const counted = () =>
                 setAwaited((value) => ({
@@ -67,42 +69,26 @@ function CardLoader({ post }: { post: string }) {
                 counted();
                 return;
             }
-            fetch(`/posts/${post}/link-card`, {
-                headers: { Accept: 'application/json' },
-                credentials: 'same-origin',
-                signal: stop.signal,
-            })
-                .then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error())))
-                .then((next: Editing | null) => {
-                    setState((value) => (typeof value === 'object' ? { ...value, editing: next } : value));
-                    counted();
-                })
-                .catch(() => {
-                    if (!stop.signal.aborted) counted();
-                });
+            again.get<Editing | null>(`/posts/${post}/link-card`).then((next) => {
+                setState((value) => (typeof value === 'object' ? { ...value, editing: next } : value));
+                counted();
+            }, counted);
         }, LOOK_AGAIN_MS);
 
         return () => {
             window.clearTimeout(timer);
-            stop.abort();
+            again.cancel();
         };
     }, [post, waiting, looks, editing?.fetchedAt]);
 
     useEffect(() => {
-        const stop = new AbortController();
-        fetch(`/posts/${post}/link-card`, {
-            headers: { Accept: 'application/json' },
-            credentials: 'same-origin',
-            signal: stop.signal,
-        })
-            .then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error())))
-            .then((editing: Editing | null) => setState({ editing, loaded: version }))
-            .catch(() => {
-                if (!stop.signal.aborted) setState('failed');
-            });
+        first.get<Editing | null>(`/posts/${post}/link-card`).then(
+            (editing) => setState({ editing, loaded: version }),
+            () => setState('failed'),
+        );
 
-        return () => stop.abort();
-    }, [post, version]);
+        return first.cancel;
+    }, [post, version, first]);
 
     if (state === 'loading') return <Skeleton shape="form" />;
     if (state === 'failed') {

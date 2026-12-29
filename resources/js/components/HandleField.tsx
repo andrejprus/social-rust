@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../lib/i18n';
 import { Pending } from './Loading';
 import { Field } from './ui';
+import { useLookup } from '../lib/lookup';
 
 const pause = 500;
 
@@ -30,34 +31,29 @@ export function HandleField({
     const [answer, setAnswer] = useState<(Answer & { asked: string }) | 'failed' | null>(null);
     const [attempt, setAttempt] = useState(0);
     const [asking, setAsking] = useState(false);
+    const lookup = useLookup();
 
     useEffect(() => {
         setAnswer(null);
         setAsking(false);
         if (value.trim() === '') return;
 
-        const abort = new AbortController();
         const timer = setTimeout(() => {
             setAsking(true);
-            fetch(`/settings/handle/availability?${new URLSearchParams({ handle: value })}`, {
-                headers: { Accept: 'application/json' },
-                signal: abort.signal,
-            })
-                .then((response) => (response.ok ? response.json() : Promise.reject(response)))
-                .then((body: Answer) => setAnswer({ ...body, asked: value }))
-                .catch(() => {
-                    if (!abort.signal.aborted) setAnswer('failed');
-                })
-                .finally(() => {
-                    if (!abort.signal.aborted) setAsking(false);
-                });
+            lookup
+                .get<Answer>(`/settings/handle/availability?${new URLSearchParams({ handle: value })}`)
+                .then(
+                    (body) => setAnswer({ ...body, asked: value }),
+                    () => setAnswer('failed'),
+                )
+                .finally(() => setAsking(false));
         }, pause);
 
         return () => {
             clearTimeout(timer);
-            abort.abort();
+            lookup.cancel();
         };
-    }, [value, attempt]);
+    }, [value, attempt, lookup]);
 
     return (
         <div>

@@ -5,6 +5,7 @@ import { AppIcon } from '../AppIcon';
 import { Pending } from '../Loading';
 import { mentionsOf } from './mentions';
 import type { PostBlock } from './types';
+import { useLookup } from '../../lib/lookup';
 
 /**
  * Under the editor: whom the text mentions and who of them will get no link. Profiles open in
@@ -16,24 +17,18 @@ export function MentionNotes({ blocks }: { blocks: PostBlock[] }) {
     const ids = mentions.map(({ mark }) => mark.user).join(',');
     const [answer, setAnswer] = useState<{ asked: string; unavailable: number[] } | 'failed' | null>(null);
     const [attempt, setAttempt] = useState(0);
+    const lookup = useLookup();
 
     useEffect(() => {
         if (!ids) return;
-        const abort = new AbortController();
         setAnswer((previous) => (previous === 'failed' ? null : previous));
-        fetch(`/posts/mentions/check?ids=${ids}`, {
-            headers: { Accept: 'application/json' },
-            credentials: 'same-origin',
-            signal: abort.signal,
-        })
-            .then((response) => (response.ok ? response.json() : Promise.reject(response)))
-            .then(({ unavailable }: { unavailable: number[] }) => setAnswer({ asked: ids, unavailable }))
-            .catch(() => {
-                if (!abort.signal.aborted) setAnswer('failed');
-            });
+        lookup.get<{ unavailable: number[] }>(`/posts/mentions/check?ids=${ids}`).then(
+            ({ unavailable }) => setAnswer({ asked: ids, unavailable }),
+            () => setAnswer('failed'),
+        );
 
-        return () => abort.abort();
-    }, [ids, attempt]);
+        return lookup.cancel;
+    }, [ids, attempt, lookup]);
 
     if (mentions.length === 0) return null;
     const failed = answer === 'failed';

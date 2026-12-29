@@ -4,6 +4,7 @@ import { useT } from '../../../lib/i18n';
 import { AppIcon } from '../../AppIcon';
 import { Pending } from '../../Loading';
 import { Avatar } from '../../ui';
+import { useLookup } from '../../../lib/lookup';
 
 export interface Suggestion {
     id: number;
@@ -40,31 +41,25 @@ export function MentionSuggest({
     const [answer, setAnswer] = useState<{ asked: string; people: Suggestion[] } | 'failed' | null>(null);
     const [attempt, setAttempt] = useState(0);
     const [active, setActive] = useState(0);
+    const lookup = useLookup();
 
     useEffect(() => {
-        const abort = new AbortController();
         setAnswer((previous) => (previous === 'failed' ? null : previous));
         const timer = window.setTimeout(() => {
-            fetch(`/posts/mentions/suggest?q=${encodeURIComponent(query)}`, {
-                headers: { Accept: 'application/json' },
-                credentials: 'same-origin',
-                signal: abort.signal,
-            })
-                .then((response) => (response.ok ? response.json() : Promise.reject(response)))
-                .then(({ people }: { people: Suggestion[] }) => {
+            lookup.get<{ people: Suggestion[] }>(`/posts/mentions/suggest?q=${encodeURIComponent(query)}`).then(
+                ({ people }) => {
                     setAnswer({ asked: query, people });
                     setActive(0);
-                })
-                .catch(() => {
-                    if (!abort.signal.aborted) setAnswer('failed');
-                });
+                },
+                () => setAnswer('failed'),
+            );
         }, PAUSE);
 
         return () => {
             window.clearTimeout(timer);
-            abort.abort();
+            lookup.cancel();
         };
-    }, [query, attempt]);
+    }, [query, attempt, lookup]);
 
     const failed = answer === 'failed';
     const fresh = answer !== null && answer !== 'failed' && answer.asked === query;

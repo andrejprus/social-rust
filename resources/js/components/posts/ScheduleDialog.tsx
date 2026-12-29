@@ -13,6 +13,7 @@ import { When } from '../When';
 import { Button, ErrorText } from '../ui';
 import { deviceZone, MomentFields } from './MomentFields';
 import { offsetMinutes, validTime } from './zones';
+import { useLookup } from '../../lib/lookup';
 
 /** What a post already on the schedule was planned for. */
 export interface Planned {
@@ -77,34 +78,29 @@ function ScheduleForm({
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const ready = parseDate(date) !== null && validTime(time);
+    const lookup = useLookup();
 
     useEffect(() => {
         setCheck(null);
         setFailed(false);
         if (!ready) return;
-        const stop = new AbortController();
         setChecking(true);
         const timer = window.setTimeout(() => {
             const query = new URLSearchParams({ date, time, zone, post, ...(fold ? { fold } : {}) });
-            fetch(`/posts/schedule/check?${query}`, {
-                headers: { Accept: 'application/json' },
-                credentials: 'same-origin',
-                signal: stop.signal,
-            })
-                .then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error())))
-                .then((found: Check) => {
+            lookup.get<Check>(`/posts/schedule/check?${query}`).then(
+                (found) => {
                     setCheck(found);
                     setChecking(false);
-                })
-                .catch(() => {
-                    if (stop.signal.aborted) return;
+                },
+                () => {
                     setFailed(true);
                     setChecking(false);
-                });
+                },
+            );
         }, 400);
 
         return () => {
-            stop.abort();
+            lookup.cancel();
             window.clearTimeout(timer);
             setChecking(false);
         };

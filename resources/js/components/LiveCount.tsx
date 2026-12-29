@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../lib/i18n';
 import type { FilterValues } from './FilterPanel';
 import { Pending } from './Loading';
+import { useLookup } from '../lib/lookup';
 
 /**
  * The filters that are set, as they go into an address. Days are cut where the reader sees
@@ -21,19 +22,17 @@ export function LiveCount({ url, values, total }: { url: string; values: FilterV
     const address = query ? `${url}${url.includes('?') ? '&' : '?'}${query}` : url;
     const [answer, setAnswer] = useState<{ asked: string; count: number } | 'failed' | null>(null);
     const [attempt, setAttempt] = useState(0);
+    const lookup = useLookup();
 
     useEffect(() => {
-        const abort = new AbortController();
         setAnswer((previous) => (previous === 'failed' ? null : previous));
-        fetch(address, { headers: { Accept: 'application/json' }, signal: abort.signal })
-            .then((response) => (response.ok ? response.json() : Promise.reject(response)))
-            .then(({ count }: { count: number }) => setAnswer({ asked: address, count }))
-            .catch(() => {
-                if (!abort.signal.aborted) setAnswer('failed');
-            });
+        lookup.get<{ count: number }>(address).then(
+            ({ count }) => setAnswer({ asked: address, count }),
+            () => setAnswer('failed'),
+        );
 
-        return () => abort.abort();
-    }, [address, attempt]);
+        return lookup.cancel;
+    }, [address, attempt, lookup]);
 
     const failed = answer === 'failed';
     const count = answer !== null && answer !== 'failed' && answer.asked === address ? answer.count : null;

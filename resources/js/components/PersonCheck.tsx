@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { useT, type Key } from '../lib/i18n';
 import type { ProfilePart } from '../types';
@@ -7,6 +7,7 @@ import { FormCard } from './Form';
 import { Pending } from './Loading';
 import { profileParts } from './profileParts';
 import { Button, Field } from './ui';
+import { useLookup } from '../lib/lookup';
 
 interface Explanation {
     handle: string;
@@ -22,37 +23,23 @@ export function PersonCheck() {
     const [busy, setBusy] = useState(false);
     const [answer, setAnswer] = useState<{ person: Explanation | null } | 'failed' | 'empty' | null>(null);
 
-    const running = useRef<AbortController | null>(null);
-
-    useEffect(() => () => running.current?.abort(), []);
+    const lookup = useLookup();
 
     // A reply for a handle that has been edited since is dropped.
     const stop = () => {
-        running.current?.abort();
+        lookup.cancel();
         setBusy(false);
     };
     const ask = () => {
         stop();
         if (handle.trim() === '') return setAnswer('empty');
 
-        const abort = new AbortController();
-        running.current = abort;
         setBusy(true);
         setAnswer(null);
-        fetch(`/settings/privacy/check?${new URLSearchParams({ handle })}`, {
-            headers: { Accept: 'application/json' },
-            signal: abort.signal,
-        })
-            .then((response) => (response.ok ? response.json() : Promise.reject(response)))
-            .then((body: { person: Explanation | null }) => {
-                if (!abort.signal.aborted) setAnswer(body);
-            })
-            .catch(() => {
-                if (!abort.signal.aborted) setAnswer('failed');
-            })
-            .finally(() => {
-                if (!abort.signal.aborted) setBusy(false);
-            });
+        lookup
+            .get<{ person: Explanation | null }>(`/settings/privacy/check?${new URLSearchParams({ handle })}`)
+            .then(setAnswer, () => setAnswer('failed'))
+            .finally(() => setBusy(false));
     };
     const person = typeof answer === 'object' ? answer?.person : undefined;
 

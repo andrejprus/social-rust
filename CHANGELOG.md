@@ -1,8 +1,16 @@
 # Changelog
 
-**Current version 03.97**
+**Current version 03.98**
 
 ## 2026-12-30
+
+### Design
+
+- **03.98** · Suggestions and checks while you type give up older questions, so a late answer never replaces a newer one
+- **03.95** · Help and rules pages open without a wait
+- **03.93** · Filters and list actions refresh just the list, and text you typed but did not send comes back when you return to a page
+- **03.92** · Pages arrive lighter: the interface texts are sent once and kept by the browser
+- **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
 
 ### Profile
 
@@ -11,13 +19,6 @@
 ### Blocking
 
 - **03.96** · After blocking somebody, or signing in, going back in the browser no longer shows pages saved before
-
-### Design
-
-- **03.95** · Help and rules pages open without a wait
-- **03.93** · Filters and list actions refresh just the list, and text you typed but did not send comes back when you return to a page
-- **03.92** · Pages arrive lighter: the interface texts are sent once and kept by the browser
-- **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
 
 ### Posts
 

@@ -11,6 +11,7 @@ import { Pending } from '../Loading';
 import { Select } from '../Select';
 import { Button } from '../ui';
 import { postAudienceIcons, type PostAudience } from './types';
+import { useLookup } from '../../lib/lookup';
 
 export interface PostDefaults {
     view: PostAudience;
@@ -108,23 +109,19 @@ export function OlderPosts({ last }: { last: BulkChange | null }) {
     const { before, audience } = form.data;
     const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
     const asked = before ? `${before} ${audience}` : '';
+    const lookup = useLookup();
 
     useEffect(() => {
         if (!before) return;
-        const abort = new AbortController();
         setFound(null);
         const query = new URLSearchParams({ before, audience, zone: zone() });
-        fetch(`/settings/privacy/bulk?${query}`, { headers: { Accept: 'application/json' }, signal: abort.signal })
-            .then((response) => (response.ok ? response.json() : Promise.reject(response)))
-            .then((body: { matched: number; willChange: number }) =>
-                setFound({ asked: `${before} ${audience}`, ...body }),
-            )
-            .catch(() => {
-                if (!abort.signal.aborted) setFound('failed');
-            });
+        lookup.get<{ matched: number; willChange: number }>(`/settings/privacy/bulk?${query}`).then(
+            (body) => setFound({ asked: `${before} ${audience}`, ...body }),
+            () => setFound('failed'),
+        );
 
-        return () => abort.abort();
-    }, [before, audience, attempt]);
+        return lookup.cancel;
+    }, [before, audience, attempt, lookup]);
 
     const answer = found !== null && found !== 'failed' && found.asked === asked ? found : null;
 

@@ -10,6 +10,7 @@ import { Select } from '../Select';
 import { Avatar, Button } from '../ui';
 import { PostArticle } from './PostArticle';
 import type { Choice, PostView } from './types';
+import { useLookup } from '../../lib/lookup';
 
 export interface Preview {
     reach: Reach;
@@ -214,20 +215,19 @@ export function LivePreview({
     const address = `/posts/audience/preview?${query}&page=${page}`;
     const [answer, setAnswer] = useState<{ asked: string; preview: Preview; guest: Guest } | 'failed' | null>(null);
 
+    const lookup = useLookup();
+
     useEffect(() => {
-        const abort = new AbortController();
         setAnswer((previous) => (previous === 'failed' ? null : previous));
-        fetch(address, { headers: { Accept: 'application/json' }, signal: abort.signal })
-            .then((response) => (response.ok ? response.json() : Promise.reject(response)))
-            .then((body: { preview: Preview; guest: Guest }) => {
+        lookup.get<{ preview: Preview; guest: Guest }>(address).then(
+            (body) => {
                 setAnswer({ asked: address, ...body });
                 onFingerprint(body.preview.fingerprint);
-            })
-            .catch(() => {
-                if (!abort.signal.aborted) setAnswer('failed');
-            });
+            },
+            () => setAnswer('failed'),
+        );
 
-        return () => abort.abort();
+        return lookup.cancel;
         // The callback only stores what arrived; a new one does not ask again.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [address, attempt]);

@@ -48,6 +48,7 @@ import { useLeaveGuard } from '../../lib/leave';
 import { sendJson } from '../../lib/send';
 import type { CircleSummary, PersonSummary } from '../../types';
 import { inApp } from '../../layouts/frames';
+import { useSave } from '../../lib/lookup';
 
 export interface Draft {
     id: string;
@@ -271,6 +272,7 @@ export default function Compose({
         before: before.current,
     });
 
+    const saver = useSave();
     /** Saves what is on screen without leaving the page. */
     const latest = useRef(snapshot);
     latest.current = snapshot;
@@ -284,7 +286,7 @@ export default function Compose({
             document.documentElement.classList.add('is-loading');
             try {
                 const at = post.current;
-                const { status, data } = await sendJson<
+                const { status, data } = await saver.send<
                     Saved & {
                         conflict?: Conflict;
                         published?: boolean;

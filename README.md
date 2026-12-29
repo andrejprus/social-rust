@@ -138,6 +138,8 @@ Only the public pages of fixed text (About, Help, Terms, Privacy, Community rule
 
 Sign-up, the questionnaire, the profile and the name forms check a field as it is left (Inertia Precognition: the same server rules, without running the request). Nothing about other accounts is told this way, sign-in and password recovery are never checked live, and live checks have their own limit (60 a minute) apart from the limit on submitting.
 
+Suggestions, checks and the draft autosave go through Inertia's `useHttp` (`resources/js/lib/lookup.ts`): a new question gives up the one before, so an older answer never replaces a newer one. Read marks and saves made while a page closes stay plain requests that outlive the page.
+
 The interface strings travel to a browser once per language file (an Inertia once prop keyed by the file's time of writing), so later pages carry only their own data.
 
 The header, the menus, the side lists and their counters stay on screen between screens (persistent layouts, `resources/js/layouts/frames.ts` says which frame each page sits in); only the content changes and fades, open header menus close, and another account starts with a fresh frame.
@@ -184,9 +186,17 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.97**
+**Current version 03.98**
 
 ### 2026-12-30
+
+#### Design
+
+- **03.98** · Suggestions and checks while you type give up older questions, so a late answer never replaces a newer one
+- **03.95** · Help and rules pages open without a wait
+- **03.93** · Filters and list actions refresh just the list, and text you typed but did not send comes back when you return to a page
+- **03.92** · Pages arrive lighter: the interface texts are sent once and kept by the browser
+- **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
 
 #### Profile
 
@@ -195,13 +205,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 #### Blocking
 
 - **03.96** · After blocking somebody, or signing in, going back in the browser no longer shows pages saved before
-
-#### Design
-
-- **03.95** · Help and rules pages open without a wait
-- **03.93** · Filters and list actions refresh just the list, and text you typed but did not send comes back when you return to a page
-- **03.92** · Pages arrive lighter: the interface texts are sent once and kept by the browser
-- **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
 
 #### Posts
 
