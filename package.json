@@ -25,11 +25,17 @@
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
     },
     "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
         "@fortawesome/fontawesome-free": "^7.3.1",
+        "@playwright/test": "^1.66.1",
         "@tailwindcss/vite": "^4.3.5",
+        "@testing-library/dom": "^10.4.2",
+        "@testing-library/react": "^16.3.3",
         "@types/node": "^22.13.5",
         "concurrently": "^10.0.6",
+        "jsdom": "^31.3.0",
         "laravel-vite-plugin": "^3.2.0",
+        "lighthouse": "^13.9.1",
         "nodemon": "3.1.11",
         "tailwindcss": "^4.3.5",
         "vite-plus": "1.8.0"

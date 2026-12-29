@@ -40,3 +40,6 @@ CLAUDE.md
 !/storage/app/.gitkeep
 /storage/logs/*
 /storage/framework/
+
+# Local developer tools installed by the verify script
+/.tools/
