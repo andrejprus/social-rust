@@ -315,7 +315,6 @@
     "mail.account_exists_subject": "You already have an account",
     "mail.account_exists_text": "Someone, probably you, tried to register with this address. You already have an account: log in at :url. If it was not you, ignore this message.",
     "validation_rule.email_taken": "This email address is already in use.",
-    "attribute.public_view": "public view check",
     "onboarding.title": "Set up your profile",
     "onboarding.stale": "This questionnaire was changed in another tab or on another device.",
     "onboarding.step_locked": "Finish the required steps first.",
@@ -370,5 +369,7 @@
     "interest.food": "Food",
     "interest.games": "Games",
     "interest.art": "Art",
-    "interest.nature": "Nature"
+    "interest.nature": "Nature",
+    "onboarding.example_title": "Example profile",
+    "onboarding.confirm_required": "Confirm that you checked what others will see."
 }

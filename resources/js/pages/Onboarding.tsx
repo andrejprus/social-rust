@@ -420,10 +420,12 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                     </Button>
                 )}
             </form>
-            <button type="button" className="link" aria-expanded={example} onClick={() => setExample(!example)}>
-                {t(example ? 'onboarding.hide_example' : 'onboarding.show_example')}
-            </button>
-            {example && <Preview title={t('onboarding.show_example')} card={exampleCard} />}
+            <div>
+                <button type="button" className="link" aria-expanded={example} onClick={() => setExample(!example)}>
+                    {t(example ? 'onboarding.hide_example' : 'onboarding.show_example')}
+                </button>
+            </div>
+            {example && <Preview title={t('onboarding.example_title')} card={exampleCard} />}
         </>
     );
 }

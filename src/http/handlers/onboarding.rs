@@ -139,12 +139,16 @@ pub async fn interests(
 pub struct Finish {
     #[validate(required)]
     version: i64,
-    #[validate(accepted, label = "attribute.public_view")]
     #[serde(default)]
     confirmed: bool,
 }
 
 pub async fn finish(Authenticated(user): Authenticated<User>, Valid(form): Valid<Finish>) -> laravel::Result<Redirect> {
+    if !form.confirmed {
+        let message = lang::get!("onboarding.confirm_required");
+        return respond(Outcome::Invalid(vec![("confirmed", message)]));
+    }
+
     Ok(match onboarding::finish(user, form.version).await? {
         // The questionnaire page goes on to the interests, or to the feed.
         Outcome::Saved | Outcome::Closed => redirect!(show),
