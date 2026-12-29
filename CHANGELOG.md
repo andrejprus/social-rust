@@ -4,22 +4,22 @@
 
 ## 2026-12-29
 
+### Design
+
+- **01.20** · Larger touch targets for search and select boxes on phones, and a clearer name for the account menu.
+- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
+- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
+- **01.15** · Empty states for sections that are not built yet.
+- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
+
 ### Setup
 
-- **01.20** · Lock files are no longer kept in git.
 - **01.19** · Server-side rendering uses its own port, so it cannot collide with another application.
 - **01.18** · The development server is served from the site's own address, so the browser contacts no other host.
 - **01.05** · The Vite development server now uses port 5273.
 - **01.04** · Fixed the continuous integration workflow file.
 - **01.01** · Switched the database to SQLite and removed the Redis and SQS features.
 - **01.00** · Created the project from the official Laravel for Rust starter application.
-
-### Design
-
-- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
-- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
-- **01.15** · Empty states for sections that are not built yet.
-- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
 
 ### Profile
 

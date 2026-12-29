@@ -10,7 +10,7 @@ pub mod routes;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;
 mod translations;
-// The test harness is kept out of git, so a fresh clone builds without it.
+// The test harness is optional: the application builds without it.
 #[cfg(local_test_harness)]
 pub mod testing;
 

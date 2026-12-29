@@ -110,10 +110,8 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                             <Icon name="bell" />
                         </Link>
                         <details ref={menu} className="relative">
-                            <summary
-                                aria-label={t('nav.account_menu')}
-                                className="flex min-h-11 cursor-pointer list-none items-center rounded-full [&::-webkit-details-marker]:hidden"
-                            >
+                            <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-full [&::-webkit-details-marker]:hidden">
+                                <span className="sr-only">{t('nav.account_menu')}</span>
                                 <Avatar user={user} />
                             </summary>
                             <div className="popover">

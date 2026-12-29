@@ -19,14 +19,22 @@ export default defineConfig(({ command, mode, isSsrBuild }) => {
     return {
         base: proxied ? `${devPath}/` : undefined,
         lint: {
-            ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**'],
+            ignorePatterns: [
+                'public/**',
+                'bootstrap/ssr/**',
+                'storage/**',
+                'target/**',
+                '.tools/**',
+                'tests/.sandbox/**',
+                'tests/reports/**',
+            ],
             options: { denyWarnings: true, typeAware: true, typeCheck: true },
         },
         fmt: {
             printWidth: 120,
             tabWidth: 4,
             singleQuote: true,
-            ignorePatterns: ['**/*.md', 'resources/views/**'],
+            ignorePatterns: ['**/*.md', 'resources/views/**', '.tools/**', 'tests/.sandbox/**', 'tests/reports/**'],
         },
         plugins: lazyPlugins(() => [
             {

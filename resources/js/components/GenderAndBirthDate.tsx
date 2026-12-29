@@ -1,6 +1,7 @@
 import { useId } from 'react';
 
 import { useT } from '../lib/i18n';
+import { Icon } from './icons';
 import { ErrorText, Field } from './ui';
 
 interface Props {
@@ -30,12 +31,15 @@ export function GenderAndBirthDate({ birthDate, gender, errors, onBirthDate, onG
                 <label htmlFor={id} className="label">
                     {t('field.gender_optional')}
                 </label>
-                <select id={id} className="input" value={gender} onChange={(event) => onGender(event.target.value)}>
-                    <option value="">{t('gender.unspecified')}</option>
-                    <option value="female">{t('gender.female')}</option>
-                    <option value="male">{t('gender.male')}</option>
-                    <option value="custom">{t('gender.custom')}</option>
-                </select>
+                <div className="select">
+                    <select id={id} className="input" value={gender} onChange={(event) => onGender(event.target.value)}>
+                        <option value="">{t('gender.unspecified')}</option>
+                        <option value="female">{t('gender.female')}</option>
+                        <option value="male">{t('gender.male')}</option>
+                        <option value="custom">{t('gender.custom')}</option>
+                    </select>
+                    <Icon name="chevron-down" />
+                </div>
                 <ErrorText>{errors.gender}</ErrorText>
             </div>
         </div>

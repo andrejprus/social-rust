@@ -20,13 +20,17 @@ npm run dev
 
 The application listens on `127.0.0.1:3010` (change `SERVER_PORT` in `.env`) and Vite on `127.0.0.1:5273`. Set `APP_URL` in `.env` to the address you open in the browser. When it is an HTTPS address served by a local proxy, forward `/__vite` (including WebSocket upgrades) on that host to port `5273`, so assets and hot reload come from the same origin.
 
-Lock files are not kept in git: a fresh clone installs the newest versions allowed by `package.json` and `Cargo.toml`, and the lock files created on your machine stay there.
+## Checks
+
+`npm run verify:setup` installs the test browsers and `cargo-audit`/`cargo-deny` inside the project folder. `npm run verify` then runs everything: rustfmt, clippy, Rust tests, dependency audits, type checks, lint and format, the production and SSR builds, unit and project-rule tests, and browser tests (end-to-end with real mail links through Mailpit, visual comparison at widths from 320 to 3840 pixels in light and dark, accessibility, layout, Lighthouse budgets).
+
+It needs Mailpit on `127.0.0.1:1025`/`8025` and the free ports 18170-18173.
 
 ## Styles
 
 All styling lives in `resources/css/app.css` (Tailwind CSS 4, without Sass, which Tailwind does not support). Supported browsers follow Tailwind 4: Chrome and Edge 111+, Safari 16.4+, Firefox 128+.
 
-To upgrade Tailwind, run `npm install -D tailwindcss@latest @tailwindcss/vite@latest`, then `npm run build`, and commit `package.json`. For a new major version run `npx @tailwindcss/upgrade` first.
+To upgrade Tailwind, run `npm install -D tailwindcss@latest @tailwindcss/vite@latest`, then `npm run build`. For a new major version run `npx @tailwindcss/upgrade` first.
 
 ## Changelog
 
@@ -34,22 +38,22 @@ To upgrade Tailwind, run `npm install -D tailwindcss@latest @tailwindcss/vite@la
 
 ### 2026-12-29
 
+#### Design
+
+- **01.20** · Larger touch targets for search and select boxes on phones, and a clearer name for the account menu.
+- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
+- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
+- **01.15** · Empty states for sections that are not built yet.
+- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
+
 #### Setup
 
-- **01.20** · Lock files are no longer kept in git.
 - **01.19** · Server-side rendering uses its own port, so it cannot collide with another application.
 - **01.18** · The development server is served from the site's own address, so the browser contacts no other host.
 - **01.05** · The Vite development server now uses port 5273.
 - **01.04** · Fixed the continuous integration workflow file.
 - **01.01** · Switched the database to SQLite and removed the Redis and SQS features.
 - **01.00** · Created the project from the official Laravel for Rust starter application.
-
-#### Design
-
-- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
-- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
-- **01.15** · Empty states for sections that are not built yet.
-- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
 
 #### Profile
 

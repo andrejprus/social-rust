@@ -11,7 +11,9 @@
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "tsc --noEmit",
         "check": "vp check",
-        "check:fix": "vp check --fix"
+        "check:fix": "vp check --fix",
+        "verify": "node tools/verify.mjs",
+        "verify:setup": "node tools/verify.mjs --setup"
     },
     "dependencies": {
         "@inertiajs/react": "^3.11.0",

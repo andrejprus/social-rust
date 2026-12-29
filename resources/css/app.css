@@ -126,6 +126,19 @@
         @apply min-h-11 w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 outline-none focus:border-orange-600 focus:ring-2 focus:ring-orange-600/30 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100;
     }
 
+    /* Safari ignores the height of a natively styled select, so it draws its own arrow. */
+    .select {
+        @apply relative;
+
+        select {
+            @apply appearance-none pr-10;
+        }
+
+        .fa-solid {
+            @apply pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-zinc-500;
+        }
+    }
+
     .field-error {
         @apply mt-1 text-sm text-red-700 dark:text-red-400;
     }
@@ -224,7 +237,7 @@
         }
 
         input {
-            @apply h-10 w-full cursor-not-allowed rounded-full bg-zinc-100 pr-2 pl-10 text-base dark:bg-zinc-800;
+            @apply h-11 w-full cursor-not-allowed rounded-full bg-zinc-100 pr-2 pl-10 text-base dark:bg-zinc-800;
         }
     }
 
@@ -325,6 +338,10 @@
         text-align: center;
         -moz-osx-font-smoothing: grayscale;
         -webkit-font-smoothing: antialiased;
+    }
+
+    .fa-chevron-down::before {
+        content: '\f078';
     }
 
     .fa-house::before {

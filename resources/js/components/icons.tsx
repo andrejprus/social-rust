@@ -1,5 +1,6 @@
 /** Names must also be listed in the glyph list in app.css. */
 export type IconName =
+    | 'chevron-down'
     | 'house'
     | 'user-group'
     | 'tv'

@@ -21,7 +21,9 @@ pub fn configure() -> ApplicationBuilder {
             });
             config.mail.add_mailer("smtp", MailerConfig::custom("smtp"));
             config.set(SsrConfig {
-                url: env.get("INERTIA_SSR_URL").unwrap_or_else(|| SsrConfig::DEFAULT_URL.to_owned()),
+                url: env
+                    .get("INERTIA_SSR_URL")
+                    .unwrap_or_else(|| SsrConfig::DEFAULT_URL.to_owned()),
             });
         })
         .with_services(|app| {
