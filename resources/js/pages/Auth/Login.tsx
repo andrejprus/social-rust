@@ -1,5 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
 
+import { PasswordField, clearSecrets } from '../../components/PasswordField';
 import { Button, buttonClass, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
@@ -13,9 +14,10 @@ export default function Login() {
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
-                    form.post('/login', { onFinish: () => form.reset('password') });
+                    form.post('/login', { onFinish: () => clearSecrets(form, 'password') });
                 }}
                 className="form-stack"
+                noValidate
             >
                 <Field
                     label={t('field.email')}
@@ -28,15 +30,14 @@ export default function Login() {
                     onChange={(event) => form.setData('email', event.target.value)}
                     error={form.errors.email}
                 />
-                <Field
+                <PasswordField
                     label={t('field.password')}
                     hideLabel
-                    type="password"
                     name="password"
                     autoComplete="current-password"
                     required
                     value={form.data.password}
-                    onChange={(event) => form.setData('password', event.target.value)}
+                    onChange={(value) => form.setData('password', value)}
                     error={form.errors.password}
                 />
                 <label className="check">
