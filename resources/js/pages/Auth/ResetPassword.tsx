@@ -21,6 +21,7 @@ export default function ResetPassword({
         <GuestLayout title={t('password.reset_title')}>
             <h1 className="text-xl font-bold">{t('password.reset_title')}</h1>
             <form
+                noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
                     form.post('/reset-password', {
@@ -29,11 +30,11 @@ export default function ResetPassword({
                     });
                 }}
                 className="form-stack"
-                noValidate
             >
                 <Field
                     label={t('field.email')}
                     name="email"
+                    icon="mail"
                     type="email"
                     autoComplete="username"
                     readOnly
@@ -61,7 +62,7 @@ export default function ResetPassword({
                     onChange={(value) => form.setData('password_confirmation', value)}
                     error={form.errors.password_confirmation}
                 />
-                <Button disabled={form.processing} className="w-full">
+                <Button icon="save" disabled={form.processing} className="w-full">
                     {t('password.reset_submit')}
                 </Button>
             </form>

@@ -47,7 +47,7 @@ export default function Onboarding({ draft }: { draft: Draft }) {
         <GuestLayout title={t('onboarding.title')}>
             <h1 className="text-xl font-bold">{t('onboarding.title')}</h1>
             {stale && (
-                <p role="alert" className="error">
+                <p role="alert" className="field-error">
                     {stale}
                 </p>
             )}
@@ -64,6 +64,7 @@ export default function Onboarding({ draft }: { draft: Draft }) {
                 <Field
                     label={t('field.handle')}
                     name="handle"
+                    icon="user"
                     autoComplete="nickname"
                     autoCapitalize="none"
                     value={about.data.handle}
@@ -74,11 +75,12 @@ export default function Onboarding({ draft }: { draft: Draft }) {
                 <Field
                     label={t('field.bio')}
                     name="bio"
+                    icon="about"
                     value={about.data.bio}
                     onChange={(event) => about.setData('bio', event.target.value)}
                     error={about.errors.bio}
                 />
-                <Button disabled={about.processing} className="w-full">
+                <Button icon="save" disabled={about.processing} className="w-full">
                     {t('onboarding.save_about')}
                 </Button>
             </form>
@@ -109,7 +111,7 @@ export default function Onboarding({ draft }: { draft: Draft }) {
                         onChange={(value) => privacy.setData(name, value)}
                     />
                 ))}
-                <Button disabled={privacy.processing} variant="secondary" className="w-full">
+                <Button icon="save" disabled={privacy.processing} variant="secondary" className="w-full">
                     {t('onboarding.save_privacy')}
                 </Button>
             </form>
@@ -117,6 +119,7 @@ export default function Onboarding({ draft }: { draft: Draft }) {
             <Button
                 type="button"
                 variant="success"
+                icon="check"
                 className="w-full"
                 disabled={processing || !draft.handle}
                 onClick={() =>
@@ -129,9 +132,9 @@ export default function Onboarding({ draft }: { draft: Draft }) {
             >
                 {t('onboarding.finish')}
             </Button>
-            <button type="button" onClick={() => router.post('/logout')} className="link">
+            <Button type="button" variant="link" icon="logout" onClick={() => router.post('/logout')}>
                 {t('auth.logout')}
-            </button>
+            </Button>
         </GuestLayout>
     );
 }

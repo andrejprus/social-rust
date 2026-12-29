@@ -1,29 +1,9 @@
-/** Names must also be listed in the glyph list in app.scss. */
-export type IconName =
-    | 'chevron-down'
-    | 'house'
-    | 'user-group'
-    | 'tv'
-    | 'store'
-    | 'users'
-    | 'comment-dots'
-    | 'bell'
-    | 'bookmark'
-    | 'magnifying-glass'
-    | 'gear'
-    | 'moon'
-    | 'sun'
-    | 'right-from-bracket'
-    | 'people-group';
-
-export function Icon({ name, className = '' }: { name: IconName; className?: string }) {
-    return <i aria-hidden="true" className={`fa-solid fa-${name} ${className}`} />;
-}
+import { AppIcon } from './AppIcon';
 
 export function Logo({ large = false }: { large?: boolean }) {
     return (
         <span className={large ? 'logo logo-large' : 'logo'}>
-            <Icon name="people-group" />
+            <AppIcon name="brand" />
         </span>
     );
 }
@@ -32,8 +12,8 @@ export function Logo({ large = false }: { large?: boolean }) {
 export function ThemeIcon() {
     return (
         <>
-            <Icon name="moon" className="dark:hidden" />
-            <Icon name="sun" className="hidden dark:inline-block" />
+            <AppIcon name="moon" className="dark:hidden" />
+            <AppIcon name="sun" className="hidden dark:inline-block" />
         </>
     );
 }

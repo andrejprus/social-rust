@@ -1,20 +1,133 @@
-import { IconArrowBigUp, IconCheck, IconCircle, IconEye, IconEyeOff, IconKey, IconX } from '@tabler/icons-react';
+import {
+    IconEyeOff,
+    IconEye,
+    IconCircle,
+    IconArrowBigUp,
+    IconAlertTriangle,
+    IconArticle,
+    IconBan,
+    IconBell,
+    IconWorld,
+    IconBookmark,
+    IconBuildingStore,
+    IconCake,
+    IconCalendar,
+    IconCheck,
+    IconChevronDown,
+    IconChevronLeft,
+    IconChevronRight,
+    IconCircleCheck,
+    IconClock,
+    IconDeviceFloppy,
+    IconDevices,
+    IconDeviceTv,
+    IconFilter,
+    IconGenderBigender,
+    IconHome,
+    IconInbox,
+    IconInfoCircle,
+    IconKey,
+    IconLoader2,
+    IconLock,
+    IconLogin,
+    IconLogout,
+    IconMail,
+    IconMailCheck,
+    IconMessage,
+    IconMoon,
+    IconPencil,
+    IconPhoto,
+    IconPlus,
+    IconQrcode,
+    IconRefresh,
+    IconSearch,
+    IconSend,
+    IconSettings,
+    IconShieldLock,
+    IconSun,
+    IconTrash,
+    IconUpload,
+    IconUser,
+    IconUserPlus,
+    IconUsers,
+    IconUsersGroup,
+    IconX,
+} from '@tabler/icons-react';
 
-const registry = {
+/** The one registry of icons: every icon in the interface is picked by one of these keys. */
+export const icons = {
+    create: IconPlus,
+    edit: IconPencil,
+    delete: IconTrash,
+    search: IconSearch,
+    clear: IconX,
+    filter: IconFilter,
+    lock: IconLock,
+    about: IconInfoCircle,
     'caps-lock': IconArrowBigUp,
     done: IconCheck,
     hide: IconEyeOff,
-    key: IconKey,
     pending: IconCircle,
     reveal: IconEye,
     x: IconX,
+    'arrow-down': IconChevronDown,
+    'arrow-left': IconChevronLeft,
+    'arrow-right': IconChevronRight,
+    birthday: IconCake,
+    brand: IconUsersGroup,
+    calendar: IconCalendar,
+    check: IconCheck,
+    code: IconQrcode,
+    devices: IconDevices,
+    empty: IconInbox,
+    error: IconAlertTriangle,
+    everyone: IconWorld,
+    forbidden: IconBan,
+    friends: IconUsers,
+    gender: IconGenderBigender,
+    groups: IconUsersGroup,
+    home: IconHome,
+    joined: IconClock,
+    key: IconKey,
+    loading: IconLoader2,
+    login: IconLogin,
+    logout: IconLogout,
+    mail: IconMail,
+    'mail-check': IconMailCheck,
+    market: IconBuildingStore,
+    messages: IconMessage,
+    moon: IconMoon,
+    notifications: IconBell,
+    photo: IconPhoto,
+    posts: IconArticle,
+    refresh: IconRefresh,
+    save: IconDeviceFloppy,
+    saved: IconBookmark,
+    send: IconSend,
+    settings: IconSettings,
+    shield: IconShieldLock,
+    success: IconCircleCheck,
+    sun: IconSun,
+    upload: IconUpload,
+    user: IconUser,
+    'user-plus': IconUserPlus,
+    videos: IconDeviceTv,
 };
 
-export type AppIconName = keyof typeof registry;
+export type IconName = keyof typeof icons;
+export type AppIconName = IconName;
 
-/** Decorative: whatever uses it gives the visible label or accessible name. */
-export function AppIcon({ name, className = '' }: { name: AppIconName; className?: string }) {
-    const Glyph = registry[name];
+/** Decorative unless it gets a `label`, which then is its accessible name. */
+export function AppIcon({ name, label, className = '' }: { name: IconName; label?: string; className?: string }) {
+    const Glyph = icons[name];
 
-    return <Glyph aria-hidden="true" focusable="false" className={`app-icon ${className}`} />;
+    return (
+        <Glyph
+            className={`app-icon app-icon-${name} ${className}`}
+            role={label ? 'img' : undefined}
+            aria-label={label}
+            aria-hidden={label ? undefined : true}
+            focusable="false"
+        />
+    );
 }

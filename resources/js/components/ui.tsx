@@ -1,55 +1,140 @@
 import { usePage } from '@inertiajs/react';
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import {
+    useId,
+    useRef,
+    useState,
+    type ButtonHTMLAttributes,
+    type InputHTMLAttributes,
+    type ReactNode,
+    type Ref,
+    type TextareaHTMLAttributes,
+} from 'react';
 
+import { clearControl } from '../lib/control';
 import type { User } from '../types';
+import { AppIcon, type IconName } from './AppIcon';
+import { ClearButton, errorId, FieldShell } from './FieldShell';
+
+export { ErrorText } from './FieldShell';
 
 const variants = {
     primary: 'btn btn-primary',
     success: 'btn btn-success',
     secondary: 'btn btn-secondary',
     danger: 'btn btn-danger',
+    link: 'link cursor-pointer',
 };
 
 export const buttonClass = (variant: keyof typeof variants = 'primary') => variants[variant];
 
 export function Button({
     variant = 'primary',
+    icon,
     className = '',
+    children,
     ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof variants }) {
-    return <button type="submit" className={`${variants[variant]} ${className}`} {...props} />;
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+    variant?: keyof typeof variants;
+    icon?: IconName;
+    ref?: Ref<HTMLButtonElement>;
+}) {
+    return (
+        <button type="submit" className={`${variants[variant]} ${className}`} {...props}>
+            {icon && <AppIcon name={icon} />}
+            {children}
+        </button>
+    );
 }
 
-export function ErrorText({ children }: { children?: string }) {
-    return children ? (
-        <p role="alert" className="field-error">
-            {children}
-        </p>
-    ) : null;
+interface TextProps {
+    label: string;
+    error?: string;
+    hideLabel?: boolean;
+    icon?: IconName;
+}
+
+type Value = InputHTMLAttributes<HTMLInputElement>['value'];
+
+/** Tracks whether a text control holds something, controlled or not. */
+function useFilled(value: Value, defaultValue: Value) {
+    const [typed, setTyped] = useState<Value>(defaultValue);
+    const current = value ?? typed ?? '';
+
+    return [typeof current === 'number' || current.length > 0, setTyped] as const;
 }
 
 export function Field({
     label,
     error,
     hideLabel = false,
+    icon,
+    onInput,
     ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string; hideLabel?: boolean }) {
+}: InputHTMLAttributes<HTMLInputElement> & TextProps) {
     const id = useId();
+    const input = useRef<HTMLInputElement>(null);
+    const [filled, setTyped] = useFilled(props.value, props.defaultValue);
 
     return (
-        <div>
-            <label htmlFor={id} className={hideLabel ? 'sr-only' : 'label'}>
-                {label}
-            </label>
-            <input
-                id={id}
-                className="input"
-                placeholder={hideLabel ? label : undefined}
-                aria-invalid={error ? true : undefined}
-                {...props}
-            />
-            <ErrorText>{error}</ErrorText>
-        </div>
+        <FieldShell id={id} label={label} error={error} hideLabel={hideLabel}>
+            <div className="control">
+                {icon && <AppIcon name={icon} className="control-icon" />}
+                <input
+                    ref={input}
+                    id={id}
+                    className="input"
+                    placeholder={hideLabel ? label : undefined}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? errorId(id) : undefined}
+                    onInput={(event) => {
+                        setTyped(event.currentTarget.value);
+                        onInput?.(event);
+                    }}
+                    {...props}
+                />
+                {filled && !props.disabled && !props.readOnly && (
+                    <ClearButton label={label} onClick={() => clearControl(input.current)} />
+                )}
+            </div>
+        </FieldShell>
+    );
+}
+
+export function TextArea({
+    label,
+    error,
+    hideLabel = false,
+    icon,
+    onInput,
+    ...props
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & TextProps) {
+    const id = useId();
+    const input = useRef<HTMLTextAreaElement>(null);
+    const [filled, setTyped] = useFilled(props.value, props.defaultValue);
+
+    return (
+        <FieldShell id={id} label={label} error={error} hideLabel={hideLabel}>
+            <div className="control control-area">
+                {icon && <AppIcon name={icon} className="control-icon" />}
+                <textarea
+                    ref={input}
+                    id={id}
+                    rows={4}
+                    className="input"
+                    placeholder={hideLabel ? label : undefined}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? errorId(id) : undefined}
+                    onInput={(event) => {
+                        setTyped(event.currentTarget.value);
+                        onInput?.(event);
+                    }}
+                    {...props}
+                />
+                {filled && !props.disabled && !props.readOnly && (
+                    <ClearButton label={label} onClick={() => clearControl(input.current)} />
+                )}
+            </div>
+        </FieldShell>
     );
 }
 
@@ -58,6 +143,7 @@ export function Status() {
 
     return status ? (
         <p role="status" className="alert-success">
+            <AppIcon name="success" />
             {status}
         </p>
     ) : null;
@@ -83,9 +169,20 @@ export function Avatar({
     );
 }
 
-export function EmptyState({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
+export function EmptyState({
+    title,
+    text,
+    icon = 'empty',
+    children,
+}: {
+    title: string;
+    text: string;
+    icon?: IconName;
+    children?: ReactNode;
+}) {
     return (
         <section className="empty">
+            <AppIcon name={icon} className="state-icon" />
             <h2 className="text-lg font-semibold">{title}</h2>
             <p className="muted mx-auto mt-1 max-w-sm">{text}</p>
             {children}

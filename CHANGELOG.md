@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 01.26**
+**Current version 01.27**
 
 ## 2026-12-29
+
+### Interface
+
+- **01.27** · Every control is now a shared custom component: date picker, select, checkbox, file picker, menu, dialogs, tooltips and notifications, with icons from one registry.
 
 ### Passwords
 

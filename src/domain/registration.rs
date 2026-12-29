@@ -50,6 +50,9 @@ impl ValidationRule for MinimumAge {
         else {
             return Ok(());
         };
+        if born.year() < 1900 {
+            return Err(field.reject(laravel::lang::get!("validation_rule.birth_date_too_early")));
+        }
         if old_enough(born, laravel::time::today()) {
             return Ok(());
         }

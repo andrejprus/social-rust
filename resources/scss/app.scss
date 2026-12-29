@@ -7,15 +7,6 @@
 /* The theme follows the class on <html>, so the user can switch it. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Icons: the Font Awesome solid font, bundled locally, with only the glyphs used. */
-@font-face {
-    font-family: 'Font Awesome 7 Free';
-    font-style: normal;
-    font-weight: 900;
-    font-display: block;
-    src: url('@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2') format('woff2');
-}
-
 @layer base {
     html {
         color-scheme: light;
@@ -25,6 +16,20 @@
 
     html.dark {
         color-scheme: dark;
+    }
+
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--color-zinc-400) transparent;
+    }
+
+    html.dark * {
+        scrollbar-color: var(--color-zinc-600) transparent;
+    }
+
+    textarea {
+        resize: none;
+        field-sizing: content;
     }
 
     /* Very wide screens: everything is sized in rem, so it grows together. */
@@ -102,11 +107,11 @@
     }
 
     .link {
-        @apply inline-flex min-h-11 items-center text-sm font-medium text-orange-700 hover:underline dark:text-orange-400;
+        @apply inline-flex min-h-11 items-center gap-2 text-sm font-medium text-orange-700 hover:underline dark:text-orange-400;
     }
 
     .alert-success {
-        @apply rounded-lg bg-emerald-100 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200;
+        @apply flex items-center gap-2 rounded-lg bg-emerald-100 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200;
     }
 
     /* Forms */
@@ -126,33 +131,60 @@
         @apply min-h-11 w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 outline-none focus:border-orange-600 focus:ring-2 focus:ring-orange-600/30 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100;
     }
 
-    /* Safari ignores the height of a natively styled select, so it draws its own arrow. */
-    .select {
-        @apply relative;
+    .field-error {
+        @apply mt-1 flex items-start gap-1 text-sm text-red-700 dark:text-red-400;
+    }
 
-        select {
-            @apply appearance-none pr-10;
+    /* A field with its leading icon and trailing buttons; the frame is drawn around all of them. */
+    .control {
+        @apply flex min-h-11 items-center rounded-lg border border-zinc-300 bg-white text-zinc-900 focus-within:border-orange-600 focus-within:ring-2 focus-within:ring-orange-600/30 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100;
+
+        &:has([aria-invalid='true']) {
+            @apply border-red-600 dark:border-red-500;
         }
 
-        .fa-solid {
-            @apply pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-zinc-500;
+        .input {
+            @apply flex-1 border-0 bg-transparent focus:ring-0;
+        }
+
+        .control-icon {
+            @apply ml-3 text-zinc-500 dark:text-zinc-400;
+
+            + .input {
+                @apply pl-2;
+            }
         }
     }
 
-    .field-error {
-        @apply mt-1 text-sm text-red-700 dark:text-red-400;
+    .control-area {
+        @apply items-start;
+
+        .input {
+            @apply py-2;
+        }
+
+        .control-icon {
+            @apply mt-3;
+        }
+    }
+
+    .control-button {
+        @apply flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-600 hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-orange-600 disabled:cursor-default disabled:opacity-40 dark:text-zinc-300 dark:hover:bg-white/10;
     }
 
     .check {
-        @apply flex min-h-11 items-center gap-2 text-sm;
-
-        input {
-            @apply h-5 w-5 accent-orange-700;
-        }
+        @apply flex min-h-11 cursor-pointer items-center gap-2 text-sm;
     }
 
-    .app-icon {
-        @apply inline-block h-5 w-5 shrink-0;
+    /* Checkbox, radio and switch: the native control stays, its look is ours. */
+    .checkbox,
+    .radio,
+    .switch {
+        @apply relative inline-flex shrink-0 items-center justify-center;
+
+        input {
+            @apply h-5 w-5 cursor-pointer appearance-none rounded border border-zinc-400 bg-white checked:border-orange-700 checked:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-50 aria-[invalid=true]:border-red-600 dark:border-zinc-500 dark:bg-zinc-800 dark:checked:bg-orange-700;
+        }
     }
 
     .label-icon {
@@ -201,8 +233,169 @@
         }
     }
 
-    .file-input {
-        @apply max-w-full text-sm file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-zinc-200 file:px-4 file:font-semibold dark:file:bg-zinc-700 dark:file:text-zinc-100;
+    .checkbox .app-icon {
+        @apply pointer-events-none invisible absolute text-sm text-white;
+    }
+
+    .checkbox input:checked + .app-icon {
+        @apply visible;
+    }
+
+    .radio input {
+        @apply rounded-full checked:border-6 checked:bg-white dark:checked:bg-white;
+    }
+
+    .switch {
+        input {
+            @apply h-6 w-10 rounded-full bg-zinc-300 dark:bg-zinc-600;
+
+            &::before {
+                @apply block h-5 w-5 rounded-full bg-white shadow transition-transform;
+                content: '';
+                margin: 1px;
+            }
+
+            &:checked::before {
+                @apply translate-x-4;
+            }
+        }
+    }
+
+    .file {
+        @apply flex flex-wrap items-center gap-3;
+    }
+
+    /* Popups under a control; on phones a sheet at the bottom of the screen. */
+    .popup-anchor {
+        @apply relative;
+    }
+
+    .popup {
+        @apply fixed inset-x-0 bottom-0 z-40 max-h-[80vh] overflow-y-auto rounded-t-2xl bg-white p-1.5 text-zinc-900 shadow-2xl ring-1 ring-black/15 sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-0 sm:mt-1 sm:w-max sm:min-w-full sm:rounded-xl sm:p-2 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/15;
+        padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+    }
+
+    .popup[hidden],
+    .popover[hidden] {
+        @apply hidden;
+    }
+
+    .option {
+        @apply flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm;
+
+        &.is-active {
+            @apply bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-100;
+        }
+    }
+
+    .select-button {
+        @apply flex cursor-pointer items-center justify-between gap-2 text-left disabled:opacity-60;
+    }
+
+    /* Calendar */
+    .calendar {
+        @apply mx-auto w-full max-w-sm sm:w-80;
+    }
+
+    .calendar-head {
+        @apply flex items-center gap-1;
+    }
+
+    .calendar-title {
+        @apply flex min-h-11 cursor-pointer items-center gap-1 rounded-lg px-2 text-sm font-semibold hover:bg-black/5 aria-pressed:bg-black/5 dark:hover:bg-white/10 dark:aria-pressed:bg-white/10;
+    }
+
+    .days {
+        @apply grid grid-cols-7;
+    }
+
+    .months {
+        @apply grid grid-cols-3 gap-1;
+    }
+
+    .years {
+        @apply grid max-h-64 grid-cols-4 gap-1 overflow-y-auto p-0.5;
+    }
+
+    .weekday {
+        @apply py-1 text-center text-xs font-semibold text-zinc-600 dark:text-zinc-400;
+    }
+
+    .cell {
+        @apply flex min-h-11 cursor-pointer items-center justify-center rounded-lg text-sm hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-orange-600 aria-[current=date]:font-bold aria-[current=date]:underline aria-pressed:bg-orange-700 aria-pressed:text-white disabled:cursor-default disabled:opacity-35 dark:hover:bg-white/10;
+    }
+
+    /* Dialog */
+    .dialog {
+        @apply m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-black/50 dark:bg-zinc-900 dark:text-zinc-100;
+    }
+
+    .dialog-body {
+        @apply space-y-4 p-4;
+    }
+
+    /* Tooltip */
+    .tooltip-anchor {
+        @apply relative inline-flex;
+    }
+
+    .tooltip {
+        @apply pointer-events-none absolute top-full z-40 mt-1 hidden w-max max-w-56 rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900;
+    }
+
+    .tooltip-center {
+        @apply left-1/2 -translate-x-1/2;
+    }
+
+    .tooltip-start {
+        @apply left-0;
+    }
+
+    .tooltip-end {
+        @apply right-0;
+    }
+
+    .tooltip-anchor:not([data-dismissed]) {
+        @media (hover: hover) {
+            &:hover > .tooltip {
+                @apply block;
+            }
+        }
+
+        &:has(:focus-visible) > .tooltip {
+            @apply block;
+        }
+    }
+
+    /* Toasts */
+    .toaster {
+        @apply pointer-events-none fixed inset-x-3 bottom-3 z-50 flex flex-col items-center gap-2 sm:left-auto sm:items-end;
+        margin-bottom: env(safe-area-inset-bottom);
+    }
+
+    .toast {
+        @apply pointer-events-auto flex w-full max-w-sm flex-wrap items-center gap-2 rounded-xl py-1 pr-1 pl-3 text-sm shadow-xl ring-1 ring-black/10;
+    }
+
+    .toast-success {
+        @apply bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100;
+    }
+
+    .toast-error {
+        @apply bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100;
+    }
+
+    /* Icons */
+    :where(.app-icon) {
+        @apply inline-block h-[1.25em] w-[1.25em] shrink-0 align-middle;
+    }
+
+    .state-icon {
+        @apply mx-auto mb-2 block text-3xl text-zinc-500 dark:text-zinc-400;
+    }
+
+    .app-icon-loading {
+        @apply animate-spin;
     }
 
     /* Buttons */
@@ -280,14 +473,22 @@
     }
 
     .search {
-        @apply relative w-full max-w-60;
+        @apply w-full max-w-60;
 
-        .fa-solid {
+        .search-box {
+            @apply relative w-full;
+        }
+
+        .app-icon {
             @apply pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500;
         }
 
         input {
             @apply h-11 w-full cursor-not-allowed rounded-full bg-zinc-100 pr-2 pl-10 text-base dark:bg-zinc-800;
+
+            &::-webkit-search-cancel-button {
+                appearance: none;
+            }
         }
     }
 
@@ -295,8 +496,16 @@
         @apply order-last col-span-2 grid grid-cols-5 lg:order-none lg:col-span-1 lg:h-full;
     }
 
+    .tab-slot {
+        @apply grid;
+    }
+
     .tab {
         @apply flex min-h-12 items-center justify-center border-b-3 border-transparent text-xl text-zinc-500 hover:bg-black/5 aria-[current=page]:border-orange-700 aria-[current=page]:text-orange-700 lg:h-full dark:text-zinc-400 dark:hover:bg-white/10 dark:aria-[current=page]:text-orange-500;
+    }
+
+    .menu-avatar {
+        @apply flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full;
     }
 
     .shell {
@@ -335,7 +544,7 @@
     }
 
     .settings-link {
-        @apply flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-black/5 aria-[current=page]:bg-orange-100 aria-[current=page]:text-orange-900 dark:hover:bg-white/10 dark:aria-[current=page]:bg-orange-950 dark:aria-[current=page]:text-orange-200;
+        @apply flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-black/5 aria-[current=page]:bg-orange-100 aria-[current=page]:text-orange-900 dark:hover:bg-white/10 dark:aria-[current=page]:bg-orange-950 dark:aria-[current=page]:text-orange-200;
     }
 
     .qr {
@@ -355,12 +564,12 @@
         @apply flex flex-col items-center gap-3 px-4 sm:flex-row sm:items-end;
     }
 
-    .profile-tabs {
-        @apply mt-3 flex overflow-x-auto border-t border-black/10 px-2 dark:border-white/10;
+    .tabs {
+        @apply flex overflow-x-auto px-2;
     }
 
-    .profile-tab {
-        @apply min-h-12 cursor-pointer border-b-3 border-transparent px-4 text-sm font-semibold text-zinc-600 aria-selected:border-orange-700 aria-selected:text-orange-700 dark:text-zinc-400 dark:aria-selected:text-orange-400;
+    .tabs-tab {
+        @apply flex min-h-12 shrink-0 cursor-pointer items-center gap-2 border-b-3 border-transparent px-4 text-sm font-semibold text-zinc-600 aria-selected:border-orange-700 aria-selected:text-orange-700 dark:text-zinc-400 dark:aria-selected:text-orange-400;
     }
 
     .detail {
@@ -374,79 +583,5 @@
 
     .error-page {
         @apply flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center;
-    }
-
-    /* Icon glyphs; the names are also typed in components/icons.tsx. */
-    .fa-solid {
-        display: inline-block;
-        width: 1.25em;
-        flex-shrink: 0;
-        font-family: 'Font Awesome 7 Free';
-        font-style: normal;
-        font-weight: 900;
-        line-height: 1;
-        text-align: center;
-        -moz-osx-font-smoothing: grayscale;
-        -webkit-font-smoothing: antialiased;
-    }
-
-    .fa-chevron-down::before {
-        content: '\f078';
-    }
-
-    .fa-house::before {
-        content: '\f015';
-    }
-
-    .fa-user-group::before {
-        content: '\f500';
-    }
-
-    .fa-tv::before {
-        content: '\f26c';
-    }
-
-    .fa-store::before {
-        content: '\f54e';
-    }
-
-    .fa-users::before {
-        content: '\f0c0';
-    }
-
-    .fa-comment-dots::before {
-        content: '\f4ad';
-    }
-
-    .fa-bell::before {
-        content: '\f0f3';
-    }
-
-    .fa-bookmark::before {
-        content: '\f02e';
-    }
-
-    .fa-magnifying-glass::before {
-        content: '\f002';
-    }
-
-    .fa-gear::before {
-        content: '\f013';
-    }
-
-    .fa-moon::before {
-        content: '\f186';
-    }
-
-    .fa-sun::before {
-        content: '\f185';
-    }
-
-    .fa-right-from-bracket::before {
-        content: '\f2f5';
-    }
-
-    .fa-people-group::before {
-        content: '\e533';
     }
 }

@@ -1,10 +1,11 @@
-import { useId } from 'react';
-
 import { useT } from '../lib/i18n';
 import type { Audience } from '../types';
-import { Icon } from './icons';
+import type { IconName } from './AppIcon';
+import { Select } from './Select';
 
 export const audiences: Audience[] = ['everyone', 'members', 'only_me'];
+
+const icons: Record<Audience, IconName> = { everyone: 'everyone', members: 'friends', only_me: 'lock' };
 
 export function AudienceSelect({
     label,
@@ -18,29 +19,19 @@ export function AudienceSelect({
     onChange: (value: Audience) => void;
 }) {
     const t = useT();
-    const id = useId();
 
     return (
-        <div>
-            <label htmlFor={id} className="label">
-                {label}
-            </label>
-            <div className="select">
-                <select
-                    id={id}
-                    name={name}
-                    className="input"
-                    value={value}
-                    onChange={(event) => onChange(event.target.value as Audience)}
-                >
-                    {audiences.map((audience) => (
-                        <option key={audience} value={audience}>
-                            {t(`audience.${audience}`)}
-                        </option>
-                    ))}
-                </select>
-                <Icon name="chevron-down" />
-            </div>
-        </div>
+        <Select
+            label={label}
+            name={name}
+            icon={icons[value]}
+            value={value}
+            options={audiences.map((audience) => ({
+                value: audience,
+                label: t(`audience.${audience}`),
+                icon: icons[audience],
+            }))}
+            onChange={(next) => onChange(next as Audience)}
+        />
     );
 }

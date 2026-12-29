@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 
 import { useT, type Key } from '../lib/i18n';
 import type { PublicCard } from '../types';
+import { AppIcon, type IconName } from './AppIcon';
 
 /** The fields of a card that the server chose to show. */
 export function ProfileDetails({ card }: { card: PublicCard }) {
@@ -11,20 +12,23 @@ export function ProfileDetails({ card }: { card: PublicCard }) {
         new Intl.DateTimeFormat(locale.replace('_', '-'), { dateStyle: 'long', timeZone: 'UTC' }).format(
             new Date(value),
         );
-    const details: [Key, string | null][] = [
-        ['field.bio', card.bio],
-        ['field.birth_date', card.birthDate && date(card.birthDate)],
-        ['field.gender', card.gender && t(`gender.${card.gender}`)],
+    const details: [Key, IconName, string | null][] = [
+        ['field.bio', 'about', card.bio],
+        ['field.birth_date', 'birthday', card.birthDate && date(card.birthDate)],
+        ['field.gender', 'gender', card.gender && t(`gender.${card.gender}`)],
     ];
-    const shown = details.filter(([, value]) => value);
+    const shown = details.filter(([, , value]) => value);
 
     return shown.length === 0 ? (
         <p className="muted">{t('profile.nothing_shared')}</p>
     ) : (
         <dl className="form-stack">
-            {shown.map(([label, value]) => (
+            {shown.map(([label, icon, value]) => (
                 <div key={label} className="detail">
-                    <dt className="muted">{t(label)}</dt>
+                    <dt className="muted flex items-center gap-2">
+                        <AppIcon name={icon} />
+                        {t(label)}
+                    </dt>
                     <dd className="break-words">{value}</dd>
                 </div>
             ))}

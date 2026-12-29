@@ -1,10 +1,12 @@
 import { router, useForm, usePage } from '@inertiajs/react';
-import { useId } from 'react';
+import { useState } from 'react';
 
 import { AudienceSelect, audiences } from '../../components/AudienceSelect';
 import { ProfileDetails } from '../../components/ProfileDetails';
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
-import { Avatar, Button, ErrorText, Field } from '../../components/ui';
+import { ConfirmDialog } from '../../components/Dialog';
+import { FilePicker } from '../../components/FilePicker';
+import { Avatar, Button, Field } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import { useT } from '../../lib/i18n';
 import type { Audience, PublicCard } from '../../types';
@@ -27,7 +29,7 @@ export default function ProfileSettings({
 }) {
     const t = useT();
     const user = usePage().props.user!;
-    const fileId = useId();
+    const [removing, setRemoving] = useState(false);
     const photo = useForm<{ avatar: File | null }>({ avatar: null });
     const form = useForm({
         first_name: user.firstName,
@@ -47,53 +49,55 @@ export default function ProfileSettings({
             <section className="card-body">
                 <h2 className="title-card">{t('field.avatar')}</h2>
                 <form
+                    noValidate
                     onSubmit={(event) => {
                         event.preventDefault();
-                        const element = event.currentTarget;
-                        photo.post('/settings/avatar', {
-                            preserveScroll: true,
-                            onSuccess: () => {
-                                photo.reset();
-                                element.reset();
-                            },
-                        });
+                        photo.post('/settings/avatar', { preserveScroll: true, onSuccess: () => photo.reset() });
                     }}
                     className="flex flex-wrap items-center gap-3"
                 >
                     <Avatar user={user} className="avatar-large" />
-                    <div className="min-w-0">
-                        <label htmlFor={fileId} className="mb-1 block text-sm">
-                            {t('settings.avatar_hint')}
-                        </label>
-                        <input
-                            id={fileId}
+                    <div className="min-w-0 flex-1 basis-60">
+                        <FilePicker
+                            label={t('field.avatar')}
                             name="avatar"
-                            type="file"
                             accept="image/jpeg,image/png,image/webp"
-                            required
-                            onChange={(event) => photo.setData('avatar', event.target.files?.[0] ?? null)}
-                            className="file-input"
+                            maxBytes={2 * 1024 * 1024}
+                            hint={t('settings.avatar_hint')}
+                            value={photo.data.avatar}
+                            onChange={(file) => photo.setData('avatar', file)}
+                            error={photo.errors.avatar}
+                            preview
                         />
-                        <ErrorText>{photo.errors.avatar}</ErrorText>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        <Button disabled={photo.processing}>{t('settings.upload')}</Button>
+                        <Button icon="upload" disabled={photo.processing || !photo.data.avatar}>
+                            {t('settings.upload')}
+                        </Button>
                         {user.avatarUrl && (
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                onClick={() => router.delete('/settings/avatar', { preserveScroll: true })}
-                            >
+                            <Button type="button" variant="secondary" icon="delete" onClick={() => setRemoving(true)}>
                                 {t('settings.remove_photo')}
                             </Button>
                         )}
                     </div>
                 </form>
+                <ConfirmDialog
+                    open={removing}
+                    title={t('confirm.remove_photo_title')}
+                    text={t('confirm.remove_photo_text')}
+                    confirmLabel={t('settings.remove_photo')}
+                    icon="delete"
+                    onClose={() => setRemoving(false)}
+                    onConfirm={() =>
+                        router.delete('/settings/avatar', { preserveScroll: true, onFinish: () => setRemoving(false) })
+                    }
+                />
             </section>
 
             <section className="card-body">
                 <h2 className="title-card">{t('settings.profile')}</h2>
                 <form
+                    noValidate
                     onSubmit={(event) => {
                         event.preventDefault();
                         form.put('/settings/profile', { preserveScroll: true });
@@ -104,6 +108,7 @@ export default function ProfileSettings({
                         <Field
                             label={t('field.first_name')}
                             name="first_name"
+                            icon="user"
                             autoComplete="given-name"
                             required
                             maxLength={100}
@@ -114,6 +119,7 @@ export default function ProfileSettings({
                         <Field
                             label={t('field.last_name')}
                             name="last_name"
+                            icon="user"
                             autoComplete="family-name"
                             required
                             maxLength={100}
@@ -133,6 +139,7 @@ export default function ProfileSettings({
                     <Field
                         label={t('field.handle')}
                         name="handle"
+                        icon="user"
                         autoCapitalize="none"
                         value={form.data.handle}
                         onChange={(event) => form.setData('handle', event.target.value)}
@@ -141,6 +148,7 @@ export default function ProfileSettings({
                     <Field
                         label={t('field.bio')}
                         name="bio"
+                        icon="about"
                         value={form.data.bio}
                         onChange={(event) => form.setData('bio', event.target.value)}
                         error={form.errors.bio}
@@ -163,7 +171,9 @@ export default function ProfileSettings({
                             />
                         ))}
                     </div>
-                    <Button disabled={form.processing}>{t('common.save')}</Button>
+                    <Button icon="save" disabled={form.processing}>
+                        {t('common.save')}
+                    </Button>
                 </form>
             </section>
 
