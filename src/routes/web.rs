@@ -123,6 +123,7 @@ fn members(route: &mut Router) {
     route.get("/marketplace", pages::marketplace);
     route.get("/notifications", pages::notifications);
     route.get("/saved", pages::saved);
+    route.get("/design/icons", pages::icon_catalog);
     route.get("/settings/profile", profile::edit);
     route.put("/settings/profile", profile::update);
     route.get("/settings/name", name::edit);

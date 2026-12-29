@@ -95,7 +95,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                         <Menu
                             label={t('nav.account_menu')}
                             triggerClass="menu-avatar"
-                            icon="arrow-down"
+                            icon="expand"
                             trigger={<Avatar user={user} />}
                             items={[
                                 {

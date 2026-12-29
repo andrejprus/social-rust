@@ -453,7 +453,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                         type="button"
                         variant="secondary"
                         className="w-full"
-                        icon="arrow-left"
+                        icon="back"
                         busy={sending === 'back'}
                         onClick={() => go(steps[position - 1])}
                     >

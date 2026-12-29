@@ -182,6 +182,20 @@ pub async fn card_by_handle(handle: &str, visitor: Option<u64>) -> laravel::Resu
         .map(|card| (card, visitor == Some(user.id))))
 }
 
+/// The parts of their own card that the owner keeps to themselves, by the key of the part.
+pub async fn closed_parts(user: u64) -> laravel::Result<Vec<&'static str>> {
+    let Some(profile) = find(user).await? else {
+        return Ok(Vec::new());
+    };
+
+    Ok(ProfilePart::ALL
+        .into_iter()
+        .zip(stored(&profile))
+        .filter(|(_, audience)| *audience == Audience::OnlyMe.as_str())
+        .map(|(part, _)| part.key())
+        .collect())
+}
+
 fn avatar_url(user: &User) -> Option<String> {
     user.avatar.as_ref().map(|path| format!("{AVATAR_PATH}/{path}"))
 }

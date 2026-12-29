@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { addDays, addMonths, clampDate, isoDate, parseDate, today, utcDate, weekday } from '../lib/date';
 import { useT } from '../lib/i18n';
 import { AppIcon } from './AppIcon';
+import { IconButton } from './IconButton';
 
 export type CalendarView = 'days' | 'months' | 'years';
 
@@ -85,15 +86,13 @@ export function Calendar({
         <div className="calendar">
             <div className="calendar-head">
                 {page > 0 && (
-                    <button
-                        type="button"
-                        className="control-button"
-                        aria-label={t(view === 'days' ? 'date.previous_month' : 'date.previous_year')}
+                    <IconButton
+                        icon="back"
+                        label={t(view === 'days' ? 'date.previous_month' : 'date.previous_year')}
+                        align="start"
                         disabled={view === 'days' ? first <= min : year <= parseDate(min)!.year}
                         onClick={() => go(addMonths(cursor, -page), false)}
-                    >
-                        <AppIcon name="arrow-left" />
-                    </button>
+                    />
                 )}
                 <div className="flex flex-1 justify-center gap-1">
                     <button
@@ -103,9 +102,9 @@ export function Calendar({
                         aria-pressed={view === 'months'}
                         onClick={() => open(view === 'months' ? 'days' : 'months')}
                     >
-                        <AppIcon name="calendar" />
+                        <AppIcon name="calendar" size="sm" />
                         {format(cursor, { month: 'long' })}
-                        <AppIcon name="arrow-down" />
+                        <AppIcon name="expand" size="sm" />
                     </button>
                     <button
                         type="button"
@@ -114,21 +113,19 @@ export function Calendar({
                         aria-pressed={view === 'years'}
                         onClick={() => open(view === 'years' ? 'days' : 'years')}
                     >
-                        <AppIcon name="calendar" />
+                        <AppIcon name="calendar" size="sm" />
                         {year}
-                        <AppIcon name="arrow-down" />
+                        <AppIcon name="expand" size="sm" />
                     </button>
                 </div>
                 {page > 0 && (
-                    <button
-                        type="button"
-                        className="control-button"
-                        aria-label={t(view === 'days' ? 'date.next_month' : 'date.next_year')}
+                    <IconButton
+                        icon="forward"
+                        label={t(view === 'days' ? 'date.next_month' : 'date.next_year')}
+                        align="end"
                         disabled={view === 'days' ? addMonths(first, 1) > max : year >= parseDate(max)!.year}
                         onClick={() => go(addMonths(cursor, page), false)}
-                    >
-                        <AppIcon name="arrow-right" />
-                    </button>
+                    />
                 )}
             </div>
 
@@ -180,7 +177,7 @@ export function Calendar({
                                     open('days');
                                 }}
                             >
-                                <AppIcon name="calendar" />
+                                <AppIcon name="calendar" size="sm" />
                                 {format(isoDate(year, number, 1), { month: 'short' })}
                             </button>
                         ))}
@@ -201,7 +198,7 @@ export function Calendar({
                                     open('months');
                                 }}
                             >
-                                <AppIcon name="calendar" />
+                                <AppIcon name="calendar" size="sm" />
                                 {number}
                             </button>
                         ))}

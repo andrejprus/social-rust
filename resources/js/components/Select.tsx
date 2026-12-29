@@ -125,7 +125,7 @@ export function Select({
                         onKeyDown={onKeyDown}
                     >
                         <span className="truncate">{selected?.label ?? t('select.placeholder')}</span>
-                        <AppIcon name="arrow-down" />
+                        <AppIcon name="expand" />
                     </button>
                     {/* Only a list with an empty choice can be cleared. */}
                     {value !== '' && !disabled && options.some((option) => option.value === '') && (

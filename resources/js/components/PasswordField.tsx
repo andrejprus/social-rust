@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type Keyb
 
 import { useT } from '../lib/i18n';
 import { AppIcon } from './AppIcon';
+import { IconButton } from './IconButton';
 import { ErrorText } from './ui';
 
 /** Sent by the server, which decides; this only mirrors it while typing. */
@@ -115,27 +116,25 @@ export function PasswordField({
                     }}
                 />
                 {value !== '' && (
-                    <button
-                        type="button"
+                    <IconButton
+                        icon="clear"
+                        label={t('password.clear', { field: label })}
+                        align="end"
                         className="control-button password-action"
-                        aria-label={t('password.clear', { field: label })}
                         onClick={() => {
                             onChange('');
                             ref.current?.focus();
                         }}
-                    >
-                        <AppIcon name="x" />
-                    </button>
+                    />
                 )}
-                <button
-                    type="button"
+                <IconButton
+                    icon={revealed ? 'hide' : 'reveal'}
+                    label={`${t(revealed ? 'password.hide' : 'password.show')}: ${label}`}
+                    align="end"
                     className="control-button password-action"
-                    aria-label={`${t(revealed ? 'password.hide' : 'password.show')}: ${label}`}
                     aria-controls={id}
                     onClick={() => setRevealed(!revealed && value !== '')}
-                >
-                    <AppIcon name={revealed ? 'hide' : 'reveal'} />
-                </button>
+                />
             </div>
             <p role="status" className="password-caps">
                 {capsLock && (
@@ -157,7 +156,7 @@ export function PasswordField({
 
                             return (
                                 <li key={text} data-state={state}>
-                                    <AppIcon name={state === 'met' ? 'done' : 'pending'} />
+                                    <AppIcon name={state === 'met' ? 'done' : 'pending'} size="sm" />
                                     {state !== 'idle' && (
                                         <span className="sr-only">{t(met ? 'password.met' : 'password.unmet')} </span>
                                     )}
@@ -166,7 +165,7 @@ export function PasswordField({
                             );
                         })}
                         <li data-state="idle">
-                            <AppIcon name="pending" />
+                            <AppIcon name="pending" size="sm" />
                             {t('password.rule_common')}
                         </li>
                     </ul>

@@ -123,7 +123,7 @@ export default function VerifyEmail({ verification }: { verification: Verificati
     return (
         <GuestLayout title={t(screen.title)} variant="focused">
             <div className="text-center">
-                <AppIcon name={screen.icon} className="mx-auto h-10 w-10" />
+                <AppIcon name={screen.icon} size="lg" className="mx-auto block" />
                 <h1 className="title-page mt-2">{t(screen.title)}</h1>
             </div>
             <p className="muted break-words">{t(screen.text, { email })}</p>

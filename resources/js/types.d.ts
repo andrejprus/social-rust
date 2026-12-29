@@ -42,6 +42,7 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             locale: string;
+            direction: 'ltr' | 'rtl';
             translations: Record<string, unknown>;
             user: User | null;
             status: string | null;

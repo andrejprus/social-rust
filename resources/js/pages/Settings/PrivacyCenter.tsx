@@ -2,6 +2,7 @@ import { Link, router, useForm } from '@inertiajs/react';
 import { useId, useState, type ReactNode } from 'react';
 
 import { AppIcon, type IconName } from '../../components/AppIcon';
+import { PrivacyScale } from '../../components/PrivacyScale';
 import { audienceIcons, audiences } from '../../components/AudienceSelect';
 import { Switch } from '../../components/Choice';
 import { ConfirmDialog } from '../../components/Dialog';
@@ -112,6 +113,7 @@ export default function PrivacyCenter({
         <SettingsLayout title={t('settings.privacy')}>
             <Card title={t('privacy.rules_title')} icon="lock">
                 <p className="muted">{t('privacy.rules_text')}</p>
+                <PrivacyScale />
                 <FilterPanel
                     fields={fields}
                     value={filters}
@@ -302,8 +304,8 @@ function Excluded({
             {(exceptions.previous || exceptions.next) && (
                 <nav aria-label={t('privacy.excluded_title')} className="flex justify-between gap-2">
                     {[
-                        { url: exceptions.previous, label: 'pagination.previous', icon: 'arrow-left' } as const,
-                        { url: exceptions.next, label: 'pagination.next', icon: 'arrow-right' } as const,
+                        { url: exceptions.previous, label: 'pagination.previous', icon: 'back' } as const,
+                        { url: exceptions.next, label: 'pagination.next', icon: 'forward' } as const,
                     ].map(({ url, label, icon }) =>
                         url ? (
                             <Link

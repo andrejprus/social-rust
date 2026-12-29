@@ -65,6 +65,7 @@ export default function ProfileName(props: Props) {
                 <div className="form-pair">
                     <Field
                         label={t('field.first_name')}
+                        icon="user"
                         name="first_name"
                         autoComplete="given-name"
                         maxLength={100}
@@ -74,6 +75,7 @@ export default function ProfileName(props: Props) {
                     />
                     <Field
                         label={t('field.last_name_optional')}
+                        icon="user"
                         name="last_name"
                         autoComplete="family-name"
                         maxLength={100}
@@ -94,6 +96,7 @@ export default function ProfileName(props: Props) {
                 />
                 <Field
                     label={t('field.latin_name')}
+                    icon="user"
                     name="latin_name"
                     maxLength={200}
                     value={name.data.latin_name}
@@ -111,6 +114,7 @@ export default function ProfileName(props: Props) {
                 )}
                 <Field
                     label={t('field.pronunciation')}
+                    icon="about"
                     name="pronunciation"
                     maxLength={200}
                     value={name.data.pronunciation}
@@ -238,6 +242,7 @@ export default function ProfileName(props: Props) {
             >
                 <Field
                     label={t('dispute.handle')}
+                    icon="at"
                     name="dispute_handle"
                     autoCapitalize="none"
                     maxLength={30}
@@ -247,6 +252,7 @@ export default function ProfileName(props: Props) {
                 />
                 <Field
                     label={t('dispute.brand')}
+                    icon="listing"
                     name="brand"
                     maxLength={100}
                     value={dispute.data.brand}
@@ -255,6 +261,7 @@ export default function ProfileName(props: Props) {
                 />
                 <TextArea
                     label={t('dispute.details')}
+                    icon="about"
                     name="details"
                     maxLength={1000}
                     value={dispute.data.details}

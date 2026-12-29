@@ -38,6 +38,10 @@ One access rule decides who sees what: it lives in `src/domain/privacy`, both as
 
 Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the profile, with filters. There the owner excludes particular people, checks what a chosen person sees and why, and turns on limited mode, which keeps everyone who is not a friend to the name, handle and photo. Every change that would show more to anybody is confirmed with the numbers first.
 
+## Icons
+
+Every icon comes from one typed registry, `resources/js/components/AppIcon.tsx`, grouped by purpose (actions, signs, data, statuses, places), in three sizes with one line thickness; directional signs turn with a right-to-left layout. Each screen has its icon in `resources/js/lib/routes.ts`. `npm run build` runs `tools/icons.mjs` first and stops on an unknown key or a route without an icon. Outside production, `/design/icons` shows the catalogue.
+
 ## Checks
 
 `npm run verify:setup` installs the test browsers and `cargo-audit`/`cargo-deny` inside the project folder. `npm run verify` then runs everything: rustfmt, clippy, Rust tests, dependency audits, type checks, lint and format, the production and SSR builds, unit and project-rule tests, and browser tests (end-to-end with real mail links through Mailpit, visual comparison at widths from 320 to 3840 pixels in light and dark, accessibility, layout, Lighthouse budgets).
@@ -72,9 +76,33 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.56**
+**Current version 01.60**
 
 ### 2026-12-29
+
+#### Design
+
+- **01.60** · Arrows for going and chevrons for opening are told apart and follow right-to-left layouts
+- **01.59** · Privacy shows a scale of audiences with a legend, a lock marks what only you see, and the filter button counts active conditions
+- **01.58** · Status signs have their own shape and words, and the current page is marked by a bar as well as colour
+- **01.57** · Every input has an icon, and icon-only buttons show their name on hover and keyboard focus
+- **01.45** · A stand-in page for the web server while the application is down
+- **01.44** · Error pages say what happened and offer a way on
+- **01.43** · Long file names and the search field fit very narrow phones
+- **01.42** · The key, clear and show buttons of password fields sit inside the field
+- **01.41** · Pages fade in softly when you move between them
+- **01.40** · Every drop-down, menu entry and date picker month and year has an icon
+- **01.37** · Every form has a visible heading that names it
+- **01.36** · Checking a handle and uploading a photo show their progress, with a retry when a check fails
+- **01.35** · Pages that take a moment to load show an outline of what is coming
+- **01.34** · Buttons show a spinner while their action runs and keep their width
+- **01.33** · Restyled interface with its own layouts for sign-in, single-task and reading pages, main navigation at the bottom on phones, and clearer focus and colours in both themes.
+- **01.22** · All styles now live in a single SCSS file processed by the latest Tailwind CSS.
+- **01.20** · Larger touch targets for search and select boxes on phones, and a clearer name for the account menu.
+- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
+- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
+- **01.15** · Empty states for sections that are not built yet.
+- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
 
 #### Privacy
 
@@ -99,26 +127,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **01.04** · Fixed the continuous integration workflow file.
 - **01.01** · Switched the database to SQLite and removed the Redis and SQS features.
 - **01.00** · Created the project from the official Laravel for Rust starter application.
-
-#### Design
-
-- **01.45** · A stand-in page for the web server while the application is down
-- **01.44** · Error pages say what happened and offer a way on
-- **01.43** · Long file names and the search field fit very narrow phones
-- **01.42** · The key, clear and show buttons of password fields sit inside the field
-- **01.41** · Pages fade in softly when you move between them
-- **01.40** · Every drop-down, menu entry and date picker month and year has an icon
-- **01.37** · Every form has a visible heading that names it
-- **01.36** · Checking a handle and uploading a photo show their progress, with a retry when a check fails
-- **01.35** · Pages that take a moment to load show an outline of what is coming
-- **01.34** · Buttons show a spinner while their action runs and keep their width
-- **01.33** · Restyled interface with its own layouts for sign-in, single-task and reading pages, main navigation at the bottom on phones, and clearer focus and colours in both themes.
-- **01.22** · All styles now live in a single SCSS file processed by the latest Tailwind CSS.
-- **01.20** · Larger touch targets for search and select boxes on phones, and a clearer name for the account menu.
-- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
-- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
-- **01.15** · Empty states for sections that are not built yet.
-- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
 
 #### Authentication
 

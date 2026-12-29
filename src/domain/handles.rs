@@ -26,6 +26,7 @@ const RESERVED: &[&str] = &[
     "avatars",
     "build",
     "confirm-password",
+    "design",
     "email",
     "feed",
     "forgot-password",

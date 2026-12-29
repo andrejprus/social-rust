@@ -19,7 +19,7 @@ function State({
 }) {
     return (
         <section className="empty" role={role}>
-            <AppIcon name={icon} className="state-icon" />
+            <AppIcon name={icon} size="lg" className="state-icon" />
             <h2 className="text-lg font-semibold">{title}</h2>
             {text && <p className="muted mx-auto mt-1 max-w-sm">{text}</p>}
             {children && <div className="mt-4 flex flex-wrap justify-center gap-2">{children}</div>}

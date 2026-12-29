@@ -65,7 +65,8 @@ interface TextProps {
     label: string;
     error?: string;
     hideLabel?: boolean;
-    icon?: IconName;
+    /** Every input says what it takes with an icon in front. */
+    icon: IconName;
 }
 
 type Value = InputHTMLAttributes<HTMLInputElement>['value'];
@@ -93,7 +94,7 @@ export function Field({
     return (
         <FieldShell id={id} label={label} error={error} hideLabel={hideLabel}>
             <div className="control">
-                {icon && <AppIcon name={icon} className="control-icon" />}
+                <AppIcon name={icon} className="control-icon" />
                 <input
                     ref={input}
                     id={id}
@@ -130,7 +131,7 @@ export function TextArea({
     return (
         <FieldShell id={id} label={label} error={error} hideLabel={hideLabel}>
             <div className="control control-area">
-                {icon && <AppIcon name={icon} className="control-icon" />}
+                <AppIcon name={icon} className="control-icon" />
                 <textarea
                     ref={input}
                     id={id}
@@ -197,7 +198,7 @@ export function EmptyState({
 }) {
     return (
         <section className="empty">
-            <AppIcon name={icon} className="state-icon" />
+            <AppIcon name={icon} size="lg" className="state-icon" />
             <h2 className="text-lg font-semibold">{title}</h2>
             <p className="muted mx-auto mt-1 max-w-sm">{text}</p>
             {children}

@@ -3,9 +3,10 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { clearControl, useDismiss } from '../lib/control';
 import { maskDate, padDate, parseDate, today } from '../lib/date';
 import { useT } from '../lib/i18n';
-import { AppIcon } from './AppIcon';
+import { AppIcon, type IconName } from './AppIcon';
 import { Calendar } from './Calendar';
 import { ClearButton, errorId, FieldShell } from './FieldShell';
+import { IconButton } from './IconButton';
 
 /**
  * A calendar date, typed or picked. The value is `YYYY-MM-DD`; unfinished or wrong text is
@@ -13,6 +14,7 @@ import { ClearButton, errorId, FieldShell } from './FieldShell';
  */
 export function DatePicker({
     label,
+    icon,
     name,
     value,
     onChange,
@@ -23,6 +25,7 @@ export function DatePicker({
     disabled = false,
 }: {
     label: string;
+    icon: IconName;
     name?: string;
     value: string;
     onChange: (value: string) => void;
@@ -87,7 +90,7 @@ export function DatePicker({
                 }}
             >
                 <div className="control">
-                    <AppIcon name="birthday" className="control-icon" />
+                    <AppIcon name={icon} className="control-icon" />
                     <input
                         ref={input}
                         id={id}
@@ -119,18 +122,16 @@ export function DatePicker({
                     {value !== '' && !disabled && (
                         <ClearButton label={label} onClick={() => clearControl(input.current)} />
                     )}
-                    <button
+                    <IconButton
                         ref={toggle}
-                        type="button"
-                        className="control-button"
+                        icon="calendar"
+                        label={t('date.open')}
+                        align="end"
                         disabled={disabled}
-                        aria-label={t('date.open')}
                         aria-haspopup="dialog"
                         aria-expanded={open}
                         onClick={() => setOpen(!open)}
-                    >
-                        <AppIcon name="calendar" />
-                    </button>
+                    />
                 </div>
                 {open && (
                     <div role="dialog" aria-label={`${t('date.choose')}: ${label}`} className="popup">

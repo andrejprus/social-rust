@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { useT } from '../lib/i18n';
 import { dismissToast, toastStore } from '../lib/toast';
 import { AppIcon } from './AppIcon';
+import { IconButton } from './IconButton';
 import { Button } from './ui';
 
 export function Toaster() {
@@ -28,14 +29,7 @@ export function Toaster() {
                             {t('state.retry')}
                         </Button>
                     )}
-                    <button
-                        type="button"
-                        className="control-button"
-                        aria-label={t('toast.dismiss')}
-                        onClick={() => dismissToast(id)}
-                    >
-                        <AppIcon name="clear" />
-                    </button>
+                    <IconButton icon="clear" label={t('toast.dismiss')} align="end" onClick={() => dismissToast(id)} />
                 </div>
             ))}
         </div>

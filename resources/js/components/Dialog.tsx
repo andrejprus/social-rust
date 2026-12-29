@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 import { useT } from '../lib/i18n';
 import { AppIcon, type IconName } from './AppIcon';
+import { IconButton } from './IconButton';
 import { Button } from './ui';
 
 interface Props {
@@ -57,9 +58,7 @@ function Modal({ title, icon = 'about', onClose, children }: Omit<Props, 'open'>
                     <h2 id={id} className="flex-1 text-lg font-semibold">
                         {title}
                     </h2>
-                    <button type="button" className="control-button" aria-label={t('dialog.close')} onClick={onClose}>
-                        <AppIcon name="clear" />
-                    </button>
+                    <IconButton icon="clear" label={t('dialog.close')} align="end" onClick={onClose} />
                 </div>
                 {children}
             </div>

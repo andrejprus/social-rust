@@ -59,7 +59,7 @@ export default function AccountRecovery() {
             </Form>
             <p className="text-center">
                 <Link href="/login" className="link gap-1.5">
-                    <AppIcon name="arrow-left" />
+                    <AppIcon name="back" />
                     {t('auth.back_to_login')}
                 </Link>
             </p>

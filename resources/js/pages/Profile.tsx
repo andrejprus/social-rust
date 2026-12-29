@@ -7,16 +7,24 @@ import { Avatar, buttonClass } from '../components/ui';
 import AppLayout from '../layouts/AppLayout';
 import GuestLayout from '../layouts/GuestLayout';
 import { useT } from '../lib/i18n';
-import type { PublicCard } from '../types';
+import type { ProfilePart, PublicCard } from '../types';
 
-export default function Profile({ card, own }: { card: PublicCard; own: boolean }) {
+export default function Profile({
+    card,
+    own,
+    closed = [],
+}: {
+    card: PublicCard;
+    own: boolean;
+    closed?: ProfilePart[];
+}) {
     const t = useT();
     const { user } = usePage().props;
     const person = { name: card.name, avatarUrl: card.avatarUrl };
     const details = (
         <section className="card-body">
             <h2 className="title-card">{t('profile.about')}</h2>
-            <ProfileDetails card={card} />
+            <ProfileDetails card={card} closed={closed} />
         </section>
     );
 

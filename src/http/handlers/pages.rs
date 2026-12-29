@@ -40,6 +40,15 @@ pub async fn saved() -> Page {
     section("saved")
 }
 
+/// Every icon of the interface with its key, for whoever designs a screen. Never in production.
+pub async fn icon_catalog() -> laravel::Result<Page> {
+    if laravel::config().app.env.is_production() {
+        laravel::abort!(404);
+    }
+
+    Ok(inertia::render("IconCatalog", props! {}))
+}
+
 /// Short placeholder documents, to be replaced before the public launch.
 fn document(name: &'static str) -> Page {
     inertia::render("Document", props! { "document" => name, "version" => TERMS_VERSION })

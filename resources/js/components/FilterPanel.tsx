@@ -51,8 +51,20 @@ export function FilterPanel({
 
     return (
         <div className="filter-bar">
-            <Button type="button" variant="secondary" icon="filter" busy={busy} onClick={() => setDraft(value)}>
+            <Button
+                type="button"
+                variant="secondary"
+                icon="filter"
+                busy={busy}
+                aria-label={active.length > 0 ? t('filter.title_count', { count: active.length }) : undefined}
+                onClick={() => setDraft(value)}
+            >
                 {t('filter.title')}
+                {active.length > 0 && (
+                    <span aria-hidden="true" className="count">
+                        {active.length}
+                    </span>
+                )}
             </Button>
             {active.length > 0 && (
                 <ul className="chips" aria-label={t('filter.active')}>

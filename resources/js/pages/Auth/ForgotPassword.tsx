@@ -58,7 +58,7 @@ export default function ForgotPassword() {
             </p>
             <p className="text-center">
                 <Link href="/login" className="link">
-                    <AppIcon name="arrow-left" />
+                    <AppIcon name="back" />
                     {t('auth.back_to_login')}
                 </Link>
             </p>

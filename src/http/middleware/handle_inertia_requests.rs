@@ -19,6 +19,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         Ok(props! {
             name => config.app.name.clone(),
             translations => translations::messages(&locale, &fallback)?,
+            direction => translations::direction(&locale),
             locale => locale,
             user => match &user {
                 Some(user) => Some(profiles::account(user).await?),

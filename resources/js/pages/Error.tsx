@@ -34,7 +34,7 @@ export default function Error({ error }: { error: { status: number; message: str
     return (
         <GuestLayout title={t(screen.title)} variant="focused">
             <div className="error-page">
-                <AppIcon name={screen.icon} className="state-icon" />
+                <AppIcon name={screen.icon} size="lg" className="state-icon" />
                 <p className="error-code">{t('error.code', { status: error.status })}</p>
                 <h1 className="title-page">{t(screen.title)}</h1>
                 <p role="alert">{t(screen.text)}</p>
@@ -51,7 +51,7 @@ export default function Error({ error }: { error: { status: number; message: str
                     <Button
                         type="button"
                         variant="secondary"
-                        icon="arrow-left"
+                        icon="back"
                         onClick={() => (window.history.length > 1 ? window.history.back() : router.visit('/'))}
                     >
                         {t('error.back')}

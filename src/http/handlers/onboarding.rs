@@ -178,11 +178,17 @@ pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<Strin
         return Ok(handle::former_address(&address, visitor).await?.into_response());
     };
 
+    let closed = match visitor {
+        Some(owner) if own => profiles::closed_parts(owner).await?,
+        _ => Vec::new(),
+    };
+
     Ok(inertia::render(
         "Profile",
         props! {
             "card" => card,
             "own" => own,
+            "closed" => closed,
         },
     )
     .into_response())

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { useT } from '../lib/i18n';
 import { AppIcon } from './AppIcon';
+import { IconButton } from './IconButton';
 
 export const errorId = (id: string) => `${id}-error`;
 
@@ -42,9 +43,5 @@ export function FieldShell({
 export function ClearButton({ label, onClick }: { label: string; onClick: () => void }) {
     const t = useT();
 
-    return (
-        <button type="button" className="control-button" aria-label={t('field.clear', { label })} onClick={onClick}>
-            <AppIcon name="clear" />
-        </button>
-    );
+    return <IconButton icon="clear" label={t('field.clear', { label })} align="end" onClick={onClick} />;
 }

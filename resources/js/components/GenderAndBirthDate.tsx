@@ -17,6 +17,7 @@ export function GenderAndBirthDate({ birthDate, gender, errors, onBirthDate, onG
     return (
         <div className="form-pair">
             <DatePicker
+                icon="birthday"
                 label={t(birthDateRequired ? 'field.birth_date' : 'field.birth_date_optional')}
                 name="birth_date"
                 autoComplete="bday"

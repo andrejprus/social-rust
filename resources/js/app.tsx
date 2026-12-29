@@ -55,6 +55,7 @@ if (typeof document !== 'undefined') {
     });
     router.on('navigate', (event) => {
         document.documentElement.lang = String(event.detail.page.props.locale).replace('_', '-');
+        document.documentElement.dir = event.detail.page.props.direction;
     });
 
     if (import.meta.env.DEV) {

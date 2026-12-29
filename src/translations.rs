@@ -26,3 +26,11 @@ fn read(locale: &str) -> laravel::Result<BTreeMap<String, Value>> {
         Err(error) => Err(error.into()),
     }
 }
+
+/// The reading direction of a locale, for the `dir` of the page.
+pub fn direction(locale: &str) -> &'static str {
+    match locale.split(['_', '-']).next() {
+        Some("ar" | "fa" | "he" | "ur") => "rtl",
+        _ => "ltr",
+    }
+}
