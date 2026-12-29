@@ -3,12 +3,14 @@ import { useId, useState } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { Form, FormCard } from '../../components/Form';
+import { Skeleton } from '../../components/Loading';
 import { PersonRow } from '../../components/PersonRow';
 import { Select } from '../../components/Select';
 import { Button, ErrorText, Field } from '../../components/ui';
 import FriendsLayout from '../../layouts/FriendsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
+import { useLatched } from '../../lib/loading';
 import type { CircleSummary, PersonSummary } from '../../types';
 
 interface Compared {
@@ -30,6 +32,7 @@ export default function CircleCompare({
 }) {
     const t = useT();
     const action = useAction();
+    const comparing = useLatched(action.running === 'compare');
     const [one, setOne] = useState(first ? String(first) : '');
     const [other, setOther] = useState(second ? String(second) : '');
     const options = [
@@ -76,7 +79,8 @@ export default function CircleCompare({
                     {t('circles.compare_submit')}
                 </Button>
             </FormCard>
-            {compared && (
+            {comparing && <Skeleton shape="list" />}
+            {!comparing && compared && (
                 <>
                     <Group title={t('circles.both')} people={compared.both} />
                     <Group title={t('circles.only_in', { name: name(first) })} people={compared.onlyFirst} />

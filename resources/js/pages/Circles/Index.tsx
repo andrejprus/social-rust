@@ -116,7 +116,7 @@ export default function CirclesIndex({
                         ))}
                     </ul>
                 )}
-                {circles.length > 1 && (
+                {circles.length > 0 && (
                     <Link href="/circles/compare" className="link">
                         <AppIcon name="compare" />
                         {t('circles.compare')}
