@@ -10,6 +10,7 @@ use laravel::db::seeder;
 use laravel::model::{create, update};
 use laravel::time::civil::Date;
 
+use crate::domain::email_verification::EmailVerification;
 use crate::domain::registration::TERMS_VERSION;
 use crate::models::{AccountStatus, Audience, ConsentRecord, HandleHistory, Profile, User};
 
@@ -170,6 +171,32 @@ async fn seed(email: &str, demo: &Demo) -> laravel::Result<()> {
         })
         .await?;
     }
+
+    Ok(())
+}
+
+/// One unconfirmed account for each state of the VerifyEmail screen. Their passwords are random.
+#[seeder]
+pub async fn verification_states() -> laravel::Result<()> {
+    let accounts = || create!(User::factory().unverified() { password: laravel::str::random(40) });
+
+    // Nothing sent yet.
+    accounts().await?;
+    for factory in [
+        EmailVerification::factory(),
+        EmailVerification::factory().expired(),
+        EmailVerification::factory().failed(),
+    ] {
+        let user = accounts().await?;
+        let (id, email) = (user.id, user.email.clone());
+        factory
+            .state(move |record, _| record.user_id(id).email(email.clone()))
+            .create()
+            .await?;
+    }
+    // Conflicting: the record still holds an earlier address.
+    let user = accounts().await?;
+    create!(EmailVerification::factory() { user_id: user.id }).await?;
 
     Ok(())
 }

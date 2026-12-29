@@ -25,6 +25,8 @@ pub async fn purge_unverified(days: i64) -> laravel::Result<u64> {
         // The condition is repeated here in case the address was confirmed meanwhile.
         let removed = User::query()
             .filter(User::id.eq(user.id))
+            // An address changed since the selection means it was confirmed once.
+            .filter(User::email.eq(record.email.clone()))
             .filter(User::email_verified_at.is_null())
             .delete()
             .await?;

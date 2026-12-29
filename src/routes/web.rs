@@ -77,7 +77,9 @@ fn signed_in(route: &mut Router) {
 /// Account settings that ask for the password again.
 fn sensitive(route: &mut Router) {
     route.get("/settings/security", account::security);
-    route.put("/settings/email", account::update_email);
+    route
+        .put("/settings/email", account::update_email)
+        .middleware(Throttle::per_minute(6).bucket("email-change"));
     route.put("/settings/password", account::update_password);
     route.delete("/settings/sessions", account::logout_other_sessions);
 

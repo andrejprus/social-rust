@@ -1,5 +1,6 @@
-use laravel::model::model;
-use laravel::time::Timestamp;
+use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::prelude::*;
+use laravel::time::{Timestamp, ToSpan};
 
 /// The state of one account's address confirmation.
 #[model]
@@ -19,4 +20,32 @@ pub struct EmailVerification {
     pub first_verified_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+#[factory(EmailVerification)]
+pub struct EmailVerificationFactory;
+
+impl EmailVerificationFactory {
+    /// A link waiting to be opened. Set `user_id` and `email` to the account's.
+    fn definition(fake: &mut Faker) -> impl IntoCreate<EmailVerification> {
+        create!(EmailVerification {
+            user_id: 0_u64,
+            email: fake.unique().email(),
+            nonce: laravel::str::random(40),
+            sent_at: laravel::now().timestamp(),
+            expires_at: laravel::now().plus(1.hour()).timestamp(),
+        })
+    }
+
+    pub fn expired(self) -> Self {
+        self.state(|record, _| record.expires_at(laravel::now().minus(1.minute()).timestamp()))
+    }
+
+    pub fn failed(self) -> Self {
+        self.state(|record, _| {
+            record
+                .failed_at(laravel::now().timestamp())
+                .failure("Connection refused")
+        })
+    }
 }

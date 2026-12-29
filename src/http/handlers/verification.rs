@@ -3,7 +3,7 @@ use laravel::inertia::{self, props};
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::url::InvalidSignature;
-use serde_json::{Value, json};
+use serde::Serialize;
 
 use crate::domain::email_verification::{self as verification, Confirmation};
 use crate::models::User;
@@ -18,30 +18,60 @@ pub struct Confirm {
     token: String,
 }
 
-async fn screen(user: &User, state: &str, extra: Value) -> laravel::Result<Response> {
-    let record = verification::find(user).await?;
-    let mut props = json!({
-        "state": state,
-        "email": user.email,
-        "resendIn": verification::resend_wait(record.as_ref()),
-        "failed": record.is_some_and(|record| record.failed_at.is_some()),
-    });
-    if let (Some(props), Value::Object(extra)) = (props.as_object_mut(), extra) {
-        props.extend(extra);
-    }
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum State {
+    Waiting,
+    Expired,
+    Confirmed,
+    Preview,
+    Invalid,
+    Mismatch,
+}
 
-    Ok(inertia::render("Auth/VerifyEmail", props! { "verification" => props }).into_response())
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Screen {
+    state: State,
+    email: String,
+    resend_in: i64,
+    failed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    token: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    link: Option<String>,
+}
+
+async fn screen(user: &User, state: State) -> laravel::Result<Screen> {
+    let record = verification::find(user).await?;
+
+    Ok(Screen {
+        state,
+        email: user.email.clone(),
+        resend_in: verification::resend_wait(record.as_ref()),
+        failed: record.is_some_and(|record| record.failed_at.is_some()),
+        token: None,
+        link: None,
+    })
+}
+
+fn render(screen: Screen) -> Response {
+    inertia::render("Auth/VerifyEmail", props! { "verification" => screen }).into_response()
+}
+
+async fn show(user: &User, state: State) -> laravel::Result<Response> {
+    Ok(render(screen(user, state).await?))
 }
 
 #[laravel::auth::page(verification_notice)]
 pub async fn notice(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
     let state = match verification::find(&user).await? {
-        _ if user.email_verified_at.is_some() => "confirmed",
-        Some(record) if verification::has_expired(&record) => "expired",
-        _ => "waiting",
+        _ if user.email_verified_at.is_some() => State::Confirmed,
+        Some(record) if verification::has_expired(&record) => State::Expired,
+        _ => State::Waiting,
     };
 
-    screen(&user, state, json!({})).await
+    show(&user, state).await
 }
 
 pub async fn resend(Authenticated(user): Authenticated<User>) -> laravel::Result<Redirect> {
@@ -67,7 +97,7 @@ pub async fn preview(
 ) -> laravel::Result<Response> {
     let signature = request.validate_signature(&[]);
     if matches!(signature, Err(error) if error != InvalidSignature::Expired) {
-        return screen(&user, "invalid", json!({})).await;
+        return show(&user, State::Invalid).await;
     }
     if id != user.id.to_string() {
         // Nothing about the link's owner is shown; the link is only offered for another sign-in.
@@ -76,24 +106,30 @@ pub async fn preview(
             None => request.path().to_owned(),
         };
 
-        return screen(&user, "mismatch", json!({ "link": link })).await;
+        return Ok(render(Screen {
+            link: Some(link),
+            ..screen(&user, State::Mismatch).await?
+        }));
     }
     let record = verification::find(&user).await?;
     let current = record.is_some_and(|record| verification::is_current(&record, &user, &nonce));
     if !current {
-        return screen(&user, "invalid", json!({})).await;
+        return show(&user, State::Invalid).await;
     }
     if user.email_verified_at.is_some() {
-        return screen(&user, "confirmed", json!({})).await;
+        return show(&user, State::Confirmed).await;
     }
     if signature.is_err() {
-        return screen(&user, "expired", json!({})).await;
+        return show(&user, State::Expired).await;
     }
 
     let token = laravel::str::random(40);
     request.session()?.put(CONTEXT, (user.id, nonce, token.clone()));
 
-    screen(&user, "preview", json!({ "token": token })).await
+    Ok(render(Screen {
+        token: Some(token),
+        ..screen(&user, State::Preview).await?
+    }))
 }
 
 pub async fn confirm(

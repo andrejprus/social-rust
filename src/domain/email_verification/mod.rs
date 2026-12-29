@@ -13,7 +13,7 @@ use crate::models::User;
 
 pub use delivery::{SendVerificationEmail, VerifyEmailAddress};
 pub use purge::purge_unverified;
-pub use record::EmailVerification;
+pub use record::{EmailVerification, EmailVerificationFactory};
 
 pub const LINK_MINUTES: i64 = 60;
 pub const RESEND_SECONDS: i64 = 60;
@@ -185,18 +185,24 @@ pub async fn confirm(user: &User, nonce: &str) -> laravel::Result<Confirmation> 
             }
         )
         .await?;
+        let user = User::find_or_fail(id).await?;
 
-        if changed == 1 {
-            remember_first_verification(record.id, now).await?;
-            let user = User::find_or_fail(id).await?;
-            laravel::event::dispatch(EmailVerified { user }).await?;
+        if changed == 0 {
+            // Either another request confirmed it first, or the address changed meanwhile.
+            let confirmed = user.email == email && user.email_verified_at.is_some();
+
+            return Ok::<_, laravel::Error>(if confirmed {
+                Confirmation::Confirmed
+            } else {
+                Confirmation::Superseded
+            });
         }
+        remember_first_verification(record.id, now).await?;
+        laravel::event::dispatch(EmailVerified { user }).await?;
 
-        Ok::<_, laravel::Error>(())
+        Ok(Confirmation::Confirmed)
     })
-    .await?;
-
-    Ok(Confirmation::Confirmed)
+    .await
 }
 
 async fn remember_first_verification(record: u64, at: Timestamp) -> laravel::Result<()> {
