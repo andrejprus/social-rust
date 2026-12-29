@@ -1,4 +1,4 @@
-import { router, usePage } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { AudienceSelect } from '../components/AudienceSelect';
@@ -7,6 +7,7 @@ import { ProfileDetails } from '../components/ProfileDetails';
 import { AppIcon } from '../components/AppIcon';
 import { Checkbox } from '../components/Choice';
 import { HandleField } from '../components/HandleField';
+import { LiveCheck } from '../components/LiveCheck';
 import { Pending } from '../components/Loading';
 import { ReachLine, useReach } from '../components/Reach';
 import { Button, ErrorText, Field, TextArea } from '../components/ui';
@@ -226,11 +227,20 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
             },
         );
     };
+    // A field is checked as it is left; the address has its own check while it is typed.
+    const live = useForm('patch', '/onboarding/basics', { first_name: '', last_name: '', bio: '', version: 0 });
+    const check = (name: 'first_name' | 'last_name' | 'bio') => {
+        const { first_name, last_name, bio } = values;
+        live.setData({ first_name, last_name, bio, version: draft.version });
+        setTimeout(() => live.validate(name));
+    };
     const required = (key: Key) => t('onboarding.required_label', { label: t(key) });
     const text = (name: 'first_name' | 'last_name' | 'bio') => ({
         name,
         value: values[name],
-        error: errors[name],
+        // What was found while typing stands only for the words it was found in.
+        error: errors[name] ?? (live.data[name] === values[name] ? live.errors[name] : undefined),
+        onBlur: () => check(name),
     });
     const exampleCard: PublicCard = {
         id: 0,
@@ -324,6 +334,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                     else go();
                 }}
             >
+                <LiveCheck busy={live.validating} />
                 {step === 'basics' && (
                     <>
                         <p className="muted">{t('onboarding.required_note')}</p>

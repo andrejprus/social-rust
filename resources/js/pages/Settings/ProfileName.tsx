@@ -3,6 +3,7 @@ import { router, useForm, usePage } from '@inertiajs/react';
 import { CopyLink } from '../../components/CopyLink';
 import { Form, FormCard } from '../../components/Form';
 import { HandleField } from '../../components/HandleField';
+import { LiveCheck } from '../../components/LiveCheck';
 import { RadioGroup, Switch } from '../../components/Choice';
 import { Button, Field, TextArea } from '../../components/ui';
 import { useAction } from '../../lib/action';
@@ -39,7 +40,7 @@ export default function ProfileName(props: Props) {
         new Intl.DateTimeFormat(locale.replace('_', '-'), { dateStyle: 'long', timeZone: 'UTC' }).format(
             new Date(value),
         );
-    const name = useForm({
+    const name = useForm('put', '/settings/name', {
         first_name: props.name.firstName,
         last_name: props.name.lastName,
         latin_name: props.name.latinName ?? '',
@@ -67,6 +68,7 @@ export default function ProfileName(props: Props) {
                         label={t('field.first_name')}
                         icon="user"
                         name="first_name"
+                        onBlur={() => name.validate('first_name')}
                         autoComplete="given-name"
                         maxLength={100}
                         value={first}
@@ -77,6 +79,7 @@ export default function ProfileName(props: Props) {
                         label={t('field.last_name_optional')}
                         icon="user"
                         name="last_name"
+                        onBlur={() => name.validate('last_name')}
                         autoComplete="family-name"
                         maxLength={100}
                         value={last}
@@ -98,6 +101,7 @@ export default function ProfileName(props: Props) {
                     label={t('field.latin_name')}
                     icon="user"
                     name="latin_name"
+                    onBlur={() => name.validate('latin_name')}
                     maxLength={200}
                     value={name.data.latin_name}
                     onChange={(event) => name.setData('latin_name', event.target.value)}
@@ -116,11 +120,13 @@ export default function ProfileName(props: Props) {
                     label={t('field.pronunciation')}
                     icon="about"
                     name="pronunciation"
+                    onBlur={() => name.validate('pronunciation')}
                     maxLength={200}
                     value={name.data.pronunciation}
                     onChange={(event) => name.setData('pronunciation', event.target.value)}
                     error={name.errors.pronunciation}
                 />
+                <LiveCheck busy={name.validating} />
                 <Button icon="save" busy={name.processing}>
                     {t('common.save')}
                 </Button>

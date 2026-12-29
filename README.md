@@ -136,6 +136,8 @@ Changing a filter or acting on a list asks the server only for what can have cha
 
 Only the public pages of fixed text (About, Help, Terms, Privacy, Community rules, Cookies) are fetched ahead when a link to them is pointed at; fetched pages are dropped when the account changes. A picture of a post shows how far its upload is, can be cancelled, and can be sent again if it did not get through.
 
+Sign-up, the questionnaire, the profile and the name forms check a field as it is left (Inertia Precognition: the same server rules, without running the request). Nothing about other accounts is told this way, sign-in and password recovery are never checked live, and live checks have their own limit (60 a minute) apart from the limit on submitting.
+
 The interface strings travel to a browser once per language file (an Inertia once prop keyed by the file's time of writing), so later pages carry only their own data.
 
 The header, the menus, the side lists and their counters stay on screen between screens (persistent layouts, `resources/js/layouts/frames.ts` says which frame each page sits in); only the content changes and fades, open header menus close, and another account starts with a fresh frame.
@@ -182,9 +184,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.96**
+**Current version 03.97**
 
 ### 2026-12-30
+
+#### Profile
+
+- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
 
 #### Blocking
 

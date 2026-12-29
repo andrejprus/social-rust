@@ -3,7 +3,7 @@ use laravel::http::Redirect;
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::middleware::{require_friends_module, require_onboarded};
+use crate::http::middleware::{require_friends_module, require_onboarded, throttle_live_checks, throttle_registration};
 
 use crate::http::handlers::{
     account, auth, avatar, blocks, circles, comment_marks, comments, confirmation, discussions, feed, feed_choices,
@@ -59,7 +59,8 @@ fn guest(route: &mut Router) {
     route.get("/register", auth::show_register);
     route
         .post("/register", auth::register)
-        .middleware(Throttle::per_minute(10).bucket("register"));
+        .middleware(throttle_registration)
+        .precognitive();
     route.get("/forgot-password", passwords::show_forgot_password);
     route
         .post("/forgot-password", passwords::send_reset_link)
@@ -126,7 +127,10 @@ fn sensitive(route: &mut Router) {
 fn verified(route: &mut Router) {
     route.get("/onboarding", onboarding::show);
     route.patch("/onboarding/interests", onboarding::interests);
-    route.patch("/onboarding/{step}", onboarding::update);
+    route
+        .patch("/onboarding/{step}", onboarding::update)
+        .middleware(throttle_live_checks)
+        .precognitive();
     route.post("/onboarding/finish", onboarding::finish);
     route
         .get("/settings/handle/availability", handle::availability)
@@ -150,9 +154,15 @@ fn members(route: &mut Router) {
     route.group(create_screens);
     route.get("/design/icons", pages::icon_catalog);
     route.get("/settings/profile", profile::edit);
-    route.put("/settings/profile", profile::update);
+    route
+        .put("/settings/profile", profile::update)
+        .middleware(throttle_live_checks)
+        .precognitive();
     route.get("/settings/name", name::edit);
-    route.put("/settings/name", name::update);
+    route
+        .put("/settings/name", name::update)
+        .middleware(throttle_live_checks)
+        .precognitive();
     route
         .put("/settings/handle", handle::update)
         .middleware(Throttle::per_minute(10).bucket("handle-change"));

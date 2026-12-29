@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 03.96**
+**Current version 03.97**
 
 ## 2026-12-30
+
+### Profile
+
+- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
 
 ### Blocking
 

@@ -1,7 +1,7 @@
 use laravel::inertia::{self, props};
 use laravel::lang;
 use laravel::prelude::*;
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, Rule, Rules};
 
 use crate::domain::friends::{self, requests};
 use crate::domain::navigation;
@@ -10,6 +10,7 @@ use crate::domain::posts::life;
 use crate::domain::privacy::Relation;
 use crate::domain::privacy::policy;
 use crate::domain::profiles::{self, Seen};
+use crate::domain::registration::VisibleText;
 use crate::http::handlers::{blocks, feed, handle};
 use crate::models::{OfferedAudience, Step, User};
 
@@ -64,7 +65,7 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<R
 }
 
 #[laravel::input]
-#[validate(authenticated)]
+#[validate(authenticated, rules = Self::live)]
 pub struct Draft {
     #[validate(required)]
     version: i64,
@@ -79,6 +80,28 @@ pub struct Draft {
     bio_audience: Option<OfferedAudience>,
     birth_date_audience: Option<OfferedAudience>,
     gender_audience: Option<OfferedAudience>,
+}
+
+impl Draft {
+    /// A draft is stored however unfinished it is, so its fields are judged only when the
+    /// person asks while typing; what leaving a step needs is checked by the domain.
+    async fn live(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        if !request.is_precognitive() {
+            return Ok(rules);
+        }
+        let name = || {
+            [
+                Rule::required(),
+                Rule::max_length(onboarding::NAME_LENGTH),
+                Rule::custom(VisibleText),
+            ]
+        };
+
+        Ok(rules
+            .field("first_name", name())
+            .field("last_name", name())
+            .field("bio", [Rule::max_length(onboarding::BIO_LENGTH)]))
+    }
 }
 
 #[laravel::input]

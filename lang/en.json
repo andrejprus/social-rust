@@ -911,6 +911,7 @@
     "select.placeholder": "Choose an option",
     "state.error_title": "Something went wrong",
     "state.forbidden_title": "No permission",
+    "state.checking": "Checking…",
     "state.loading": "Loading…",
     "state.retry": "Try again",
     "state.success_title": "Done",

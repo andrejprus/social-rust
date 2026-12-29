@@ -25,6 +25,8 @@ type Props = Pick<InputHTMLAttributes<HTMLInputElement>, 'name' | 'required' | '
     login?: string;
     /** The password a confirmation must repeat. */
     repeats?: string;
+    /** The person moved on from the field. */
+    onBlur?: () => void;
 };
 
 const fold = (text: string) => text.trim().toLowerCase();
@@ -38,6 +40,7 @@ export function PasswordField({
     policy,
     login = '',
     repeats,
+    onBlur,
     ...input
 }: Props) {
     const t = useT();
@@ -113,6 +116,7 @@ export function PasswordField({
                     onBlur={() => {
                         setLeft(true);
                         setCapsLock(false);
+                        onBlur?.();
                     }}
                 />
                 {value !== '' && (

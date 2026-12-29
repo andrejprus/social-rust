@@ -8,6 +8,7 @@ import { ProfileDetails } from '../../components/ProfileDetails';
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
 import { ConfirmDialog } from '../../components/Dialog';
 import { FilePicker } from '../../components/FilePicker';
+import { LiveCheck } from '../../components/LiveCheck';
 import { ReachLine, useReach } from '../../components/Reach';
 import { Avatar, Button, Field } from '../../components/ui';
 import { useAction } from '../../lib/action';
@@ -35,7 +36,7 @@ export default function ProfileSettings({
     const [removing, setRemoving] = useState(false);
     const action = useAction();
     const photo = useForm<{ avatar: File | null }>({ avatar: null });
-    const form = useForm({
+    const form = useForm('put', '/settings/profile', {
         birth_date: user.birthDate ?? '',
         gender: user.gender ?? '',
         bio: profile.bio ?? '',
@@ -148,12 +149,17 @@ export default function ProfileSettings({
                     birthDate={form.data.birth_date}
                     gender={form.data.gender}
                     errors={form.errors}
-                    onBirthDate={(value) => form.setData('birth_date', value)}
+                    onBirthDate={(value) => {
+                        form.setData('birth_date', value);
+                        // Checked once the chosen date is in the form.
+                        setTimeout(() => form.validate('birth_date'));
+                    }}
                     onGender={(value) => form.setData('gender', value)}
                 />
                 <Field
                     label={t('field.bio')}
                     name="bio"
+                    onBlur={() => form.validate('bio')}
                     icon="about"
                     value={form.data.bio}
                     onChange={(event) => form.setData('bio', event.target.value)}
@@ -182,6 +188,7 @@ export default function ProfileSettings({
                         ))}
                     </div>
                 </fieldset>
+                <LiveCheck busy={form.validating} />
                 <Button icon="save" busy={form.processing}>
                     {t('common.save')}
                 </Button>

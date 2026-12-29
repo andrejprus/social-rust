@@ -3,6 +3,7 @@ import { Link, useForm } from '@inertiajs/react';
 import { Form } from '../../components/Form';
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
 import { Checkbox } from '../../components/Choice';
+import { LiveCheck } from '../../components/LiveCheck';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
 import { Button, Field } from '../../components/ui';
 import { AppIcon } from '../../components/AppIcon';
@@ -17,7 +18,8 @@ export default function Register({
     passwordPolicy: PasswordPolicy;
 }) {
     const t = useT();
-    const form = useForm({
+    // Fields are checked as they are left; sending the form checks all of them again.
+    const form = useForm('post', '/register', {
         first_name: '',
         last_name: '',
         email: '',
@@ -46,6 +48,7 @@ export default function Register({
                     <Field
                         label={t('field.first_name')}
                         name="first_name"
+                        onBlur={() => form.validate('first_name')}
                         icon="user"
                         autoComplete="given-name"
                         required
@@ -57,6 +60,7 @@ export default function Register({
                     <Field
                         label={t('field.last_name_optional')}
                         name="last_name"
+                        onBlur={() => form.validate('last_name')}
                         icon="user"
                         autoComplete="family-name"
                         maxLength={100}
@@ -73,6 +77,7 @@ export default function Register({
                 <Field
                     label={t('field.email')}
                     name="email"
+                    onBlur={() => form.validate('email')}
                     icon="mail"
                     type="email"
                     autoComplete="username"
@@ -84,6 +89,7 @@ export default function Register({
                 <PasswordField
                     label={t('field.password')}
                     name="password"
+                    onBlur={() => form.validate('password')}
                     autoComplete="new-password"
                     required
                     policy={passwordPolicy}
@@ -95,6 +101,7 @@ export default function Register({
                 <PasswordField
                     label={t('field.password_confirmation')}
                     name="password_confirmation"
+                    onBlur={() => form.validate('password_confirmation')}
                     autoComplete="new-password"
                     required
                     repeats={form.data.password}
@@ -108,7 +115,11 @@ export default function Register({
                     birthDate={form.data.birth_date}
                     gender={form.data.gender}
                     errors={form.errors}
-                    onBirthDate={(value) => form.setData('birth_date', value)}
+                    onBirthDate={(value) => {
+                        form.setData('birth_date', value);
+                        // Checked once the chosen date is in the form.
+                        setTimeout(() => form.validate('birth_date'));
+                    }}
                     onGender={(value) => form.setData('gender', value)}
                 />
                 <div>
@@ -136,6 +147,7 @@ export default function Register({
                     checked={form.data.newsletter}
                     onChange={(event) => form.setData('newsletter', event.target.checked)}
                 />
+                <LiveCheck busy={form.validating} />
                 <Button icon="user-plus" busy={form.processing} className="w-full">
                     {t('auth.create_account')}
                 </Button>
