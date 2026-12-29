@@ -6,6 +6,8 @@ use crate::models::{PasswordReset, RecoveryRequest, User};
 /// to the first account there is.
 #[seeder]
 pub async fn password_reset_states() -> laravel::Result<()> {
+    super::ensure_not_production(&laravel::config().app.env)?;
+
     if let Some(user) = User::first_where(User::id.gt(0)).await? {
         let link = || PasswordReset::factory().for_(PasswordReset::user, &user);
         link().create().await?;

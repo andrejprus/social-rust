@@ -280,6 +280,10 @@ pub async fn finish(mut user: User, version: i64) -> laravel::Result<Outcome> {
     let (first, last) = (first.to_owned(), last.to_owned());
 
     let finished = db::transaction(async |_| {
+        // Checked again here: the handle may have been taken or reserved meanwhile.
+        if let Err(problem) = check_handle(&handle, user.id).await? {
+            return Ok(Outcome::Invalid(vec![("handle", problem)]));
+        }
         // Claiming the confirmed version first makes one of competing requests win.
         let claimed = ProfileDraft::query()
             .filter(ProfileDraft::id.eq(draft.id))
