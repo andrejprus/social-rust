@@ -2,6 +2,8 @@ import { Head, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { Logo, ThemeIcon } from '../components/icons';
+import { Toaster } from '../components/Toaster';
+import { Tooltip } from '../components/Tooltip';
 import { Status } from '../components/ui';
 import { useT } from '../lib/i18n';
 import { toggleTheme } from '../lib/theme';
@@ -15,14 +17,11 @@ export default function GuestLayout({ title, children }: { title: string; childr
         <>
             <Head title={title} />
 
-            <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={t('theme.toggle')}
-                className="btn-round guest-corner"
-            >
-                <ThemeIcon />
-            </button>
+            <Tooltip text={t('theme.toggle')} align="end" className="guest-corner">
+                <button type="button" onClick={toggleTheme} aria-label={t('theme.toggle')} className="btn-round">
+                    <ThemeIcon />
+                </button>
+            </Tooltip>
 
             <main className="guest">
                 <div className="text-center lg:text-left">
@@ -40,6 +39,7 @@ export default function GuestLayout({ title, children }: { title: string; childr
                     {children}
                 </div>
             </main>
+            <Toaster />
         </>
     );
 }

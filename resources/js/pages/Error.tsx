@@ -1,6 +1,8 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 
+import { AppIcon } from '../components/AppIcon';
 import { Logo } from '../components/icons';
+import { ErrorState, ForbiddenState } from '../components/States';
 import { buttonClass } from '../components/ui';
 import { useT, type Key } from '../lib/i18n';
 
@@ -17,15 +19,25 @@ export default function Error({ error }: { error: { status: number; message: str
     const t = useT();
     const text = t(known[error.status] ?? 'error.generic');
 
+    const home = (
+        <Link href="/" className={buttonClass('secondary')}>
+            <AppIcon name="home" />
+            {t('nav.home')}
+        </Link>
+    );
+
     return (
         <main className="error-page">
             <Head title={text} />
             <Logo large />
             <h1 className="text-3xl font-bold">{error.status}</h1>
-            <p className="muted">{text}</p>
-            <Link href="/" className={buttonClass()}>
-                {t('nav.home')}
-            </Link>
+            {error.status === 403 ? (
+                <ForbiddenState text={text}>{home}</ForbiddenState>
+            ) : (
+                <ErrorState text={text} onRetry={error.status === 404 ? undefined : () => router.reload()}>
+                    {home}
+                </ErrorState>
+            )}
         </main>
     );
 }

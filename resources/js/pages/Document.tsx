@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import { AppIcon } from '../components/AppIcon';
 import GuestLayout from '../layouts/GuestLayout';
 import { useT } from '../lib/i18n';
 
@@ -12,6 +13,7 @@ export default function Document({ document, version }: { document: 'terms' | 'p
             <p className="muted">{t('document.placeholder', { version })}</p>
             <p>{t(`document.${document}_text`)}</p>
             <Link href="/register" className="link">
+                <AppIcon name="user-plus" />
                 {t('auth.create_account')}
             </Link>
         </GuestLayout>

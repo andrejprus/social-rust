@@ -1,6 +1,7 @@
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
+import { ConfirmDialog } from '../../components/Dialog';
 import { Button, Field } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import { useT } from '../../lib/i18n';
@@ -15,6 +16,7 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
     const user = usePage().props.user!;
     const form = useForm({ code: '' });
     const [showCodes, setShowCodes] = useState(false);
+    const [disabling, setDisabling] = useState(false);
     const options = { preserveScroll: true };
 
     return (
@@ -24,7 +26,11 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                 <p className="muted">{user.twoFactor ? t('two_factor.on') : t('two_factor.off')}</p>
 
                 {!user.twoFactor && !setup && (
-                    <Button type="button" onClick={() => router.post('/settings/two-factor', {}, options)}>
+                    <Button
+                        type="button"
+                        icon="shield"
+                        onClick={() => router.post('/settings/two-factor', {}, options)}
+                    >
                         {t('two_factor.enable')}
                     </Button>
                 )}
@@ -41,6 +47,7 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                             {t('two_factor.manual_key')} <code className="break-all select-all">{setup.key}</code>
                         </p>
                         <form
+                            noValidate
                             onSubmit={(event) => {
                                 event.preventDefault();
                                 form.post('/settings/two-factor/confirm', {
@@ -53,6 +60,7 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                             <Field
                                 label={t('field.code')}
                                 name="code"
+                                icon="code"
                                 inputMode="numeric"
                                 autoComplete="one-time-code"
                                 required
@@ -61,10 +69,13 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                                 error={form.errors.code}
                             />
                             <div className="flex gap-2">
-                                <Button disabled={form.processing}>{t('common.confirm')}</Button>
+                                <Button icon="check" disabled={form.processing}>
+                                    {t('common.confirm')}
+                                </Button>
                                 <Button
                                     type="button"
                                     variant="secondary"
+                                    icon="clear"
                                     onClick={() => router.delete('/settings/two-factor', options)}
                                 >
                                     {t('common.cancel')}
@@ -87,24 +98,40 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                             </>
                         )}
                         <div className="flex flex-wrap gap-2">
-                            <Button type="button" variant="secondary" onClick={() => setShowCodes(!showCodes)}>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                icon="key"
+                                onClick={() => setShowCodes(!showCodes)}
+                            >
                                 {showCodes ? t('two_factor.hide_codes') : t('two_factor.show_codes')}
                             </Button>
                             <Button
                                 type="button"
                                 variant="secondary"
+                                icon="refresh"
                                 onClick={() => router.post('/settings/two-factor/recovery-codes', {}, options)}
                             >
                                 {t('two_factor.regenerate')}
                             </Button>
-                            <Button
-                                type="button"
-                                variant="danger"
-                                onClick={() => router.delete('/settings/two-factor', options)}
-                            >
+                            <Button type="button" variant="danger" icon="delete" onClick={() => setDisabling(true)}>
                                 {t('two_factor.disable')}
                             </Button>
                         </div>
+                        <ConfirmDialog
+                            open={disabling}
+                            title={t('confirm.two_factor_title')}
+                            text={t('confirm.two_factor_text')}
+                            confirmLabel={t('two_factor.disable')}
+                            icon="delete"
+                            onClose={() => setDisabling(false)}
+                            onConfirm={() =>
+                                router.delete('/settings/two-factor', {
+                                    ...options,
+                                    onFinish: () => setDisabling(false),
+                                })
+                            }
+                        />
                     </>
                 )}
             </section>

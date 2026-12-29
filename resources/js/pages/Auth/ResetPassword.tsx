@@ -12,6 +12,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
         <GuestLayout title={t('password.reset_title')}>
             <h1 className="text-xl font-bold">{t('password.reset_title')}</h1>
             <form
+                noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
                     form.post('/reset-password', { onError: () => form.reset('password', 'password_confirmation') });
@@ -21,6 +22,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                 <Field
                     label={t('field.email')}
                     name="email"
+                    icon="mail"
                     type="email"
                     autoComplete="username"
                     readOnly
@@ -30,6 +32,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                 <Field
                     label={t('field.new_password')}
                     name="password"
+                    icon="password"
                     type="password"
                     autoComplete="new-password"
                     required
@@ -40,13 +43,14 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                 <Field
                     label={t('field.password_confirmation')}
                     name="password_confirmation"
+                    icon="password"
                     type="password"
                     autoComplete="new-password"
                     required
                     value={form.data.password_confirmation}
                     onChange={(event) => form.setData('password_confirmation', event.target.value)}
                 />
-                <Button disabled={form.processing} className="w-full">
+                <Button icon="save" disabled={form.processing} className="w-full">
                     {t('password.reset_submit')}
                 </Button>
             </form>

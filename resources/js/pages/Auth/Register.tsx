@@ -1,7 +1,9 @@
 import { Link, useForm } from '@inertiajs/react';
 
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
-import { Button, ErrorText, Field } from '../../components/ui';
+import { Checkbox } from '../../components/Choice';
+import { Button, Field } from '../../components/ui';
+import { AppIcon } from '../../components/AppIcon';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
 
@@ -35,6 +37,7 @@ export default function Register({ minimumAge }: { minimumAge: number }) {
                     <Field
                         label={t('field.first_name')}
                         name="first_name"
+                        icon="user"
                         autoComplete="given-name"
                         required
                         maxLength={100}
@@ -45,6 +48,7 @@ export default function Register({ minimumAge }: { minimumAge: number }) {
                     <Field
                         label={t('field.last_name')}
                         name="last_name"
+                        icon="user"
                         autoComplete="family-name"
                         required
                         maxLength={100}
@@ -61,6 +65,7 @@ export default function Register({ minimumAge }: { minimumAge: number }) {
                 <Field
                     label={t('field.email')}
                     name="email"
+                    icon="mail"
                     type="email"
                     autoComplete="username"
                     required
@@ -71,6 +76,7 @@ export default function Register({ minimumAge }: { minimumAge: number }) {
                 <Field
                     label={t('field.password')}
                     name="password"
+                    icon="password"
                     type="password"
                     autoComplete="new-password"
                     required
@@ -81,6 +87,7 @@ export default function Register({ minimumAge }: { minimumAge: number }) {
                 <Field
                     label={t('field.password_confirmation')}
                     name="password_confirmation"
+                    icon="password"
                     type="password"
                     autoComplete="new-password"
                     required
@@ -96,39 +103,36 @@ export default function Register({ minimumAge }: { minimumAge: number }) {
                     onBirthDate={(value) => form.setData('birth_date', value)}
                     onGender={(value) => form.setData('gender', value)}
                 />
-                <label className="check">
-                    <input
-                        type="checkbox"
-                        name="terms"
-                        checked={form.data.terms}
-                        onChange={(event) => form.setData('terms', event.target.checked)}
-                    />
-                    {t('auth.accept_terms')}
-                </label>
-                <ErrorText>{form.errors.terms}</ErrorText>
+                <Checkbox
+                    label={t('auth.accept_terms')}
+                    name="terms"
+                    checked={form.data.terms}
+                    onChange={(event) => form.setData('terms', event.target.checked)}
+                    error={form.errors.terms}
+                />
                 <p className="flex flex-wrap gap-x-4">
                     <a href="/terms" target="_blank" rel="noreferrer" className="link">
+                        <AppIcon name="about" />
                         {t('document.terms')}
                     </a>
                     <a href="/privacy" target="_blank" rel="noreferrer" className="link">
+                        <AppIcon name="shield" />
                         {t('document.privacy')}
                     </a>
                 </p>
-                <label className="check">
-                    <input
-                        type="checkbox"
-                        name="newsletter"
-                        checked={form.data.newsletter}
-                        onChange={(event) => form.setData('newsletter', event.target.checked)}
-                    />
-                    {t('auth.newsletter')}
-                </label>
-                <Button variant="success" disabled={form.processing} className="w-full">
+                <Checkbox
+                    label={t('auth.newsletter')}
+                    name="newsletter"
+                    checked={form.data.newsletter}
+                    onChange={(event) => form.setData('newsletter', event.target.checked)}
+                />
+                <Button icon="user-plus" variant="success" disabled={form.processing} className="w-full">
                     {t('auth.register')}
                 </Button>
             </form>
             <p className="text-center">
                 <Link href="/login" className="link">
+                    <AppIcon name="login" />
                     {t('auth.have_account')}
                 </Link>
             </p>

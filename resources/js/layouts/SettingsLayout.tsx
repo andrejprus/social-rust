@@ -1,14 +1,15 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
+import { AppIcon, type IconName } from '../components/AppIcon';
 import { useT, type Key } from '../lib/i18n';
 import AppLayout from './AppLayout';
 
-const links: { href: string; label: Key }[] = [
-    { href: '/settings/profile', label: 'settings.profile' },
-    { href: '/settings/security', label: 'settings.security' },
-    { href: '/settings/two-factor', label: 'settings.two_factor' },
-    { href: '/settings/delete-account', label: 'settings.delete_account' },
+const links: { href: string; label: Key; icon: IconName }[] = [
+    { href: '/settings/profile', icon: 'user', label: 'settings.profile' },
+    { href: '/settings/security', icon: 'lock', label: 'settings.security' },
+    { href: '/settings/two-factor', icon: 'shield', label: 'settings.two_factor' },
+    { href: '/settings/delete-account', icon: 'delete', label: 'settings.delete_account' },
 ];
 
 export default function SettingsLayout({ title, children }: { title: string; children: ReactNode }) {
@@ -27,6 +28,7 @@ export default function SettingsLayout({ title, children }: { title: string; chi
                             aria-current={url === link.href ? 'page' : undefined}
                             className="settings-link"
                         >
+                            <AppIcon name={link.icon} />
                             {t(link.label)}
                         </Link>
                     ))}

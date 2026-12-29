@@ -16,6 +16,7 @@ export default function Security() {
             <section className="card-body">
                 <h2 className="title-card">{t('settings.change_email')}</h2>
                 <form
+                    noValidate
                     onSubmit={(event) => {
                         event.preventDefault();
                         email.put('/settings/email', { preserveScroll: true });
@@ -25,6 +26,7 @@ export default function Security() {
                     <Field
                         label={t('field.email')}
                         name="email"
+                        icon="mail"
                         type="email"
                         autoComplete="email"
                         required
@@ -33,13 +35,16 @@ export default function Security() {
                         error={email.errors.email}
                     />
                     <p className="muted">{t('settings.change_email_hint')}</p>
-                    <Button disabled={email.processing}>{t('common.save')}</Button>
+                    <Button icon="save" disabled={email.processing}>
+                        {t('common.save')}
+                    </Button>
                 </form>
             </section>
 
             <section className="card-body">
                 <h2 className="title-card">{t('settings.change_password')}</h2>
                 <form
+                    noValidate
                     onSubmit={(event) => {
                         event.preventDefault();
                         password.put('/settings/password', {
@@ -53,6 +58,7 @@ export default function Security() {
                     <Field
                         label={t('field.current_password')}
                         name="current_password"
+                        icon="lock"
                         type="password"
                         autoComplete="current-password"
                         required
@@ -63,6 +69,7 @@ export default function Security() {
                     <Field
                         label={t('field.new_password')}
                         name="password"
+                        icon="password"
                         type="password"
                         autoComplete="new-password"
                         required
@@ -73,13 +80,16 @@ export default function Security() {
                     <Field
                         label={t('field.password_confirmation')}
                         name="password_confirmation"
+                        icon="password"
                         type="password"
                         autoComplete="new-password"
                         required
                         value={password.data.password_confirmation}
                         onChange={(event) => password.setData('password_confirmation', event.target.value)}
                     />
-                    <Button disabled={password.processing}>{t('common.save')}</Button>
+                    <Button icon="save" disabled={password.processing}>
+                        {t('common.save')}
+                    </Button>
                 </form>
             </section>
 
@@ -87,6 +97,7 @@ export default function Security() {
                 <h2 className="font-semibold">{t('settings.other_sessions')}</h2>
                 <p className="muted mb-3">{t('settings.other_sessions_text')}</p>
                 <form
+                    noValidate
                     onSubmit={(event) => {
                         event.preventDefault();
                         sessions.delete('/settings/sessions', {
@@ -99,6 +110,7 @@ export default function Security() {
                     <Field
                         label={t('field.password')}
                         name="sessions_password"
+                        icon="lock"
                         type="password"
                         autoComplete="current-password"
                         required
@@ -106,7 +118,7 @@ export default function Security() {
                         onChange={(event) => sessions.setData('password', event.target.value)}
                         error={sessions.errors.password}
                     />
-                    <Button variant="secondary" disabled={sessions.processing}>
+                    <Button icon="logout" variant="secondary" disabled={sessions.processing}>
                         {t('settings.log_out_others')}
                     </Button>
                 </form>

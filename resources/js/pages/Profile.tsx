@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 
-import { Icon } from '../components/icons';
+import { AppIcon } from '../components/AppIcon';
 import { ProfileDetails } from '../components/ProfileDetails';
 import { Avatar, buttonClass } from '../components/ui';
 import AppLayout from '../layouts/AppLayout';
@@ -45,7 +45,7 @@ export default function Profile({ card, own }: { card: PublicCard; own: boolean 
                     </div>
                     {own && (
                         <Link href="/settings/profile" className={buttonClass('secondary')}>
-                            <Icon name="gear" />
+                            <AppIcon name="edit" />
                             {t('profile.edit')}
                         </Link>
                     )}
