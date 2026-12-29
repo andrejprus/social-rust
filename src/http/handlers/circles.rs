@@ -141,7 +141,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Quer
             "pinned" => circles::pinned(user.id).await?,
             "circles" => circles::summaries(user.id).await?,
             "friends" => circles::friends_page(user.id, &filters).await?,
-            "total" => circles::count(user.id, &Filters::default()).await?,
+            "total" => circles::cached_count(user.id, &Filters::default()).await?,
             "filters" => filters,
         },
     ))
@@ -153,7 +153,7 @@ pub async fn count(
     Query(chosen): Query<Chosen>,
 ) -> laravel::Result<Json<Value>> {
     Ok(Json(
-        json!({ "count": circles::count(user.id, &chosen.filters()).await? }),
+        json!({ "count": circles::cached_count(user.id, &chosen.filters()).await? }),
     ))
 }
 

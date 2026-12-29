@@ -7,6 +7,7 @@ use laravel::time::{Timestamp, ToSpan};
 
 use super::{EVERY_TAB, Tab};
 use crate::domain::privacy::profile::may_see_card;
+use crate::domain::shared::{self, Source};
 use crate::domain::{blocking, follows, friends, onboarding};
 use crate::models::{FeedSubscription, Follow, FollowStatus, Mute, User};
 
@@ -90,6 +91,7 @@ pub async fn mute(
     let until = (length == Length::Month).then(|| month_after(now()));
     let reason: String = reason.trim().chars().take(MAX_REASON).collect();
     db::transaction(async |_| {
+        shared::changed(Source::Graph).await?;
         let mut row = Mute::first_or_create(
             Mute::user_id.eq(reader) & Mute::kind.eq(kind) & Mute::key.eq(key) & col("mutes.tab").eq(tab.to_owned()),
             create!(Mute {
@@ -120,6 +122,7 @@ async fn own_mute(reader: u64, id: u64) -> laravel::Result<Option<Mute>> {
 /// without one. `false` where the reader has no such mute.
 pub async fn extend(reader: u64, id: u64) -> laravel::Result<bool> {
     db::transaction(async |_| {
+        shared::changed(Source::Graph).await?;
         let Some(mut row) = own_mute(reader, id).await? else {
             return Ok(false);
         };
@@ -140,6 +143,7 @@ pub async fn resume(reader: u64, id: u64) -> laravel::Result<bool> {
     };
     row.delete().await?;
 
+    shared::changed(Source::Graph).await?;
     Ok(true)
 }
 
@@ -161,6 +165,7 @@ pub async fn subscribe(reader: u64, topic: &str, via: &str) -> laravel::Result<b
         }),
     )
     .await;
+    shared::changed(Source::Graph).await?;
     match done {
         // The same button pressed twice at once.
         Err(error) if db::is_unique_violation(&error) => Ok(true),
@@ -183,6 +188,7 @@ pub async fn unsubscribe(reader: u64, authors: &[u64], topics: &[String]) -> lar
         }
     }
 
+    shared::changed(Source::Graph).await?;
     Ok(gone)
 }
 
@@ -199,6 +205,7 @@ pub async fn set_faves(reader: u64, authors: &[u64]) -> laravel::Result<bool> {
         return Ok(false);
     }
     db::transaction(async |_| {
+        shared::changed(Source::Graph).await?;
         let rows = Follow::query()
             .filter(Follow::follower_id.eq(reader) & Follow::status.eq(FollowStatus::Active))
             .get()

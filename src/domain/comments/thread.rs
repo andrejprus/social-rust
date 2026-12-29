@@ -710,7 +710,7 @@ pub async fn meta(access: &Access, wanted: Wanted) -> laravel::Result<Meta> {
         post_author: access.viewer == access.post.author_id,
         latest: loaded.latest,
         limit: MAX_BODY,
-        keys: prefs::settings(access.viewer).await?.keys,
+        keys: prefs::cached_settings(access.viewer).await?.keys,
         written: wanted.highlight.filter(|id| listed.iter().any(|row| row.id == *id)),
     })
 }

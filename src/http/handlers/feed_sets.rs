@@ -12,6 +12,7 @@ use crate::domain::feed::sets::{self, Draft, Reach, Refused};
 use crate::domain::feed::{prefs, rules};
 use crate::domain::onboarding;
 use crate::domain::posts::LANGUAGES;
+use crate::domain::shared::{self, Source};
 use crate::models::{FeedSet, User};
 
 pub(super) fn invalid(field: &str, message: String) -> laravel::Error {
@@ -54,6 +55,17 @@ pub(super) async fn found(owner: u64, id: u64) -> laravel::Result<FeedSet> {
     Ok(set)
 }
 
+/// What the list says of each of the owner's sets.
+async fn cards(owner: u64) -> laravel::Result<Vec<Value>> {
+    let library = sets::Library::of(owner).await?;
+    let mut cards = Vec::new();
+    for set in &library.sets {
+        cards.push(card(owner, set, &library).await?);
+    }
+
+    Ok(cards)
+}
+
 async fn card(owner: u64, set: &FeedSet, library: &sets::Library) -> laravel::Result<Value> {
     let today = rules::today(owner).await?;
 
@@ -78,11 +90,8 @@ async fn card(owner: u64, set: &FeedSet, library: &sets::Library) -> laravel::Re
 
 pub async fn index(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Page> {
     let owner = user.id;
-    let library = sets::Library::of(owner).await?;
-    let mut cards = Vec::new();
-    for set in &library.sets {
-        cards.push(card(owner, set, &library).await?);
-    }
+    let sources = [Source::Own(owner), Source::Graph];
+    let cards = shared::remember(owner, "set-cards", &sources, shared::NUMBERS_MINUTES, || cards(owner)).await?;
     let apply = applies(&session);
 
     Ok(inertia::render(

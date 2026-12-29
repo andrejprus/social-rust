@@ -15,6 +15,7 @@ use super::{Page, PersonSummary, befriend, ids_condition, mutual_count, pair, su
 use crate::config::friends::FriendsConfig;
 use crate::domain::privacy::policy;
 use crate::domain::profiles::{self, PublicCard};
+use crate::domain::shared::{self, Source};
 use crate::domain::{accounts, blocking, circles, day_start, follows, friends};
 use crate::events::MassFriendRequests;
 use crate::models::{FriendRequest, FriendshipSource, Profile, RequestStatus, User, WhoCanRequest};
@@ -501,6 +502,17 @@ pub async fn count(user: u64, tab: Tab, filters: &Filters) -> laravel::Result<u6
         .filter(listed(user, tab, filters).await?)
         .count()
         .await
+}
+
+/// [`count`] for the screens, kept until a relation or the owner's own choices change.
+pub async fn cached_count(user: u64, tab: Tab, filters: &Filters) -> laravel::Result<u64> {
+    let what = format!("request-count:{tab:?}:{filters:?}");
+    let sources = [Source::Own(user), Source::Graph];
+
+    shared::remember(user, &what, &sources, shared::NUMBERS_MINUTES, || {
+        count(user, tab, filters)
+    })
+    .await
 }
 
 #[derive(Debug, Serialize)]

@@ -8,7 +8,7 @@ use laravel::db::{self, Condition, col};
 use laravel::model::{create, row, update};
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::{Tab, prefs, window};
@@ -16,6 +16,7 @@ use crate::domain::blocking;
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::posts::content::{self, Block, MarkKind};
 use crate::domain::posts::{list, mentions, revisions};
+use crate::domain::shared::{self, Source};
 use crate::models::{FeedRule, FeedVerdict, Post, PostAttachment, PostRevision, User};
 
 /// What a rule can look at. Video, galleries of video, players, rubrics and reposts are not
@@ -49,7 +50,7 @@ pub async fn today(reader: u64) -> laravel::Result<Date> {
 }
 
 /// A rule as the matcher reads it, stored or still being tried out.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Rule {
     pub id: u64,
     pub kind: String,
@@ -322,16 +323,39 @@ pub async fn subjects(viewer: u64, posts: &[Post]) -> laravel::Result<Vec<Subjec
 
 /// The rules that hold today, in their order.
 pub async fn active(reader: u64) -> laravel::Result<Vec<Rule>> {
-    let rows = stored(reader).await?;
-    if rows.is_empty() {
-        return Ok(Vec::new());
+    holding(reader, enabled(reader).await?).await
+}
+
+/// [`active`] for reading the feed, with the switched-on rules as they are cached.
+pub async fn cached_active(reader: u64) -> laravel::Result<Vec<Rule>> {
+    let sources = [Source::Own(reader)];
+    let rules = shared::remember(reader, "feed-rules", &sources, shared::CHOICES_MINUTES, || {
+        enabled(reader)
+    })
+    .await?;
+
+    holding(reader, rules).await
+}
+
+async fn enabled(reader: u64) -> laravel::Result<Vec<Rule>> {
+    Ok(stored(reader)
+        .await?
+        .iter()
+        .filter(|row| row.enabled)
+        .map(Rule::from)
+        .collect())
+}
+
+/// Those of `rules` whose time is not over in the reader's day.
+async fn holding(reader: u64, rules: Vec<Rule>) -> laravel::Result<Vec<Rule>> {
+    if rules.is_empty() {
+        return Ok(rules);
     }
     let day = today(reader).await?;
 
-    Ok(rows
-        .iter()
-        .filter(|row| row.enabled && row.active_until.is_none_or(|until| until >= day))
-        .map(Rule::from)
+    Ok(rules
+        .into_iter()
+        .filter(|rule| rule.until.is_none_or(|until| until >= day))
         .collect())
 }
 

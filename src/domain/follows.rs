@@ -12,6 +12,7 @@ use serde::Serialize;
 use crate::config::friends::FriendsConfig;
 use crate::domain::friends::{self, PersonSummary, requests};
 use crate::domain::privacy::{self, policy, profile, scope};
+use crate::domain::shared::{self, Source};
 use crate::domain::{accounts, blocking, day_start, onboarding};
 use crate::models::{Follow, FollowPolicy, FollowStatus, User};
 
@@ -98,6 +99,7 @@ pub const VIA: [&str; 4] = ["manual", "address", "suggestion", "starter_set"];
 pub async fn follow_via(viewer: u64, author: u64, via: &str) -> laravel::Result<Followed> {
     let via = VIA.into_iter().find(|known| *known == via).unwrap_or("manual");
     let done = db::transaction(async |_| {
+        shared::changed(Source::Graph).await?;
         let existing = find(viewer, author).await?;
         if existing.as_ref().is_some_and(|row| row.status == FollowStatus::Active) {
             return Ok(Followed::Already);
@@ -181,6 +183,7 @@ pub async fn unfollow(viewer: u64, authors: &[u64]) -> laravel::Result<u64> {
         gone += 1;
     }
 
+    shared::changed(Source::Graph).await?;
     Ok(gone)
 }
 
@@ -195,6 +198,7 @@ async fn about_me(owner: u64, id: u64) -> laravel::Result<Option<Follow>> {
 
 pub async fn approve(owner: u64, id: u64) -> laravel::Result<bool> {
     db::transaction(async |_| {
+        shared::changed(Source::Graph).await?;
         let Some(mut row) = about_me(owner, id).await? else {
             return Ok(false);
         };
@@ -219,6 +223,7 @@ pub async fn approve(owner: u64, id: u64) -> laravel::Result<bool> {
 /// removed one is not banned.
 pub async fn remove(owner: u64, id: u64) -> laravel::Result<bool> {
     db::transaction(async |_| {
+        shared::changed(Source::Graph).await?;
         let Some(mut row) = about_me(owner, id).await? else {
             return Ok(false);
         };
@@ -256,6 +261,7 @@ pub async fn pause(viewer: u64, author: u64, until: Option<Date>) -> laravel::Re
     })
     .await?;
 
+    shared::changed(Source::Graph).await?;
     Ok(true)
 }
 
@@ -269,6 +275,7 @@ pub async fn resume(viewer: u64, author: u64) -> laravel::Result<bool> {
     })
     .await?;
 
+    shared::changed(Source::Graph).await?;
     Ok(true)
 }
 
@@ -312,6 +319,7 @@ pub async fn prefer(
     })
     .await?;
 
+    shared::changed(Source::Graph).await?;
     Ok(Preferred::Done)
 }
 
@@ -468,6 +476,17 @@ fn dated(mut wanted: Condition, filters: &Filters) -> Condition {
 
 pub async fn count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
     Follow::query().filter(matching(owner, filters)).count().await
+}
+
+/// [`count`] for the screens, kept until a relation or the owner's own choices change.
+pub async fn cached_count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
+    let what = format!("follow-count:{filters:?}");
+    let sources = [Source::Own(owner), Source::Graph];
+
+    shared::remember(owner, &what, &sources, shared::NUMBERS_MINUTES, || {
+        count(owner, filters)
+    })
+    .await
 }
 
 #[derive(Debug, Serialize)]
@@ -630,6 +649,7 @@ pub async fn drop_friendship_follows(author: u64, follower: Option<u64>) -> lara
         }
     }
 
+    shared::changed(Source::Graph).await?;
     Ok(())
 }
 

@@ -85,9 +85,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Quer
             "requests" => list,
             "filters" => filters,
             "counts" => json!({
-                "incoming": requests::count(user.id, Tab::Incoming, &all).await?,
-                "later": requests::count(user.id, Tab::Later, &all).await?,
-                "outgoing": requests::count(user.id, Tab::Outgoing, &all).await?,
+                "incoming": requests::cached_count(user.id, Tab::Incoming, &all).await?,
+                "later": requests::cached_count(user.id, Tab::Later, &all).await?,
+                "outgoing": requests::cached_count(user.id, Tab::Outgoing, &all).await?,
             }),
             "today" => requests::today(),
             "circles" => circles::choices(user.id).await?,
@@ -103,7 +103,9 @@ pub async fn count(
 ) -> laravel::Result<Json<Value>> {
     let (tab, filters) = chosen.parts();
 
-    Ok(Json(json!({ "count": requests::count(user.id, tab, &filters).await? })))
+    Ok(Json(
+        json!({ "count": requests::cached_count(user.id, tab, &filters).await? }),
+    ))
 }
 
 pub async fn store(

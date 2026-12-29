@@ -77,7 +77,7 @@ pub async fn history(
     let words: String = looking.q.unwrap_or_default().chars().take(SEARCH_MAX).collect();
     let after = looking.cursor.as_deref().and_then(reads::After::decode);
     let current = after.map(|after| after.encode());
-    let settings = prefs::settings(user.id).await?;
+    let settings = prefs::cached_settings(user.id).await?;
     let (viewer, sought) = (user.id, words.clone());
 
     Ok(inertia::render(

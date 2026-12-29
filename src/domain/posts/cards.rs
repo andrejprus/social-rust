@@ -4,13 +4,14 @@
 use laravel::db::{self, col};
 use laravel::model::{create, update};
 use laravel::storage;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::content::Block;
 use super::{audience, coauthors, fetch, links, owned, revisions};
 use crate::config::posts::PostsConfig;
 use crate::domain::media;
+use crate::domain::shared::{self, Source};
 use crate::events::PostChanged;
 use crate::models::{EditKind, LinkCard, LinkStatus, MEDIA_DISK, Post, PostLinkCard, PostStage};
 
@@ -99,6 +100,7 @@ pub(crate) async fn signed(post: u64) -> laravel::Result<Option<String>> {
 /// A card changed on a published post changes what readers see and what the co-authors
 /// approved. `before` is [`signed`] from before the change.
 async fn changed(post: u64, before: Option<String>) -> laravel::Result<()> {
+    shared::changed(Source::Cards).await?;
     if signed(post).await? == before {
         return Ok(());
     }
@@ -349,7 +351,7 @@ pub async fn remove_cover(author: u64, public_id: &str) -> laravel::Result<bool>
 }
 
 /// The card as a reader gets it. Pictures come from this application, never from the site.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CardView {
     pub url: String,
@@ -369,6 +371,19 @@ pub struct CardView {
 }
 
 pub async fn view(post: &Post, blocks: &[Block], share: Option<&str>) -> laravel::Result<Option<CardView>> {
+    // The same for every reader of the same address: who may open the post is asked before.
+    let named = Sha256::digest(format!("{share:?}|{:?}", links::of(blocks)));
+    let named: String = named.iter().take(12).map(|byte| format!("{byte:02x}")).collect();
+    let what = format!("card:{}:{named}", post.id);
+    let sources = [Source::Cards];
+
+    shared::remember(shared::EVERYONE, &what, &sources, shared::CHOICES_MINUTES, || {
+        shown(post, blocks, share)
+    })
+    .await
+}
+
+async fn shown(post: &Post, blocks: &[Block], share: Option<&str>) -> laravel::Result<Option<CardView>> {
     let Some(row) = row(post.id).await?.filter(|row| row.enabled) else {
         return Ok(None);
     };

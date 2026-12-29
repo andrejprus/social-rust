@@ -23,15 +23,15 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
     Ok(inertia::render(
         "Settings/Feed",
         props! {
-            "settings" => prefs::settings(user.id).await?,
-            "display" => display::of(user.id).await?,
+            "settings" => prefs::cached_settings(user.id).await?,
+            "display" => display::cached(user.id).await?,
             "teasers" => display::TEASERS,
             // Below the forms, so asked for when it comes into view.
             "choices" => inertia::optional(async move || merge::decisions(viewer).await).rescue(),
             "shares" => rank::SHARES,
             "sessionLimits" => prefs::SESSION_LIMITS,
             "historyDays" => prefs::HISTORY_DAYS,
-            "priorities" => prefs::priorities(user.id).await?,
+            "priorities" => prefs::cached_priorities(user.id).await?,
             "levels" => rank::LEVELS,
             "gaps" => rank::GAPS,
             "topicCaps" => rank::TOPIC_CAPS,

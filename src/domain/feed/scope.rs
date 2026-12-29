@@ -1,9 +1,11 @@
-//! Where one reader's feeds draw from, and what they keep out of them. Read anew for every
-//! request: a block, an ended friendship or a mute counts at once.
+//! Where one reader's feeds draw from, and what they keep out of them. Who may read what is
+//! asked for every request, so a block or an ended friendship counts at once; the reader's
+//! sources and choices are cached until they change.
 
 use std::collections::HashMap;
 
 use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
 
 use laravel::db::{self, Condition, col};
 use sha2::{Digest, Sha256};
@@ -13,6 +15,7 @@ use super::reads::Marks;
 use super::rules::{self, Rule, Verdicts};
 use super::sets::Resolved;
 use super::{EVERY_TAB, Tab, window};
+use crate::domain::shared::{self, Source};
 use crate::domain::{blocking, follows, friends, onboarding};
 use crate::models::{FeedSubscription, Follow, Mute};
 
@@ -42,6 +45,35 @@ pub struct Scope {
     pub as_of: Timestamp,
     /// The stacks of each feed.
     stacks: [Vec<Stack>; 4],
+}
+
+/// The friends and topics the reader's feeds draw from, besides the follows.
+#[derive(Serialize, Deserialize)]
+struct Drawn {
+    close: Vec<u64>,
+    quiet_friends: Vec<u64>,
+    topics: Vec<String>,
+}
+
+impl Drawn {
+    async fn cached(viewer: u64) -> laravel::Result<Self> {
+        let sources = [Source::Own(viewer), Source::Graph];
+
+        shared::remember(
+            viewer,
+            "feed-sources",
+            &sources,
+            shared::NUMBERS_MINUTES,
+            || async move {
+                Ok(Self {
+                    close: friends::close_ids(viewer).await?,
+                    quiet_friends: friends::muted_ids(viewer).await?,
+                    topics: subscribed_topics(viewer).await?,
+                })
+            },
+        )
+        .await
+    }
 }
 
 /// Mutes without an end, or whose end is still ahead.
@@ -99,21 +131,22 @@ impl Scope {
 
     /// The same while one of the reader's own sets is read.
     pub async fn reading(viewer: u64, apply: bool, set: Option<Resolved>) -> laravel::Result<Self> {
+        let drawn = Drawn::cached(viewer).await?;
         let mut scope = Self {
             viewer,
             follows: follows::reaching(viewer).await?,
-            close: friends::close_ids(viewer).await?,
-            quiet_friends: friends::muted_ids(viewer).await?,
-            topics: subscribed_topics(viewer).await?,
+            close: drawn.close,
+            quiet_friends: drawn.quiet_friends,
+            topics: drawn.topics,
             mutes: running_mutes(viewer).await?,
             marks: Marks::of(viewer).await?,
             rules: match apply {
-                true => rules::active(viewer).await?,
+                true => rules::cached_active(viewer).await?,
                 false => Vec::new(),
             },
             verdicts: None,
             set,
-            choices: Choices::of(viewer).await?,
+            choices: Choices::cached(viewer).await?,
             as_of: laravel::now().timestamp(),
             stacks: Default::default(),
         };

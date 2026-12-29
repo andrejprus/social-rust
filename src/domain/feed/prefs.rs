@@ -3,10 +3,11 @@
 use laravel::db;
 use laravel::model::{create, update};
 use laravel::time::{Timestamp, ToSpan};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::rank::Ranking;
 use super::{Tab, rank};
+use crate::domain::shared::{self, Source};
 use crate::models::FeedPreference;
 
 /// A pause longer than this makes the next opening a new visit.
@@ -27,7 +28,7 @@ fn now() -> Timestamp {
 }
 
 /// What the reader chose about their feed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub tab: String,
@@ -114,6 +115,16 @@ pub async fn settings(user: u64) -> laravel::Result<Settings> {
     }))
 }
 
+/// [`settings`] for pages that only show them.
+pub async fn cached_settings(user: u64) -> laravel::Result<Settings> {
+    let sources = [Source::Own(user)];
+
+    shared::remember(user, "feed-settings", &sources, shared::CHOICES_MINUTES, || {
+        settings(user)
+    })
+    .await
+}
+
 /// Stores the choices; `false` where one of them is not offered.
 pub async fn save(user: u64, chosen: Settings) -> laravel::Result<bool> {
     if !chosen.offered() {
@@ -196,7 +207,7 @@ fn read(stored: &str) -> Ranking {
 }
 
 /// The priorities the reader saved, the ones before them and the second set.
-#[derive(Clone, Copy, Debug, Default, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub struct Priorities {
     pub saved: Ranking,
     pub previous: Option<Ranking>,
@@ -209,6 +220,16 @@ pub async fn priorities(user: u64) -> laravel::Result<Priorities> {
         previous: row.ranking_previous.as_deref().map(read),
         alternative: row.ranking_alt.as_deref().map(read),
     }))
+}
+
+/// [`priorities`] for pages that only show them.
+pub async fn cached_priorities(user: u64) -> laravel::Result<Priorities> {
+    let sources = [Source::Own(user)];
+
+    shared::remember(user, "feed-priorities", &sources, shared::CHOICES_MINUTES, || {
+        priorities(user)
+    })
+    .await
 }
 
 /// Saves new priorities, keeping the ones they replace. `false` where a value is not offered.

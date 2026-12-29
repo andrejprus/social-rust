@@ -285,7 +285,7 @@ async fn composer(
 ) -> laravel::Result<Page> {
     let config = laravel::config();
     let limits = config.section::<PostsConfig>();
-    let defaults = audience::default_choice(user.id).await?;
+    let defaults = audience::cached_default_choice(user.id).await?;
     // Everybody already named is offered in the pickers, so each can be seen and removed.
     let mut people = audience::named_people(user.id, &[&defaults]).await?;
     for person in named {

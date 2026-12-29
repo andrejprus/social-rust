@@ -65,7 +65,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Quer
         "Friends/Index",
         props! {
             "friends" => list::list(user.id, &filters).await?,
-            "total" => list::count(user.id, &Filters::default()).await?,
+            "total" => list::cached_count(user.id, &Filters::default()).await?,
             "filters" => filters,
             "reminders" => list::reminders(user.id).await?,
             "introductions" => introductions::waiting(user.id).await?,
@@ -81,7 +81,9 @@ pub async fn count(
     Authenticated(user): Authenticated<User>,
     Query(chosen): Query<Chosen>,
 ) -> laravel::Result<Json<Value>> {
-    Ok(Json(json!({ "count": list::count(user.id, &chosen.filters()).await? })))
+    Ok(Json(
+        json!({ "count": list::cached_count(user.id, &chosen.filters()).await? }),
+    ))
 }
 
 pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Page> {

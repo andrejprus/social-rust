@@ -15,6 +15,7 @@ use crate::domain::friends::{self, PersonSummary};
 use crate::domain::privacy::reach::{Crowd, Known};
 use crate::domain::privacy::scope::{self, Memberships};
 use crate::domain::privacy::{self, Reason, Relation, Rule, decide, policy};
+use crate::domain::shared::{self, Source};
 use crate::domain::{accounts, blocking, circles};
 use crate::events::PostAudienceChanged;
 use crate::models::{
@@ -200,6 +201,16 @@ pub async fn named_people(author: u64, choices: &[&Choice]) -> laravel::Result<V
         .collect();
 
     friends::summaries(author, &ids.into_iter().collect::<Vec<_>>()).await
+}
+
+/// [`default_choice`] for the composer.
+pub async fn cached_default_choice(author: u64) -> laravel::Result<Choice> {
+    let sources = [Source::Own(author), Source::Graph];
+
+    shared::remember(author, "default-audience", &sources, shared::CHOICES_MINUTES, || {
+        default_choice(author)
+    })
+    .await
 }
 
 /// What the author chose for a new post by default, with the exceptions kept there.

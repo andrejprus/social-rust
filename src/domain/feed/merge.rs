@@ -16,6 +16,7 @@ use super::scope::Scope;
 use super::{Tab, window};
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::posts::{self, audience, links, list, mentions, revisions};
+use crate::domain::shared::{self, Source};
 use crate::models::{
     FeedChoice, FeedWindow, LinkCard, MediaAsset, Post, PostAttachment, PostFormat, PostLinkCard, PostRevision,
 };
@@ -190,7 +191,7 @@ pub struct Copy {
 }
 
 /// What a reader decided about stacks.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Choices {
     /// Posts that are not to be stacked with anything.
     pub split: HashSet<u64>,
@@ -205,6 +206,16 @@ pub struct Choices {
 }
 
 impl Choices {
+    /// [`of`](Self::of) for reading the feed.
+    pub async fn cached(viewer: u64) -> laravel::Result<Self> {
+        let sources = [Source::Own(viewer)];
+
+        shared::remember(viewer, "stack-choices", &sources, shared::CHOICES_MINUTES, || {
+            Self::of(viewer)
+        })
+        .await
+    }
+
     pub async fn of(viewer: u64) -> laravel::Result<Self> {
         let mut choices = Self::default();
         for row in FeedChoice::query()

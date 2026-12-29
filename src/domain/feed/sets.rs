@@ -14,6 +14,7 @@ use super::scope::{Scope, marked, of_topics};
 use super::{Tab, rules, window};
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::posts::{LANGUAGES, list, mentions};
+use crate::domain::shared::{self, Source};
 use crate::domain::{follows, onboarding, starter_sets};
 use crate::models::{FeedSet, FeedSetCriterion, FeedSetSource, Post, User};
 
@@ -1215,6 +1216,17 @@ pub async fn why_empty(scope: &Scope, slice: Timestamp) -> laravel::Result<windo
 /// How many posts came out in each set since the reader last opened it, of those they would
 /// be shown.
 pub async fn new_counts(owner: u64, apply: bool) -> laravel::Result<HashMap<u64, u64>> {
+    // Counted again once anything is published or corrected: the log's number is in the name.
+    let what = format!("set-counts:{apply}:{}", super::sync::latest().await?);
+    let sources = [Source::Own(owner), Source::Graph];
+
+    shared::remember(owner, &what, &sources, shared::NUMBERS_MINUTES, || {
+        count_new(owner, apply)
+    })
+    .await
+}
+
+async fn count_new(owner: u64, apply: bool) -> laravel::Result<HashMap<u64, u64>> {
     let library = Library::of(owner).await?;
     let mut found = HashMap::new();
     if library.sets.is_empty() {
@@ -1260,6 +1272,7 @@ pub async fn opened(owner: u64, id: u64) -> laravel::Result<()> {
             last_opened_at: Some(now()),
         })
         .await?;
+        shared::changed(Source::Own(owner)).await?;
     }
 
     Ok(())

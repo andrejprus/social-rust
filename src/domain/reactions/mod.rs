@@ -11,10 +11,11 @@ use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, col};
 use laravel::model::{create, update};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::domain::accounts;
 use crate::domain::comments::{self, blocked_with};
+use crate::domain::shared::{self, Source};
 use crate::models::{Comment, Reaction, User};
 
 pub use prefs::Prefs;
@@ -63,7 +64,7 @@ pub async fn target(viewer: u64, kind: &str, key: &str) -> laravel::Result<Optio
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Count {
     pub key: String,
     pub count: u64,
@@ -125,19 +126,20 @@ pub(super) async fn counted(viewer: u64, kind: &str, ids: &[u64]) -> laravel::Re
         .collect())
 }
 
-fn summary(viewer: u64, rows: &[&Reaction], prefs: &Prefs, multiple: bool) -> Summary {
+/// The signs one target got, as they count for one reader.
+#[derive(Default, Serialize, Deserialize)]
+struct Tally {
+    mine: Vec<String>,
+    counts: Vec<Count>,
+    people: u64,
+}
+
+fn tally(viewer: u64, rows: &[&Reaction]) -> Tally {
     let mine: Vec<String> = rows
         .iter()
         .filter(|row| row.user_id == viewer)
         .map(|row| row.item_key.clone())
         .collect();
-    let hidden = if !prefs.show_counts {
-        Some("choice")
-    } else if prefs.hide_until_voted && mine.is_empty() {
-        Some("vote")
-    } else {
-        None
-    };
     let mut counts: Vec<Count> = builtin::KEYS
         .iter()
         .map(|key| Count {
@@ -149,6 +151,19 @@ fn summary(viewer: u64, rows: &[&Reaction], prefs: &Prefs, multiple: bool) -> Su
     // Stable, so that equal numbers keep the order the signs are offered in.
     counts.sort_by_key(|held| std::cmp::Reverse(held.count));
     let people = rows.iter().map(|row| row.user_id).collect::<HashSet<_>>().len() as u64;
+
+    Tally { mine, counts, people }
+}
+
+fn summary(tally: Tally, prefs: &Prefs, multiple: bool) -> Summary {
+    let Tally { mine, counts, people } = tally;
+    let hidden = if !prefs.show_counts {
+        Some("choice")
+    } else if prefs.hide_until_voted && mine.is_empty() {
+        Some("vote")
+    } else {
+        None
+    };
     let open = hidden.is_none();
 
     Summary {
@@ -176,19 +191,37 @@ pub async fn summaries(
         return Ok(HashMap::new());
     }
     let prefs = prefs::of(viewer).await?;
-    let rows = counted(viewer, kind, ids).await?;
-    let mut grouped: HashMap<u64, Vec<&Reaction>> = HashMap::new();
-    for row in &rows {
-        grouped.entry(row.target_id).or_default().push(row);
-    }
+    let mut tallies = tallies(viewer, kind, ids).await?;
 
     Ok(ids
         .iter()
         .map(|id| {
-            let held = grouped.get(id).map_or(&[][..], Vec::as_slice);
-            (*id, summary(viewer, held, &prefs, multiple.contains(id)))
+            let held = tallies.remove(id).unwrap_or_default();
+            (*id, summary(held, &prefs, multiple.contains(id)))
         })
         .collect())
+}
+
+/// The numbers of a page of targets, kept until somebody reacts, blocks or changes their own
+/// choices.
+async fn tallies(viewer: u64, kind: &str, ids: &[u64]) -> laravel::Result<HashMap<u64, Tally>> {
+    let named: Vec<String> = ids.iter().map(u64::to_string).collect();
+    let what = format!("reactions:{kind}:{}", named.join(","));
+    let sources = [Source::Own(viewer), Source::Graph, Source::Reactions];
+
+    shared::remember(viewer, &what, &sources, shared::NUMBERS_MINUTES, || async move {
+        let rows = counted(viewer, kind, ids).await?;
+        let mut grouped: HashMap<u64, Vec<&Reaction>> = HashMap::new();
+        for row in &rows {
+            grouped.entry(row.target_id).or_default().push(row);
+        }
+
+        Ok(grouped
+            .into_iter()
+            .map(|(id, rows)| (id, tally(viewer, &rows)))
+            .collect())
+    })
+    .await
 }
 
 pub async fn summary_of(viewer: u64, target: &Target, multiple: bool) -> laravel::Result<Summary> {
@@ -196,7 +229,7 @@ pub async fn summary_of(viewer: u64, target: &Target, multiple: bool) -> laravel
     let rows = counted(viewer, target.kind, &[target.id]).await?;
     let rows: Vec<&Reaction> = rows.iter().collect();
 
-    Ok(summary(viewer, &rows, &prefs, multiple))
+    Ok(summary(tally(viewer, &rows), &prefs, multiple))
 }
 
 /// Gives or takes back a sign. The wanted state is named, so sending it twice changes
@@ -213,6 +246,7 @@ pub async fn apply(viewer: u64, target: &Target, key: &str, on: bool, multiple: 
     };
     if !on {
         own().filter(Reaction::item_key.eq(key)).delete().await?;
+        shared::changed(Source::Reactions).await?;
 
         return Ok(true);
     }
@@ -254,6 +288,7 @@ pub async fn apply(viewer: u64, target: &Target, key: &str, on: bool, multiple: 
         Ok(())
     })
     .await?;
+    shared::changed(Source::Reactions).await?;
 
     Ok(true)
 }

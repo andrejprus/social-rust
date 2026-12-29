@@ -8,11 +8,12 @@ use hmac::{Hmac, KeyInit, Mac};
 use laravel::db;
 use laravel::model::{create, update};
 use laravel::time::{Timestamp, ToSpan};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
 use super::audience;
 use super::content::{self, Block, MAX_OPTION, MAX_OPTIONS, PictureFile, Poll, PollChoice, PollMode};
+use crate::domain::shared::{self, Source};
 use crate::events::PostCountersChanged;
 use crate::models::{PollAnswer, PollBallot, PollOption, Post, PostPoll, PostStage};
 
@@ -205,6 +206,8 @@ pub(crate) async fn sync(post: &Post, blocks: &[Block]) -> laravel::Result<()> {
         gone.delete().await?;
     }
 
+    shared::changed(Source::Polls).await?;
+
     Ok(())
 }
 
@@ -358,6 +361,7 @@ async fn open_to(post: &Post, key: &str, user: u64) -> laravel::Result<Option<Po
 
 /// Tells open pages that the counts of a post's poll moved.
 async fn counted(post: u64) -> laravel::Result<()> {
+    shared::changed(Source::Polls).await?;
     PostCountersChanged { post_id: post }.dispatch().await
 }
 
@@ -552,7 +556,7 @@ pub async fn remove_option(post: &Post, key: &str, author: u64, option: &str) ->
 }
 
 /// One line of the result.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Line {
     pub option: String,
@@ -571,7 +575,7 @@ pub struct Line {
     pub tied: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Quorum {
     pub needed: u64,
     /// Everybody who took part, abstentions included.
@@ -579,7 +583,7 @@ pub struct Quorum {
     pub reached: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Results {
     /// Those who chose something: what the shares are of.
     pub voters: u64,
@@ -612,6 +616,18 @@ pub struct State {
 
 /// The place and the step one ballot gave an answer.
 type Given = (Option<i64>, Option<i64>);
+
+/// The results of one poll, the same for everyone, counted again after a ballot or an answer
+/// changes.
+async fn cached_count(row: &PostPoll, offered: &[PollOption]) -> laravel::Result<Results> {
+    let what = format!("poll:{}", row.id);
+    let sources = [Source::Polls];
+
+    shared::remember(shared::EVERYONE, &what, &sources, shared::NUMBERS_MINUTES, || {
+        count(row, offered)
+    })
+    .await
+}
 
 async fn count(row: &PostPoll, offered: &[PollOption]) -> laravel::Result<Results> {
     let ballots = PollBallot::query().filter(PollBallot::poll_id.eq(row.id)).get().await?;
@@ -785,7 +801,7 @@ pub async fn present(
         let results = if hidden {
             None
         } else {
-            Some(count(row, &offered).await?)
+            Some(cached_count(row, &offered).await?)
         };
         let added = if viewer == Some(post.author_id) {
             offered

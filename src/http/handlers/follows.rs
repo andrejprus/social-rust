@@ -100,7 +100,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Quer
         "Following/Index",
         props! {
             "follows" => follows::list(user.id, &filters).await?,
-            "total" => follows::count(user.id, &filters).await?,
+            "total" => follows::cached_count(user.id, &filters).await?,
             "filters" => filters,
             "tomorrow" => requests::today().tomorrow()?,
             "topics" => onboarding::offered_interests(),
@@ -114,7 +114,7 @@ pub async fn count(
     Query(chosen): Query<Chosen>,
 ) -> laravel::Result<Json<Value>> {
     Ok(Json(
-        json!({ "count": follows::count(user.id, &chosen.filters()).await? }),
+        json!({ "count": follows::cached_count(user.id, &chosen.filters()).await? }),
     ))
 }
 

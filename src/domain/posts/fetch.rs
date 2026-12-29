@@ -15,6 +15,7 @@ use scraper::{Html, Selector};
 use super::links;
 use crate::config::posts::PostsConfig;
 use crate::domain::media;
+use crate::domain::shared::{self, Source};
 use crate::models::{LinkCard, LinkStatus, MEDIA_DISK};
 
 const MAX_REDIRECTS: usize = 3;
@@ -300,6 +301,7 @@ async fn clear(mut card: LinkCard, status: LinkStatus) -> laravel::Result<()> {
         fetched_at: Some(laravel::now().timestamp()),
     })
     .await?;
+    shared::changed(Source::Cards).await?;
 
     media::delete_files(files).await
 }
@@ -335,6 +337,7 @@ pub async fn refresh(card: u64) -> laravel::Result<()> {
                 })
                 .await?;
             }
+            shared::changed(Source::Cards).await?;
             return Ok(());
         }
     };
@@ -365,6 +368,7 @@ pub async fn refresh(card: u64) -> laravel::Result<()> {
         fetched_at: Some(laravel::now().timestamp()),
     })
     .await?;
+    shared::changed(Source::Cards).await?;
 
     media::delete_files(old).await
 }

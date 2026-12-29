@@ -29,7 +29,9 @@ While Redis does not answer, requests are refused with status 503, a translated 
 
 Jobs are pushed to Redis after the SQLite commit that asks for them. `jobs:recover`, run by the scheduler every five minutes, asks again for what was lost between the two: unsent confirmation emails of the last hour, posts that were never announced and unfinished changes of older posts. A lost password-reset email cannot be rebuilt, since only a hash of its token is stored; the person asks for another.
 
-To move a running installation from the database drivers: stop new requests (`cargo run -- down`), run `cargo run -- queue:work database --stop-when-empty` until the `jobs` table is empty (delayed jobs included), change `.env`, start the worker again and `cargo run -- up`. Everybody signs in again.
+Lists' totals, feed choices and sources, default audience, reaction and poll numbers and link cards are cached in Redis for a short time, for the reader who asked, and read again as soon as what they were read from changes. Whether somebody may see something is never cached. The same forms sent twice at once take turns, and SQLite decides the outcome.
+
+To move a running installation from the database drivers: stop the web server and the scheduler, run `cargo run -- queue:work database --stop-when-empty` until the `jobs` table is empty (delayed jobs included), change `.env` and start everything again. Everybody signs in again.
 
 ## Demo accounts
 
@@ -197,12 +199,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.05**
+**Current version 04.08**
 
 ### 2026-12-30
 
 #### Setup
 
+- **04.08** · Changes of blocks, friend requests and friendships are limited per minute
+- **04.07** · Sending the same privacy, post, draft, schedule or vote form twice at once runs one after the other
+- **04.06** · Pages that show counts, feed choices, reaction and poll numbers and link cards load them from a short-lived cache that follows every change
 - **04.05** · Long scheduled tasks are never run twice at the same time
 - **04.04** · Work queued just before an interruption, such as a confirmation email, the announcement of a post or a change of older posts, is asked for again on its own, and done once
 - **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health

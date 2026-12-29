@@ -14,6 +14,7 @@ use serde::Serialize;
 use crate::domain::posts::coauthors;
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::privacy::{policy, scope};
+use crate::domain::shared::{self, Source};
 use crate::domain::{circles, follows, starter_sets};
 use crate::events::{FriendshipEnded, FriendshipEstablished};
 use crate::models::{
@@ -149,6 +150,7 @@ pub(crate) async fn befriend(one: u64, other: u64, source: FriendshipSource) -> 
     introductions::cancel_between(one, other).await?;
     circles::on_friendship_started(one, other).await?;
 
+    shared::changed(Source::Graph).await?;
     FriendshipEstablished {
         first: min,
         second: max,
@@ -181,6 +183,7 @@ pub(crate) async fn end(one: u64, other: u64) -> laravel::Result<bool> {
     let (first, second) = pair(one, other);
     FriendshipEnded { first, second }.dispatch().await?;
 
+    shared::changed(Source::Graph).await?;
     Ok(true)
 }
 
@@ -207,6 +210,7 @@ pub async fn sever(one: u64, other: u64) -> laravel::Result<()> {
         .await?;
     }
 
+    shared::changed(Source::Graph).await?;
     Ok(())
 }
 

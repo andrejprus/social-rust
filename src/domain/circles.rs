@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::privacy::lists;
+use crate::domain::shared::{self, Source};
 use crate::domain::{accounts, blocking};
 use crate::models::{Circle, CircleAction, CircleChange, CircleColor, CircleMember, CircleSymbol, User};
 
@@ -249,6 +250,17 @@ fn found(owner: u64, filters: &Filters) -> Condition {
 
 pub async fn count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
     User::query().filter(found(owner, filters)).count().await
+}
+
+/// [`count`] for the screens, kept until a relation or the owner's own choices change.
+pub async fn cached_count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
+    let what = format!("circle-count:{filters:?}");
+    let sources = [Source::Own(owner), Source::Graph];
+
+    shared::remember(owner, &what, &sources, shared::NUMBERS_MINUTES, || {
+        count(owner, filters)
+    })
+    .await
 }
 
 #[derive(Debug, Serialize)]

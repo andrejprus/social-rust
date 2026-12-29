@@ -6,6 +6,7 @@ use laravel::model::update;
 use serde::{Deserialize, Serialize};
 
 use super::prefs;
+use crate::domain::shared::{self, Source};
 
 pub const LAYOUTS: [&str; 4] = ["cards", "columns", "grid", "list"];
 pub const TEXT_WIDTHS: [&str; 2] = ["usual", "wide"];
@@ -84,6 +85,13 @@ pub async fn of(user: u64) -> laravel::Result<Display> {
         .await?
         .and_then(|row| serde_json::from_str(&row.view).ok())
         .unwrap_or_default())
+}
+
+/// [`of`] for pages that only show it.
+pub async fn cached(user: u64) -> laravel::Result<Display> {
+    let sources = [Source::Own(user)];
+
+    shared::remember(user, "feed-display", &sources, shared::CHOICES_MINUTES, || of(user)).await
 }
 
 /// Stores the layout; `false` where a value is not offered.

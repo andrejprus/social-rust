@@ -3,7 +3,10 @@ use laravel::http::Redirect;
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::middleware::{require_friends_module, require_onboarded, throttle_live_checks, throttle_registration};
+use crate::http::middleware::{
+    changes_relations, one_at_a_time, require_friends_module, require_onboarded, throttle_live_checks,
+    throttle_registration,
+};
 
 use crate::http::handlers::{
     account, auth, avatar, blocks, circles, comment_marks, comments, confirmation, discussions, feed, feed_choices,
@@ -173,12 +176,24 @@ fn members(route: &mut Router) {
     route.group(writing_posts);
     route.group(discussing);
     route.group(curating);
-    route.group(privacy_settings);
-    route.group(blocking_settings);
-    route.middleware(require_friends_module).group(friend_pages);
-    route.middleware(require_friends_module).group(circle_pages);
-    route.middleware(require_friends_module).group(follow_pages);
-    route.middleware(require_friends_module).group(starter_set_pages);
+    route.middleware(one_at_a_time).group(privacy_settings);
+    route.middleware(changes_relations).group(blocking_settings);
+    route
+        .middleware(require_friends_module)
+        .middleware(changes_relations)
+        .group(friend_pages);
+    route
+        .middleware(require_friends_module)
+        .middleware(changes_relations)
+        .group(circle_pages);
+    route
+        .middleware(require_friends_module)
+        .middleware(changes_relations)
+        .group(follow_pages);
+    route
+        .middleware(require_friends_module)
+        .middleware(changes_relations)
+        .group(starter_set_pages);
 }
 
 /// The reader's own sets. The fixed addresses come before the ones with a number.
@@ -515,7 +530,8 @@ fn writing_posts(route: &mut Router) {
     route.get("/posts/create", posts::create);
     route
         .post("/posts", posts::store)
-        .middleware(Throttle::per_minute(60).bucket("post-save"));
+        .middleware(Throttle::per_minute(60).bucket("post-save"))
+        .middleware(one_at_a_time);
     route
         .post("/posts/media", posts::store_picture)
         .middleware(Throttle::per_minute(30).bucket("post-picture"));
@@ -525,14 +541,15 @@ fn writing_posts(route: &mut Router) {
     route.get("/posts/{post}/edit", posts::edit);
     route
         .patch("/posts/{post}", posts::update)
-        .middleware(Throttle::per_minute(60).bucket("post-save"));
+        .middleware(Throttle::per_minute(60).bucket("post-save"))
+        .middleware(one_at_a_time);
     // The fixed addresses come before those that start with a post's own.
-    route.group(scheduling_posts);
+    route.middleware(one_at_a_time).group(scheduling_posts);
     route.group(link_cards);
-    route.group(drafting_posts);
+    route.middleware(one_at_a_time).group(drafting_posts);
     route.group(published_posts);
     route.group(mentioning);
-    route.group(voting);
+    route.middleware(one_at_a_time).group(voting);
     route.delete("/posts/{post}/publication", posts::unpublish);
     route.get("/posts/{post}/audience", post_audience::show);
     route
@@ -717,8 +734,12 @@ fn blocking_settings(route: &mut Router) {
     route
         .post("/settings/blocks", blocks::store)
         .middleware(Throttle::per_minute(20).bucket("block"));
-    route.patch("/settings/blocks/{id}", blocks::update);
-    route.delete("/settings/blocks/{id}", blocks::destroy);
+    route
+        .patch("/settings/blocks/{id}", blocks::update)
+        .middleware(Throttle::per_minute(30).bucket("block-change"));
+    route
+        .delete("/settings/blocks/{id}", blocks::destroy)
+        .middleware(Throttle::per_minute(30).bucket("block-change"));
 }
 
 /// Friends, requests and what one allows about them. Every id is checked against the reader,
@@ -732,7 +753,9 @@ fn friend_pages(route: &mut Router) {
     route
         .post("/friends/introductions", introductions::store)
         .middleware(Throttle::per_minute(10).bucket("introduction"));
-    route.put("/friends/introductions/{id}", introductions::update);
+    route
+        .put("/friends/introductions/{id}", introductions::update)
+        .middleware(Throttle::per_minute(30).bucket("introduction-answer"));
     route.get("/friends/requests", friend_requests::index);
     route
         .get("/friends/requests/count", friend_requests::count)
@@ -740,14 +763,28 @@ fn friend_pages(route: &mut Router) {
     route
         .post("/friends/requests", friend_requests::store)
         .middleware(Throttle::per_minute(30).bucket("friend-request"));
-    route.delete("/friends/requests/{id}", friend_requests::destroy);
-    route.post("/friends/requests/{id}/acceptance", friend_requests::accept);
-    route.post("/friends/requests/{id}/refusal", friend_requests::refuse);
-    route.put("/friends/requests/{id}/snooze", friend_requests::snooze);
-    route.delete("/friends/requests/{id}/snooze", friend_requests::unsnooze);
+    route
+        .delete("/friends/requests/{id}", friend_requests::destroy)
+        .middleware(Throttle::per_minute(60).bucket("friend-answer"));
+    route
+        .post("/friends/requests/{id}/acceptance", friend_requests::accept)
+        .middleware(Throttle::per_minute(60).bucket("friend-answer"));
+    route
+        .post("/friends/requests/{id}/refusal", friend_requests::refuse)
+        .middleware(Throttle::per_minute(60).bucket("friend-answer"));
+    route
+        .put("/friends/requests/{id}/snooze", friend_requests::snooze)
+        .middleware(Throttle::per_minute(60).bucket("friend-answer"));
+    route
+        .delete("/friends/requests/{id}/snooze", friend_requests::unsnooze)
+        .middleware(Throttle::per_minute(60).bucket("friend-answer"));
     route.get("/friends/{id}", friends::show);
-    route.delete("/friends/{id}", friends::destroy);
-    route.put("/friends/{id}/preferences", friends::update_preferences);
+    route
+        .delete("/friends/{id}", friends::destroy)
+        .middleware(Throttle::per_minute(30).bucket("friend-change"));
+    route
+        .put("/friends/{id}/preferences", friends::update_preferences)
+        .middleware(Throttle::per_minute(30).bucket("friend-change"));
     route.delete("/friends/{id}/reminder", friends::destroy_reminder);
     route.get("/settings/friends", friend_settings::edit);
     route.put("/settings/friends", friend_settings::update);

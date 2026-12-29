@@ -12,6 +12,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
 use crate::config::blocking::BlockingConfig;
+use crate::domain::shared::{self, Source};
 use crate::domain::{accounts, day_start, friends, profiles};
 use crate::models::{BlockMode, Profile, User, UserBlock};
 
@@ -545,4 +546,15 @@ pub async fn list(owner: u64, filters: &Filters) -> laravel::Result<Page> {
 /// How many of the owner's running restrictions match.
 pub async fn count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
     UserBlock::query().filter(matching(owner, filters)).count().await
+}
+
+/// [`count`] for the screens, kept until a relation or the owner's own choices change.
+pub async fn cached_count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
+    let what = format!("block-count:{filters:?}");
+    let sources = [Source::Own(owner), Source::Graph];
+
+    shared::remember(owner, &what, &sources, shared::NUMBERS_MINUTES, || {
+        count(owner, filters)
+    })
+    .await
 }

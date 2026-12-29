@@ -91,7 +91,7 @@ pub fn stub(block_id: u64, name: String) -> Page {
 pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Query<Chosen>) -> laravel::Result<Page> {
     let filters = chosen.filters();
     let blocks = blocking::list(user.id, &filters).await?;
-    let total = blocking::count(user.id, &Filters::default()).await?;
+    let total = blocking::cached_count(user.id, &Filters::default()).await?;
 
     Ok(inertia::render(
         "Safety/List",
@@ -109,7 +109,7 @@ pub async fn count(
     Authenticated(user): Authenticated<User>,
     Query(chosen): Query<Chosen>,
 ) -> laravel::Result<Json<Value>> {
-    let count = blocking::count(user.id, &chosen.filters()).await?;
+    let count = blocking::cached_count(user.id, &chosen.filters()).await?;
 
     Ok(Json(json!({ "count": count })))
 }

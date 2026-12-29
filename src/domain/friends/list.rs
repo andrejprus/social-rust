@@ -10,6 +10,7 @@ use serde::Serialize;
 use super::{Page, PersonSummary, ids_condition, pref, pref_row, requests, shown_to, summaries};
 use crate::domain::privacy::profile::{ProfilePart, ProfileRules};
 use crate::domain::privacy::{self, Relation, policy};
+use crate::domain::shared::{self, Source};
 use crate::domain::{accounts, blocking, circles, day_start, follows, friends, profiles};
 use crate::models::{Audience, FollowPolicy, FollowStatus, FriendshipSource, RelationshipPref, User};
 
@@ -82,6 +83,17 @@ fn matching(owner: u64, filters: &Filters) -> Condition {
 
 pub async fn count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
     User::query().filter(matching(owner, filters)).count().await
+}
+
+/// [`count`] for the screens, kept until a relation or the owner's own choices change.
+pub async fn cached_count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
+    let what = format!("friend-count:{filters:?}");
+    let sources = [Source::Own(owner), Source::Graph];
+
+    shared::remember(owner, &what, &sources, shared::NUMBERS_MINUTES, || {
+        count(owner, filters)
+    })
+    .await
 }
 
 #[derive(Debug, Serialize)]

@@ -91,7 +91,7 @@ pub async fn preview(
             Some(post) => audience::stored(&post).await?,
             None => laravel::abort!(404),
         },
-        None => audience::default_choice(user.id).await?,
+        None => audience::cached_default_choice(user.id).await?,
     };
     // Looked at exactly as publishing would store it, so that the two agree.
     if looking.keep_members

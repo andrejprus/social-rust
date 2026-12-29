@@ -17,6 +17,7 @@ use crate::domain::feed::window::{self, Arrangement, Cursor, Empty, Filters, Ite
 use crate::domain::feed::{Tab, display, prefs, rank, ranked, reads, rules, sets, sync};
 use crate::domain::friends;
 use crate::domain::posts::LANGUAGES;
+use crate::domain::shared::{self, Source};
 use crate::models::User;
 
 /// Remembers the feed last chosen on this device, where the reader asked for that.
@@ -166,7 +167,7 @@ struct TabLink {
 /// How the reader's order arranges a list.
 async fn setup(user: u64, settings: &prefs::Settings) -> laravel::Result<rank::Setup> {
     Ok(rank::Setup {
-        ranking: prefs::priorities(user).await?.saved,
+        ranking: prefs::cached_priorities(user).await?.saved,
         replies: rank::Replies::of(&settings.order_by),
         faves_first: settings.order_by == "faves",
         share: settings.fave_share,
@@ -192,6 +193,16 @@ async fn tabs(scope: &Scope, open: Tab, previous: Option<laravel::time::Timestam
 
 /// The sources a reader can narrow a feed to.
 async fn source_choices(scope: &Scope) -> laravel::Result<Vec<Value>> {
+    let viewer = scope.viewer;
+    let sources = [Source::Own(viewer), Source::Graph];
+
+    shared::remember(viewer, "source-choices", &sources, shared::NUMBERS_MINUTES, || {
+        named_sources(scope)
+    })
+    .await
+}
+
+async fn named_sources(scope: &Scope) -> laravel::Result<Vec<Value>> {
     let authors = scope.followed();
     let mut people = friends::summaries(scope.viewer, &authors).await?;
     people.sort_by_key(|person| person.name.to_lowercase());
@@ -214,7 +225,10 @@ async fn source_choices(scope: &Scope) -> laravel::Result<Vec<Value>> {
 /// are set aside.
 async fn rules_told(scope: &Scope, tab: Tab, filters: &Filters, applied: bool) -> laravel::Result<Value> {
     let (skipped, first) = window::skipped(scope, tab, filters).await?;
-    let off = !applied && !crate::domain::feed::rules::active(scope.viewer).await?.is_empty();
+    let off = !applied
+        && !crate::domain::feed::rules::cached_active(scope.viewer)
+            .await?
+            .is_empty();
 
     Ok(json!({ "skipped": skipped, "first": first, "off": off }))
 }
@@ -226,7 +240,7 @@ pub async fn show(
     Query(reading): Query<Reading>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let settings = prefs::settings(user.id).await?;
+    let settings = prefs::cached_settings(user.id).await?;
     let asked = reading.tab.as_deref().and_then(Tab::parse);
     let device = settings
         .remember_tab
@@ -512,7 +526,7 @@ pub async fn show(
             "sources" => source_choices(&scope).await?,
             "languages" => LANGUAGES,
             "order" => settings.order_by,
-            "display" => display::of(user.id).await?,
+            "display" => display::cached(user.id).await?,
             "welcome" => json!({ "first": visit.first, "starting": starting }),
             "resumed" => resumed,
             "window" => window_of,
@@ -557,7 +571,7 @@ pub async fn explain(
     let filters = reading.filters();
     let set = chosen(user.id, &filters.set).await?;
     let tab = asked_tab(reading.tab.as_deref(), set.as_ref());
-    let settings = prefs::settings(user.id).await?;
+    let settings = prefs::cached_settings(user.id).await?;
     let setup = setup(user.id, &settings).await?;
     let window = match reading.window.as_deref() {
         Some(token) => ranked::find(user.id, token).await?,
