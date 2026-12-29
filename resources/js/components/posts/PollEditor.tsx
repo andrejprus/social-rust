@@ -257,7 +257,7 @@ export function PollEditor({
                 label={t('poll.quorum')}
                 icon="friends"
                 inputMode="numeric"
-                maxLength={6}
+                maxLength={5}
                 value={poll.quorum ? String(poll.quorum) : ''}
                 onKeyDown={stay}
                 onChange={(event) => set({ quorum: digits(event.target.value) })}

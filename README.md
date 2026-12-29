@@ -116,12 +116,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.69**
+**Current version 02.70**
 
 ### 2026-12-29
 
 #### Posts
 
+- **02.70** · Keep a poll's quorum within what can be saved
 - **02.69** · Reorder poll answers by dragging, with the keyboard or with buttons
 - **02.68** · Poll results as an accessible table with the share base, ties and the quorum, optionally hidden until voting closes
 - **02.67** · Vote, change or withdraw your vote until voting closes, abstain, and add answers where the author allows it
