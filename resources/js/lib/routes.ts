@@ -23,6 +23,11 @@ export const routeIcons: Record<string, IconName> = {
     '/onboarding': 'list-check',
     '/feed': 'home',
     '/people': 'friends',
+    '/friends': 'friends',
+    '/friends/{id}': 'user',
+    '/friends/requests': 'user-plus',
+    '/u/{handle}/friends': 'friends',
+    '/settings/friends': 'friends',
     '/messages': 'messages',
     '/groups': 'groups',
     '/videos': 'videos',
@@ -80,7 +85,6 @@ export const routeIcons: Record<string, IconName> = {
 /** Routes that answer with a file or with data, so no screen shows them. */
 export const dataRoutes = [
     '/home',
-    '/friends',
     '/settings',
     '/profile',
     '/avatars/users/{file}',
@@ -88,6 +92,8 @@ export const dataRoutes = [
     '/settings/privacy/check',
     '/settings/privacy/reach',
     '/settings/blocks/count',
+    '/friends/requests/count',
+    '/friends/count',
 ];
 
 const patterns = Object.entries(routeIcons).map(

@@ -1,0 +1,417 @@
+//! One's own friends, one friend, and the friend list a visitor may be shown.
+
+use laravel::db::{self, Condition, col};
+use laravel::model::update;
+use laravel::pagination::Paginator;
+use laravel::time::Timestamp;
+use laravel::time::civil::Date;
+use serde::Serialize;
+
+use super::{Page, PersonSummary, ids_condition, pref, pref_row, requests, shown_to, summaries};
+use crate::domain::privacy::profile::{ProfilePart, ProfileRules};
+use crate::domain::privacy::{self, Relation, policy};
+use crate::domain::{accounts, blocking, friends, profiles, utc_day};
+use crate::models::{FriendshipSource, RelationshipPref, User, UserInterest};
+
+const PER_PAGE: u64 = 20;
+/// The most that are offered in a picker of friends.
+const CHOICES: u64 = 500;
+
+/// What to show of one's friends. A value nobody offers matches nothing.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Filters {
+    pub topic: String,
+    pub from: String,
+    pub to: String,
+    /// `newest`, `oldest` or empty for by name. Pinned friends always come first.
+    pub sort: String,
+}
+
+/// Friends who are shown at all: visible accounts with no block either way.
+fn reachable(owner: u64) -> Condition {
+    let (blocked, blockers) = blocking::hidden_from(owner);
+
+    ids_condition("users.id", owner)
+        & accounts::visible()
+        & !col("users.id").is_in(blocked)
+        & !col("users.id").is_in(blockers)
+}
+
+/// The friends whose friendship started within the days given.
+fn since(owner: u64, from: Option<Timestamp>, before: Option<Timestamp>) -> Condition {
+    let side = |known: &str, other: &str| {
+        let mut rows = db::table("friendships")
+            .select([other])
+            .filter(col(format!("friendships.{known}")).eq(owner));
+        if let Some(from) = from {
+            rows = rows.filter(col("friendships.created_at").ge(from));
+        }
+        if let Some(before) = before {
+            rows = rows.filter(col("friendships.created_at").lt(before));
+        }
+        rows
+    };
+
+    col("users.id").is_in(side("min_user_id", "max_user_id"))
+        | col("users.id").is_in(side("max_user_id", "min_user_id"))
+}
+
+fn matching(owner: u64, filters: &Filters) -> Condition {
+    let nothing = || db::any(std::iter::empty::<Condition>());
+    let mut wanted = reachable(owner);
+    if !filters.topic.is_empty() {
+        wanted &= col("users.id").is_in(
+            db::table("user_interests")
+                .select(["user_id"])
+                .filter(col("user_interests.interest").eq(filters.topic.clone())),
+        );
+    }
+    let bound = |date: &str, days: i64| (!date.is_empty()).then(|| utc_day(date, days));
+    let (from, to) = (bound(&filters.from, 0), bound(&filters.to, 1));
+    if from == Some(None) || to == Some(None) {
+        return wanted & nothing();
+    }
+    if from.is_some() || to.is_some() {
+        wanted &= since(owner, from.flatten(), to.flatten());
+    }
+
+    wanted
+}
+
+pub async fn count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
+    User::query().filter(matching(owner, filters)).count().await
+}
+
+/// The interests of `owner`, offered as the "shared interest" filter.
+pub async fn topics(owner: u64) -> laravel::Result<Vec<String>> {
+    Ok(UserInterest::query()
+        .filter(UserInterest::user_id.eq(owner))
+        .order_by(UserInterest::interest)
+        .get()
+        .await?
+        .iter()
+        .map(|row| row.interest.clone())
+        .collect())
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FriendRow {
+    pub person: PersonSummary,
+    pub alias: Option<String>,
+    pub pinned: bool,
+    pub muted: bool,
+    pub since: Timestamp,
+    pub source: FriendshipSource,
+    /// Full years today, unless the owner hid the anniversary.
+    pub anniversary: Option<i16>,
+}
+
+/// How many years ago today `since` was, if it was this day of the year.
+pub fn years_today(since: Date, today: Date) -> Option<i16> {
+    let years = today.year() - since.year();
+    let same_day = (since.month(), since.day()) == (today.month(), today.day());
+
+    (same_day && years > 0).then_some(years)
+}
+
+async fn friend_row(owner: u64, person: PersonSummary) -> laravel::Result<Option<FriendRow>> {
+    let Some(friendship) = friends::find(owner, person.id).await? else {
+        return Ok(None);
+    };
+    let kept = pref(owner, person.id).await?;
+    let hidden = kept.as_ref().is_some_and(|row| row.hide_anniversary);
+    let started = friendship.created_at.in_tz("UTC")?.date();
+
+    Ok(Some(FriendRow {
+        alias: kept.as_ref().and_then(|row| row.alias.clone()),
+        pinned: kept.as_ref().is_some_and(|row| row.pinned),
+        muted: kept.as_ref().is_some_and(|row| row.posts_muted),
+        since: friendship.created_at,
+        source: friendship.source,
+        anniversary: years_today(started, requests::today()).filter(|_| !hidden),
+        person,
+    }))
+}
+
+/// A page of the owner's friends, pinned first.
+pub async fn list(owner: u64, filters: &Filters) -> laravel::Result<Page<FriendRow>> {
+    let pinned = db::table("relationship_prefs")
+        .select(["pinned"])
+        .filter(col("relationship_prefs.owner_id").eq(owner))
+        .filter(col("relationship_prefs.other_id").eq(col("users.id")))
+        // Without this, a kept but unpinned friend would sort above one with nothing kept.
+        .filter(col("relationship_prefs.pinned").eq(true));
+    let started = db::table("friendships").select(["created_at"]).filter(
+        (col("friendships.min_user_id").eq(owner) & col("friendships.max_user_id").eq(col("users.id")))
+            | (col("friendships.max_user_id").eq(owner) & col("friendships.min_user_id").eq(col("users.id"))),
+    );
+    let mut query = User::query().filter(matching(owner, filters)).order_by(pinned.desc());
+    query = match filters.sort.as_str() {
+        "newest" => query.order_by(started.desc()),
+        "oldest" => query.order_by(started.asc()),
+        _ => query,
+    };
+    let rows: Paginator<User> = query
+        .order_by(User::name)
+        .order_by(User::id)
+        .paginate(PER_PAGE)
+        .await?
+        .with_query_string();
+    let (total, previous, next) = (rows.total(), rows.previous_page_url(), rows.next_page_url());
+    let ids: Vec<u64> = rows.into_items().iter().map(|user| user.id).collect();
+    let mut items = Vec::new();
+    for person in summaries(owner, &ids).await? {
+        items.extend(friend_row(owner, person).await?);
+    }
+
+    Ok(Page {
+        items,
+        total,
+        previous,
+        next,
+    })
+}
+
+/// Every friend by name, for pickers.
+pub async fn choices(owner: u64) -> laravel::Result<Vec<PersonSummary>> {
+    let users = User::query()
+        .filter(reachable(owner))
+        .order_by(User::name)
+        .limit(CHOICES)
+        .get()
+        .await?;
+    let ids: Vec<u64> = users.iter().map(|user| user.id).collect();
+
+    summaries(owner, &ids).await
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Reminder {
+    pub person: PersonSummary,
+    pub alias: Option<String>,
+    pub date: Date,
+}
+
+/// The friends the owner wanted to write to by today.
+pub async fn reminders(owner: u64) -> laravel::Result<Vec<Reminder>> {
+    let due = RelationshipPref::query()
+        .filter(RelationshipPref::owner_id.eq(owner))
+        .filter(col("relationship_prefs.remind_on").le(requests::today()))
+        .filter(col("relationship_prefs.other_id").is_in(db::table("users").select(["id"]).filter(reachable(owner))))
+        .order_by(RelationshipPref::remind_on)
+        .get()
+        .await?;
+    let ids: Vec<u64> = due.iter().map(|row| row.other_id).collect();
+    let people = summaries(owner, &ids).await?;
+
+    Ok(due
+        .iter()
+        .filter_map(|row| {
+            let person = people.iter().find(|person| person.id == row.other_id)?.clone();
+
+            Some(Reminder {
+                person,
+                alias: row.alias.clone(),
+                date: row.remind_on?,
+            })
+        })
+        .collect())
+}
+
+/// What the owner keeps about one friend.
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Kept {
+    pub alias: Option<String>,
+    pub note: Option<String>,
+    pub pinned: bool,
+    pub posts_muted: bool,
+    pub remind_on: Option<Date>,
+    pub hide_anniversary: bool,
+}
+
+/// What ending the friendship would take away, part by part of the two profiles.
+#[derive(Debug, Serialize)]
+pub struct Removal {
+    /// Parts of the friend's profile the owner would no longer see.
+    pub lose: Vec<&'static str>,
+    /// Parts of the owner's profile the friend would no longer see.
+    pub they_lose: Vec<&'static str>,
+}
+
+/// The parts `viewer` sees on the card of `owner` only because they are friends.
+async fn friends_only(owner: u64, viewer: u64) -> laravel::Result<Vec<&'static str>> {
+    let Some(profile) = profiles::find(owner).await? else {
+        return Ok(Vec::new());
+    };
+    let rules = ProfileRules::of(&profile).await?;
+    let now = privacy::relation(owner, Some(viewer)).await?;
+    let after = Relation {
+        friend: false,
+        close: false,
+        ..now.clone()
+    };
+
+    Ok(ProfilePart::ALL
+        .into_iter()
+        .filter(|part| rules.decide(*part, &now).allowed && !rules.decide(*part, &after).allowed)
+        .map(ProfilePart::key)
+        .collect())
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Friend {
+    pub row: FriendRow,
+    pub mutual: u64,
+    pub kept: Kept,
+    /// The friend lets friends pass their profile on, and members may open it.
+    pub shareable: bool,
+    pub removal: Removal,
+}
+
+/// One friend of `owner`, or `None` for anybody else.
+pub async fn friend(owner: u64, other: u64) -> laravel::Result<Option<Friend>> {
+    if User::query()
+        .filter(reachable(owner))
+        .filter(User::id.eq(other))
+        .first()
+        .await?
+        .is_none()
+    {
+        return Ok(None);
+    }
+    let Some(person) = friends::summary(owner, other).await? else {
+        return Ok(None);
+    };
+    let Some(row) = friend_row(owner, person).await? else {
+        return Ok(None);
+    };
+    let kept = pref(owner, other).await?.map_or_else(Kept::default, |kept| Kept {
+        alias: kept.alias,
+        note: kept.note,
+        pinned: kept.pinned,
+        posts_muted: kept.posts_muted,
+        remind_on: kept.remind_on,
+        hide_anniversary: kept.hide_anniversary,
+    });
+    let open_to_members = match (User::find(other).await?, profiles::find(other).await?) {
+        (Some(user), Some(profile)) => {
+            let rules = ProfileRules::of(&profile).await?;
+            profiles::public_card(&user, &profile, &rules, &Relation::any_member()).is_some()
+        }
+        _ => false,
+    };
+
+    Ok(Some(Friend {
+        row,
+        mutual: friends::mutual_count(owner, other).await?,
+        kept,
+        shareable: open_to_members && friends::settings::of(other).await?.contact_sharing,
+        removal: Removal {
+            lose: friends_only(other, owner).await?,
+            they_lose: friends_only(owner, other).await?,
+        },
+    }))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Saved {
+    Done,
+    NotFriend,
+    /// A new reminder has to be for today or later.
+    PastReminder,
+}
+
+pub async fn keep(owner: u64, other: u64, kept: Kept) -> laravel::Result<Saved> {
+    if !friends::are_friends(owner, other).await? {
+        return Ok(Saved::NotFriend);
+    }
+    let filled = |text: Option<String>| text.map(|text| text.trim().to_owned()).filter(|text| !text.is_empty());
+    db::transaction(async |_| {
+        let mut row = pref_row(owner, other).await?;
+        if let Some(day) = kept.remind_on
+            && row.remind_on != Some(day)
+            && day < requests::today()
+        {
+            return Ok(Saved::PastReminder);
+        }
+        let (alias, note) = (filled(kept.alias), filled(kept.note));
+        update!(row {
+            alias: alias,
+            note: note,
+            pinned: kept.pinned,
+            posts_muted: kept.posts_muted,
+            remind_on: kept.remind_on,
+            hide_anniversary: kept.hide_anniversary,
+        })
+        .await?;
+
+        Ok(Saved::Done)
+    })
+    .await
+}
+
+/// Puts a reminder away. `false` if there was nothing of the owner's to put away.
+pub async fn dismiss_reminder(owner: u64, other: u64) -> laravel::Result<bool> {
+    let Some(mut row) = pref(owner, other).await? else {
+        return Ok(false);
+    };
+    update!(row {
+        remind_on: None::<Date>
+    })
+    .await?;
+
+    Ok(true)
+}
+
+/// Ends the friendship and stops each being suggested to the other.
+pub async fn unfriend(owner: u64, other: u64) -> laravel::Result<bool> {
+    db::transaction(async |_| {
+        if !friends::end(owner, other).await? {
+            return Ok(false);
+        }
+        for (one, about) in [(owner, other), (other, owner)] {
+            let mut row = pref_row(one, about).await?;
+            update!(row { hide_suggestion: true }).await?;
+        }
+
+        Ok(true)
+    })
+    .await
+}
+
+/// The friend list of somebody as `viewer` may see it: `None` when it is not shared with them.
+/// Narrowed to shared friends where the owner asked, before anything is counted.
+pub async fn visitor_list(owner: u64, viewer: u64) -> laravel::Result<Option<Page<PersonSummary>>> {
+    if !policy::may_see_friend_list(owner, Some(viewer)).await? {
+        return Ok(None);
+    }
+    let (blocked, blockers) = blocking::hidden_from(viewer);
+    let mut wanted = ids_condition("users.id", owner)
+        & accounts::visible()
+        & shown_to("users.id", viewer)
+        & !col("users.id").is_in(blocked)
+        & !col("users.id").is_in(blockers);
+    if policy::friend_list_mutual_only(owner).await? {
+        wanted &= ids_condition("users.id", viewer);
+    }
+    let rows: Paginator<User> = User::query()
+        .filter(wanted)
+        .order_by(User::name)
+        .order_by(User::id)
+        .paginate(PER_PAGE)
+        .await?
+        .with_query_string();
+    let (total, previous, next) = (rows.total(), rows.previous_page_url(), rows.next_page_url());
+    let ids: Vec<u64> = rows.into_items().iter().map(|user| user.id).collect();
+
+    Ok(Some(Page {
+        items: summaries(viewer, &ids).await?,
+        total,
+        previous,
+        next,
+    }))
+}

@@ -11,7 +11,7 @@ use super::profile::{Exceptions, ProfilePart, ProfileRules, stored};
 use super::reach::{self, Reach, Widening};
 use super::{Reason, policy, relation};
 use crate::domain::{accounts, blocking, profiles};
-use crate::models::{Audience, AudienceMemberEntry, OfferedAudience, PrivacySetting, Profile, User};
+use crate::models::{Audience, AudienceMemberEntry, AudienceRule, OfferedAudience, PrivacySetting, Profile, User};
 
 const PER_PAGE: u64 = 20;
 
@@ -178,6 +178,94 @@ pub async fn set_limited_mode(owner: u64, limited: bool, confirmed: bool) -> lar
                     user_id: owner,
                     limited_mode: limited,
                     friend_list_mutual_only: true,
+                    tag_review: true,
+                    discoverable_by_email: false,
+                    discoverable_by_phone: false,
+                })
+                .await?;
+            }
+        }
+
+        Ok(Outcome::Done)
+    })
+    .await
+}
+
+/// Who sees the owner's friend list, and whether a permitted visitor gets only the friends
+/// they share with the owner.
+pub async fn friend_list(owner: u64) -> laravel::Result<(OfferedAudience, bool)> {
+    let rule = policy::stored_rule(owner, policy::FRIEND_LIST, "view", Audience::Friends).await?;
+    let audience = rule.audience.map_or(OfferedAudience::OnlyMe, |audience| {
+        OfferedAudience::shown(audience.as_str())
+    });
+    // Signed-out visitors never reach the list.
+    let audience = match audience {
+        OfferedAudience::Everyone => OfferedAudience::Members,
+        other => other,
+    };
+
+    Ok((audience, policy::friend_list_mutual_only(owner).await?))
+}
+
+/// How far an audience reaches, to tell widening from narrowing.
+fn width(audience: OfferedAudience) -> u8 {
+    match audience {
+        OfferedAudience::OnlyMe => 0,
+        OfferedAudience::Friends => 1,
+        OfferedAudience::Members | OfferedAudience::Everyone => 2,
+    }
+}
+
+/// Stores who sees the friend list. Showing more of it needs `confirmed`.
+pub async fn set_friend_list(
+    owner: u64,
+    audience: OfferedAudience,
+    mutual_only: bool,
+    confirmed: bool,
+) -> laravel::Result<Outcome> {
+    db::transaction(async |_| {
+        let (now, mutual_now) = friend_list(owner).await?;
+        let opens = width(audience) > width(now) || (mutual_now && !mutual_only && audience != OfferedAudience::OnlyMe);
+        if opens && !confirmed {
+            return Ok(Outcome::Widens(Widening::default()));
+        }
+        // An unchanged choice keeps a stored rule that this form cannot express.
+        if audience != now {
+            let value = Audience::from(audience).as_str();
+            let row = AudienceRule::first_where(
+                AudienceRule::user_id.eq(owner)
+                    & AudienceRule::subject_type.eq(policy::FRIEND_LIST)
+                    & AudienceRule::subject_id.eq(0)
+                    & AudienceRule::ability.eq("view"),
+            )
+            .await?;
+            match row {
+                Some(mut row) => {
+                    update!(row { audience: value }).await?;
+                }
+                None => {
+                    create!(AudienceRule {
+                        user_id: owner,
+                        subject_type: policy::FRIEND_LIST,
+                        ability: "view",
+                        audience: value,
+                    })
+                    .await?;
+                }
+            }
+        }
+        match policy::settings(owner).await? {
+            Some(mut settings) => {
+                update!(settings {
+                    friend_list_mutual_only: mutual_only
+                })
+                .await?;
+            }
+            None => {
+                create!(PrivacySetting {
+                    user_id: owner,
+                    limited_mode: false,
+                    friend_list_mutual_only: mutual_only,
                     tag_review: true,
                     discoverable_by_email: false,
                     discoverable_by_phone: false,

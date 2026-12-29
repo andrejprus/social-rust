@@ -8,12 +8,13 @@ use laravel::time::{Timestamp, ToSpan};
 
 use crate::domain::friends::{self, pair, requests};
 use crate::models::{
-    FriendRequest, FriendSettings, Friendship, FriendshipSource, RelationshipPref, RequestStatus, User, WhoCanRequest,
+    FriendRequest, FriendSettings, Friendship, FriendshipSource, Introduction, IntroductionStatus, RelationshipPref,
+    RequestStatus, User, WhoCanRequest,
 };
 
 use super::{Demo, ensure_not_production};
 
-use FriendshipSource::{Introduction, MutualFriends, Profile};
+use FriendshipSource::{Introduction as Introduced, MutualFriends, Profile};
 use RequestStatus::{Cancelled, Declined, Expired, Pending};
 
 /// Who is friends with whom, how it started and how many days ago. None of the blocked pairs.
@@ -21,15 +22,15 @@ const FRIENDSHIPS: [(usize, usize, FriendshipSource, i64); 13] = [
     (1, 2, Profile, 900),
     (1, 3, MutualFriends, 365),
     (1, 4, Profile, 610),
-    (1, 10, Introduction, 45),
+    (1, 10, Introduced, 45),
     (2, 3, Profile, 720),
     (2, 5, MutualFriends, 300),
     (2, 10, Profile, 180),
-    (3, 4, Introduction, 95),
+    (3, 4, Introduced, 95),
     (4, 5, Profile, 1100),
     (5, 7, MutualFriends, 30),
     (6, 7, Profile, 500),
-    (6, 8, Introduction, 210),
+    (6, 8, Introduced, 210),
     (8, 9, Profile, 12),
 ];
 
@@ -82,6 +83,16 @@ const SETTINGS: [(WhoCanRequest, bool, bool); 10] = [
     (WhoCanRequest::Members, false, false),
     (WhoCanRequest::Members, true, true),
     (WhoCanRequest::Nobody, false, false),
+];
+
+/// Who introduced whom, the two answers so far and how it stands.
+type Seeded = (usize, usize, usize, Option<bool>, Option<bool>, IntroductionStatus);
+
+const INTRODUCTIONS: [Seeded; 4] = [
+    (1, 2, 4, None, None, IntroductionStatus::Open),
+    (1, 3, 10, Some(true), None, IntroductionStatus::Open),
+    (1, 3, 4, Some(true), Some(true), IntroductionStatus::Accepted),
+    (2, 3, 5, Some(false), None, IntroductionStatus::Declined),
 ];
 
 struct Pref {
@@ -197,6 +208,25 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
                 contact_sharing: sharing,
             }),
         )
+        .await?;
+    }
+
+    for (introducer, one, other, first_answer, second_answer, status) in INTRODUCTIONS {
+        let (first, second) = pair(id(one), id(other));
+        let existing =
+            Introduction::query().filter(Introduction::first_id.eq(first) & Introduction::second_id.eq(second));
+        if existing.first().await?.is_some() {
+            continue;
+        }
+        create!(Introduction {
+            introducer_id: id(introducer),
+            first_id: first,
+            second_id: second,
+            first_answer: first_answer,
+            second_answer: second_answer,
+            status: status,
+            expires_at: laravel::now().timestamp() + (30 * 24).hours(),
+        })
         .await?;
     }
 

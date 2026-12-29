@@ -36,6 +36,8 @@ A new account confirms its address from the link in the email before it can go o
 
 One row per pair records a friendship, and one row per pair records a request, which whoever asks next writes over; `src/domain/friends` holds the rules. A request lapses after `FRIEND_REQUEST_EXPIRY_DAYS` (90), a declined person waits `FRIEND_REQUEST_COOLDOWN_DAYS` (30) before asking again, at most `FRIEND_REQUEST_PENDING_LIMIT` (100) may wait at once and more than `FRIEND_REQUEST_BURST_PER_HOUR` (20) attempts in an hour are refused and recorded as mass sending. A decline is never told: the sender gets the same neutral answer as for a pause, a closed setting or a block. `friends:expire-requests` runs daily to tidy lapsed requests. Parts of a profile can be shown to friends only, and ending a friendship closes them at once. No email is sent about friendships.
 
+`/friends/requests` lists what waits, was sent or was put off; a request can be asked from a profile, carries a short note without links and can be taken back, refused (with or without allowing another) or postponed to a date. `/settings/friends` holds who may ask (every member, friends of friends, nobody), a pause for all new requests, who sees the friend list, whether friends may pass one's profile on and the list of refused people. `/friends` lists friends, pinned ones first, with filters by shared interest and by when the friendship started; each friend has a private nickname, note, reminder, pin, post mute and anniversary switch, and ending the friendship shows what changes first. Two friends can be introduced: they become friends only when both agree, within `INTRODUCTION_EXPIRY_DAYS` (30). `/u/{handle}/friends` shows a friend list as far as its owner shares it. A quiet restriction (see Blocking) keeps a person's requests and introductions out of the way without telling them.
+
 ## Privacy
 
 One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
@@ -44,13 +46,13 @@ Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the pr
 
 ## Blocking
 
-A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and the query form of the rule leaves them out. The counts of who sees a part of a profile leave out those the owner blocked, but not those who blocked the owner, so that no number tells of a block. The other person is never told. Whether a block still runs is decided by the clock at read time. When a block ends, a pause of `BLOCK_REQUEST_PAUSE_DAYS` days (7 by default) is recorded; until it is over neither of the two can send the other a friend request. The demo accounts `user9` and `user7` block `user10` and `user8`.
+A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and the query form of the rule leaves them out. The counts of who sees a part of a profile leave out those the owner blocked, but not those who blocked the owner, so that no number tells of a block. The other person is never told. Whether a block still runs is decided by the clock at read time. When a block ends, a pause of `BLOCK_REQUEST_PAUSE_DAYS` days (7 by default) is recorded; until it is over neither of the two can send the other a friend request. The demo accounts `user9` and `user7` block `user10` and `user8`, and `user6` quiets `user5`. A quiet restriction cuts nothing and tells nobody: the restricted person's friend requests and introductions are simply not shown to whoever set it.
 
 Somebody is blocked from their profile, or by handle under Settings, Blocked people (`/settings/blocks`), which also works for a profile one cannot open. The form says what will happen and takes a term (without end, a day, a week or 30 days) and a private note. The list filters by term and start date, adds time to a temporary block without ever lifting it, and unblocks only after asking. At the address of a blocked person the blocker sees the name as it was and a way to unblock. Somebody without an account still sees whatever is open to everyone, and a blocked person could register a second account.
 
 ## Portal shell
 
-The server builds the navigation for each visitor (`src/domain/navigation.rs`), so a page never receives an address its visitor may not open: a guest gets the public pages, an unfinished account the way to finish, a member the tabs, the Create menu and every section. Set `DISABLED_MODULES` (comma-separated module keys) to leave modules out of the menus and answer their addresses with "not found". Sections that are not built yet, and search, have screens that say so. Help, About, Contact, Report a problem, Community rules and Cookies are placeholder texts to be replaced before the public launch. `/home`, `/friends`, `/settings` and `/profile` redirect to their present addresses.
+The server builds the navigation for each visitor (`src/domain/navigation.rs`), so a page never receives an address its visitor may not open: a guest gets the public pages, an unfinished account the way to finish, a member the tabs, the Create menu and every section. Set `DISABLED_MODULES` (comma-separated module keys) to leave modules out of the menus and answer their addresses with "not found". Sections that are not built yet, and search, have screens that say so. Help, About, Contact, Report a problem, Community rules and Cookies are placeholder texts to be replaced before the public launch. `/home`, `/settings` and `/profile` redirect to their present addresses.
 
 Each account keeps up to eight pinned sections in its own order, and a side menu that folds to icons and has three widths; `/sections` lists everything the account may open.
 
@@ -94,12 +96,28 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.87**
+**Current version 01.95**
 
 ### 2026-12-29
 
+#### Safety
+
+- **01.95** · Quiet restriction can now be chosen; it keeps a person's requests and introductions out of sight
+- **01.82** · Unblocking from a profile leads to the list of blocked people, so it never ends on a missing page
+- **01.81** · Somebody whose profile you cannot open can be blocked by their handle
+- **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
+- **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note
+- **01.78** · Two people kept apart by a block no longer see each other's profile or photo
+
 #### Friends
 
+- **01.94** · Friend settings: who may ask, pause new requests, list visibility, contact sharing and refused people
+- **01.93** · Friend lists on profiles, shown as far as their owner shares them
+- **01.92** · Introduce two friends; they connect only when both agree
+- **01.91** · Unfriending shows what will change before it happens
+- **01.90** · Private nickname, note, reminder, pin, post mute and anniversary switch for each friend
+- **01.89** · A friend list with pinned friends first, filters and ordering
+- **01.88** · Friend requests: ask from a profile with a short note, accept, decline, postpone or take back, on a new Requests screen
 - **01.87** · Demo accounts have friendships, friend requests in every state and private notes
 - **01.86** · Any part of your profile can be shown to friends only, with a preview of what friends see
 
@@ -144,14 +162,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
 - **01.15** · Empty states for sections that are not built yet.
 - **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
-
-#### Safety
-
-- **01.82** · Unblocking from a profile leads to the list of blocked people, so it never ends on a missing page
-- **01.81** · Somebody whose profile you cannot open can be blocked by their handle
-- **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
-- **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note
-- **01.78** · Two people kept apart by a block no longer see each other's profile or photo
 
 #### Privacy
 

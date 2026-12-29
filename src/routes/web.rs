@@ -6,8 +6,9 @@ use laravel::prelude::*;
 use crate::http::middleware::require_onboarded;
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, confirmation, handle, name, navigation_preferences, onboarding, pages, passwords,
-    privacy, privacy_check, privacy_exceptions, privacy_reach, profile, recovery, two_factor, verification,
+    account, auth, avatar, blocks, confirmation, friend_requests, friend_settings, friends, handle, introductions,
+    name, navigation_preferences, onboarding, pages, passwords, privacy, privacy_check, privacy_exceptions,
+    privacy_reach, profile, recovery, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -44,7 +45,6 @@ pub fn routes(route: &mut Router) {
 /// Addresses that moved. Each leads to its present form, whose own guard decides who gets in.
 fn former_addresses(route: &mut Router) {
     route.get("/home", async || Redirect::to("/feed"));
-    route.get("/friends", async || Redirect::to("/people"));
     route.get("/settings", async || Redirect::to("/settings/profile"));
 }
 
@@ -157,6 +157,7 @@ fn members(route: &mut Router) {
         .middleware(Throttle::per_hour(5).bucket("handle-dispute"));
     route.group(privacy_settings);
     route.group(blocking_settings);
+    route.group(friend_pages);
 }
 
 /// The modules that are not built yet, one honest screen each.
@@ -238,4 +239,37 @@ fn blocking_settings(route: &mut Router) {
         .middleware(Throttle::per_minute(20).bucket("block"));
     route.patch("/settings/blocks/{id}", blocks::update);
     route.delete("/settings/blocks/{id}", blocks::destroy);
+}
+
+/// Friends, requests and what one allows about them. Every id is checked against the reader,
+/// and the fixed addresses come before `{id}`.
+fn friend_pages(route: &mut Router) {
+    route.get("/friends", friends::index);
+    route
+        .get("/friends/count", friends::count)
+        .middleware(Throttle::per_minute(60).bucket("friend-count"));
+    route.get("/u/{handle}/friends", friends::of_profile);
+    route
+        .post("/friends/introductions", introductions::store)
+        .middleware(Throttle::per_minute(10).bucket("introduction"));
+    route.put("/friends/introductions/{id}", introductions::update);
+    route.get("/friends/requests", friend_requests::index);
+    route
+        .get("/friends/requests/count", friend_requests::count)
+        .middleware(Throttle::per_minute(60).bucket("request-count"));
+    route
+        .post("/friends/requests", friend_requests::store)
+        .middleware(Throttle::per_minute(30).bucket("friend-request"));
+    route.delete("/friends/requests/{id}", friend_requests::destroy);
+    route.post("/friends/requests/{id}/acceptance", friend_requests::accept);
+    route.post("/friends/requests/{id}/refusal", friend_requests::refuse);
+    route.put("/friends/requests/{id}/snooze", friend_requests::snooze);
+    route.delete("/friends/requests/{id}/snooze", friend_requests::unsnooze);
+    route.get("/friends/{id}", friends::show);
+    route.delete("/friends/{id}", friends::destroy);
+    route.put("/friends/{id}/preferences", friends::update_preferences);
+    route.delete("/friends/{id}/reminder", friends::destroy_reminder);
+    route.get("/settings/friends", friend_settings::edit);
+    route.put("/settings/friends", friend_settings::update);
+    route.delete("/settings/friends/refusals/{id}", friend_settings::destroy_refusal);
 }

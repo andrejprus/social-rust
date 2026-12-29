@@ -3,8 +3,10 @@ use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
+use crate::domain::friends::requests;
 use crate::domain::onboarding::{self, Changes, Move, Outcome};
 use crate::domain::privacy::Relation;
+use crate::domain::privacy::policy;
 use crate::domain::profiles::{self, Seen};
 use crate::http::handlers::{blocks, handle, pages};
 use crate::models::{OfferedAudience, Step, User};
@@ -184,6 +186,18 @@ pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<Strin
         Seen::Nothing => laravel::abort!(404),
     };
     let own = visitor == Some(owner);
+    // The way to the friend list, only where it would show something.
+    let friend_list = match visitor {
+        Some(visitor) => policy::may_see_friend_list(owner, Some(visitor)).await?,
+        None => false,
+    };
+    // Buttons for a member looking at somebody else.
+    let relationship = match visitor {
+        Some(visitor) if !own && profiles::find(visitor).await?.is_some() => {
+            Some(requests::relationship(visitor, owner).await?)
+        }
+        _ => None,
+    };
     let closed = if own {
         profiles::closed_parts(owner).await?
     } else {
@@ -196,6 +210,8 @@ pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<Strin
             "card" => card,
             "own" => own,
             "closed" => closed,
+            "relationship" => relationship,
+            "friendList" => friend_list,
         },
     )
     .into_response())

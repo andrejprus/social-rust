@@ -23,6 +23,24 @@ export type BlockMode = 'block' | 'quiet';
 
 export type ProfilePart = 'card' | 'bio' | 'birth_date' | 'gender';
 
+/** Somebody as a list shows them. */
+export interface PersonSummary {
+    id: number;
+    name: string;
+    handle: string;
+    avatarUrl: string | null;
+}
+
+export type WhoCanRequest = 'members' | 'friends_of_friends' | 'nobody';
+
+/** How the signed-in member stands to the owner of a profile. */
+export interface Relationship {
+    state: 'none' | 'incoming' | 'outgoing' | 'friends' | 'unavailable';
+    requestId: number | null;
+    conditions: WhoCanRequest;
+    mutual: number;
+}
+
 /** How many people other than the owner see something. */
 export interface Reach {
     members: number;

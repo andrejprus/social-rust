@@ -66,6 +66,11 @@ const MODULES: &[Link] = &[
         icon: "friends",
     },
     Link {
+        key: "friends",
+        path: "/friends",
+        icon: "friends",
+    },
+    Link {
         key: "videos",
         path: "/videos",
         icon: "videos",
@@ -205,7 +210,7 @@ const MODULES: &[Link] = &[
 /// The tabs of the main navigation.
 const TABS: [&str; 5] = ["home", "people", "videos", "marketplace", "groups"];
 /// What one uses rather than browses; listed apart from the sections.
-const SERVICE: [&str; 2] = ["messages", "saved"];
+const SERVICE: [&str; 3] = ["friends", "messages", "saved"];
 
 /// What the Create menu starts, each with the module it belongs to.
 const CREATE: &[(&str, Link)] = &[
@@ -342,6 +347,11 @@ const UNFINISHED_ACCOUNT: &[Link] = &[
 
 /// The Account column of a member, after the profile itself.
 const MEMBER_ACCOUNT: &[Link] = &[
+    Link {
+        key: "friends",
+        path: "/friends",
+        icon: "friends",
+    },
     Link {
         key: "settings",
         path: "/settings/profile",
@@ -520,6 +530,11 @@ const PERSONAL_SETTINGS: &[Link] = &[
         key: "privacy",
         path: "/settings/privacy",
         icon: "lock",
+    },
+    Link {
+        key: "friends",
+        path: "/settings/friends",
+        icon: "friends",
     },
     Link {
         key: "blocks",

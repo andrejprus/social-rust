@@ -20,6 +20,9 @@ export function crumbsOf(url: string, navigation: Navigation): Crumb[] {
         return first && first.path !== path ? [home, { href: first.path, label: 'nav.settings' }] : [home];
     }
 
+    // Screens below the friend list hang under it.
+    if (path.startsWith('/friends/')) return [home, { href: '/friends', label: 'nav.friends' }];
+
     const known = (address: string) => navigation.modules.find((module) => module.path === address);
     // A screen that starts something hangs under its module, and every module outside the
     // tabs hangs under the list of all sections.

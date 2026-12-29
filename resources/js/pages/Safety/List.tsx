@@ -1,13 +1,15 @@
 import { router, useForm, usePage } from '@inertiajs/react';
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { ConfirmDialog, Dialog } from '../../components/Dialog';
 import { FilterPanel, type FilterField, type FilterValues } from '../../components/FilterPanel';
 import { Form, FormCard } from '../../components/Form';
-import { Pending, Skeleton } from '../../components/Loading';
+import { filled, LiveCount } from '../../components/LiveCount';
+import { Skeleton } from '../../components/Loading';
 import { Pager } from '../../components/Pager';
 import { Select } from '../../components/Select';
+import { When } from '../../components/When';
 import { Avatar, Button, EmptyState, ErrorText, Field } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import { useAction } from '../../lib/action';
@@ -32,8 +34,6 @@ export interface Blocks {
     previous: string | null;
     next: string | null;
 }
-
-const filled = (values: FilterValues) => Object.fromEntries(Object.entries(values).filter(([, value]) => value));
 
 export default function SafetyList({
     blocks,
@@ -115,7 +115,7 @@ export default function SafetyList({
                     fields={fields}
                     value={filters}
                     busy={action.running === 'list'}
-                    status={(values) => <LiveCount values={values} total={total} />}
+                    status={(values) => <LiveCount url="/settings/blocks/count" values={values} total={total} />}
                     onApply={apply}
                 />
                 {/* A change that was refused once the dialog is gone. */}
@@ -138,10 +138,14 @@ export default function SafetyList({
                                         {t(row.mode === 'block' ? 'safety.mode_block' : 'safety.mode_quiet')}
                                     </p>
                                     <p className="muted">
-                                        <When text="safety.since" at={row.startedAt} />
+                                        <When text="safety.since" at={row.startedAt} time />
                                     </p>
                                     <p className="muted">
-                                        {row.endsAt ? <When text="safety.until" at={row.endsAt} /> : t('safety.no_end')}
+                                        {row.endsAt ? (
+                                            <When text="safety.until" at={row.endsAt} time />
+                                        ) : (
+                                            t('safety.no_end')
+                                        )}
                                     </p>
                                     {row.reason && (
                                         <p className="muted break-words">{t('safety.note', { text: row.reason })}</p>
@@ -269,66 +273,5 @@ function Extend({ row, onDone }: { row: BlockRow; onDone: () => void }) {
                 {t('safety.extend')}
             </Button>
         </Form>
-    );
-}
-
-/**
- * A moment in the reader's own time zone. The server and the first render show the UTC day,
- * since only the browser knows the zone.
- */
-function When({ text, at }: { text: 'safety.since' | 'safety.until'; at: string }) {
-    const t = useT();
-    const { locale } = usePage().props;
-    const [local, setLocal] = useState('');
-
-    useEffect(() => {
-        setLocal(
-            new Intl.DateTimeFormat(locale.replace('_', '-'), { dateStyle: 'medium', timeStyle: 'short' }).format(
-                new Date(at),
-            ),
-        );
-    }, [at, locale]);
-
-    return <time dateTime={at}>{t(text, { date: local || at.slice(0, 10) })}</time>;
-}
-
-/** How many entries the filters being chosen would leave, asked of the server. */
-function LiveCount({ values, total }: { values: FilterValues; total: number }) {
-    const t = useT();
-    const query = new URLSearchParams(filled(values)).toString();
-    const [answer, setAnswer] = useState<{ asked: string; count: number } | 'failed' | null>(null);
-    const [attempt, setAttempt] = useState(0);
-
-    useEffect(() => {
-        const abort = new AbortController();
-        setAnswer((previous) => (previous === 'failed' ? null : previous));
-        fetch(`/settings/blocks/count?${query}`, { headers: { Accept: 'application/json' }, signal: abort.signal })
-            .then((response) => (response.ok ? response.json() : Promise.reject(response)))
-            .then(({ count }: { count: number }) => setAnswer({ asked: query, count }))
-            .catch(() => {
-                if (!abort.signal.aborted) setAnswer('failed');
-            });
-
-        return () => abort.abort();
-    }, [query, attempt]);
-
-    const failed = answer === 'failed';
-    const count = answer !== null && answer !== 'failed' && answer.asked === query ? answer.count : null;
-
-    return (
-        <div className="reach-line">
-            <Pending
-                busy={!failed && count === null}
-                label={t('safety.counting')}
-                error={failed ? t('safety.count_failed') : undefined}
-                onRetry={() => setAttempt((tries) => tries + 1)}
-            >
-                {count !== null && (
-                    <p role="status" className="muted">
-                        {t('filter.matches', { count, total })}
-                    </p>
-                )}
-            </Pending>
-        </div>
     );
 }

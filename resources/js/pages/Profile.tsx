@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { AppIcon } from '../components/AppIcon';
 import { CopyLink } from '../components/CopyLink';
+import { FriendActions } from '../components/FriendActions';
 import { ConfirmDialog } from '../components/Dialog';
 import { ProfileDetails } from '../components/ProfileDetails';
 import { Avatar, Button, buttonClass } from '../components/ui';
@@ -10,23 +11,29 @@ import AppLayout from '../layouts/AppLayout';
 import GuestLayout from '../layouts/GuestLayout';
 import { useAction } from '../lib/action';
 import { useT } from '../lib/i18n';
-import type { ProfilePart, PublicCard } from '../types';
+import type { ProfilePart, PublicCard, Relationship } from '../types';
 
 export default function Profile({
     card,
     own,
     closed = [],
     blocked,
+    relationship,
+    friendList = false,
 }: {
     /** Absent for somebody the visitor blocked. */
     card: PublicCard | null;
     own: boolean;
     closed?: ProfilePart[];
     blocked?: { id: number; name: string };
+    /** Absent for guests and on one's own profile. */
+    relationship?: Relationship | null;
+    /** The reader may open the friend list. */
+    friendList?: boolean;
 }) {
     if (blocked || !card) return blocked ? <Blocked id={blocked.id} name={blocked.name} /> : null;
 
-    return <Shown card={card} own={own} closed={closed} />;
+    return <Shown card={card} own={own} closed={closed} relationship={relationship} friendList={friendList} />;
 }
 
 /** The outline of a profile with nothing of the person but the name the visitor knew. */
@@ -80,7 +87,19 @@ function Blocked({ id, name }: { id: number; name: string }) {
     );
 }
 
-function Shown({ card, own, closed }: { card: PublicCard; own: boolean; closed: ProfilePart[] }) {
+function Shown({
+    card,
+    own,
+    closed,
+    relationship,
+    friendList,
+}: {
+    card: PublicCard;
+    own: boolean;
+    closed: ProfilePart[];
+    relationship?: Relationship | null;
+    friendList: boolean;
+}) {
     const t = useT();
     const { user } = usePage().props;
     const person = { name: card.name, avatarUrl: card.avatarUrl };
@@ -118,6 +137,15 @@ function Shown({ card, own, closed }: { card: PublicCard; own: boolean; closed: 
                         <p className="muted">@{card.handle}</p>
                     </div>
                     <CopyLink path={`/u/${card.handle}`} />
+                    {friendList && (
+                        <Link
+                            href={own ? '/friends' : `/u/${card.handle}/friends`}
+                            className={buttonClass('secondary')}
+                        >
+                            <AppIcon name="friends" />
+                            {t('nav.friends')}
+                        </Link>
+                    )}
                     {own ? (
                         <Link href="/settings/profile" className={buttonClass('secondary')}>
                             <AppIcon name="edit" />
@@ -131,6 +159,7 @@ function Shown({ card, own, closed }: { card: PublicCard; own: boolean; closed: 
                     )}
                 </div>
             </section>
+            {relationship && <FriendActions id={card.id} name={card.name} relationship={relationship} />}
             {details}
         </AppLayout>
     );

@@ -1,11 +1,27 @@
 # Changelog
 
-**Current version 01.87**
+**Current version 01.95**
 
 ## 2026-12-29
 
+### Safety
+
+- **01.95** · Quiet restriction can now be chosen; it keeps a person's requests and introductions out of sight
+- **01.82** · Unblocking from a profile leads to the list of blocked people, so it never ends on a missing page
+- **01.81** · Somebody whose profile you cannot open can be blocked by their handle
+- **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
+- **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note
+- **01.78** · Two people kept apart by a block no longer see each other's profile or photo
+
 ### Friends
 
+- **01.94** · Friend settings: who may ask, pause new requests, list visibility, contact sharing and refused people
+- **01.93** · Friend lists on profiles, shown as far as their owner shares them
+- **01.92** · Introduce two friends; they connect only when both agree
+- **01.91** · Unfriending shows what will change before it happens
+- **01.90** · Private nickname, note, reminder, pin, post mute and anniversary switch for each friend
+- **01.89** · A friend list with pinned friends first, filters and ordering
+- **01.88** · Friend requests: ask from a profile with a short note, accept, decline, postpone or take back, on a new Requests screen
 - **01.87** · Demo accounts have friendships, friend requests in every state and private notes
 - **01.86** · Any part of your profile can be shown to friends only, with a preview of what friends see
 
@@ -50,14 +66,6 @@
 - **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
 - **01.15** · Empty states for sections that are not built yet.
 - **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
-
-### Safety
-
-- **01.82** · Unblocking from a profile leads to the list of blocked people, so it never ends on a missing page
-- **01.81** · Somebody whose profile you cannot open can be blocked by their handle
-- **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
-- **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note
-- **01.78** · Two people kept apart by a block no longer see each other's profile or photo
 
 ### Privacy
 

@@ -1,0 +1,159 @@
+//! One's own friends, one friend, and the friend list on somebody's profile.
+
+use laravel::inertia::{self, Page, props};
+use laravel::lang;
+use laravel::prelude::*;
+use laravel::time::civil::Date;
+use laravel::validation::InvalidInput;
+use serde_json::{Value, json};
+
+use crate::domain::friends::list::{self, Filters, Kept, Saved};
+use crate::domain::friends::{self, introductions, requests};
+use crate::domain::profiles::{self, Seen};
+use crate::domain::registration::VisibleText;
+use crate::models::User;
+
+/// What to show of the list, taken from the address as it is.
+#[laravel::query]
+pub struct Chosen {
+    topic: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+    sort: Option<String>,
+}
+
+impl Chosen {
+    fn filters(self) -> Filters {
+        Filters {
+            topic: self.topic.unwrap_or_default(),
+            from: self.from.unwrap_or_default(),
+            to: self.to.unwrap_or_default(),
+            sort: self.sort.unwrap_or_default(),
+        }
+    }
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Preferences {
+    #[validate(max_length(100), VisibleText, label = "attribute.alias")]
+    alias: Option<String>,
+    #[validate(max_length(1000), label = "attribute.note")]
+    note: Option<String>,
+    #[serde(default)]
+    pinned: bool,
+    #[serde(default)]
+    posts_muted: bool,
+    remind_on: Option<Date>,
+    #[serde(default)]
+    hide_anniversary: bool,
+}
+
+fn invalid(field: &str, message: String) -> laravel::Error {
+    let mut errors = InvalidInput::new();
+    errors.add(field, message);
+    errors.into()
+}
+
+pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Query<Chosen>) -> laravel::Result<Page> {
+    let filters = chosen.filters();
+
+    Ok(inertia::render(
+        "Friends/Index",
+        props! {
+            "friends" => list::list(user.id, &filters).await?,
+            "total" => list::count(user.id, &Filters::default()).await?,
+            "filters" => filters,
+            "topics" => list::topics(user.id).await?,
+            "reminders" => list::reminders(user.id).await?,
+            "introductions" => introductions::waiting(user.id).await?,
+            "choices" => list::choices(user.id).await?,
+        },
+    ))
+}
+
+/// Asked by the filter panel before the filters are applied.
+pub async fn count(
+    Authenticated(user): Authenticated<User>,
+    Query(chosen): Query<Chosen>,
+) -> laravel::Result<Json<Value>> {
+    Ok(Json(json!({ "count": list::count(user.id, &chosen.filters()).await? })))
+}
+
+pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Page> {
+    let Some(friend) = list::friend(user.id, id).await? else {
+        laravel::abort!(404);
+    };
+
+    Ok(inertia::render(
+        "Friends/Show",
+        props! { "friend" => friend, "today" => requests::today() },
+    ))
+}
+
+/// Ends a friendship. Asked twice, or about somebody who is not a friend, it changes nothing.
+pub async fn destroy(Authenticated(user): Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Redirect> {
+    let ended = list::unfriend(user.id, id).await?;
+    let back = Redirect::to("/friends");
+
+    Ok(if ended {
+        back.with("status", lang::get!("flash.friend_removed"))
+    } else {
+        back
+    })
+}
+
+pub async fn update_preferences(
+    Authenticated(user): Authenticated<User>,
+    Params(id): Params<u64>,
+    Valid(form): Valid<Preferences>,
+) -> laravel::Result<Redirect> {
+    let kept = Kept {
+        alias: form.alias,
+        note: form.note,
+        pinned: form.pinned,
+        posts_muted: form.posts_muted,
+        remind_on: form.remind_on,
+        hide_anniversary: form.hide_anniversary,
+    };
+
+    match list::keep(user.id, id, kept).await? {
+        Saved::Done => Ok(Redirect::back().with("status", lang::get!("flash.friend_saved"))),
+        Saved::NotFriend => laravel::abort!(404),
+        Saved::PastReminder => Err(invalid("remind_on", lang::get!("friends.past_reminder"))),
+    }
+}
+
+pub async fn destroy_reminder(
+    Authenticated(user): Authenticated<User>,
+    Params(id): Params<u64>,
+) -> laravel::Result<Redirect> {
+    if !list::dismiss_reminder(user.id, id).await? {
+        laravel::abort!(404);
+    }
+
+    Ok(Redirect::back().with("status", lang::get!("flash.reminder_dismissed")))
+}
+
+/// The friends of somebody whose profile the reader may see, as far as they share the list.
+pub async fn of_profile(
+    Authenticated(user): Authenticated<User>,
+    Params(address): Params<String>,
+) -> laravel::Result<Response> {
+    let Some((Seen::Card(card), owner)) = profiles::seen_at(&address.to_lowercase(), Some(user.id)).await? else {
+        laravel::abort!(404);
+    };
+    if owner == user.id {
+        return Ok(Redirect::to("/friends").into_response());
+    }
+
+    Ok(inertia::render(
+        "Friends/OfProfile",
+        props! {
+            "owner" => json!({ "name": card.name, "handle": card.handle }),
+            "friends" => list::visitor_list(owner, user.id).await?,
+            "mutual" => friends::mutual_count(user.id, owner).await?,
+        },
+    )
+    .into_response())
+}

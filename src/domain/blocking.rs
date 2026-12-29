@@ -15,9 +15,9 @@ use crate::config::blocking::BlockingConfig;
 use crate::domain::{accounts, friends, profiles, utc_day};
 use crate::models::{BlockMode, Profile, User, UserBlock};
 
-/// A quiet restriction changes nothing until some list leaves quieted people out, so it is
-/// not offered before one does.
-pub const QUIET_AVAILABLE: bool = false;
+/// A quiet restriction keeps somebody's friend requests out of the list of its owner; later
+/// lists leave them out the same way.
+pub const QUIET_AVAILABLE: bool = true;
 
 const PER_PAGE: u64 = 20;
 

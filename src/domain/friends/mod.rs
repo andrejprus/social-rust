@@ -1,6 +1,8 @@
 //! Friendships: one row per pair, whoever asked. Requests, settings and lists build on it.
 //! Nothing here sends mail; other modules listen for the events.
 
+pub mod introductions;
+pub mod list;
 pub mod requests;
 pub mod settings;
 
@@ -131,6 +133,8 @@ pub(crate) async fn befriend(one: u64, other: u64, source: FriendshipSource) -> 
             update!(row { hide_suggestion: false }).await?;
         }
     }
+    // Nothing left to introduce them into.
+    introductions::cancel_between(one, other).await?;
 
     FriendshipEstablished {
         first: min,
@@ -157,6 +161,7 @@ pub(crate) async fn end(one: u64, other: u64) -> laravel::Result<bool> {
             .await?;
         }
     }
+    introductions::cancel_of(one, other).await?;
     let (first, second) = pair(one, other);
     FriendshipEnded { first, second }.dispatch().await?;
 
@@ -167,6 +172,8 @@ pub(crate) async fn end(one: u64, other: u64) -> laravel::Result<bool> {
 /// waiting request is cancelled, not refused, so it counts against nobody.
 pub async fn sever(one: u64, other: u64) -> laravel::Result<()> {
     end(one, other).await?;
+    introductions::cancel_of(one, other).await?;
+    introductions::cancel_between(one, other).await?;
     let (min, max) = pair(one, other);
     let pending = FriendRequest::query()
         .filter(FriendRequest::min_user_id.eq(min) & FriendRequest::max_user_id.eq(max))

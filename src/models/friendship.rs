@@ -35,6 +35,37 @@ pub enum WhoCanRequest {
     Nobody,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum IntroductionStatus {
+    Open,
+    Accepted,
+    /// One refusal ends it; neither the other person nor the introducer is told.
+    Declined,
+    Cancelled,
+}
+
+/// Two friends of `introducer` put in touch; nothing happens until both agree.
+#[model]
+pub struct Introduction {
+    pub id: u64,
+    pub introducer_id: u64,
+    #[belongs_to]
+    pub introducer: BelongsTo<User>,
+    pub first_id: u64,
+    #[belongs_to]
+    pub first: BelongsTo<User>,
+    pub second_id: u64,
+    #[belongs_to]
+    pub second: BelongsTo<User>,
+    pub first_answer: Option<bool>,
+    pub second_answer: Option<bool>,
+    pub status: IntroductionStatus,
+    pub expires_at: Timestamp,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
 /// Two friends, stored once with the smaller id first.
 #[model]
 pub struct Friendship {
@@ -207,5 +238,28 @@ impl RelationshipPrefFactory {
             owner: User::factory(),
             other: User::factory(),
         })
+    }
+}
+
+#[factory(Introduction)]
+pub struct IntroductionFactory;
+
+impl IntroductionFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<Introduction> {
+        create!(Introduction {
+            introducer: User::factory(),
+            first: User::factory(),
+            second: User::factory(),
+            status: IntroductionStatus::Open,
+            expires_at: laravel::now() + (30 * 24).hours(),
+        })
+    }
+
+    pub fn refused(self) -> Self {
+        self.state(|introduction, _| introduction.first_answer(false).status(IntroductionStatus::Declined))
+    }
+
+    pub fn expired(self) -> Self {
+        self.state(|introduction, _| introduction.expires_at(laravel::now() - 24.hours()))
     }
 }

@@ -6,20 +6,35 @@ use crate::models::{BlockMode, User, UserBlock};
 
 use super::{Demo, ensure_not_production};
 
-/// Who restricts whom among the demo accounts: by number, for how long and why.
-const PAIRS: [(usize, usize, Duration, &str); 2] = [
+/// Who restricts whom among the demo accounts: by number, how, for how long and why.
+const PAIRS: [(usize, usize, BlockMode, Duration, &str); 3] = [
     (
         9,
         10,
+        BlockMode::Block,
         Duration::Permanent,
         "Argued with me on the last photo walk and would not let it go.",
     ),
-    (7, 8, Duration::Week, "Drum practice videos all night; a week of quiet."),
+    (
+        7,
+        8,
+        BlockMode::Block,
+        Duration::Week,
+        "Drum practice videos all night; a week of quiet.",
+    ),
+    (
+        6,
+        5,
+        BlockMode::Quiet,
+        Duration::Month,
+        "Too many drawings at once for a while.",
+    ),
 ];
 
-/// One block without an end and one for a week. Running it again keeps the same two rows.
+/// A block without an end, one for a week and a quiet restriction. Running it again keeps the
+/// same rows.
 pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
-    for (number, other, duration, reason) in PAIRS {
+    for (number, other, mode, duration, reason) in PAIRS {
         let email = format!("user{number}@example.com");
         let Some(user) = User::first_where(User::email.eq(email)).await? else {
             continue;
@@ -28,7 +43,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
             user.id,
             Target::Handle(demos[other - 1].handle),
             NewBlock {
-                mode: BlockMode::Block,
+                mode,
                 duration,
                 reason: Some(reason.to_owned()),
             },

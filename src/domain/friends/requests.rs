@@ -8,6 +8,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan};
+use laravel::validation::{Field, RuleError, ValidationRule};
 use serde::{Deserialize, Serialize};
 
 use super::{Page, PersonSummary, befriend, ids_condition, mutual_count, pair, summaries};
@@ -21,6 +22,38 @@ const PER_PAGE: u64 = 20;
 
 fn now() -> Timestamp {
     laravel::now().timestamp()
+}
+
+/// An introduction carries words, not addresses.
+pub struct NoLinks;
+
+impl ValidationRule for NoLinks {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        if field.value.and_then(|value| value.as_str()).is_some_and(has_link) {
+            return Err(field.reject(laravel::lang::get!("validation_rule.no_links")));
+        }
+
+        Ok(())
+    }
+}
+
+/// A scheme, `www.` or something shaped like a domain: letters or digits, a dot and at least
+/// two letters.
+pub fn has_link(text: &str) -> bool {
+    let text = text.to_lowercase();
+    if text.contains("://") || text.contains("www.") {
+        return true;
+    }
+
+    text.split(|c: char| c.is_whitespace()).any(|word| {
+        let chars: Vec<char> = word.chars().collect();
+        chars.iter().enumerate().any(|(at, c)| {
+            *c == '.'
+                && at > 0
+                && chars[at - 1].is_alphanumeric()
+                && chars[at + 1..].iter().take_while(|c| c.is_alphabetic()).count() >= 2
+        })
+    })
 }
 
 /// Today's calendar date in UTC, against which postponed requests come back.

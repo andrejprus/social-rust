@@ -10,7 +10,8 @@ mod user;
 pub use block::{BlockMode, UserBlock, UserBlockFactory};
 pub use friendship::{
     FriendRequest, FriendRequestFactory, FriendSettings, FriendSettingsFactory, Friendship, FriendshipFactory,
-    FriendshipSource, RelationshipPref, RelationshipPrefFactory, RequestStatus, WhoCanRequest,
+    FriendshipSource, Introduction, IntroductionFactory, IntroductionStatus, RelationshipPref, RelationshipPrefFactory,
+    RequestStatus, WhoCanRequest,
 };
 pub use login::{LoginDevice, SecurityNotice};
 pub use navigation::{NavigationPreference, NavigationPreferenceFactory};
