@@ -1,0 +1,82 @@
+use laravel::auth::TwoFactor;
+use laravel::hash::Password;
+use laravel::inertia::{self, Page, props};
+use laravel::lang;
+use laravel::prelude::*;
+use serde_json::json;
+
+use crate::http::handlers::{auth, pages};
+use crate::models::User;
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct Challenge {
+    #[validate(required, label = "attribute.code")]
+    code: Password,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct ConfirmTwoFactor {
+    #[validate(required, label = "attribute.code")]
+    code: Password,
+}
+
+#[laravel::auth::page(two_factor_challenge)]
+pub async fn show_challenge(two_factor: TwoFactor<User>) -> laravel::Result<Response> {
+    if two_factor.challenged_user().await?.is_none() {
+        return Ok(redirect!(auth::show_login).into_response());
+    }
+
+    Ok(inertia::render("Auth/TwoFactorChallenge", props! {}).into_response())
+}
+
+pub async fn challenge(two_factor: TwoFactor<User>, form: Valid<Challenge>) -> laravel::Result<Redirect> {
+    two_factor.challenge(&form.code).await?;
+
+    Ok(Redirect::intended(pages::home, ()))
+}
+
+pub async fn show(user: Authenticated<User>, two_factor: TwoFactor<User>) -> laravel::Result<Page> {
+    let setup = match two_factor.pending()? {
+        Some(setup) => Some(json!({
+            "qrCode": setup.qr_code_svg()?,
+            "key": setup.secret(),
+        })),
+        None => None,
+    };
+
+    let recovery_codes = user.two_factor.as_ref().map(|credentials| credentials.recovery_codes());
+
+    Ok(inertia::render(
+        "Settings/TwoFactor",
+        props! {
+            setup => setup,
+            recoveryCodes => recovery_codes,
+        },
+    ))
+}
+
+pub async fn enable(two_factor: TwoFactor<User>) -> laravel::Result<Redirect> {
+    two_factor.enable().await?;
+
+    Ok(Redirect::back())
+}
+
+pub async fn confirm(two_factor: TwoFactor<User>, form: Valid<ConfirmTwoFactor>) -> laravel::Result<Redirect> {
+    two_factor.confirm(&form.code).await?;
+
+    Ok(Redirect::back().with("status", lang::get!("flash.two_factor_enabled")))
+}
+
+pub async fn regenerate_recovery_codes(two_factor: TwoFactor<User>) -> laravel::Result<Redirect> {
+    two_factor.regenerate_recovery_codes().await?;
+
+    Ok(Redirect::back().with("status", lang::get!("flash.recovery_codes_regenerated")))
+}
+
+pub async fn disable(two_factor: TwoFactor<User>) -> laravel::Result<Redirect> {
+    two_factor.disable().await?;
+
+    Ok(Redirect::back().with("status", lang::get!("flash.two_factor_disabled")))
+}

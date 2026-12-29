@@ -1,0 +1,73 @@
+use laravel::auth::Passwords;
+use laravel::hash::Password;
+use laravel::inertia::{self, Page, props};
+use laravel::lang;
+use laravel::prelude::*;
+
+use crate::http::handlers::auth;
+use crate::models::User;
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct ForgotPassword {
+    #[transform(lowercase)]
+    #[validate(required, email, label = "attribute.email")]
+    email: String,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct ResetPassword {
+    #[validate(required)]
+    token: String,
+    #[transform(lowercase)]
+    #[validate(required, email, label = "attribute.email")]
+    email: String,
+    #[validate(required, password, confirmed, label = "attribute.password")]
+    password: Password,
+}
+
+#[laravel::query]
+pub struct ResetLink {
+    #[default]
+    email: String,
+}
+
+pub async fn show_forgot_password() -> Page {
+    inertia::render("Auth/ForgotPassword", props! {})
+}
+
+pub async fn send_reset_link(
+    passwords: Passwords<User>,
+    Valid(form): Valid<ForgotPassword>,
+) -> laravel::Result<Redirect> {
+    passwords.send_reset_link(&form.email).await?;
+
+    // The same answer whether or not the account exists.
+    Ok(Redirect::back().with("status", lang::get!("flash.reset_link_sent")))
+}
+
+#[laravel::auth::page(reset_password)]
+pub async fn show_reset_password(
+    passwords: Passwords<User>,
+    Params(token): Params<String>,
+    Query(ResetLink { email }): Query<ResetLink>,
+) -> laravel::Result<Page> {
+    if passwords.validate(&email, &token).await?.is_none() {
+        return Ok(inertia::render("Auth/ResetLinkExpired", props! {}));
+    }
+
+    Ok(inertia::render(
+        "Auth/ResetPassword",
+        props! { "token" => token, "email" => email },
+    ))
+}
+
+pub async fn reset_password(
+    passwords: Passwords<User>,
+    Valid(form): Valid<ResetPassword>,
+) -> laravel::Result<Redirect> {
+    passwords.reset(&form.email, &form.token, &form.password).await?;
+
+    Ok(redirect!(auth::show_login).with("status", lang::get!("flash.password_reset")))
+}

@@ -1,0 +1,98 @@
+use laravel::auth::{Auth, EmailVerification};
+use laravel::hash::Password;
+use laravel::inertia::{self, Inertia, Page, props};
+use laravel::lang;
+use laravel::model::update;
+use laravel::prelude::*;
+
+use crate::http::handlers::profile::delete_avatar_file;
+use crate::models::User;
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct UpdateEmail {
+    #[transform(lowercase)]
+    #[validate(
+        required,
+        email,
+        max_length(255),
+        unique(User::email, ignore = user),
+        label = "attribute.email"
+    )]
+    email: String,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct UpdatePassword {
+    #[validate(required, current_password, label = "attribute.current_password")]
+    current_password: Password,
+    #[validate(required, password, confirmed, label = "attribute.new_password")]
+    password: Password,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct CurrentPassword {
+    #[validate(required, current_password, label = "attribute.password")]
+    password: Password,
+}
+
+pub async fn security() -> Page {
+    inertia::render("Settings/Security", props! {})
+}
+
+pub async fn update_email(
+    Authenticated(mut user): Authenticated<User>,
+    verification: EmailVerification<User>,
+    Valid(form): Valid<UpdateEmail>,
+) -> laravel::Result<Redirect> {
+    if form.email == user.email {
+        return Ok(Redirect::back());
+    }
+
+    update!(user {
+        email: &form.email,
+        email_verified_at: None
+    })
+    .await?;
+    verification.send_link(&user).await?;
+
+    Ok(Redirect::back().with("status", lang::get!("flash.email_changed")))
+}
+
+pub async fn update_password(auth: Auth<User>, Valid(form): Valid<UpdatePassword>) -> laravel::Result<Redirect> {
+    auth.update_password(&form.password).await?;
+
+    Ok(Redirect::back().with("status", lang::get!("flash.password_updated")))
+}
+
+pub async fn logout_other_sessions(auth: Auth<User>, Valid(form): Valid<CurrentPassword>) -> laravel::Result<Redirect> {
+    auth.logout_other_devices(&form.password).await?;
+
+    Ok(Redirect::back().with("status", lang::get!("flash.other_sessions_logged_out")))
+}
+
+pub async fn confirm_deletion() -> Page {
+    inertia::render("Settings/DeleteAccount", props! {})
+}
+
+pub async fn destroy(
+    auth: Auth<User>,
+    Authenticated(user): Authenticated<User>,
+    inertia: Inertia,
+    _form: Valid<CurrentPassword>,
+) -> laravel::Result<Redirect> {
+    let id = user.id;
+    let avatar = user.avatar.clone();
+
+    auth.logout().await?;
+    user.delete().await?;
+    laravel::db::query!("DELETE FROM sessions WHERE user_id = {id}")
+        .delete()
+        .await?;
+    delete_avatar_file(avatar).await?;
+    inertia.clear_history();
+
+    Ok(Redirect::to("/").with("status", lang::get!("flash.account_deleted")))
+}

@@ -1,7 +1,9 @@
+use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
-use crate::http::middleware::{HandleInertiaRequests, example_middleware};
+use crate::http::middleware::HandleInertiaRequests;
+use crate::mail::smtp::{SmtpConfig, SmtpTransport};
 use crate::models::User;
 use crate::routes;
 
@@ -11,6 +13,18 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
+        .with_config(|config, env| {
+            config.set(SmtpConfig {
+                host: env.get("SMTP_HOST").unwrap_or_else(|| "127.0.0.1".to_owned()),
+                port: env.get("SMTP_PORT").unwrap_or(1025),
+            });
+            config.mail.add_mailer("smtp", MailerConfig::custom("smtp"));
+        })
+        .with_services(|app| {
+            app.mail().extend("smtp", async |app, _mailer| {
+                Ok(SmtpTransport::new(app.config().section::<SmtpConfig>()))
+            });
+        })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })
@@ -22,9 +36,10 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up");
         })
         .with_middleware(|middleware, _| {
+            // A local nginx terminates HTTPS and forwards the request.
+            middleware.trust_proxies(["127.0.0.1", "::1"]);
             middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
+                web.append(inertia::middleware(HandleInertiaRequests));
             });
         })
 }

@@ -1,17 +1,7 @@
 use laravel::db::seeder;
-use laravel::model::create;
 
-use crate::models::User;
-
+/// No accounts are seeded: a known password must never exist by default.
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
-    // User::factory().count(10).create().await?;
-
-    create!(User::factory() {
-        name: "Test User",
-        email: "test@example.com",
-    })
-    .await?;
-
     Ok(())
 }

@@ -1,8 +1,30 @@
 # Changelog
 
-**Current version 01.05**
+**Current version 01.15**
 
 ## 2026-12-29
+
+### Design
+
+- **01.15** · Empty states for sections that are not built yet.
+- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
+
+### Profile
+
+- **01.13** · Profile page with cover, photo and tabs.
+- **01.12** · Edit your name, email address and profile photo, or delete your account.
+
+### Authentication
+
+- **01.11** · Two-factor authentication with an authenticator app and recovery codes.
+- **01.10** · Password confirmation before sensitive settings, password change and log out of other sessions.
+- **01.09** · Forgotten password reset by email.
+- **01.08** · Log in with "Remember me", log out, and rate-limited sign-in.
+- **01.07** · Registration with first and last name, optional birth date and gender, and email confirmation.
+
+### Localization
+
+- **01.06** · The interface is in English, and every text lives in one translation file per language.
 
 ### Setup
 
