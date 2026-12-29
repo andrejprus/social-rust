@@ -19,6 +19,7 @@ pub struct Chosen {
     term: Option<String>,
     from: Option<String>,
     to: Option<String>,
+    zone: Option<String>,
 }
 
 impl Chosen {
@@ -28,6 +29,7 @@ impl Chosen {
             term: self.term.unwrap_or_default(),
             from: self.from.unwrap_or_default(),
             to: self.to.unwrap_or_default(),
+            zone: self.zone.unwrap_or_default(),
         }
     }
 }

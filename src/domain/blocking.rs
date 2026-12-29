@@ -12,7 +12,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
 use crate::config::blocking::BlockingConfig;
-use crate::domain::{accounts, friends, profiles, utc_day};
+use crate::domain::{accounts, day_start, friends, profiles};
 use crate::models::{BlockMode, Profile, User, UserBlock};
 
 /// A quiet restriction keeps somebody's friend requests out of the list of its owner; later
@@ -444,6 +444,8 @@ pub struct Filters {
     pub term: String,
     pub from: String,
     pub to: String,
+    /// The reader's time zone, for the two days.
+    pub zone: String,
 }
 
 fn matching(owner: u64, filters: &Filters) -> Condition {
@@ -462,13 +464,13 @@ fn matching(owner: u64, filters: &Filters) -> Condition {
         _ => wanted & nothing(),
     };
     if !filters.from.is_empty() {
-        wanted = match utc_day(&filters.from, 0) {
+        wanted = match day_start(&filters.from, 0, &filters.zone) {
             Some(start) => wanted & col("user_blocks.started_at").ge(start),
             None => wanted & nothing(),
         };
     }
     if !filters.to.is_empty() {
-        wanted = match utc_day(&filters.to, 1) {
+        wanted = match day_start(&filters.to, 1, &filters.zone) {
             Some(end) => wanted & col("user_blocks.started_at").lt(end),
             None => wanted & nothing(),
         };

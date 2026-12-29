@@ -4,8 +4,15 @@ import { useT } from '../lib/i18n';
 import type { FilterValues } from './FilterPanel';
 import { Pending } from './Loading';
 
-/** The filters that are set, as they go into an address. */
-export const filled = (values: FilterValues) => Object.fromEntries(Object.entries(values).filter(([, value]) => value));
+/**
+ * The filters that are set, as they go into an address. Days are cut where the reader sees
+ * them, so their time zone goes along with a date.
+ */
+export function filled(values: FilterValues): FilterValues {
+    const set = Object.fromEntries(Object.entries(values).filter(([name, value]) => value && name !== 'zone'));
+
+    return set.from || set.to ? { ...set, zone: Intl.DateTimeFormat().resolvedOptions().timeZone } : set;
+}
 
 /** How many entries the filters being chosen would leave, asked of the server at `url`. */
 export function LiveCount({ url, values, total }: { url: string; values: FilterValues; total: number }) {

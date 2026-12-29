@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use laravel::db::col;
+use laravel::db::{self, col};
 
 use super::profile::{ProfilePart, ProfileRules};
 use super::{Relation, Rule, decide};
@@ -96,13 +96,21 @@ impl Crowd {
         }
     }
 
-    /// How many visible accounts other than the owner's are in it. Those the owner blocks are
-    /// left out; those who block the owner are not, or a falling number would tell of it.
+    /// How many visible accounts other than the owner's are in it.
     async fn count(&self, owner: u64) -> laravel::Result<u64> {
-        let others = User::query()
-            .filter(User::id.ne(owner))
-            .filter(accounts::visible())
-            .filter(!col("users.id").is_in(blocking::blocked_ids(owner)));
+        self.counted(owner, User::query()).await
+    }
+
+    /// The same without those the owner blocks, for the numbers shown beside an audience.
+    /// Those who block the owner stay in, or a falling number would tell of it.
+    async fn count_reached(&self, owner: u64) -> laravel::Result<u64> {
+        let others = User::query().filter(!col("users.id").is_in(blocking::blocked_ids(owner)));
+
+        self.counted(owner, others).await
+    }
+
+    async fn counted(&self, owner: u64, others: db::Builder<User>) -> laravel::Result<u64> {
+        let others = others.filter(User::id.ne(owner)).filter(accounts::visible());
         let others = match self {
             Self::AllBut(out) => others.filter(!User::id.is_in(out.iter().copied().collect::<Vec<_>>())),
             Self::Only(people) if people.is_empty() => return Ok(0),
@@ -135,12 +143,15 @@ pub struct Reach {
 
 pub async fn reach(owner: u64, rules: &ProfileRules, part: ProfilePart) -> laravel::Result<Reach> {
     Ok(Reach {
-        members: members_of(rules, part, &Known::of(owner).await?).count(owner).await?,
+        members: members_of(rules, part, &Known::of(owner).await?)
+            .count_reached(owner)
+            .await?,
         signed_out: reaches_guests(rules, part),
     })
 }
 
-/// What a change would newly open: a difference of sets, not of counts.
+/// What a change would newly open: a difference of sets, not of counts. People the owner
+/// blocks count too: a block can end, and what was opened meanwhile stays open.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Widening {
     pub parts: Vec<ProfilePart>,

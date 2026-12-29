@@ -20,6 +20,7 @@ pub struct Chosen {
     from: Option<String>,
     to: Option<String>,
     mutual: Option<String>,
+    zone: Option<String>,
 }
 
 impl Chosen {
@@ -33,6 +34,7 @@ impl Chosen {
             from: self.from.unwrap_or_default(),
             to: self.to.unwrap_or_default(),
             mutual: self.mutual.unwrap_or_default(),
+            zone: self.zone.unwrap_or_default(),
         };
 
         (tab, filters)

@@ -10,7 +10,7 @@ use serde::Serialize;
 use super::{Page, PersonSummary, ids_condition, pref, pref_row, requests, shown_to, summaries};
 use crate::domain::privacy::profile::{ProfilePart, ProfileRules};
 use crate::domain::privacy::{self, Relation, policy};
-use crate::domain::{accounts, blocking, friends, profiles, utc_day};
+use crate::domain::{accounts, blocking, day_start, friends, profiles};
 use crate::models::{FriendshipSource, RelationshipPref, User, UserInterest};
 
 const PER_PAGE: u64 = 20;
@@ -25,6 +25,8 @@ pub struct Filters {
     pub to: String,
     /// `newest`, `oldest` or empty for by name. Pinned friends always come first.
     pub sort: String,
+    /// The reader's time zone, for the two days.
+    pub zone: String,
 }
 
 /// Friends who are shown at all: visible accounts with no block either way.
@@ -66,7 +68,7 @@ fn matching(owner: u64, filters: &Filters) -> Condition {
                 .filter(col("user_interests.interest").eq(filters.topic.clone())),
         );
     }
-    let bound = |date: &str, days: i64| (!date.is_empty()).then(|| utc_day(date, days));
+    let bound = |date: &str, days: i64| (!date.is_empty()).then(|| day_start(date, days, &filters.zone));
     let (from, to) = (bound(&filters.from, 0), bound(&filters.to, 1));
     if from == Some(None) || to == Some(None) {
         return wanted & nothing();

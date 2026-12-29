@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use super::{Page, PersonSummary, befriend, ids_condition, mutual_count, pair, summaries};
 use crate::config::friends::FriendsConfig;
 use crate::domain::profiles::{self, PublicCard};
-use crate::domain::{accounts, blocking, friends, utc_day};
+use crate::domain::{accounts, blocking, day_start, friends};
 use crate::events::MassFriendRequests;
 use crate::models::{FriendRequest, FriendshipSource, Profile, RequestStatus, User, WhoCanRequest};
 
@@ -397,6 +397,8 @@ pub struct Filters {
     pub from: String,
     pub to: String,
     pub mutual: String,
+    /// The reader's time zone, for the two days.
+    pub zone: String,
 }
 
 /// Rows whose `column` holds somebody who shares a friend with `user`, of those `user` sees.
@@ -425,13 +427,13 @@ fn listed(user: u64, tab: Tab, filters: &Filters) -> Condition {
     };
     let nothing = || db::any(std::iter::empty::<Condition>());
     if !filters.from.is_empty() {
-        wanted = match utc_day(&filters.from, 0) {
+        wanted = match day_start(&filters.from, 0, &filters.zone) {
             Some(start) => wanted & col("friend_requests.sent_at").ge(start),
             None => wanted & nothing(),
         };
     }
     if !filters.to.is_empty() {
-        wanted = match utc_day(&filters.to, 1) {
+        wanted = match day_start(&filters.to, 1, &filters.zone) {
             Some(end) => wanted & col("friend_requests.sent_at").lt(end),
             None => wanted & nothing(),
         };

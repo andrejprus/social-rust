@@ -20,6 +20,7 @@ pub struct Chosen {
     from: Option<String>,
     to: Option<String>,
     sort: Option<String>,
+    zone: Option<String>,
 }
 
 impl Chosen {
@@ -29,6 +30,7 @@ impl Chosen {
             from: self.from.unwrap_or_default(),
             to: self.to.unwrap_or_default(),
             sort: self.sort.unwrap_or_default(),
+            zone: self.zone.unwrap_or_default(),
         }
     }
 }
