@@ -3,3 +3,4 @@ mod database;
 mod filesystems;
 pub mod services;
 pub mod ssr;
+pub mod verification;

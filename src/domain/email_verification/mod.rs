@@ -1,6 +1,7 @@
 //! Confirming that an account owns its email address.
 
 mod delivery;
+mod purge;
 mod record;
 
 use laravel::auth::events::EmailVerified;
@@ -11,6 +12,7 @@ use laravel::time::{Timestamp, ToSpan};
 use crate::models::User;
 
 pub use delivery::{SendVerificationEmail, VerifyEmailAddress};
+pub use purge::purge_unverified;
 pub use record::EmailVerification;
 
 pub const LINK_MINUTES: i64 = 60;
