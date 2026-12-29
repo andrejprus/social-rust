@@ -1,3 +1,4 @@
+import { WhenMounted } from '@inertiajs/react';
 import { baseKeymap, chainCommands, exitCode, toggleMark } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
 import { undoInputRule } from 'prosemirror-inputrules';
@@ -171,8 +172,28 @@ export interface BlockEditorProps {
     inputRef: React.RefObject<HTMLElement | null>;
 }
 
-/** The writing area: blocks of text one can format, order, pick and put in. */
-export function BlockEditor({
+/**
+ * The writing area: blocks of text one can format, order, pick and put in. It exists in the
+ * browser alone, so the server draws its placeholder.
+ */
+export function BlockEditor(props: BlockEditorProps) {
+    const t = useT();
+    const id = useId();
+
+    return (
+        <WhenMounted
+            fallback={
+                <FieldShell id={id} label={t('posts.text')}>
+                    <Skeleton shape="post" />
+                </FieldShell>
+            }
+        >
+            <Writing {...props} />
+        </WhenMounted>
+    );
+}
+
+function Writing({
     value,
     onChange,
     max,

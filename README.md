@@ -134,6 +134,8 @@ Each account keeps up to eight pinned sections in its own order, and a side menu
 
 Changing a filter or acting on a list asks the server only for what can have changed (partial reloads). Words typed and not sent, such as a reply being edited, a friend request, private notes about a friend, a block reason or a new circle, come back when you return to the page; the browser's history is encrypted and cleared on logout.
 
+Only the public pages of fixed text (About, Help, Terms, Privacy, Community rules, Cookies) are fetched ahead when a link to them is pointed at; fetched pages are dropped when the account changes. A picture of a post shows how far its upload is, can be cancelled, and can be sent again if it did not get through.
+
 The interface strings travel to a browser once per language file (an Inertia once prop keyed by the file's time of writing), so later pages carry only their own data.
 
 The header, the menus, the side lists and their counters stay on screen between screens (persistent layouts, `resources/js/layouts/frames.ts` says which frame each page sits in); only the content changes and fades, open header menus close, and another account starts with a fresh frame.
@@ -180,15 +182,20 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.93**
+**Current version 03.95**
 
 ### 2026-12-30
 
 #### Design
 
+- **03.95** · Help and rules pages open without a wait
 - **03.93** · Filters and list actions refresh just the list, and text you typed but did not send comes back when you return to a page
 - **03.92** · Pages arrive lighter: the interface texts are sent once and kept by the browser
 - **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
+
+#### Posts
+
+- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 #### Errors
 

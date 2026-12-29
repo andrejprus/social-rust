@@ -36,3 +36,7 @@ export function currentOf(url: string, href: string): 'page' | 'true' | undefine
 export function ownAddress(url: string, user: { id: number; handle: string | null }): string {
     return user.handle && pathOf(url).toLowerCase() === `/u/${user.handle}` ? `/profiles/${user.id}` : url;
 }
+
+/** The public pages of fixed text: the only ones fetched before they are asked for. */
+export const isStaticPage = (href: string) =>
+    ['/about', '/help', '/terms', '/privacy', '/community-rules', '/cookies'].includes(href);

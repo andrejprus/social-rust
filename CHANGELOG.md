@@ -1,14 +1,19 @@
 # Changelog
 
-**Current version 03.93**
+**Current version 03.95**
 
 ## 2026-12-30
 
 ### Design
 
+- **03.95** · Help and rules pages open without a wait
 - **03.93** · Filters and list actions refresh just the list, and text you typed but did not send comes back when you return to a page
 - **03.92** · Pages arrive lighter: the interface texts are sent once and kept by the browser
 - **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
+
+### Posts
+
+- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 ### Errors
 

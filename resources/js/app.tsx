@@ -18,6 +18,7 @@ if (typeof document !== 'undefined') {
     // Where the page visit under way is going, so retry goes there again.
     let heading: URL | null = null;
     let signedIn = false;
+    let account: number | undefined;
 
     // A page that never comes is given up on. Inertia drops the answer of a stopped or replaced
     // visit, so a late one cannot write over the page on screen.
@@ -80,7 +81,11 @@ if (typeof document !== 'undefined') {
         toast('error.503', 'error', target ? () => router.visit(target) : undefined);
     });
     router.on('navigate', (event) => {
-        signedIn = Boolean(event.detail.page.props.user);
+        const next = event.detail.page.props.user?.id ?? 0;
+        // Pages fetched ahead showed the header of the account that fetched them.
+        if (account !== undefined && account !== next) router.flushAll();
+        account = next;
+        signedIn = next !== 0;
         document.documentElement.lang = String(event.detail.page.props.locale).replace('_', '-');
         document.documentElement.dir = event.detail.page.props.direction;
     });

@@ -2,7 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { useId } from 'react';
 
 import { useT, type Key } from '../lib/i18n';
-import { currentOf } from '../lib/nav';
+import { currentOf, isStaticPage } from '../lib/nav';
 import { toggleTheme } from '../lib/theme';
 import type { NavItem } from '../types';
 import { AppIcon } from './AppIcon';
@@ -16,7 +16,12 @@ function FooterLinks({ items, className }: { items: NavItem[]; className: string
         <ul className={className}>
             {items.map((item) => (
                 <li key={item.key}>
-                    <Link href={item.path} aria-current={currentOf(url, item.path)} className="footer-link">
+                    <Link
+                        href={item.path}
+                        prefetch={isStaticPage(item.path)}
+                        aria-current={currentOf(url, item.path)}
+                        className="footer-link"
+                    >
                         <AppIcon name={item.icon} size="sm" />
                         {t(`nav.${item.key}` as Key)}
                     </Link>

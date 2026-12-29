@@ -1779,6 +1779,8 @@
     "posts.picture_caption": "Caption of picture :number",
     "posts.picture_remove": "Remove picture :number",
     "posts.add_picture": "Add a picture",
+    "posts.cancel_upload": "Cancel upload",
+    "posts.upload_failed": "The picture was not uploaded.",
     "posts.uploading": "Uploading the picture…",
     "posts.language": "Language of the post",
     "posts.audience": "Audience",

@@ -1,4 +1,4 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
@@ -183,7 +183,9 @@ export default function Compose({
     const [details, setDetails] = useState(false);
     const [full, setFull] = useState(false);
     const [file, setFile] = useState<File | null>(null);
-    const [sending, setSending] = useState(0);
+    const pictureForm = useForm<Record<string, never>>({});
+    // An upload that was cancelled or did not get through, kept to be sent again.
+    const [unsent, setUnsent] = useState<{ picture: File; key: string; answer?: string } | null>(null);
     const [question, setQuestion] = useState<Question | null>(null);
     const [resuming, setResuming] = useState(true);
     // The readers and pictures the author last looked at; a change makes it stale.
@@ -529,34 +531,41 @@ export default function Compose({
     };
 
     /** Takes a picture for the post, or for one answer of a poll. */
-    const upload = async (picture: File | null, answer?: string) => {
+    const upload = async (picture: File | null, answer?: string, again?: string) => {
         if (!answer) setFile(picture);
+        setUnsent(null);
         if (!picture) return;
-        const key = answer ? `opt_${answer}` : `img-${Date.now().toString(36)}`;
+        // Sent again under its first name, so a picture that did arrive is not stored twice.
+        const key = again ?? (answer ? `opt_${answer}` : `img-${Date.now().toString(36)}`);
         if (!answer && spot.current) spots.current.set(key, spot.current);
         spot.current = null;
-        setSending(0);
         // A save still on its way does not know this picture and would take it off again.
         await running.current;
-        router.post(
+        let answered = false;
+        pictureForm.transform(() => ({
+            client_id: composer,
+            post: post.current?.id,
+            key,
+            image: picture,
+            from,
+        }));
+        pictureForm.post(
             '/posts/media',
-            {
-                client_id: composer,
-                post: post.current?.id,
-                key,
-                image: picture,
-                from,
-            },
             action.track('picture', {
                 forceFormData: true,
                 preserveState: true,
                 preserveScroll: true,
                 onSuccess: (page) => {
+                    answered = true;
                     const next = adopted(page);
                     if (next && !post.current) keep({ id: next.id, version: next.version });
                     setFile(null);
                 },
-                onProgress: (progress) => setSending(progress?.percentage ?? 0),
+                // A refusal of the picture itself: sending it again would change nothing.
+                onError: () => (answered = true),
+                onFinish: () => {
+                    if (!answered) setUnsent({ picture, key, answer });
+                },
             }),
         );
     };
@@ -849,11 +858,23 @@ export default function Compose({
                             <progress
                                 className="progress"
                                 max={100}
-                                value={sending}
+                                value={pictureForm.progress?.percentage ?? 0}
                                 aria-label={t('posts.uploading')}
                             />
+                            <Button type="button" variant="secondary" icon="clear" onClick={() => pictureForm.cancel()}>
+                                {t('posts.cancel_upload')}
+                            </Button>
                             <Skeleton shape="post" />
                         </div>
+                    )}
+
+                    {unsent && (
+                        <Pending
+                            busy={false}
+                            label={t('posts.uploading')}
+                            error={t('posts.upload_failed')}
+                            onRetry={() => void upload(unsent.picture, unsent.answer, unsent.key)}
+                        />
                     )}
 
                     <Select
