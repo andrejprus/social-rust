@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::domain::feed::scope::Scope;
 use crate::domain::feed::window::{self, Arrangement, Cursor, Empty, Filters, Item};
-use crate::domain::feed::{Tab, prefs, rank, ranked, reads, sync};
+use crate::domain::feed::{Tab, display, prefs, rank, ranked, reads, sync};
 use crate::domain::friends;
 use crate::domain::posts::LANGUAGES;
 use crate::models::User;
@@ -394,6 +394,7 @@ pub async fn show(
             "sources" => source_choices(&scope).await?,
             "languages" => LANGUAGES,
             "order" => settings.order_by,
+            "display" => display::of(user.id).await?,
             "welcome" => json!({ "first": visit.first, "starting": starting }),
             "resumed" => resumed,
             "window" => window_of,

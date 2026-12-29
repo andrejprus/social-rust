@@ -7,6 +7,7 @@ import { filled } from '../LiveCount';
 import { ForbiddenState } from '../States';
 import { Avatar, Button, buttonClass } from '../ui';
 import type { PostView } from '../posts/types';
+import type { FeedDisplay } from './display';
 import { Card, GoneCard } from './FeedCard';
 import { FeedList } from './FeedList';
 import { goTo } from './scroll';
@@ -32,6 +33,7 @@ export function FeedBody({
     onTabs,
     empty,
     ordered,
+    display,
 }: {
     tab: FeedTab;
     filters: FeedFilters;
@@ -49,6 +51,7 @@ export function FeedBody({
     empty: ReactNode;
     /** The list is not by time: what is new has no place above it. */
     ordered: boolean;
+    display: FeedDisplay;
 }) {
     const t = useT();
     const cards = useRef<HTMLDivElement>(null);
@@ -162,6 +165,7 @@ export function FeedBody({
                     above={posts.above}
                     oldest={posts.oldest}
                     onNewest={onNewest}
+                    display={display}
                     explainQuery={new URLSearchParams({
                         tab,
                         ...filled({ ...filters }),

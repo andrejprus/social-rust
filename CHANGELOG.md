@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 03.34**
+**Current version 03.37**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.37** · Cards are numbered for screen readers and long posts open from the keyboard
+- **03.36** · Read a post on its own with a chosen line width, turning it screen by screen
+- **03.35** · Choose how your feed looks: cards, two columns, image tiles or a text list, preview length, dates, avatars, card actions and a swipe to skip
 - **03.34** · Marking older posts as read follows the time they came out, and a card left on screen in a hidden tab is counted when you return
 - **03.33** · Co-authors are asked again when a post is opened to more readers, and their names update in open feeds
 - **03.32** · A new vote count no longer replaces the words of a corrected post before you ask for them

@@ -11,6 +11,8 @@ interface Props {
     icon?: IconName;
     onClose: () => void;
     children: ReactNode;
+    /** A further class, such as for a window that fills the screen. */
+    className?: string;
 }
 
 /** A modal dialog. The native element underneath traps the focus and blocks the page. */
@@ -18,7 +20,7 @@ export function Dialog({ open, ...props }: Props) {
     return open ? <Modal {...props} /> : null;
 }
 
-function Modal({ title, icon = 'about', onClose, children }: Omit<Props, 'open'>) {
+function Modal({ title, icon = 'about', onClose, children, className = '' }: Omit<Props, 'open'>) {
     const t = useT();
     const id = useId();
     const dialog = useRef<HTMLDialogElement>(null);
@@ -38,7 +40,7 @@ function Modal({ title, icon = 'about', onClose, children }: Omit<Props, 'open'>
     return (
         <dialog
             ref={dialog}
-            className="dialog"
+            className={`dialog ${className}`}
             aria-labelledby={id}
             onCancel={(event) => {
                 event.preventDefault();

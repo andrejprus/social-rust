@@ -13,7 +13,9 @@ import { Button } from '../ui';
 import { When } from '../When';
 import { dayIn, dayName } from './days';
 import { FeedExplain } from '../FeedExplain';
-import { FeedCard, GoneCard } from './FeedCard';
+import { usualDisplay, type FeedDisplay } from './display';
+import { FeedCard, GoneCard, SkippedCard } from './FeedCard';
+import { FeedReader } from './FeedReader';
 import { useCardKeys, useKeptPlace, useSteadyCards } from './scroll';
 import type { PostView } from '../posts/types';
 import type { FeedItem, FeedTab } from './types';
@@ -64,7 +66,14 @@ function useMarks(items: FeedItem[]) {
             .finally(() => setBusy(false));
     };
 
+    /** Opened here, it counts as read without another word to the server. */
+    const noted = (id: string) => {
+        setMarks((previous) => ({ ...previous, [id]: true }));
+        void sendJson('PUT', '/feed/reads', { read: [id] }, true).catch(() => {});
+    };
+
     return {
+        noted,
         unread: (item: FeedItem) => (item.id in marks ? !marks[item.id] : item.unread),
         marking: { mark: (id: string, read: boolean) => void mark(id, read), until: setBoundary, busy: marking },
         boundary,
@@ -95,6 +104,7 @@ export function FeedList({
     oldest,
     onNewest,
     explainQuery,
+    display = usualDisplay,
 }: {
     items: FeedItem[];
     /** Posts slipped in above since the list was loaded. */
@@ -116,6 +126,7 @@ export function FeedList({
     onNewest?: () => void;
     /** The list an explanation is asked about; none offers no explanation. */
     explainQuery?: string;
+    display?: FeedDisplay;
 }) {
     const t = useT();
     const { props, rescuedProps } = usePage();
@@ -128,6 +139,10 @@ export function FeedList({
     useCardKeys(list, keys);
     const marks = useMarks(all);
     const [explaining, setExplaining] = useState<string | null>(null);
+    const [reading, setReading] = useState<string | null>(null);
+    const [skipped, setSkipped] = useRemember<string[]>([], `feed-skipped:${remember}`);
+    const shown = (item: FeedItem) => changes.patched[item.id] ?? item.post;
+    const read = all.find((item) => item.id === reading && !(item.id in changes.gone));
     // One line, below the last post that is new: what the reader wrote is neither new nor old.
     const visit = days ? all.map((item) => item.newSinceVisit).lastIndexOf(true) + 1 : 0;
     const [refused, setRefused] = useState(false);
@@ -267,7 +282,14 @@ export function FeedList({
                     </div>
                 )}
             >
-                <div ref={list} role="feed" aria-label={t('feed.posts')} className="form-stack">
+                <div
+                    ref={list}
+                    role="feed"
+                    aria-label={t('feed.posts')}
+                    className={`feed-list feed-list-${display.layout} ${display.focus ? 'feed-focus' : ''} ${
+                        display.hints ? '' : 'feed-no-hints'
+                    }`}
+                >
                     {all.map((item, index) => (
                         <Fragment key={item.id}>
                             {days && day(item) !== '' && (index === 0 || day(all[index - 1]) !== day(item)) && (
@@ -284,6 +306,12 @@ export function FeedList({
                             )}
                             {item.id in changes.gone ? (
                                 <GoneCard height={changes.gone[item.id]} />
+                            ) : skipped.includes(item.id) ? (
+                                <SkippedCard
+                                    id={item.id}
+                                    name={item.post.author.name}
+                                    onUndo={() => setSkipped(skipped.filter((id) => id !== item.id))}
+                                />
                             ) : (
                                 <FeedCard
                                     item={item}
@@ -292,12 +320,20 @@ export function FeedList({
                                     updated={item.id in changes.waiting ? () => changes.update(item.id) : undefined}
                                     marking={marks.marking}
                                     onExplain={explainQuery === undefined ? undefined : () => setExplaining(item.id)}
+                                    display={display}
+                                    position={index + 1}
+                                    onRead={() => {
+                                        setReading(item.id);
+                                        if (!silent) marks.noted(item.id);
+                                    }}
+                                    onSkip={() => setSkipped([...skipped, item.id])}
                                 />
                             )}
                         </Fragment>
                     ))}
                 </div>
             </InfiniteScroll>
+            <FeedReader post={read ? shown(read) : null} width={display.readerWidth} onClose={() => setReading(null)} />
             <FeedExplain post={explaining} query={explainQuery ?? ''} onClose={() => setExplaining(null)} />
             <ConfirmDialog
                 open={marks.boundary !== null}

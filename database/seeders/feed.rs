@@ -6,6 +6,7 @@ use laravel::model::{create, update};
 use laravel::time::ToSpan;
 
 use crate::domain::feed::EVERY_TAB;
+use crate::domain::feed::display::Display;
 use crate::domain::onboarding;
 use crate::domain::posts::audience;
 use crate::models::{FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedSubscription, Follow, Mute, Post, User};
@@ -51,6 +52,15 @@ const READING: [(i64, i64, bool); 5] = [
     (365, 200, false),
     (7, 100, true),
     (0, 0, true),
+];
+
+/// Layout, teaser length, dates, where the actions stand and the skip gesture.
+const LOOKS: [(&str, i64, &str, &str, &str); 5] = [
+    ("cards", 600, "relative", "top", "off"),
+    ("columns", 280, "relative", "top", "left"),
+    ("list", 0, "full", "top", "off"),
+    ("cards", 1200, "full", "bottom", "right"),
+    ("grid", 600, "relative", "bottom", "off"),
 ];
 
 /// Kind, words or value, what happens and where it is looked for. None of them empties a demo
@@ -236,6 +246,17 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         )
         .await?;
         let last_post = read.first().copied().or(preference.last_post_id);
+        let (layout, teaser, dates, actions, swipe) = LOOKS[number % LOOKS.len()];
+        let view = serde_json::to_string(&Display {
+            layout: layout.to_owned(),
+            teaser,
+            dates: dates.to_owned(),
+            actions: actions.to_owned(),
+            swipe: swipe.to_owned(),
+            language: number % 2 == 0,
+            source_path: number % 3 == 0,
+            ..Display::default()
+        })?;
         let (history_days, session_limit, keys) = READING[number % READING.len()];
         update!(preference {
             tab: tab.to_owned(),
@@ -258,6 +279,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
             session_limit: session_limit,
             keys: keys,
             zone: "Europe/Vilnius".to_owned(),
+            view: view,
         })
         .await?;
     }

@@ -19,9 +19,11 @@ interface Props {
     sidebars?: boolean;
     /** A list that keeps loading: its footer links live beside it, not under it. */
     endless?: boolean;
+    /** A further class of the main column, where a screen needs it wider. */
+    mainClass?: string;
 }
 
-export default function AppLayout({ title, children, sidebars = true, endless = false }: Props) {
+export default function AppLayout({ title, children, sidebars = true, endless = false, mainClass = '' }: Props) {
     const t = useT();
     const main = useRef<HTMLElement>(null);
     usePageFade(main);
@@ -34,7 +36,7 @@ export default function AppLayout({ title, children, sidebars = true, endless = 
             <div className="shell">
                 {sidebars && <Sidebar />}
 
-                <main ref={main} className={sidebars ? 'feed' : 'page-wide'}>
+                <main ref={main} className={`${sidebars ? 'feed' : 'page-wide'} ${mainClass}`}>
                     <Breadcrumbs title={title} />
                     <Status />
                     <PageBody>{children}</PageBody>

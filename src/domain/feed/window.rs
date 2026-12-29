@@ -1,7 +1,7 @@
 //! One page of a feed. A page is found by `(published_at, id)` below the last one shown, never
 //! past the moment the reader started reading: what appears meanwhile moves nothing.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::db::{Condition, col};
 use laravel::time::{Timestamp, ToSpan};
@@ -14,7 +14,7 @@ use crate::domain::follows::{self, State};
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::posts::view::{self, View};
 use crate::domain::posts::{self, audience};
-use crate::models::{FeedRead, Post, PostFormat, PostTopic, UserInterest};
+use crate::models::{EditKind, FeedRead, Post, PostFormat, PostRevision, PostTopic, UserInterest};
 
 pub const PER_PAGE: usize = 20;
 /// Posts shown to choose a source by, or as an example.
@@ -238,6 +238,12 @@ pub struct Item {
     pub fave: bool,
     /// Not from anything the reader subscribed to: a friend's.
     pub outside: bool,
+    /// Which of the reader's sources brought it.
+    pub from: ranked::From,
+    /// The subscribed topic that brought it, where a topic did.
+    pub topic: Option<String>,
+    /// Its author said a correction changed much.
+    pub corrected: bool,
 }
 
 #[derive(Debug)]
@@ -286,7 +292,16 @@ pub(super) async fn items(
 ) -> laravel::Result<Vec<Item>> {
     let marks = marks_of(scope.viewer, &found).await?;
     let faves = scope.faves();
-    let topics = marked_with(&found.iter().map(|post| post.id).collect::<Vec<_>>()).await?;
+    let ids: Vec<u64> = found.iter().map(|post| post.id).collect();
+    let topics = marked_with(&ids).await?;
+    let corrected: HashSet<u64> = PostRevision::query()
+        .filter(PostRevision::post_id.is_in(ids))
+        .filter(col("post_revisions.edit_kind").eq(EditKind::Major.as_str()))
+        .get()
+        .await?
+        .iter()
+        .map(|revision| revision.post_id)
+        .collect();
     let mut items = Vec::new();
     for post in found {
         let Some(view) = view::view(&post, Some(scope.viewer), None).await? else {
@@ -294,6 +309,8 @@ pub(super) async fn items(
         };
         let own = post.author_id == scope.viewer;
         let mark = marks.get(&post.id);
+        let marked = topics.get(&post.id).map_or(&[][..], Vec::as_slice);
+        let from = ranked::source_of(scope, &post, marked);
         items.push(Item {
             id: post.public_id.clone(),
             post: view,
@@ -304,8 +321,12 @@ pub(super) async fn items(
                     .previous_visit
                     .is_some_and(|visit| announced(&post).is_some_and(|at| at > visit)),
             fave: faves.contains_key(&post.author_id),
-            outside: ranked::source_of(scope, &post, topics.get(&post.id).map_or(&[][..], Vec::as_slice))
-                == ranked::From::Friend,
+            outside: from == ranked::From::Friend,
+            from,
+            topic: (from == ranked::From::Topic)
+                .then(|| marked.iter().find(|topic| scope.topics.contains(topic)).cloned())
+                .flatten(),
+            corrected: corrected.contains(&post.id),
         });
     }
 

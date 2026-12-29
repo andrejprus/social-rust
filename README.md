@@ -60,6 +60,8 @@ Shown is not read: a post counts as read when it stays on the screen or is opene
 
 The feed is read newest first, with favourite authors first, or in one's own order. Favourites first holds no more than the chosen share of favourites on a page. Under Settings, Feed the own order can raise favourites and long texts, lower posts that link elsewhere, count old news for less, space out one author, limit one topic, keep a place for authors followed lately and never push rare writers down; samples show the effect before saving, two profiles can be compared, the last change undone and everything set back to neutral. These orders are worked out over a stretch of the newest posts and kept, so positions stay while reading and can be pinned for the visit. Every post can say why it is where it is.
 
+Under Settings, Feed a member also chooses how the feed looks: cards, two columns, image tiles or a text list, wider text, how much of a long post shows before asking for more, reading time, relative or full dates, the language of each post, photos or initials, why each post is there, where the card actions stand, whether rare ones sit in a menu, icon hints, a swipe that passes a post over (always with a button beside it) and dimming of the posts around the one in hand. Any post opens in a reading view without side panels, with a choice of line width, the current paragraph marked and turning by screens. Cards are numbered for screen readers, offer a way past the author to the text, and new posts never take the focus.
+
 ## Privacy
 
 One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
@@ -138,12 +140,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.34**
+**Current version 03.37**
 
 ### 2026-12-29
 
 #### Feed
 
+- **03.37** · Cards are numbered for screen readers and long posts open from the keyboard
+- **03.36** · Read a post on its own with a chosen line width, turning it screen by screen
+- **03.35** · Choose how your feed looks: cards, two columns, image tiles or a text list, preview length, dates, avatars, card actions and a swipe to skip
 - **03.34** · Marking older posts as read follows the time they came out, and a card left on screen in a hidden tab is counted when you return
 - **03.33** · Co-authors are asked again when a post is opened to more readers, and their names update in open feeds
 - **03.32** · A new vote count no longer replaces the words of a corrected post before you ask for them

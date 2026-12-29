@@ -67,7 +67,10 @@ export function useSeen(cards: string, reading: Reading) {
             placed.current = position;
             for (const id of posts) waiting.current.seen.delete(id);
             for (const id of readNow) waiting.current.read.delete(id);
-            const order = [...root.querySelectorAll<HTMLElement>('[data-post]')].map((card) => card.dataset.post!);
+            // What is folded away or passed over breaks a stretch: nobody read through it.
+            const order = [...root.querySelectorAll<HTMLElement>('[data-post], [data-holds]')].map(
+                (card) => card.dataset.post ?? '',
+            );
             const range = ranged ? stretch(order, read.current, new Set(readNow)) : undefined;
             const body = { posts, read: readNow, position, range, tab, zone };
             sendJson('PUT', '/feed/reads', body, true)

@@ -170,7 +170,12 @@ export function useFeedSync({
             if (running.current) return reveal ? running.current.then(() => check(true)) : running.current;
             const { state: now, filters: wanted, tab: open } = held.current;
             const cards = [...(root.current?.querySelectorAll<HTMLElement>('[data-post]') ?? [])];
-            const shown = cards.map((card) => card.dataset.post!).slice(0, MAX_SHOWN);
+            // Those folded away or passed over are still on the page and are checked too.
+            const folded = [...(root.current?.querySelectorAll<HTMLElement>('[data-holds]') ?? [])];
+            const shown = [
+                ...cards.map((card) => card.dataset.post!),
+                ...folded.flatMap((holder) => holder.dataset.holds!.split(' ')),
+            ].slice(0, MAX_SHOWN);
             const body = { ...wanted, tab: open, after: now.seq, since: now.since, shown, reveal };
             running.current = sendJson<Delta>('POST', '/feed/updates', body)
                 .then(({ status, data }) => {

@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
+use crate::domain::feed::display::{self, Display};
 use crate::domain::feed::prefs::{self, Settings};
 use crate::domain::feed::rank::{self, Ranking};
 use crate::domain::feed::ranked;
@@ -20,6 +21,8 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
         "Settings/Feed",
         props! {
             "settings" => prefs::settings(user.id).await?,
+            "display" => display::of(user.id).await?,
+            "teasers" => display::TEASERS,
             "shares" => rank::SHARES,
             "sessionLimits" => prefs::SESSION_LIMITS,
             "historyDays" => prefs::HISTORY_DAYS,
@@ -106,6 +109,83 @@ impl From<Weights> for Ranking {
             rare_sources: form.rare_sources,
         }
     }
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Layout {
+    layout: String,
+    text_width: String,
+    teaser: i64,
+    #[serde(default)]
+    reading_time: bool,
+    dates: String,
+    #[serde(default)]
+    language: bool,
+    avatars: String,
+    #[serde(default)]
+    source_path: bool,
+    actions: String,
+    #[serde(default)]
+    rare_in_menu: bool,
+    #[serde(default)]
+    hints: bool,
+    swipe: String,
+    #[serde(default)]
+    focus: bool,
+    reader_width: String,
+    #[serde(default)]
+    night_rollup: bool,
+    #[serde(default)]
+    day_rollup: bool,
+}
+
+pub async fn layout(Authenticated(user): Authenticated<User>, Valid(form): Valid<Layout>) -> laravel::Result<Redirect> {
+    let chosen = Display {
+        layout: form.layout,
+        text_width: form.text_width,
+        teaser: form.teaser,
+        reading_time: form.reading_time,
+        dates: form.dates,
+        language: form.language,
+        avatars: form.avatars,
+        source_path: form.source_path,
+        actions: form.actions,
+        rare_in_menu: form.rare_in_menu,
+        hints: form.hints,
+        swipe: form.swipe,
+        focus: form.focus,
+        reader_width: form.reader_width,
+        night_rollup: form.night_rollup,
+        day_rollup: form.day_rollup,
+    };
+    if !display::save(user.id, chosen).await? {
+        let mut errors = InvalidInput::new();
+        errors.add("layout", lang::get!("feed.unknown_setting"));
+        return Err(errors.into());
+    }
+
+    Ok(Redirect::back().with("status", lang::get!("flash.feed_saved")))
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Width {
+    width: String,
+}
+
+/// The line width chosen while reading, kept without leaving the page.
+pub async fn reader_width(
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<Width>,
+) -> laravel::Result<Json<Value>> {
+    if !display::set_reader_width(user.id, &form.width).await? {
+        let mut errors = InvalidInput::new();
+        errors.add("width", lang::get!("feed.unknown_setting"));
+        return Err(errors.into());
+    }
+
+    Ok(Json(json!({ "ok": true })))
 }
 
 fn not_offered() -> laravel::Error {

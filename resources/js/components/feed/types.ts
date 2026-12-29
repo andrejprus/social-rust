@@ -19,6 +19,11 @@ export interface FeedItem {
     fave: boolean;
     /** A friend's, not from anything subscribed to. */
     outside: boolean;
+    /** Which of the reader's sources brought it. */
+    from?: 'own' | 'followed' | 'topic' | 'friend';
+    topic?: string | null;
+    /** Its author said a correction changed much. */
+    corrected?: boolean;
 }
 
 export type EmptyReason = 'filtered' | 'no_sources' | 'muted' | 'quiet' | 'rules';

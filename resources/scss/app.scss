@@ -947,6 +947,78 @@
         }
     }
 
+    /* The reader's own layout of the feed. */
+    .feed-list {
+        @apply space-y-4;
+    }
+
+    .feed-list-columns,
+    .feed-list-grid {
+        @apply grid items-start gap-4 space-y-0;
+
+        > :not(.feed-item, .feed-gone) {
+            grid-column: 1 / -1;
+        }
+
+        .feed-item {
+            @apply min-w-0;
+        }
+    }
+
+    /* Two at most, one where there is no room for two. */
+    .feed-list-columns {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, max(17rem, 50% - 0.5rem)), 1fr));
+    }
+
+    .feed-list-grid {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    }
+
+    .feed-tile-picture {
+        @apply aspect-square w-full rounded-control bg-sunken object-cover;
+    }
+
+    .feed-swipe {
+        touch-action: pan-y;
+    }
+
+    .feed-no-hints .tooltip {
+        @apply hidden!;
+    }
+
+    /* The cards beside the one in hand step back by their ground, so their words stay as clear. */
+    .feed-focus:has(> .feed-item:is(:hover, :focus-within)) > .feed-item:not(:hover, :focus-within) > article {
+        @apply bg-sunken;
+    }
+
+    .dialog-reader {
+        @apply h-dvh max-h-none w-screen max-w-none rounded-none;
+    }
+
+    .feed-reader-text {
+        @apply mx-auto w-full;
+
+        .is-current {
+            @apply rounded-sm bg-sunken;
+        }
+    }
+
+    .feed-reader-narrow {
+        @apply max-w-md;
+    }
+
+    .feed-reader-usual {
+        @apply max-w-2xl;
+    }
+
+    .feed-reader-wide {
+        @apply max-w-4xl;
+    }
+
+    .feed-reader-turn {
+        @apply sticky bottom-0 flex flex-wrap items-center justify-center gap-2 bg-surface py-2;
+    }
+
     /* A list put in order by hand. */
     .sortable {
         @apply space-y-2;
@@ -1657,6 +1729,14 @@
 
     .feed {
         @apply w-full min-w-0 max-w-xl space-y-4;
+    }
+
+    .feed-wide {
+        @apply max-w-3xl;
+    }
+
+    .feed-broad {
+        @apply max-w-4xl;
     }
 
     .page-wide {

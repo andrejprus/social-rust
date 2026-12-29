@@ -247,6 +247,12 @@ fn feeds(route: &mut Router) {
     route.get("/settings/feed", feed_settings::edit);
     route.put("/settings/feed", feed_settings::update);
     route
+        .put("/settings/feed/view", feed_settings::layout)
+        .middleware(Throttle::per_minute(30).bucket("feed-view"));
+    route
+        .put("/settings/feed/view/reader", feed_settings::reader_width)
+        .middleware(Throttle::per_minute(30).bucket("feed-view"));
+    route
         .put("/settings/feed/weights", feed_settings::weights)
         .middleware(Throttle::per_minute(30).bucket("feed-weights"));
     route

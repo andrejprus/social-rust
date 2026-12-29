@@ -1,6 +1,8 @@
 import { useForm } from '@inertiajs/react';
 
 import { RadioGroup, Switch } from '../../components/Choice';
+import type { FeedDisplay } from '../../components/feed/display';
+import { FeedDisplayForm } from '../../components/feed/FeedDisplayForm';
 import { FormCard } from '../../components/Form';
 import { FeedTune, type Priorities } from '../../components/feed/FeedTune';
 import { orderIcons, tabIcons, type FeedOrder, type FeedTab } from '../../components/feed/types';
@@ -31,6 +33,8 @@ export default function FeedSettings({
     levels,
     gaps,
     topicCaps,
+    display,
+    teasers,
 }: {
     settings: FeedSettingsValues;
     shares: number[];
@@ -40,6 +44,8 @@ export default function FeedSettings({
     levels: number[];
     gaps: number[];
     topicCaps: number[];
+    display: FeedDisplay;
+    teasers: number[];
 }) {
     const t = useT();
     const form = useForm({
@@ -173,6 +179,7 @@ export default function FeedSettings({
                     {t('common.save')}
                 </Button>
             </FormCard>
+            <FeedDisplayForm display={display} teasers={teasers} />
             <FeedTune
                 priorities={priorities}
                 levels={levels}

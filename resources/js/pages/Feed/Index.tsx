@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppIcon, type IconName } from '../../components/AppIcon';
 import { FeedBody } from '../../components/feed/FeedBody';
 import { dayName } from '../../components/feed/days';
+import type { FeedDisplay } from '../../components/feed/display';
 import { GoToDay, ToTop, type Place } from '../../components/feed/FeedJump';
 import { FeedFailed } from '../../components/feed/FeedList';
 import { FeedWelcome } from '../../components/feed/FeedWelcome';
@@ -39,6 +40,7 @@ interface Props {
     sources: SourceChoice[];
     languages: string[];
     order: FeedOrder;
+    display: FeedDisplay;
     welcome: { first: boolean; starting: boolean };
     resumed: boolean;
     /** What the reader's own rules keep out here, and whether they are set aside. */
@@ -92,6 +94,7 @@ export default function Feed({
     sources,
     languages,
     order,
+    display,
     welcome,
     resumed,
     rules,
@@ -240,7 +243,17 @@ export default function Feed({
     };
 
     return (
-        <AppLayout title={t('nav.home')} endless>
+        <AppLayout
+            title={t('nav.home')}
+            endless
+            mainClass={
+                display.layout === 'columns' || display.layout === 'grid'
+                    ? 'feed-broad'
+                    : display.textWidth === 'wide'
+                      ? 'feed-wide'
+                      : ''
+            }
+        >
             <header className={held ? 'feed-head is-held' : 'feed-head'}>
                 <h1 className="title-page">{t('nav.home')}</h1>
                 <p className="status status-quiet">
@@ -459,6 +472,7 @@ export default function Feed({
                     days={order === 'newest'}
                     ordered={order !== 'newest'}
                     keys={keys}
+                    display={display}
                     silent={historyPrivate}
                     sessionLimit={sessionLimit}
                     onNewest={newest}

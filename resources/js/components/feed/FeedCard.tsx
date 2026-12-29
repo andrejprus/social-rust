@@ -1,12 +1,17 @@
-import { Link } from '@inertiajs/react';
+import { Link, useRemember } from '@inertiajs/react';
+import { useId, useRef, type PointerEvent, type ReactNode } from 'react';
 
-import { useT } from '../../lib/i18n';
+import { useT, type Key } from '../../lib/i18n';
 import { sendJson } from '../../lib/send';
 import { AppIcon } from '../AppIcon';
-import { Menu } from '../Menu';
-import { PostArticle } from '../posts/PostArticle';
+import { IconButton } from '../IconButton';
+import { Menu, type MenuItem } from '../Menu';
+import { PostArticle, type ArticleView } from '../posts/PostArticle';
+import { PostBody } from '../posts/PostBody';
 import type { PostView } from '../posts/types';
-import { Button, buttonClass } from '../ui';
+import { Avatar, Button, buttonClass } from '../ui';
+import { flatBlocks, headline, readingMinutes, swiped, teaser, usualDisplay, type FeedDisplay } from './display';
+import { FeedDate } from './FeedDate';
 import type { FeedItem } from './types';
 
 /** What the reader can say about how far they have read, on one card. */
@@ -17,15 +22,91 @@ export interface Marking {
     busy: string | null;
 }
 
-/** One post of a feed, with what marks it out and the way to open it. */
-export function FeedCard({
-    item,
-    post = item.post,
-    unread = item.unread,
-    updated,
-    marking,
-    onExplain,
-}: {
+/** A sideways flick of a finger passes a card over; what scrolls sideways itself is left be. */
+function useSwipe(direction: FeedDisplay['swipe'], skip?: () => void) {
+    const start = useRef<{ x: number; y: number } | null>(null);
+    if (direction === 'off' || !skip) return {};
+
+    return {
+        onPointerDown: (event: PointerEvent<HTMLElement>) => {
+            const held = (event.target as HTMLElement).closest('a, button, pre, table, input, [data-noswipe]');
+            start.current = event.pointerType === 'touch' && !held ? { x: event.clientX, y: event.clientY } : null;
+        },
+        onPointerUp: (event: PointerEvent<HTMLElement>) => {
+            const from = start.current;
+            start.current = null;
+            if (from && swiped(from, { x: event.clientX, y: event.clientY }, direction)) skip();
+        },
+        onPointerCancel: () => {
+            start.current = null;
+        },
+    };
+}
+
+/** The first words of a long post, with the rest a key press away. */
+function Teaser({ post, max }: { post: PostView; max: number }) {
+    const t = useT();
+    const id = useId();
+    const [open, setOpen] = useRemember(false, `feed-open:${post.id}`);
+    const short = teaser(post.blocks, max);
+
+    return (
+        <div>
+            <div id={id}>
+                <PostBody blocks={open ? post.blocks : short.blocks} language={post.language} level={2} />
+            </div>
+            {short.cut && (
+                <Button
+                    type="button"
+                    variant="secondary"
+                    icon={open ? 'collapse' : 'expand'}
+                    aria-expanded={open}
+                    aria-controls={id}
+                    onClick={() => setOpen(!open)}
+                >
+                    {t(open ? 'feed.show_less' : 'feed.read_more')}
+                </Button>
+            )}
+        </div>
+    );
+}
+
+/** What is said under the author: how long it reads, in which language and why it is here. */
+function Details({ item, post, display }: { item: FeedItem; post: PostView; display: FeedDisplay }) {
+    const t = useT();
+    const path = {
+        own: t('feed.path_own'),
+        followed: t('feed.path_followed', { name: post.author.name }),
+        topic: t('feed.path_topic', { topic: item.topic ? t(`interest.${item.topic}` as Key) : '' }),
+        friend: t('feed.path_friend', { name: post.author.name }),
+    };
+    if (!display.readingTime && !display.language && !(display.sourcePath && item.from)) return null;
+
+    return (
+        <p className="chips muted text-sm">
+            {display.readingTime && (
+                <span className="label-icon">
+                    <AppIcon name="clock" />
+                    {t('feed.reading_time', { count: readingMinutes(post.blocks) })}
+                </span>
+            )}
+            {display.language && post.language && (
+                <span className="status status-quiet">
+                    <AppIcon name="about" />
+                    {t(`language.${post.language}` as Key)}
+                </span>
+            )}
+            {display.sourcePath && item.from && (
+                <span className="label-icon">
+                    <AppIcon name="rss" />
+                    {path[item.from]}
+                </span>
+            )}
+        </p>
+    );
+}
+
+export interface FeedCardProps {
     item: FeedItem;
     /** The post as it is now, where it changed since the list was loaded. */
     post?: PostView;
@@ -35,12 +116,118 @@ export function FeedCard({
     marking?: Marking;
     /** Asks why the post stands where it does. */
     onExplain?: () => void;
-}) {
+    display?: FeedDisplay;
+    position?: number;
+    /** Opens the post alone, without the panels around it. */
+    onRead?: () => void;
+    /** Passes it over for now. */
+    onSkip?: () => void;
+    /** What stands under the card, such as its other versions. */
+    children?: ReactNode;
+}
+
+/** One post of a feed, with what marks it out and the ways to deal with it. */
+export function FeedCard({
+    item,
+    post = item.post,
+    unread = item.unread,
+    updated,
+    marking,
+    onExplain,
+    display = usualDisplay,
+    position,
+    onRead,
+    onSkip,
+    children,
+}: FeedCardProps) {
     const t = useT();
+    const id = useId();
+    const swipe = useSwipe(display.swipe, onSkip);
+    const skippable = display.swipe === 'off' ? undefined : onSkip;
+    const opened = () => void sendJson('PUT', '/feed/reads', { read: [item.id] }, true).catch(() => {});
+    const name = { name: post.author.name };
+
+    const rare: MenuItem[] = [
+        ...(marking
+            ? [{ label: t('feed.mark_until'), icon: 'list-check' as const, onSelect: () => marking.until(item.id) }]
+            : []),
+        ...(onExplain ? [{ label: t('feed.why'), icon: 'about' as const, onSelect: onExplain }] : []),
+    ];
+    const actions = (marking || onExplain || skippable) && (
+        <div className="flex flex-wrap items-center justify-end gap-1">
+            {marking && (
+                <IconButton
+                    icon={unread ? 'done' : 'pending'}
+                    label={t(unread ? 'feed.mark_read' : 'feed.mark_unread')}
+                    busy={marking.busy === item.id}
+                    onClick={() => marking.mark(item.id, unread)}
+                />
+            )}
+            {skippable && <IconButton icon="forward" label={t('feed.skip')} onClick={skippable} />}
+            {display.rareInMenu
+                ? rare.length > 0 && (
+                      <Menu
+                          label={t('feed.marks', name)}
+                          icon="expand"
+                          trigger={<AppIcon name="list" />}
+                          triggerClass="control-button"
+                          items={rare}
+                      />
+                  )
+                : rare.map((entry) => (
+                      <IconButton
+                          key={entry.label}
+                          icon={entry.icon as 'about'}
+                          label={entry.label}
+                          onClick={entry.onSelect}
+                      />
+                  ))}
+        </div>
+    );
+    const open = (
+        <>
+            <Link
+                href={`/posts/${post.id}`}
+                className={buttonClass('secondary')}
+                aria-label={t('feed.open_post', name)}
+                onClick={opened}
+            >
+                <AppIcon name="reveal" />
+                {t('posts.open')}
+            </Link>
+            {onRead && (
+                <Button type="button" variant="secondary" icon="about" onClick={onRead}>
+                    {t('feed.read_here')}
+                </Button>
+            )}
+        </>
+    );
+    const foot = (
+        <div className="flex flex-wrap items-center gap-2">
+            {open}
+            {display.actions === 'bottom' && <div className="ml-auto">{actions}</div>}
+        </div>
+    );
+    const date = post.publishedAt && <FeedDate at={post.publishedAt} full={display.dates === 'full'} />;
+    const view: ArticleView = {
+        position,
+        initials: display.avatars === 'initials',
+        date,
+        skip: true,
+        details: <Details item={item} post={post} display={display} />,
+        body: display.teaser > 0 ? <Teaser post={post} max={display.teaser} /> : undefined,
+    };
+    const compact = display.layout === 'list' || display.layout === 'grid';
+    const picture = display.layout === 'grid' ? flatBlocks(post.blocks).find((block) => block.type === 'image') : null;
 
     // The wrapper takes the focus by the J and K keys and when a neighbour is taken off.
     return (
-        <div data-post={item.id} tabIndex={-1} className={unread ? 'feed-item feed-item-unread' : 'feed-item'}>
+        <div
+            data-post={item.id}
+            tabIndex={-1}
+            className={`feed-item ${unread ? 'feed-item-unread' : ''} ${skippable ? 'feed-swipe' : ''}`}
+            {...swipe}
+        >
             <div className="flex items-center gap-2 px-1">
                 <p className="chips flex-1">
                     {unread && (
@@ -62,32 +249,7 @@ export function FeedCard({
                         </span>
                     )}
                 </p>
-                {marking && (
-                    <Menu
-                        label={t('feed.marks', { name: post.author.name })}
-                        icon="expand"
-                        busy={marking.busy === item.id}
-                        trigger={<AppIcon name="done" />}
-                        triggerClass="control-button"
-                        items={[
-                            unread
-                                ? {
-                                      label: t('feed.mark_read'),
-                                      icon: 'done',
-                                      onSelect: () => marking.mark(item.id, true),
-                                  }
-                                : {
-                                      label: t('feed.mark_unread'),
-                                      icon: 'pending',
-                                      onSelect: () => marking.mark(item.id, false),
-                                  },
-                            { label: t('feed.mark_until'), icon: 'list-check', onSelect: () => marking.until(item.id) },
-                            ...(onExplain
-                                ? [{ label: t('feed.why'), icon: 'about' as const, onSelect: onExplain }]
-                                : []),
-                        ]}
-                    />
-                )}
+                {display.actions === 'top' && actions}
             </div>
             {updated && (
                 <p className="card-body flex flex-wrap items-center justify-between gap-2" role="status">
@@ -100,10 +262,40 @@ export function FeedCard({
                     </Button>
                 </p>
             )}
-            <Card
-                post={post}
-                onOpen={() => void sendJson('PUT', '/feed/reads', { read: [item.id] }, true).catch(() => {})}
-            />
+            {compact ? (
+                <article
+                    className="card-body form-stack"
+                    aria-labelledby={id}
+                    aria-posinset={position}
+                    aria-setsize={position ? -1 : undefined}
+                >
+                    {picture?.type === 'image' && (
+                        <img src={picture.url} alt={picture.alt} loading="lazy" className="feed-tile-picture" />
+                    )}
+                    <header className="flex items-center gap-2">
+                        {display.layout === 'list' && (
+                            <Avatar
+                                user={view.initials ? { ...post.author, avatarUrl: null } : post.author}
+                                className="avatar-small"
+                            />
+                        )}
+                        <h2 id={id} className="min-w-0 truncate font-semibold">
+                            {post.author.name}
+                        </h2>
+                        <span className="muted ml-auto text-sm">{date}</span>
+                    </header>
+                    <p className="line-clamp-3 break-words" lang={post.language}>
+                        {headline(post.blocks)}
+                    </p>
+                    <Details item={item} post={post} display={display} />
+                    {foot}
+                </article>
+            ) : (
+                <PostArticle post={post} level={2} voting={false} view={view}>
+                    {foot}
+                </PostArticle>
+            )}
+            {children}
         </div>
     );
 }
@@ -123,8 +315,25 @@ export function GoneCard({ height }: { height: number }) {
     );
 }
 
-/** A post as a list shows it: polls and mentions are answered on its own page. */
-export function Card({ post, onOpen }: { post: PostView; onOpen?: () => void }) {
+/** A card the reader passed over, with the way back. */
+export function SkippedCard({ id, name, onUndo }: { id: string; name: string; onUndo: () => void }) {
+    const t = useT();
+
+    return (
+        <div data-holds={id} className="card-body flex flex-wrap items-center justify-between gap-2">
+            <p className="muted label-icon" role="status">
+                <AppIcon name="forward" />
+                {t('feed.skipped', { name })}
+            </p>
+            <Button type="button" variant="secondary" icon="undo" onClick={onUndo}>
+                {t('feed.skip_undo')}
+            </Button>
+        </div>
+    );
+}
+
+/** A post as a list shows it outside the feed's own order: the post a link pointed at. */
+export function Card({ post }: { post: PostView }) {
     const t = useT();
 
     return (
@@ -133,7 +342,7 @@ export function Card({ post, onOpen }: { post: PostView; onOpen?: () => void }) 
                 href={`/posts/${post.id}`}
                 className={buttonClass('secondary')}
                 aria-label={t('feed.open_post', { name: post.author.name })}
-                onClick={onOpen}
+                onClick={() => void sendJson('PUT', '/feed/reads', { read: [post.id] }, true).catch(() => {})}
             >
                 <AppIcon name="reveal" />
                 {t('posts.open')}

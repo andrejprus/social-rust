@@ -10,12 +10,28 @@ import { MentionFooter } from './MentionFooter';
 import { PostBody } from './PostBody';
 import type { PostView } from './types';
 
+/** What a list may change about how one of its posts is shown. */
+export interface ArticleView {
+    /** Its number in a feed, told to whoever cannot see the list. */
+    position?: number;
+    initials?: boolean;
+    /** Stands where the date of publication stands. */
+    date?: ReactNode;
+    /** Said under the author. */
+    details?: ReactNode;
+    /** Stands where the text stands. */
+    body?: ReactNode;
+    /** Offers the keyboard a way past the author to the text. */
+    skip?: boolean;
+}
+
 /** A post as its readers see it. */
 export function PostArticle({
     post,
     linked = true,
     level = 1,
     voting = true,
+    view = {},
     children,
 }: {
     post: PostView;
@@ -24,6 +40,7 @@ export function PostArticle({
     level?: 1 | 2 | 3;
     /** Whether its polls take votes here; in a list they are answered on the post's page. */
     voting?: boolean;
+    view?: ArticleView;
     /** What the list showing the post offers at its end. */
     children?: ReactNode;
 }) {
@@ -33,9 +50,20 @@ export function PostArticle({
     const name = <span className="font-semibold break-words">{post.author.name}</span>;
 
     return (
-        <article className="card-body form-stack" aria-labelledby={id}>
+        <article
+            className="card-body form-stack"
+            aria-labelledby={id}
+            aria-posinset={view.position}
+            // How many there are in all is not known while more can be asked for.
+            aria-setsize={view.position ? -1 : undefined}
+        >
+            {view.skip && (
+                <a href={`#${id}-text`} className="link sr-only focus:not-sr-only">
+                    {t('feed.skip_to_text')}
+                </a>
+            )}
             <header className="flex items-center gap-3">
-                <Avatar user={post.author} />
+                <Avatar user={view.initials ? { ...post.author, avatarUrl: null } : post.author} />
                 <div className="min-w-0">
                     <Heading id={id}>
                         {linked ? (
@@ -61,7 +89,7 @@ export function PostArticle({
                     )}
                     {post.publishedAt && (
                         <p className="muted">
-                            <When text="posts.published_on" at={post.publishedAt} time />
+                            {view.date ?? <When text="posts.published_on" at={post.publishedAt} time />}
                         </p>
                     )}
                     {post.editedAt && (
@@ -72,8 +100,17 @@ export function PostArticle({
                     )}
                 </div>
             </header>
+            {view.details}
+            <span id={`${id}-text`} tabIndex={-1} />
             {post.linkCard?.position === 'above' && <LinkCard card={post.linkCard} />}
-            <PostBody blocks={post.blocks} language={post.language} level={level} post={voting ? post.id : undefined} />
+            {view.body ?? (
+                <PostBody
+                    blocks={post.blocks}
+                    language={post.language}
+                    level={level}
+                    post={voting ? post.id : undefined}
+                />
+            )}
             {post.linkCard?.position === 'below' && <LinkCard card={post.linkCard} />}
             {post.editedAt && post.editNote && (
                 <p className="muted break-words">{t('posts.edit_note_shown', { note: post.editNote })}</p>

@@ -81,6 +81,9 @@ pub struct FeedPreference {
     /// The time zone the reader's days are cut in.
     #[default]
     pub zone: String,
+    /// How the feed is laid out, as JSON.
+    #[default]
+    pub view: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
