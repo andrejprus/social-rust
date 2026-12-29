@@ -3,12 +3,20 @@ use laravel::crypt::Encrypted;
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::prelude::Enum;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
 
 pub const AVATAR_DISK: &str = "avatars";
 pub const AVATAR_PATH: &str = "/avatars";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum AccountStatus {
+    PendingEmail,
+    Active,
+}
 
 #[model]
 #[derive(Authenticatable, MustVerifyEmail)]
@@ -28,6 +36,8 @@ pub struct User {
     pub two_factor: Option<Encrypted<TwoFactorCredentials>>,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    pub status: AccountStatus,
+    pub newsletter: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -35,23 +45,6 @@ pub struct User {
 impl User {
     pub fn full_name(first_name: &str, last_name: &str) -> String {
         format!("{first_name} {last_name}")
-    }
-
-    /// The fields pages may see about the logged-in user.
-    pub fn profile(&self) -> Value {
-        json!({
-            "id": self.id,
-            "firstName": self.first_name,
-            "lastName": self.last_name,
-            "name": self.name,
-            "email": self.email,
-            "birthDate": self.birth_date.map(|date| date.to_string()),
-            "gender": self.gender,
-            "avatarUrl": self.avatar.as_ref().map(|path| format!("{AVATAR_PATH}/{path}")),
-            "verified": self.email_verified_at.is_some(),
-            "twoFactor": self.two_factor.is_some(),
-            "joinedAt": self.created_at.to_string(),
-        })
     }
 }
 
@@ -73,6 +66,8 @@ impl UserFactory {
             email: fake.unique().email(),
             email_verified_at: laravel::now(),
             password: "password",
+            status: AccountStatus::Active,
+            newsletter: false,
         })
     }
 

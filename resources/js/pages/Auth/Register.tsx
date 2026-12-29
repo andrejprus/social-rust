@@ -1,11 +1,11 @@
 import { Link, useForm } from '@inertiajs/react';
 
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
-import { Button, Field } from '../../components/ui';
+import { Button, ErrorText, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
 
-export default function Register() {
+export default function Register({ minimumAge }: { minimumAge: number }) {
     const t = useT();
     const form = useForm({
         first_name: '',
@@ -15,12 +15,16 @@ export default function Register() {
         password_confirmation: '',
         birth_date: '',
         gender: '',
+        terms: false,
+        newsletter: false,
     });
+    const fullName = `${form.data.first_name.trim()} ${form.data.last_name.trim()}`.trim();
 
     return (
         <GuestLayout title={t('auth.create_account')}>
             <h1 className="text-xl font-bold">{t('auth.create_account')}</h1>
             <form
+                noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
                     form.post('/register', { onError: () => form.reset('password', 'password_confirmation') });
@@ -49,6 +53,11 @@ export default function Register() {
                         error={form.errors.last_name}
                     />
                 </div>
+                {fullName && (
+                    <p className="muted break-words" aria-live="polite">
+                        {t('auth.friends_see', { name: fullName })}
+                    </p>
+                )}
                 <Field
                     label={t('field.email')}
                     name="email"
@@ -78,13 +87,42 @@ export default function Register() {
                     value={form.data.password_confirmation}
                     onChange={(event) => form.setData('password_confirmation', event.target.value)}
                 />
+                <p className="muted">{t('auth.age_rule', { age: minimumAge })}</p>
                 <GenderAndBirthDate
+                    birthDateRequired
                     birthDate={form.data.birth_date}
                     gender={form.data.gender}
                     errors={form.errors}
                     onBirthDate={(value) => form.setData('birth_date', value)}
                     onGender={(value) => form.setData('gender', value)}
                 />
+                <label className="check">
+                    <input
+                        type="checkbox"
+                        name="terms"
+                        checked={form.data.terms}
+                        onChange={(event) => form.setData('terms', event.target.checked)}
+                    />
+                    {t('auth.accept_terms')}
+                </label>
+                <ErrorText>{form.errors.terms}</ErrorText>
+                <p className="flex flex-wrap gap-x-4">
+                    <a href="/terms" target="_blank" rel="noreferrer" className="link">
+                        {t('document.terms')}
+                    </a>
+                    <a href="/privacy" target="_blank" rel="noreferrer" className="link">
+                        {t('document.privacy')}
+                    </a>
+                </p>
+                <label className="check">
+                    <input
+                        type="checkbox"
+                        name="newsletter"
+                        checked={form.data.newsletter}
+                        onChange={(event) => form.setData('newsletter', event.target.checked)}
+                    />
+                    {t('auth.newsletter')}
+                </label>
                 <Button variant="success" disabled={form.processing} className="w-full">
                     {t('auth.register')}
                 </Button>

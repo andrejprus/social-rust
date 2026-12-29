@@ -8,19 +8,21 @@ interface Props {
     birthDate: string;
     gender: string;
     errors: { birth_date?: string; gender?: string };
+    birthDateRequired?: boolean;
     onBirthDate: (value: string) => void;
     onGender: (value: string) => void;
 }
 
-export function GenderAndBirthDate({ birthDate, gender, errors, onBirthDate, onGender }: Props) {
+export function GenderAndBirthDate({ birthDate, gender, errors, onBirthDate, onGender, birthDateRequired }: Props) {
     const t = useT();
     const id = useId();
 
     return (
         <div className="form-pair">
             <Field
-                label={t('field.birth_date_optional')}
+                label={t(birthDateRequired ? 'field.birth_date' : 'field.birth_date_optional')}
                 type="date"
+                name="birth_date"
                 autoComplete="bday"
                 min="1900-01-01"
                 value={birthDate}

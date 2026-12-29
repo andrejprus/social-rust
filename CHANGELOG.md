@@ -1,8 +1,16 @@
 # Changelog
 
-**Current version 01.22**
+**Current version 01.24**
 
 ## 2026-12-29
+
+### Profiles
+
+- **01.24** · New onboarding questionnaire, public profile cards at /u/handle with per-field visibility, and /feed and /people replace /home and /friends.
+
+### Registration
+
+- **01.23** · Accounts now need a birth date (13 or older) and accepted terms, get the same answer whether or not the address is taken, and are stored together with a draft profile.
 
 ### Design
 

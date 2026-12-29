@@ -10,7 +10,7 @@ use crate::models::User;
 #[laravel::auth::page(verification_notice)]
 pub async fn notice(user: Authenticated<User>) -> Response {
     if user.has_verified_email() {
-        return Redirect::intended(pages::home, ()).into_response();
+        return Redirect::intended(pages::feed, ()).into_response();
     }
 
     inertia::render("Auth/VerifyEmail", props! {}).into_response()
@@ -18,7 +18,7 @@ pub async fn notice(user: Authenticated<User>) -> Response {
 
 pub async fn resend(user: Authenticated<User>, verification: EmailVerification<User>) -> laravel::Result<Redirect> {
     if user.has_verified_email() {
-        return Ok(Redirect::intended(pages::home, ()));
+        return Ok(Redirect::intended(pages::feed, ()));
     }
 
     verification.send_link(&user).await?;
@@ -36,5 +36,5 @@ pub async fn verify(verification: EmailVerification<User>) -> laravel::Result<Re
         return Err(error);
     }
 
-    Ok(Redirect::intended(pages::home, ()).with("status", lang::get!("flash.email_verified")))
+    Ok(Redirect::intended(pages::feed, ()).with("status", lang::get!("flash.email_verified")))
 }

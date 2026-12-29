@@ -4,13 +4,13 @@ use laravel::inertia::{self, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
 
+use crate::domain::registration::normalize_email;
 use crate::http::handlers::auth;
 use crate::models::User;
 
 #[laravel::input]
 #[validate(anyone)]
 pub struct ForgotPassword {
-    #[transform(lowercase)]
     #[validate(required, email, label = "attribute.email")]
     email: String,
 }
@@ -20,7 +20,6 @@ pub struct ForgotPassword {
 pub struct ResetPassword {
     #[validate(required)]
     token: String,
-    #[transform(lowercase)]
     #[validate(required, email, label = "attribute.email")]
     email: String,
     #[validate(required, password, confirmed, label = "attribute.password")]
@@ -41,7 +40,7 @@ pub async fn send_reset_link(
     passwords: Passwords<User>,
     Valid(form): Valid<ForgotPassword>,
 ) -> laravel::Result<Redirect> {
-    passwords.send_reset_link(&form.email).await?;
+    passwords.send_reset_link(&normalize_email(&form.email)).await?;
 
     // The same answer whether or not the account exists.
     Ok(Redirect::back().with("status", lang::get!("flash.reset_link_sent")))
@@ -67,7 +66,9 @@ pub async fn reset_password(
     passwords: Passwords<User>,
     Valid(form): Valid<ResetPassword>,
 ) -> laravel::Result<Redirect> {
-    passwords.reset(&form.email, &form.token, &form.password).await?;
+    passwords
+        .reset(&normalize_email(&form.email), &form.token, &form.password)
+        .await?;
 
     Ok(redirect!(auth::show_login).with("status", lang::get!("flash.password_reset")))
 }

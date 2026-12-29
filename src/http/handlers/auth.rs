@@ -2,17 +2,18 @@ use laravel::auth::events::Registered;
 use laravel::auth::{Auth, EmailVerification};
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
-use laravel::model::create;
+use laravel::mail::{self, Message};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
+use laravel::{db, lang};
 
-use crate::http::handlers::{pages, verification};
+use crate::domain::registration::{self, MinimumAge, NewAccount, VisibleText, mask_email, normalize_email};
+use crate::http::handlers::pages;
 use crate::models::User;
 
 #[laravel::input]
 #[validate(anyone)]
 pub struct Login {
-    #[transform(lowercase)]
     #[validate(required, email, label = "attribute.email")]
     email: String,
     #[validate(required, label = "attribute.password")]
@@ -24,19 +25,23 @@ pub struct Login {
 #[laravel::input]
 #[validate(anyone)]
 pub struct Register {
-    #[validate(required, max_length(100), label = "attribute.first_name")]
+    #[validate(required, max_length(100), VisibleText, label = "attribute.first_name")]
     first_name: String,
-    #[validate(required, max_length(100), label = "attribute.last_name")]
+    #[validate(required, max_length(100), VisibleText, label = "attribute.last_name")]
     last_name: String,
-    #[transform(lowercase)]
-    #[validate(required, email, max_length(255), unique(User::email), label = "attribute.email")]
+    #[validate(required, email, max_length(255), label = "attribute.email")]
     email: String,
     #[validate(required, password, confirmed, label = "attribute.password")]
     password: Password,
-    #[validate(before_today, label = "attribute.birth_date")]
+    #[validate(required, before_today, MinimumAge, label = "attribute.birth_date")]
     birth_date: Option<Date>,
     #[validate(one_of(["female", "male", "custom"]), label = "attribute.gender")]
     gender: Option<String>,
+    #[validate(accepted, label = "attribute.terms")]
+    #[serde(default)]
+    terms: bool,
+    #[serde(default)]
+    newsletter: bool,
 }
 
 #[laravel::auth::page(login)]
@@ -47,45 +52,67 @@ pub async fn show_login() -> Page {
 /// The front page: the sign-in screen for guests, the feed for everyone else.
 pub async fn root(auth: Auth<User>) -> laravel::Result<Response> {
     if auth.check().await? {
-        return Ok(redirect!(pages::home).into_response());
+        return Ok(redirect!(pages::feed).into_response());
     }
 
     Ok(inertia::render("Auth/Login", props! {}).into_response())
 }
 
 pub async fn login(auth: Auth<User>, form: Valid<Login>) -> laravel::Result<Redirect> {
-    auth.attempt(&form.email, &form.password)
+    auth.attempt(&normalize_email(&form.email), &form.password)
         .remember(form.remember)
         .await?;
 
-    Ok(Redirect::intended(pages::home, ()))
+    Ok(Redirect::intended(pages::feed, ()))
 }
 
 pub async fn show_register() -> Page {
-    inertia::render("Auth/Register", props! {})
+    inertia::render("Auth/Register", props! { "minimumAge" => registration::MINIMUM_AGE })
 }
 
+/// Answers the same whether the address is new or taken, so accounts cannot be probed.
 pub async fn register(
-    auth: Auth<User>,
     verification: EmailVerification<User>,
     Valid(form): Valid<Register>,
 ) -> laravel::Result<Redirect> {
-    let user = create!(User {
+    // `required` above guarantees the date.
+    let Some(birth_date) = form.birth_date else {
+        laravel::abort!(422);
+    };
+    let email = normalize_email(&form.email);
+    let account = NewAccount {
         first_name: &form.first_name,
         last_name: &form.last_name,
-        name: User::full_name(&form.first_name, &form.last_name),
-        email: &form.email,
+        email: &email,
         password: &form.password,
-        birth_date: form.birth_date,
+        birth_date,
         gender: form.gender.clone(),
-    })
-    .await?;
+        newsletter: form.newsletter,
+    };
+    match registration::register(account).await {
+        Ok(user) => {
+            laravel::event::dispatch(Registered { user: user.clone() }).await?;
+            verification.send_link(&user).await?;
+        }
+        Err(error) if db::is_unique_violation(&error) => {
+            let text = lang::get!("mail.account_exists_text", url = laravel::url::to("/login"));
+            mail::to(email.as_str())
+                .send(
+                    Message::new()
+                        .subject(lang::get!("mail.account_exists_subject"))
+                        .text(text),
+                )
+                .await?;
+        }
+        Err(error) => return Err(error),
+    }
 
-    laravel::event::dispatch(Registered { user: user.clone() }).await?;
-    auth.login(&user).await?;
-    verification.send_link(&user).await?;
+    let status = lang::get!("flash.registration_sent", email = mask_email(&email));
+    Ok(redirect!(check_email).with("status", status))
+}
 
-    Ok(redirect!(verification::notice))
+pub async fn check_email() -> Page {
+    inertia::render("Auth/CheckEmail", props! {})
 }
 
 pub async fn logout(auth: Auth<User>, inertia: Inertia) -> laravel::Result<Redirect> {

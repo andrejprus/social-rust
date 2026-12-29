@@ -2,10 +2,18 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequirePassword, Requ
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{account, auth, confirmation, pages, passwords, profile, two_factor, verification};
+use crate::http::middleware::require_onboarded;
+
+use crate::http::handlers::{
+    account, auth, confirmation, onboarding, pages, passwords, profile, two_factor, verification,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/", auth::root);
+    route.get("/register/check-email", auth::check_email);
+    route.get("/terms", pages::terms);
+    route.get("/privacy", pages::privacy);
+    route.get("/u/{handle}", onboarding::card);
 
     route.middleware(RedirectIfAuthenticated).group(guest);
     route.middleware(Authenticate).group(signed_in);
@@ -13,6 +21,11 @@ pub fn routes(route: &mut Router) {
         .middleware(Authenticate)
         .middleware(RequireVerifiedEmail)
         .group(verified);
+    route
+        .middleware(Authenticate)
+        .middleware(RequireVerifiedEmail)
+        .middleware(require_onboarded)
+        .group(members);
 
     route.fallback(async || laravel::abort(404));
 }
@@ -52,8 +65,6 @@ fn signed_in(route: &mut Router) {
         .get("/verify-email/{id}/{hash}", verification::verify)
         .middleware(Throttle::per_minute(6).bucket("verification-verify"));
 
-    route.get("/settings/profile", profile::edit);
-    route.put("/settings/profile", profile::update);
     route.post("/settings/avatar", profile::update_avatar);
     route.delete("/settings/avatar", profile::destroy_avatar);
 
@@ -81,13 +92,21 @@ fn sensitive(route: &mut Router) {
 }
 
 fn verified(route: &mut Router) {
-    route.get("/home", pages::home);
-    route.get("/profile", pages::profile);
-    route.get("/friends", pages::friends);
+    route.get("/onboarding", onboarding::show);
+    route.patch("/onboarding/{step}", onboarding::update);
+    route.post("/onboarding/finish", onboarding::finish);
+}
+
+/// Pages for accounts that finished the questionnaire.
+fn members(route: &mut Router) {
+    route.get("/feed", pages::feed);
+    route.get("/people", pages::people);
     route.get("/messages", pages::messages);
     route.get("/groups", pages::groups);
     route.get("/videos", pages::videos);
     route.get("/marketplace", pages::marketplace);
     route.get("/notifications", pages::notifications);
     route.get("/saved", pages::saved);
+    route.get("/settings/profile", profile::edit);
+    route.put("/settings/profile", profile::update);
 }

@@ -1,17 +1,18 @@
 use laravel::auth::{Auth, EmailVerification};
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
-use laravel::lang;
 use laravel::model::update;
 use laravel::prelude::*;
+use laravel::validation::InvalidInput;
+use laravel::{db, lang};
 
+use crate::domain::registration::normalize_email;
 use crate::http::handlers::profile::delete_avatar_file;
 use crate::models::User;
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdateEmail {
-    #[transform(lowercase)]
     #[validate(
         required,
         email,
@@ -47,15 +48,25 @@ pub async fn update_email(
     verification: EmailVerification<User>,
     Valid(form): Valid<UpdateEmail>,
 ) -> laravel::Result<Redirect> {
-    if form.email == user.email {
+    let email = normalize_email(&form.email);
+    if email == user.email {
         return Ok(Redirect::back());
     }
 
-    update!(user {
-        email: &form.email,
+    let updated = update!(user {
+        email: &email,
         email_verified_at: None
     })
-    .await?;
+    .await;
+    match updated {
+        // The address is taken under another spelling of its domain.
+        Err(error) if db::is_unique_violation(&error) => {
+            let mut errors = InvalidInput::new();
+            errors.add("email", lang::get!("validation_rule.email_taken"));
+            return Err(errors.into());
+        }
+        other => other?,
+    }
     verification.send_link(&user).await?;
 
     Ok(Redirect::back().with("status", lang::get!("flash.email_changed")))

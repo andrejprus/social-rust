@@ -63,12 +63,22 @@ export function Status() {
     ) : null;
 }
 
-export function Avatar({ user, className = '' }: { user: User; className?: string }) {
+export function Avatar({
+    user,
+    className = '',
+}: {
+    user: Pick<User, 'name' | 'avatarUrl'> & { firstName?: string; lastName?: string };
+    className?: string;
+}) {
+    // A public card carries only the full name.
+    const words = user.firstName ? [user.firstName, user.lastName ?? ''] : (user.name ?? '').split(' ');
+    const initials = (words[0]?.charAt(0) ?? '') + (words.length > 1 ? (words.at(-1)?.charAt(0) ?? '') : '');
+
     return user.avatarUrl ? (
         <img src={user.avatarUrl} alt="" className={`avatar ${className}`} />
     ) : (
         <span aria-hidden="true" className={`avatar ${className}`}>
-            {user.firstName.charAt(0) + user.lastName.charAt(0)}
+            {initials}
         </span>
     );
 }

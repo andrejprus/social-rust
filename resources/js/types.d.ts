@@ -6,12 +6,24 @@ export interface User {
     lastName: string;
     name: string;
     email: string;
+    handle: string | null;
     birthDate: string | null;
     gender: 'female' | 'male' | 'custom' | null;
     avatarUrl: string | null;
     verified: boolean;
     twoFactor: boolean;
     joinedAt: string;
+}
+
+export type Audience = 'everyone' | 'members' | 'only_me';
+
+export interface PublicCard {
+    name: string;
+    handle: string;
+    avatarUrl: string | null;
+    bio: string | null;
+    birthDate: string | null;
+    gender: 'female' | 'male' | 'custom' | null;
 }
 
 declare module '@inertiajs/core' {

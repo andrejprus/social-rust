@@ -1,0 +1,129 @@
+//! Creating an account: what is accepted, and what is stored together with it.
+
+use laravel::db;
+use laravel::hash::Password;
+use laravel::model::create;
+use laravel::time::ToSpan;
+use laravel::time::civil::Date;
+use laravel::validation::{Field, RuleError, ValidationRule};
+
+use crate::models::{AccountStatus, Audience, ConsentRecord, ProfileDraft, User};
+
+pub const MINIMUM_AGE: i16 = 13;
+pub const TERMS_VERSION: &str = "2026-12-29";
+
+/// Rejects text made only of spaces, control or other invisible characters.
+pub struct VisibleText;
+
+impl ValidationRule for VisibleText {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        match field.value.and_then(|value| value.as_str()) {
+            Some(value) if !has_visible_character(value) => {
+                Err(field.reject(laravel::lang::get!("validation_rule.visible_text")))
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+pub fn has_visible_character(value: &str) -> bool {
+    value.chars().any(|c| {
+        !(c.is_whitespace()
+            || c.is_control()
+            || matches!(c,
+                '\u{00AD}' | '\u{034F}' | '\u{061C}' | '\u{115F}' | '\u{1160}' | '\u{17B4}' | '\u{17B5}'
+                | '\u{180B}'..='\u{180F}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}' | '\u{2800}' | '\u{3164}' | '\u{FE00}'..='\u{FE0F}'
+                | '\u{FEFF}' | '\u{FFA0}' | '\u{E0000}'..='\u{E007F}'))
+    })
+}
+
+/// The person must have had their `MINIMUM_AGE`th birthday.
+pub struct MinimumAge;
+
+impl ValidationRule for MinimumAge {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        let Some(born) = field
+            .value
+            .and_then(|value| value.as_str())
+            .and_then(|value| value.parse::<Date>().ok())
+        else {
+            return Ok(());
+        };
+        if old_enough(born, laravel::time::today()) {
+            return Ok(());
+        }
+
+        Err(field.reject(laravel::lang::get!("validation_rule.minimum_age", age = MINIMUM_AGE)))
+    }
+}
+
+pub fn old_enough(born: Date, today: Date) -> bool {
+    today
+        .checked_sub(MINIMUM_AGE.years())
+        .is_ok_and(|latest| born <= latest)
+}
+
+/// Addresses differ by the part before `@` as written; only the domain ignores case.
+pub fn normalize_email(email: &str) -> String {
+    let email = email.trim();
+    match email.rsplit_once('@') {
+        Some((local, domain)) => format!("{local}@{}", domain.to_lowercase()),
+        None => email.to_owned(),
+    }
+}
+
+/// An address safe to show on the waiting screen: `a***@example.com`.
+pub fn mask_email(email: &str) -> String {
+    match email.split_once('@') {
+        Some((local, domain)) => format!("{}***@{domain}", local.chars().take(1).collect::<String>()),
+        None => "***".to_owned(),
+    }
+}
+
+pub struct NewAccount<'a> {
+    pub first_name: &'a str,
+    pub last_name: &'a str,
+    pub email: &'a str,
+    pub password: &'a Password,
+    pub birth_date: Date,
+    pub gender: Option<String>,
+    pub newsletter: bool,
+}
+
+/// Stores the account, its empty questionnaire and the accepted terms, all or nothing.
+/// Send mail only after this returns.
+pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
+    db::transaction(async |_| {
+        let user = create!(User {
+            first_name: account.first_name,
+            last_name: account.last_name,
+            name: User::full_name(account.first_name, account.last_name),
+            email: account.email,
+            password: account.password,
+            birth_date: Some(account.birth_date),
+            gender: account.gender.clone(),
+            newsletter: account.newsletter,
+            status: AccountStatus::PendingEmail,
+        })
+        .await?;
+        create!(ProfileDraft {
+            user_id: user.id,
+            version: 1,
+            card_audience: Audience::Members,
+            bio_audience: Audience::Members,
+            birth_date_audience: Audience::OnlyMe,
+            gender_audience: Audience::OnlyMe,
+        })
+        .await?;
+        create!(ConsentRecord {
+            user_id: user.id,
+            document: "terms",
+            version: TERMS_VERSION,
+        })
+        .await?;
+
+        User::find_or_fail(user.id).await
+    })
+    .await
+}

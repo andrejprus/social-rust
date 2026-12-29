@@ -1,78 +1,57 @@
 import { Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
 
 import { Icon } from '../components/icons';
-import { Avatar, buttonClass, EmptyState } from '../components/ui';
+import { ProfileDetails } from '../components/ProfileDetails';
+import { Avatar, buttonClass } from '../components/ui';
 import AppLayout from '../layouts/AppLayout';
-import { useT, type Key } from '../lib/i18n';
+import GuestLayout from '../layouts/GuestLayout';
+import { useT } from '../lib/i18n';
+import type { PublicCard } from '../types';
 
-const tabs = ['posts', 'about', 'friends', 'photos'] as const;
-
-export default function Profile() {
+export default function Profile({ card, own }: { card: PublicCard; own: boolean }) {
     const t = useT();
-    const { user, locale } = usePage().props;
-    const [tab, setTab] = useState<(typeof tabs)[number]>('posts');
-    const me = user!;
-    const date = (value: string) =>
-        new Intl.DateTimeFormat(locale.replace('_', '-'), { dateStyle: 'long', timeZone: 'UTC' }).format(
-            new Date(value),
-        );
+    const { user } = usePage().props;
+    const person = { name: card.name, avatarUrl: card.avatarUrl };
+    const details = (
+        <section className="card-body">
+            <h2 className="title-card">{t('profile.about')}</h2>
+            <ProfileDetails card={card} />
+        </section>
+    );
 
-    const details: [Key, string | null][] = [
-        ['field.email', me.email],
-        ['field.birth_date', me.birthDate && date(me.birthDate)],
-        ['field.gender', me.gender && t(`gender.${me.gender}`)],
-        ['profile.joined', date(me.joinedAt)],
-    ];
+    // Visitors without an account get the card alone.
+    if (!user?.handle) {
+        return (
+            <GuestLayout title={card.name}>
+                <div className="flex flex-col items-center gap-2 text-center">
+                    <Avatar user={person} className="avatar-large" />
+                    <h1 className="text-xl font-bold break-words">{card.name}</h1>
+                    <p className="muted">@{card.handle}</p>
+                </div>
+                <ProfileDetails card={card} />
+            </GuestLayout>
+        );
+    }
 
     return (
-        <AppLayout title={me.name} sidebars={false}>
+        <AppLayout title={card.name} sidebars={false}>
             <section className="card overflow-hidden">
                 <div className="cover" />
-                <div className="profile-head">
-                    <Avatar user={me} className="avatar-profile" />
-                    <h1 className="min-w-0 flex-1 text-center text-2xl font-bold break-words sm:pb-3 sm:text-left">
-                        {me.name}
-                    </h1>
-                    <Link href="/settings/profile" className={`${buttonClass('secondary')} sm:mb-3`}>
-                        <Icon name="gear" />
-                        {t('profile.edit')}
-                    </Link>
-                </div>
-                <div role="tablist" aria-label={t('profile.sections')} className="profile-tabs">
-                    {tabs.map((name) => (
-                        <button
-                            key={name}
-                            type="button"
-                            role="tab"
-                            id={`tab-${name}`}
-                            aria-selected={tab === name}
-                            aria-controls="profile-panel"
-                            onClick={() => setTab(name)}
-                            className="profile-tab"
-                        >
-                            {t(`profile.${name}`)}
-                        </button>
-                    ))}
+                <div className="profile-head pb-4">
+                    <Avatar user={person} className="avatar-profile" />
+                    <div className="min-w-0 flex-1 text-center sm:text-left">
+                        <h1 className="text-2xl font-bold break-words">{card.name}</h1>
+                        <p className="muted">@{card.handle}</p>
+                    </div>
+                    {own && (
+                        <Link href="/settings/profile" className={buttonClass('secondary')}>
+                            <Icon name="gear" />
+                            {t('profile.edit')}
+                        </Link>
+                    )}
                 </div>
             </section>
-
-            <div role="tabpanel" id="profile-panel" aria-labelledby={`tab-${tab}`}>
-                {tab === 'about' ? (
-                    <section className="card-body">
-                        <dl className="form-stack">
-                            {details.map(([label, value]) => (
-                                <div key={label} className="detail">
-                                    <dt className="muted">{t(label)}</dt>
-                                    <dd className="break-words">{value ?? t('profile.not_specified')}</dd>
-                                </div>
-                            ))}
-                        </dl>
-                    </section>
-                ) : (
-                    <EmptyState title={t('section.unavailable_title')} text={t(`profile.${tab}_empty`)} />
-                )}
-            </div>
+            {details}
         </AppLayout>
     );
 }

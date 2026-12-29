@@ -34,7 +34,7 @@ pub async fn show_challenge(two_factor: TwoFactor<User>) -> laravel::Result<Resp
 pub async fn challenge(two_factor: TwoFactor<User>, form: Valid<Challenge>) -> laravel::Result<Redirect> {
     two_factor.challenge(&form.code).await?;
 
-    Ok(Redirect::intended(pages::home, ()))
+    Ok(Redirect::intended(pages::feed, ()))
 }
 
 pub async fn show(user: Authenticated<User>, two_factor: TwoFactor<User>) -> laravel::Result<Page> {

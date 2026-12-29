@@ -5,20 +5,32 @@ use laravel::model::update;
 use laravel::prelude::*;
 use laravel::storage;
 use laravel::time::civil::Date;
+use laravel::validation::InvalidInput;
 
-use crate::models::{AVATAR_DISK, User};
+use crate::domain::profiles::{self, Audiences, Viewer};
+use crate::domain::registration::{MinimumAge, VisibleText};
+use crate::models::{AVATAR_DISK, Audience, User};
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdateProfile {
-    #[validate(required, max_length(100), label = "attribute.first_name")]
+    #[validate(required, max_length(100), VisibleText, label = "attribute.first_name")]
     first_name: String,
-    #[validate(required, max_length(100), label = "attribute.last_name")]
+    #[validate(required, max_length(100), VisibleText, label = "attribute.last_name")]
     last_name: String,
-    #[validate(before_today, label = "attribute.birth_date")]
+    #[validate(required, before_today, MinimumAge, label = "attribute.birth_date")]
     birth_date: Option<Date>,
     #[validate(one_of(["female", "male", "custom"]), label = "attribute.gender")]
     gender: Option<String>,
+    #[transform(lowercase)]
+    #[validate(required, label = "attribute.handle")]
+    handle: String,
+    #[validate(max_length(500), label = "attribute.bio")]
+    bio: Option<String>,
+    card_audience: Audience,
+    bio_audience: Audience,
+    birth_date_audience: Audience,
+    gender_audience: Audience,
 }
 
 #[laravel::input]
@@ -34,22 +46,66 @@ pub struct UpdateAvatar {
     avatar: UploadedFile,
 }
 
-pub async fn edit() -> Page {
-    inertia::render("Settings/Profile", props! {})
+fn handle_error(message: String) -> laravel::Error {
+    let mut errors = InvalidInput::new();
+    errors.add("handle", message);
+    errors.into()
+}
+
+/// The owner's form, with what each audience would see.
+pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+    let Some(profile) = profiles::find(user.id).await? else {
+        laravel::abort!(404);
+    };
+    let preview = |viewer| profiles::public_card(&user, &profile, viewer);
+
+    Ok(inertia::render(
+        "Settings/Profile",
+        props! {
+            "profile" => serde_json::json!({
+                "handle": profile.handle,
+                "bio": profile.bio,
+                "cardAudience": profile.card_audience,
+                "bioAudience": profile.bio_audience,
+                "birthDateAudience": profile.birth_date_audience,
+                "genderAudience": profile.gender_audience,
+            }),
+            "previews" => serde_json::json!({
+                "everyone": preview(Viewer::Guest),
+                "members": preview(Viewer::Member),
+                "only_me": preview(Viewer::Owner),
+            }),
+        },
+    ))
 }
 
 pub async fn update(
     Authenticated(mut user): Authenticated<User>,
     Valid(form): Valid<UpdateProfile>,
 ) -> laravel::Result<Redirect> {
-    update!(user {
-        first_name: &form.first_name,
-        last_name: &form.last_name,
-        name: User::full_name(&form.first_name, &form.last_name),
-        birth_date: form.birth_date,
-        gender: form.gender.clone(),
+    if !profiles::handle_is_well_formed(&form.handle) {
+        return Err(handle_error(lang::get!("validation_rule.handle_format")));
+    }
+    let audiences = Audiences {
+        card: form.card_audience,
+        bio: form.bio_audience,
+        birth_date: form.birth_date_audience,
+        gender: form.gender_audience,
+    };
+    let changed = profiles::change(user.id, &form.handle, form.bio.clone(), audiences, async || {
+        update!(user {
+            first_name: &form.first_name,
+            last_name: &form.last_name,
+            name: User::full_name(&form.first_name, &form.last_name),
+            birth_date: form.birth_date,
+            gender: form.gender.clone(),
+        })
+        .await
     })
     .await?;
+    if !changed {
+        return Err(handle_error(lang::get!("validation_rule.handle_taken")));
+    }
 
     Ok(Redirect::back().with("status", lang::get!("flash.profile_saved")))
 }

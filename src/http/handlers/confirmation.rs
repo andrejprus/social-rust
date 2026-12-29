@@ -21,5 +21,5 @@ pub async fn show() -> Page {
 pub async fn confirm(auth: Auth<User>, form: Valid<ConfirmPassword>) -> laravel::Result<Redirect> {
     auth.confirm_password(&form.password).await?;
 
-    Ok(Redirect::intended(pages::home, ()))
+    Ok(Redirect::intended(pages::feed, ()))
 }

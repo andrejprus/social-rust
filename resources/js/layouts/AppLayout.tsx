@@ -9,15 +9,15 @@ import { toggleTheme } from '../lib/theme';
 type NavItem = { href: string; icon: IconName; label: Key };
 
 const tabs: NavItem[] = [
-    { href: '/home', icon: 'house', label: 'nav.home' },
-    { href: '/friends', icon: 'user-group', label: 'nav.friends' },
+    { href: '/feed', icon: 'house', label: 'nav.home' },
+    { href: '/people', icon: 'user-group', label: 'nav.people' },
     { href: '/videos', icon: 'tv', label: 'nav.videos' },
     { href: '/marketplace', icon: 'store', label: 'nav.marketplace' },
     { href: '/groups', icon: 'users', label: 'nav.groups' },
 ];
 
 const shortcuts: NavItem[] = [
-    { href: '/friends', icon: 'user-group', label: 'nav.friends' },
+    { href: '/people', icon: 'user-group', label: 'nav.people' },
     { href: '/messages', icon: 'comment-dots', label: 'nav.messages' },
     { href: '/groups', icon: 'users', label: 'nav.groups' },
     { href: '/marketplace', icon: 'store', label: 'nav.marketplace' },
@@ -62,7 +62,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
             <header className="topbar">
                 <div className="topbar-grid">
                     <div className="flex h-14 min-w-0 items-center gap-2">
-                        <Link href="/home" aria-label={t('nav.home')} className="rounded-xl">
+                        <Link href="/feed" aria-label={t('nav.home')} className="rounded-xl">
                             <Logo />
                         </Link>
                         <div className="search">
@@ -115,7 +115,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                                 <Avatar user={user} />
                             </summary>
                             <div className="popover">
-                                <Link href="/profile" className="nav-row">
+                                <Link href={user.handle ? `/u/${user.handle}` : '/onboarding'} className="nav-row">
                                     <Avatar user={user} />
                                     <span className="truncate">{user.name}</span>
                                 </Link>
@@ -145,7 +145,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
             <div className="shell">
                 {sidebars && (
                     <aside className="sidebar lg:block">
-                        <Link href="/profile" className="nav-row">
+                        <Link href={user.handle ? `/u/${user.handle}` : '/onboarding'} className="nav-row">
                             <Avatar user={user} className="avatar-small" />
                             <span className="truncate">{user.name}</span>
                         </Link>

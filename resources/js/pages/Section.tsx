@@ -2,7 +2,7 @@ import { EmptyState } from '../components/ui';
 import AppLayout from '../layouts/AppLayout';
 import { useT } from '../lib/i18n';
 
-type Section = 'friends' | 'messages' | 'groups' | 'videos' | 'marketplace' | 'notifications' | 'saved';
+type Section = 'people' | 'messages' | 'groups' | 'videos' | 'marketplace' | 'notifications' | 'saved';
 
 export default function SectionPage({ section }: { section: Section }) {
     const t = useT();
