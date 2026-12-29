@@ -521,6 +521,11 @@ const PERSONAL_SETTINGS: &[Link] = &[
         path: "/settings/privacy",
         icon: "lock",
     },
+    Link {
+        key: "blocks",
+        path: "/settings/blocks",
+        icon: "forbidden",
+    },
 ];
 /// The settings of the account itself, open to whoever is signed in.
 const ACCOUNT_SETTINGS: &[Link] = &[

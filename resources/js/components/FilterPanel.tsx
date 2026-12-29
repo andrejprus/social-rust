@@ -1,19 +1,20 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { useT } from '../lib/i18n';
 import { AppIcon, type IconName } from './AppIcon';
+import { DatePicker } from './DatePicker';
 import { Dialog } from './Dialog';
 import { Form } from './Form';
 import { Select, type Option } from './Select';
 import { Button } from './ui';
 
-export interface FilterField {
-    name: string;
-    label: string;
-    icon: IconName;
-    /** The choice with the empty value means "do not filter". */
-    options: Option[];
-}
+export type FilterField = { name: string; label: string; icon: IconName } & (
+    | {
+          /** The choice with the empty value means "do not filter". */
+          options: Option[];
+      }
+    | { date: true }
+);
 
 export type FilterValues = Record<string, string>;
 
@@ -26,14 +27,17 @@ export function FilterPanel({
     value,
     total,
     count,
+    status,
     busy = false,
     onApply,
 }: {
     fields: FilterField[];
     value: FilterValues;
-    total: number;
-    /** How many rows these values would leave. */
-    count: (values: FilterValues) => number;
+    total?: number;
+    /** How many rows these values would leave, where the page holds them all. */
+    count?: (values: FilterValues) => number;
+    /** Says the same for a list only the server can count. */
+    status?: (values: FilterValues) => ReactNode;
     busy?: boolean;
     onApply: (values: FilterValues) => void;
 }) {
@@ -47,7 +51,9 @@ export function FilterPanel({
     };
     // A value nobody offers, from a typed address, is still shown so it can be removed.
     const chosen = (field: FilterField) =>
-        field.options.find((option) => option.value === value[field.name])?.label ?? t('filter.unknown');
+        'date' in field
+            ? value[field.name]
+            : (field.options.find((option) => option.value === value[field.name])?.label ?? t('filter.unknown'));
 
     return (
         <div className="filter-bar">
@@ -89,20 +95,28 @@ export function FilterPanel({
             <Dialog open={draft !== null} title={t('filter.title')} icon="filter" onClose={() => setDraft(null)}>
                 {draft && (
                     <Form title={t('filter.form_title')} level={3} onSubmit={() => apply(draft)}>
-                        {fields.map((field) => (
-                            <Select
-                                key={field.name}
-                                name={field.name}
-                                label={field.label}
-                                icon={field.icon}
-                                value={draft[field.name] ?? ''}
-                                options={field.options}
-                                onChange={(next) => setDraft({ ...draft, [field.name]: next })}
-                            />
-                        ))}
-                        <p role="status" className="muted">
-                            {t('filter.matches', { count: count(draft), total })}
-                        </p>
+                        {fields.map((field) => {
+                            const common = {
+                                name: field.name,
+                                label: field.label,
+                                icon: field.icon,
+                                value: draft[field.name] ?? '',
+                                onChange: (next: string) => setDraft({ ...draft, [field.name]: next }),
+                            };
+
+                            return 'date' in field ? (
+                                <DatePicker key={field.name} {...common} />
+                            ) : (
+                                <Select key={field.name} {...common} options={field.options} />
+                            );
+                        })}
+                        {status ? (
+                            status(draft)
+                        ) : (
+                            <p role="status" className="muted">
+                                {t('filter.matches', { count: count?.(draft) ?? 0, total: total ?? 0 })}
+                            </p>
+                        )}
                         <div className="flex flex-wrap justify-end gap-2">
                             <Button
                                 type="button"

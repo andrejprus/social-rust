@@ -5,8 +5,8 @@ use laravel::validation::InvalidInput;
 
 use crate::domain::onboarding::{self, Changes, Move, Outcome};
 use crate::domain::privacy::Relation;
-use crate::domain::profiles;
-use crate::http::handlers::{handle, pages};
+use crate::domain::profiles::{self, Seen};
+use crate::http::handlers::{blocks, handle, pages};
 use crate::models::{OfferedAudience, Step, User};
 
 /// The current step, or the interest selection right after finishing.
@@ -174,13 +174,19 @@ fn respond(outcome: Outcome) -> laravel::Result<Redirect> {
 
 pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<String>) -> laravel::Result<Response> {
     let visitor = auth.user().await?.map(|user| user.id);
-    let Some((card, own)) = profiles::card_by_handle(&address.to_lowercase(), visitor).await? else {
+    let Some((seen, owner)) = profiles::seen_at(&address.to_lowercase(), visitor).await? else {
         return Ok(handle::former_address(&address, visitor).await?.into_response());
     };
-
-    let closed = match visitor {
-        Some(owner) if own => profiles::closed_parts(owner).await?,
-        _ => Vec::new(),
+    let card = match seen {
+        Seen::Card(card) => card,
+        Seen::Blocked { block_id, name } => return Ok(blocks::stub(block_id, name).into_response()),
+        Seen::Nothing => laravel::abort!(404),
+    };
+    let own = visitor == Some(owner);
+    let closed = if own {
+        profiles::closed_parts(owner).await?
+    } else {
+        Vec::new()
     };
 
     Ok(inertia::render(

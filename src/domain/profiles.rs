@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::domain::privacy::profile::{Exceptions, ProfilePart, ProfileRules, stored};
 use crate::domain::privacy::reach::{self, Widening};
 use crate::domain::privacy::{self, Relation};
-use crate::domain::{accounts, handles};
+use crate::domain::{accounts, blocking, handles};
 use crate::models::{AVATAR_PATH, Audience, Profile, User};
 
 /// Whether `handle` is a valid key, already lowercase. The rules live in `domain::handles`.
@@ -169,17 +169,48 @@ pub async fn card_for(user: &User, profile: &Profile, visitor: Option<u64>) -> l
     Ok(public_card(user, profile, &rules, &relation))
 }
 
-/// The card behind `handle` for a visitor, with whether it is their own, or `None` when
-/// there is nothing to show them.
-pub async fn card_by_handle(handle: &str, visitor: Option<u64>) -> laravel::Result<Option<(PublicCard, bool)>> {
+/// What a visitor finds at the address of a profile.
+pub enum Seen {
+    Card(Box<PublicCard>),
+    /// The visitor blocked this person: only the name as it was then.
+    Blocked {
+        block_id: u64,
+        name: String,
+    },
+    /// The same as an address nobody has.
+    Nothing,
+}
+
+/// The one answer behind `/u/`, the permanent address and former handles.
+pub async fn seen_by(user: &User, profile: &Profile, visitor: Option<u64>) -> laravel::Result<Seen> {
+    // The visitor's own block is asked first, so that a block in return changes nothing.
+    if let Some(visitor) = visitor.filter(|visitor| *visitor != user.id)
+        && let Some(block) = blocking::blocked_by(visitor, user.id).await?
+    {
+        return Ok(Seen::Blocked {
+            block_id: block.id,
+            name: block.label,
+        });
+    }
+
+    Ok(match card_for(user, profile, visitor).await? {
+        Some(card) => Seen::Card(Box::new(card)),
+        None => Seen::Nothing,
+    })
+}
+
+/// What a visitor finds behind `handle`, with whose it is, or `None` when there is nothing
+/// to show them.
+pub async fn seen_at(handle: &str, visitor: Option<u64>) -> laravel::Result<Option<(Seen, u64)>> {
     let Some(profile) = Profile::first_where(Profile::handle.eq(handle)).await? else {
         return Ok(None);
     };
     let user = User::find_or_fail(profile.user_id).await?;
 
-    Ok(card_for(&user, &profile, visitor)
-        .await?
-        .map(|card| (card, visitor == Some(user.id))))
+    Ok(match seen_by(&user, &profile, visitor).await? {
+        Seen::Nothing => None,
+        seen => Some((seen, user.id)),
+    })
 }
 
 /// The parts of their own card that the owner keeps to themselves, by the key of the part.

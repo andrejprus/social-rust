@@ -9,11 +9,12 @@ import { ConfirmDialog } from '../../components/Dialog';
 import { FilterPanel, type FilterField, type FilterValues } from '../../components/FilterPanel';
 import { FormCard } from '../../components/Form';
 import { Skeleton } from '../../components/Loading';
+import { Pager } from '../../components/Pager';
 import { PersonCheck } from '../../components/PersonCheck';
 import { profilePartNames as partNames, profileParts as parts } from '../../components/profileParts';
 import { ReachText } from '../../components/Reach';
 import { Select } from '../../components/Select';
-import { Avatar, Button, Field, buttonClass } from '../../components/ui';
+import { Avatar, Button, Field } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
@@ -48,9 +49,6 @@ export function matches(rule: Rule, filters: FilterValues) {
 
     return is(filters.object, rule.part) && is(filters.access, rule.audience) && !!exclusions[filters.exclusions ?? ''];
 }
-
-/** Keeps the address of a page link on this site, whatever host the server believes it has. */
-const local = (url: string) => url.replace(/^[a-z]+:\/\/[^/]+/i, '');
 
 export default function PrivacyCenter({
     limitedMode,
@@ -301,30 +299,12 @@ function Excluded({
                     })}
                 </ul>
             )}
-            {(exceptions.previous || exceptions.next) && (
-                <nav aria-label={t('privacy.excluded_title')} className="flex justify-between gap-2">
-                    {[
-                        { url: exceptions.previous, label: 'pagination.previous', icon: 'back' } as const,
-                        { url: exceptions.next, label: 'pagination.next', icon: 'forward' } as const,
-                    ].map(({ url, label, icon }) =>
-                        url ? (
-                            <Link
-                                key={label}
-                                href={local(url)}
-                                preserveScroll
-                                preserveState
-                                className={buttonClass('secondary')}
-                                {...action.track('list')}
-                            >
-                                <AppIcon name={icon} />
-                                {t(label)}
-                            </Link>
-                        ) : (
-                            <span key={label} />
-                        ),
-                    )}
-                </nav>
-            )}
+            <Pager
+                label={t('privacy.excluded_title')}
+                previous={exceptions.previous}
+                next={exceptions.next}
+                visit={action.track('list')}
+            />
             <ConfirmDialog
                 open={asking !== null}
                 title={t('privacy.widening_title')}

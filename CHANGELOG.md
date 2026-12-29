@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 01.78**
+**Current version 01.81**
 
 ## 2026-12-29
 
 ### Safety
 
+- **01.81** · Somebody whose profile you cannot open can be blocked by their handle
+- **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
+- **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note
 - **01.78** · Two people kept apart by a block no longer see each other's profile or photo
 
 ### Privacy

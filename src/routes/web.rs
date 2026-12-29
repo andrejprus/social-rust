@@ -6,8 +6,8 @@ use laravel::prelude::*;
 use crate::http::middleware::require_onboarded;
 
 use crate::http::handlers::{
-    account, auth, avatar, confirmation, handle, name, navigation_preferences, onboarding, pages, passwords, privacy,
-    privacy_check, privacy_exceptions, privacy_reach, profile, recovery, two_factor, verification,
+    account, auth, avatar, blocks, confirmation, handle, name, navigation_preferences, onboarding, pages, passwords,
+    privacy, privacy_check, privacy_exceptions, privacy_reach, profile, recovery, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -156,6 +156,7 @@ fn members(route: &mut Router) {
         .post("/settings/handle-disputes", handle::store_dispute)
         .middleware(Throttle::per_hour(5).bucket("handle-dispute"));
     route.group(privacy_settings);
+    route.group(blocking_settings);
 }
 
 /// The modules that are not built yet, one honest screen each.
@@ -218,4 +219,23 @@ fn privacy_settings(route: &mut Router) {
     route
         .get("/settings/privacy/check", privacy_check::show)
         .middleware(Throttle::per_minute(20).bucket("privacy-check"));
+}
+
+/// Blocking and the list of it. No password is asked: these must be quick.
+fn blocking_settings(route: &mut Router) {
+    route.get("/settings/blocks", blocks::index);
+    route
+        .get("/settings/blocks/count", blocks::count)
+        .middleware(Throttle::per_minute(60).bucket("block-count"));
+    route
+        .get("/settings/blocks/new", blocks::create_by_handle)
+        .middleware(Throttle::per_minute(20).bucket("block-lookup"));
+    route
+        .get("/settings/blocks/new/{user}", blocks::create)
+        .middleware(Throttle::per_minute(20).bucket("block-lookup"));
+    route
+        .post("/settings/blocks", blocks::store)
+        .middleware(Throttle::per_minute(20).bucket("block"));
+    route.patch("/settings/blocks/{id}", blocks::update);
+    route.delete("/settings/blocks/{id}", blocks::destroy);
 }

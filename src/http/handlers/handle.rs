@@ -7,8 +7,9 @@ use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
 use crate::domain::handles::{self, Dispute};
-use crate::domain::profiles;
+use crate::domain::profiles::{self, Seen};
 use crate::domain::registration::VisibleText;
+use crate::http::handlers::blocks;
 use crate::models::User;
 
 #[laravel::query]
@@ -103,13 +104,20 @@ pub async fn store_dispute(
     Ok(Redirect::back().with("status", status))
 }
 
-/// `/profiles/{id}`: the address that keeps working after a change of handle.
-pub async fn permalink(auth: Auth<User>, Params(id): Params<u64>) -> laravel::Result<Redirect> {
+/// `/profiles/{id}`: the address that keeps working after a change of handle. For somebody
+/// the visitor blocked it answers itself, since redirecting would tell their present handle.
+pub async fn permalink(auth: Auth<User>, Params(id): Params<u64>) -> laravel::Result<Response> {
     let visitor = auth.user().await?.map(|user| user.id);
     let Some(profile) = profiles::find(id).await? else {
         laravel::abort!(404);
     };
-    visible_address(profile, visitor).await
+    let owner = User::find_or_fail(profile.user_id).await?;
+
+    Ok(match profiles::seen_by(&owner, &profile, visitor).await? {
+        Seen::Card(_) => Redirect::to(format!("/u/{}", profile.handle)).into_response(),
+        Seen::Blocked { block_id, name } => blocks::stub(block_id, name).into_response(),
+        Seen::Nothing => laravel::abort!(404),
+    })
 }
 
 /// The old address of one's own card.
@@ -117,20 +125,16 @@ pub async fn own(Authenticated(user): Authenticated<User>) -> Redirect {
     Redirect::to(format!("/profiles/{}", user.id))
 }
 
-/// An old `/u/` address, forwarded only if its owner asked for that.
+/// An old `/u/` address, forwarded only if its owner asked for that. A visitor who may not
+/// see the card, on either side of a block, learns nothing, not even the handle.
 pub async fn former_address(handle: &str, visitor: Option<u64>) -> laravel::Result<Redirect> {
     let Some(profile) = handles::redirect_target(handle).await? else {
         laravel::abort!(404);
     };
-    visible_address(profile, visitor).await
-}
-
-/// A visitor who may not see the card learns nothing, not even the handle.
-async fn visible_address(profile: crate::models::Profile, visitor: Option<u64>) -> laravel::Result<Redirect> {
     let owner = User::find_or_fail(profile.user_id).await?;
-    if profiles::card_for(&owner, &profile, visitor).await?.is_none() {
-        laravel::abort!(404);
-    }
 
-    Ok(Redirect::to(format!("/u/{}", profile.handle)))
+    match profiles::seen_by(&owner, &profile, visitor).await? {
+        Seen::Card(_) => Ok(Redirect::to(format!("/u/{}", profile.handle))),
+        Seen::Blocked { .. } | Seen::Nothing => laravel::abort!(404),
+    }
 }

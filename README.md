@@ -42,6 +42,8 @@ Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the pr
 
 A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and list queries and counts leave them out. The other person is never told. Whether a block still runs is decided by the clock at read time. After a block ends, `BLOCK_REQUEST_PAUSE_DAYS` (7 by default) must pass before either side may send the other a request. The demo accounts `user9` and `user7` block `user10` and `user8`.
 
+Somebody is blocked from their profile, or by handle under Settings, Blocked people (`/settings/blocks`), which also works for a profile one cannot open. The form says what will happen and takes a term (without end, a day, a week or 30 days) and a private note. The list filters by term and start date, adds time to a temporary block without ever lifting it, and unblocks only after asking. At the address of a blocked person the blocker sees the name as it was and a way to unblock. Somebody without an account still sees whatever is open to everyone, and a blocked person could register a second account.
+
 ## Portal shell
 
 The server builds the navigation for each visitor (`src/domain/navigation.rs`), so a page never receives an address its visitor may not open: a guest gets the public pages, an unfinished account the way to finish, a member the tabs, the Create menu and every section. Set `DISABLED_MODULES` (comma-separated module keys) to leave modules out of the menus and answer their addresses with "not found". Sections that are not built yet, and search, have screens that say so. Help, About, Contact, Report a problem, Community rules and Cookies are placeholder texts to be replaced before the public launch. `/home`, `/friends`, `/settings` and `/profile` redirect to their present addresses.
@@ -88,12 +90,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.78**
+**Current version 01.81**
 
 ### 2026-12-29
 
 #### Safety
 
+- **01.81** · Somebody whose profile you cannot open can be blocked by their handle
+- **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
+- **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note
 - **01.78** · Two people kept apart by a block no longer see each other's profile or photo
 
 #### Privacy

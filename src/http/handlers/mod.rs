@@ -1,6 +1,7 @@
 pub mod account;
 pub mod auth;
 pub mod avatar;
+pub mod blocks;
 pub mod confirmation;
 pub mod handle;
 pub mod name;

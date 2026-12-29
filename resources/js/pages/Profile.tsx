@@ -1,11 +1,14 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
 import { AppIcon } from '../components/AppIcon';
 import { CopyLink } from '../components/CopyLink';
+import { ConfirmDialog } from '../components/Dialog';
 import { ProfileDetails } from '../components/ProfileDetails';
-import { Avatar, buttonClass } from '../components/ui';
+import { Avatar, Button, buttonClass } from '../components/ui';
 import AppLayout from '../layouts/AppLayout';
 import GuestLayout from '../layouts/GuestLayout';
+import { useAction } from '../lib/action';
 import { useT } from '../lib/i18n';
 import type { ProfilePart, PublicCard } from '../types';
 
@@ -13,11 +16,68 @@ export default function Profile({
     card,
     own,
     closed = [],
+    blocked,
 }: {
-    card: PublicCard;
+    /** Absent for somebody the visitor blocked. */
+    card: PublicCard | null;
     own: boolean;
     closed?: ProfilePart[];
+    blocked?: { id: number; name: string };
 }) {
+    if (blocked || !card) return blocked ? <Blocked id={blocked.id} name={blocked.name} /> : null;
+
+    return <Shown card={card} own={own} closed={closed} />;
+}
+
+/** The outline of a profile with nothing of the person but the name the visitor knew. */
+function Blocked({ id, name }: { id: number; name: string }) {
+    const t = useT();
+    const [asking, setAsking] = useState(false);
+    const action = useAction();
+    const unblock = () =>
+        router.delete(
+            `/settings/blocks/${id}`,
+            action.track('unblock', { data: { confirmed: true }, onSuccess: () => setAsking(false) }),
+        );
+
+    return (
+        <AppLayout title={name} sidebars={false}>
+            <section className="card overflow-hidden">
+                <div className="cover" />
+                <div className="profile-head pb-4">
+                    <Avatar user={{ name, avatarUrl: null }} className="avatar-profile" />
+                    <div className="min-w-0 flex-1 text-center sm:text-left">
+                        <h1 className="text-2xl font-bold break-words">{name}</h1>
+                        <p className="muted label-icon">
+                            <AppIcon name="forbidden" />
+                            {t('block.you_blocked')}
+                        </p>
+                    </div>
+                    <Link href="/settings/blocks" className={buttonClass('secondary')}>
+                        <AppIcon name="list-check" />
+                        {t('block.list')}
+                    </Link>
+                    <Button type="button" variant="secondary" icon="check" onClick={() => setAsking(true)}>
+                        {t('block.unblock')}
+                    </Button>
+                </div>
+            </section>
+            <ConfirmDialog
+                open={asking}
+                title={t('block.unblock_title', { name })}
+                text={t('block.unblock_text')}
+                confirmLabel={t('block.unblock')}
+                icon="check"
+                variant="primary"
+                busy={action.running !== null}
+                onClose={() => setAsking(false)}
+                onConfirm={unblock}
+            />
+        </AppLayout>
+    );
+}
+
+function Shown({ card, own, closed }: { card: PublicCard; own: boolean; closed: ProfilePart[] }) {
     const t = useT();
     const { user } = usePage().props;
     const person = { name: card.name, avatarUrl: card.avatarUrl };
@@ -55,10 +115,15 @@ export default function Profile({
                         <p className="muted">@{card.handle}</p>
                     </div>
                     <CopyLink path={`/u/${card.handle}`} />
-                    {own && (
+                    {own ? (
                         <Link href="/settings/profile" className={buttonClass('secondary')}>
                             <AppIcon name="edit" />
                             {t('profile.edit')}
+                        </Link>
+                    ) : (
+                        <Link href={`/settings/blocks/new/${card.id}`} className={buttonClass('secondary')}>
+                            <AppIcon name="forbidden" />
+                            {t('block.action')}
                         </Link>
                     )}
                 </div>

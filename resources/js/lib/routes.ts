@@ -32,6 +32,9 @@ export const routeIcons: Record<string, IconName> = {
     '/settings/profile': 'user',
     '/settings/name': 'at',
     '/settings/privacy': 'lock',
+    '/settings/blocks': 'forbidden',
+    '/settings/blocks/new': 'forbidden',
+    '/settings/blocks/new/{user}': 'forbidden',
     '/settings/security': 'key',
     '/settings/two-factor': 'shield',
     '/settings/delete-account': 'delete',
@@ -84,6 +87,7 @@ export const dataRoutes = [
     '/settings/handle/availability',
     '/settings/privacy/check',
     '/settings/privacy/reach',
+    '/settings/blocks/count',
 ];
 
 const patterns = Object.entries(routeIcons).map(

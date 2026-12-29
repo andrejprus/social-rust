@@ -7,6 +7,7 @@
 use laravel::db::{self, Condition, col};
 use laravel::model::{create, update};
 use laravel::pagination::Paginator;
+use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
@@ -22,7 +23,7 @@ pub const QUIET_AVAILABLE: bool = false;
 const PER_PAGE: u64 = 20;
 
 /// How long a restriction lasts, chosen from fixed steps.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum Duration {
     Permanent,
