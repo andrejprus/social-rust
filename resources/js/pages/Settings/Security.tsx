@@ -1,10 +1,11 @@
 import { useForm, usePage } from '@inertiajs/react';
 
+import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
 import { Button, Field } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import { useT } from '../../lib/i18n';
 
-export default function Security() {
+export default function Security({ passwordPolicy }: { passwordPolicy: PasswordPolicy }) {
     const t = useT();
     const user = usePage().props.user!;
     const email = useForm({ email: user.email });
@@ -44,40 +45,43 @@ export default function Security() {
                         event.preventDefault();
                         password.put('/settings/password', {
                             preserveScroll: true,
-                            onSuccess: () => password.reset(),
-                            onError: () => password.reset('password', 'password_confirmation'),
+                            onSuccess: () =>
+                                clearSecrets(password, 'current_password', 'password', 'password_confirmation'),
+                            onError: () => clearSecrets(password, 'password', 'password_confirmation'),
                         });
                     }}
                     className="form-stack"
+                    noValidate
                 >
-                    <Field
+                    <PasswordField
                         label={t('field.current_password')}
                         name="current_password"
-                        type="password"
                         autoComplete="current-password"
                         required
                         value={password.data.current_password}
-                        onChange={(event) => password.setData('current_password', event.target.value)}
+                        onChange={(value) => password.setData('current_password', value)}
                         error={password.errors.current_password}
                     />
-                    <Field
+                    <PasswordField
                         label={t('field.new_password')}
                         name="password"
-                        type="password"
                         autoComplete="new-password"
                         required
+                        policy={passwordPolicy}
+                        login={user.email}
                         value={password.data.password}
-                        onChange={(event) => password.setData('password', event.target.value)}
+                        onChange={(value) => password.setData('password', value)}
                         error={password.errors.password}
                     />
-                    <Field
+                    <PasswordField
                         label={t('field.password_confirmation')}
                         name="password_confirmation"
-                        type="password"
                         autoComplete="new-password"
                         required
+                        repeats={password.data.password}
                         value={password.data.password_confirmation}
-                        onChange={(event) => password.setData('password_confirmation', event.target.value)}
+                        onChange={(value) => password.setData('password_confirmation', value)}
+                        error={password.errors.password_confirmation}
                     />
                     <Button disabled={password.processing}>{t('common.save')}</Button>
                 </form>
@@ -91,19 +95,19 @@ export default function Security() {
                         event.preventDefault();
                         sessions.delete('/settings/sessions', {
                             preserveScroll: true,
-                            onFinish: () => sessions.reset(),
+                            onFinish: () => clearSecrets(sessions, 'password'),
                         });
                     }}
                     className="form-stack"
+                    noValidate
                 >
-                    <Field
+                    <PasswordField
                         label={t('field.password')}
                         name="sessions_password"
-                        type="password"
                         autoComplete="current-password"
                         required
                         value={sessions.data.password}
-                        onChange={(event) => sessions.setData('password', event.target.value)}
+                        onChange={(value) => sessions.setData('password', value)}
                         error={sessions.errors.password}
                     />
                     <Button variant="secondary" disabled={sessions.processing}>

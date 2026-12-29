@@ -1,11 +1,12 @@
 import { Link, useForm } from '@inertiajs/react';
 
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
+import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
 import { Button, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
 
-export default function Register() {
+export default function Register({ passwordPolicy }: { passwordPolicy: PasswordPolicy }) {
     const t = useT();
     const form = useForm({
         first_name: '',
@@ -23,9 +24,13 @@ export default function Register() {
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
-                    form.post('/register', { onError: () => form.reset('password', 'password_confirmation') });
+                    form.post('/register', {
+                        onSuccess: () => clearSecrets(form, 'password', 'password_confirmation'),
+                        onError: () => clearSecrets(form, 'password', 'password_confirmation'),
+                    });
                 }}
                 className="form-stack"
+                noValidate
             >
                 <div className="form-pair">
                     <Field
@@ -59,24 +64,26 @@ export default function Register() {
                     onChange={(event) => form.setData('email', event.target.value)}
                     error={form.errors.email}
                 />
-                <Field
+                <PasswordField
                     label={t('field.password')}
                     name="password"
-                    type="password"
                     autoComplete="new-password"
                     required
+                    policy={passwordPolicy}
+                    login={form.data.email}
                     value={form.data.password}
-                    onChange={(event) => form.setData('password', event.target.value)}
+                    onChange={(value) => form.setData('password', value)}
                     error={form.errors.password}
                 />
-                <Field
+                <PasswordField
                     label={t('field.password_confirmation')}
                     name="password_confirmation"
-                    type="password"
                     autoComplete="new-password"
                     required
+                    repeats={form.data.password}
                     value={form.data.password_confirmation}
-                    onChange={(event) => form.setData('password_confirmation', event.target.value)}
+                    onChange={(value) => form.setData('password_confirmation', value)}
+                    error={form.errors.password_confirmation}
                 />
                 <GenderAndBirthDate
                     birthDate={form.data.birth_date}
