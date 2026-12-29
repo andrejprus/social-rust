@@ -20,15 +20,15 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<R
     }
     let draft = onboarding::draft(user.id).await?;
     let (first_name, last_name) = onboarding::names(&user, &draft);
-    let required = onboarding::required_items(&user, &draft);
+    let required = onboarding::required_items(&user, &draft).await?;
+    let step = onboarding::current_step(&user, &draft).await?;
 
     Ok(inertia::render(
         "Onboarding",
         props! {
             "draft" => serde_json::json!({
                 "version": draft.version,
-                "step": onboarding::current_step(&user, &draft),
-                "furthestStep": onboarding::furthest_step(&user, &draft),
+                "step": step,
                 "savedAt": draft.updated_at,
                 "requiredDone": required.iter().filter(|(_, done)| *done).count(),
                 "requiredTotal": required.len(),

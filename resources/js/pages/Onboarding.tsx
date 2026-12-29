@@ -93,6 +93,10 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
     const focusNext = useRef<string | null>(null);
     const heading = useRef<HTMLHeadingElement>(null);
     const shownStep = useRef(draft.step);
+    // The input a request could not save is not sent again until it changes.
+    const latestEdits = useRef(edits);
+    latestEdits.current = edits;
+    const refused = useRef<Partial<Fields> | null>(null);
     const values: Fields = { ...draft.fields, ...edits };
     const step = draft.step;
     const position = steps.indexOf(step);
@@ -107,6 +111,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
         // Skipping leaves the stored values as they are.
         const from = skip ? draft.fields : values;
         const sent = Object.fromEntries(stepFields[of].map((name) => [name, from[name]]));
+        let saved = false;
         setBusy(true);
         router.patch(
             `/onboarding/${of}`,
@@ -116,6 +121,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                 preserveState: true,
                 showProgress: !('autosave' in movement),
                 onSuccess: () => {
+                    saved = true;
                     setConflict(null);
                     // What was typed while the request ran stays unsent.
                     setEdits((current) => {
@@ -132,7 +138,10 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                     if (problems.version) setConflict({ step: of, movement, skip });
                     else focusFirstError(problems);
                 },
-                onFinish: () => setBusy(false),
+                onFinish: () => {
+                    if (!saved) refused.current = latestEdits.current;
+                    setBusy(false);
+                },
             },
         );
     };
@@ -149,7 +158,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
     }, [busy, queued]);
 
     useEffect(() => {
-        if (!pending || busy || conflict) return;
+        if (!pending || busy || conflict || refused.current === edits) return;
         const timer = setTimeout(() => send({ step, movement: { autosave: true } }), 1200);
         return () => clearTimeout(timer);
     }, [edits, busy]);
@@ -301,7 +310,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                                 autoCapitalize="none"
                                 aria-required
                                 maxLength={30}
-                                onChange={(event) => set('handle', event.target.value.toLowerCase())}
+                                onChange={(event) => set('handle', event.target.value)}
                             />
                         </div>
                         <p className="muted">
@@ -437,7 +446,7 @@ function Preview({ title, card }: { title: string; card: PublicCard | null }) {
         body = (
             <>
                 <p className="break-words font-semibold">{card.name}</p>
-                <p className="muted break-all">/u/{card.handle}</p>
+                <p className="muted break-all">{`/u/${card.handle}`}</p>
                 <ProfileDetails card={card} />
             </>
         );

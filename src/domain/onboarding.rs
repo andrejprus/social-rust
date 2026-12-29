@@ -78,46 +78,53 @@ pub fn names<'a>(user: &'a User, draft: &'a ProfileDraft) -> (&'a str, &'a str) 
 }
 
 /// The required items and whether each one is filled in.
-pub fn required_items(user: &User, draft: &ProfileDraft) -> [(&'static str, bool); 4] {
+pub async fn required_items(user: &User, draft: &ProfileDraft) -> laravel::Result<[(&'static str, bool); 4]> {
     let (first, last) = names(user, draft);
 
-    [
+    let handle = match &draft.handle {
+        Some(handle) => check_handle(handle, user.id).await?.is_ok(),
+        None => false,
+    };
+
+    Ok([
         ("first_name", has_visible_character(first)),
         ("last_name", has_visible_character(last)),
-        (
-            "handle",
-            draft.handle.as_deref().is_some_and(profiles::handle_is_well_formed),
-        ),
+        ("handle", handle),
         ("privacy", draft.privacy_reviewed_at.is_some()),
-    ]
+    ])
 }
 
 /// The furthest step that may be opened: nothing behind an unfinished required step.
-pub fn furthest_step(user: &User, draft: &ProfileDraft) -> Step {
-    let [first, last, handle, privacy] = required_items(user, draft).map(|(_, done)| done);
+pub async fn furthest_step(user: &User, draft: &ProfileDraft) -> laravel::Result<Step> {
+    let [first, last, handle, privacy] = required_items(user, draft).await?.map(|(_, done)| done);
 
-    if !(first && last && handle) {
+    Ok(if !(first && last && handle) {
         Step::Basics
     } else if !privacy {
         Step::Privacy
     } else {
         Step::Summary
-    }
+    })
 }
 
-pub fn current_step(user: &User, draft: &ProfileDraft) -> Step {
-    draft.step.unwrap_or_default().min(furthest_step(user, draft))
+pub async fn current_step(user: &User, draft: &ProfileDraft) -> laravel::Result<Step> {
+    let furthest = furthest_step(user, draft).await?;
+
+    Ok(draft.step.unwrap_or_default().min(furthest))
 }
 
-// MERGE(handle): the handle rules belong to the handle module. This is the only call the
-// questionnaire makes into them; replace the body with that module's check.
-async fn handle_problem(handle: &str, user: u64) -> laravel::Result<Option<String>> {
-    Ok(if !profiles::handle_is_well_formed(handle) {
-        Some(laravel::lang::get!("validation_rule.handle_format"))
-    } else if !profiles::handle_is_free(handle, user).await? {
-        Some(laravel::lang::get!("validation_rule.handle_taken"))
+// MERGE(handle): the handle rules belong to the handle module. The questionnaire keeps one
+// field, `ProfileDraft::handle`, and reaches those rules only through this function. It gives
+// the spelling to store, or the message that says why the handle cannot be used.
+async fn check_handle(typed: &str, user: u64) -> laravel::Result<Result<String, String>> {
+    let handle = typed.to_lowercase();
+
+    Ok(if !profiles::handle_is_well_formed(&handle) {
+        Err(laravel::lang::get!("validation_rule.handle_format"))
+    } else if !profiles::handle_is_free(&handle, user).await? {
+        Err(laravel::lang::get!("validation_rule.handle_taken"))
     } else {
-        None
+        Ok(handle)
     })
 }
 
@@ -145,7 +152,8 @@ async fn step_problems(user: &User, draft: &ProfileDraft, step: Step) -> laravel
                 problems.push((field, laravel::lang::get!("validation_rule.required_field")));
             }
         }
-        if let Some(problem) = handle_problem(draft.handle.as_deref().unwrap_or_default(), user.id).await? {
+        let typed = draft.handle.as_deref().unwrap_or_default();
+        if let Err(problem) = check_handle(typed, user.id).await? {
             problems.push(("handle", problem));
         }
     }
@@ -161,7 +169,7 @@ fn apply(draft: &mut ProfileDraft, changes: Changes) {
         draft.last_name = Some(value.trim().to_owned());
     }
     if let Some(value) = changes.handle {
-        draft.handle = Some(value.trim().to_lowercase()).filter(|handle| !handle.is_empty());
+        draft.handle = Some(value.trim().to_owned()).filter(|handle| !handle.is_empty());
     }
     if let Some(value) = changes.bio {
         draft.bio = Some(value).filter(|bio| !bio.trim().is_empty());
@@ -197,10 +205,16 @@ pub async fn save(user: &User, step: Step, version: i64, changes: Changes, movem
         return Ok(Outcome::Invalid(problems));
     }
     // A step behind an unfinished required one cannot be written to either.
-    if step > furthest_step(user, &draft) {
+    if step > furthest_step(user, &draft).await? {
         return Ok(skipped());
     }
+    let typed_handle = changes.handle.is_some();
     apply(&mut draft, changes);
+    if let Some(handle) = draft.handle.as_deref().filter(|_| typed_handle)
+        && let Ok(stored) = check_handle(handle, user.id).await?
+    {
+        draft.handle = Some(stored);
+    }
 
     if let Move::To(to) = movement {
         let to = to.unwrap_or(match step {
@@ -216,7 +230,7 @@ pub async fn save(user: &User, step: Step, version: i64, changes: Changes, movem
             if step == Step::Privacy {
                 draft.privacy_reviewed_at = Some(laravel::now().timestamp());
             }
-            if to > furthest_step(user, &draft) {
+            if to > furthest_step(user, &draft).await? {
                 return Ok(skipped());
             }
         }
