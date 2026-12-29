@@ -5,7 +5,7 @@ import { AppIcon } from '../../components/AppIcon';
 import { Card } from '../../components/feed/FeedCard';
 import { RuleForm } from '../../components/feed/RuleForm';
 import { RuleList } from '../../components/feed/RuleList';
-import { ruleName, type Rule } from '../../components/feed/rules';
+import { CHANGED_RULES, ruleName, type Rule } from '../../components/feed/rules';
 import type { FeedTab } from '../../components/feed/types';
 import type { PostView } from '../../components/posts/types';
 import { ForbiddenState } from '../../components/States';
@@ -44,7 +44,7 @@ export default function FeedRules({
     const { errors } = usePage().props;
     const action = useAction<'session' | 'merge'>();
     const [editing, setEditing] = useState<Rule | null>(null);
-    const quiet = { preserveScroll: true, preserveState: true };
+    const quiet = { only: CHANGED_RULES, preserveScroll: true, preserveState: true };
     const number = (id: number) => rules.findIndex((rule) => rule.id === id) + 1;
 
     return (

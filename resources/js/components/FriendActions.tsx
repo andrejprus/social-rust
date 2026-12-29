@@ -101,7 +101,8 @@ export function FriendActions({ id, name, relationship }: { id: number; name: st
 
 function SendRequest({ id, conditions, onDone }: { id: number; conditions: string; onDone: () => void }) {
     const t = useT();
-    const form = useForm({ user: id, intro: '' });
+    // The words not sent yet come back with the page.
+    const form = useForm(`friend-request:${id}`, { user: id, intro: '' });
     const errors = form.errors as Partial<Record<string, string>>;
 
     return (

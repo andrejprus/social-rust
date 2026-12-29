@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, useRemember } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { useT } from '../../lib/i18n';
@@ -9,8 +9,12 @@ import type { ReplyView } from './types';
 /** Changing the words of one's own reply, with why if it is worth saying. */
 export function EditReply({ reply, onClose, onDone }: { reply: ReplyView; onClose: () => void; onDone: () => void }) {
     const t = useT();
-    const [body, setBody] = useState(reply.source ?? reply.body);
-    const [note, setNote] = useState(reply.note ?? '');
+    // What was typed and not saved comes back with the page; giving it up forgets it.
+    const key = `edit:${reply.id}:${reply.version}`;
+    const written = { body: reply.source ?? reply.body, note: reply.note ?? '' };
+    const [{ body, note }, setWords] = useRemember(written, key);
+    const setBody = (body: string) => setWords((words) => ({ ...words, body }));
+    const setNote = (note: string) => setWords((words) => ({ ...words, note }));
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
 
@@ -58,7 +62,15 @@ export function EditReply({ reply, onClose, onDone }: { reply: ReplyView; onClos
                     <Button icon="save" busy={busy}>
                         {t('comments.edit_save')}
                     </Button>
-                    <Button type="button" variant="secondary" icon="clear" onClick={onClose}>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        icon="clear"
+                        onClick={() => {
+                            router.remember(written, key);
+                            onClose();
+                        }}
+                    >
                         {t('common.cancel')}
                     </Button>
                 </div>

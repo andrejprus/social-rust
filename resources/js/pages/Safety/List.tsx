@@ -35,6 +35,9 @@ export interface Blocks {
     next: string | null;
 }
 
+/** What a change on this screen can alter; the rest of the page stays as it is. */
+const CHANGED = ['blocks', 'total', 'status', 'navigation'];
+
 export default function SafetyList({
     blocks,
     filters,
@@ -89,13 +92,14 @@ export default function SafetyList({
         router.get(
             '/settings/blocks',
             filled(values),
-            action.track('list', { preserveScroll: true, preserveState: true }),
+            action.track('list', { only: ['blocks', 'filters', 'total'], preserveScroll: true, preserveState: true }),
         );
     const lift = (row: BlockRow) =>
         router.delete(
             `/settings/blocks/${row.id}`,
             action.track(`lift-${row.id}`, {
                 data: { confirmed: row.mode === 'block' },
+                only: CHANGED,
                 preserveScroll: true,
                 preserveState: true,
                 onSuccess: () => setAsking(null),
@@ -249,6 +253,7 @@ function Extend({ row, onDone }: { row: BlockRow; onDone: () => void }) {
             onSubmit={() => {
                 form.transform((data) => ({ ...data, version: row.version }));
                 form.patch(`/settings/blocks/${row.id}`, {
+                    only: CHANGED,
                     preserveScroll: true,
                     preserveState: true,
                     onSuccess: onDone,

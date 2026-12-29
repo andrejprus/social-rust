@@ -40,7 +40,11 @@ export default function Block({
 }) {
     const t = useT();
     const id = useId();
-    const form = useForm({ mode: 'block' as BlockMode, duration: 'permanent' as Duration, reason: '' });
+    const form = useForm(`block:${person.id ?? person.handle}`, {
+        mode: 'block' as BlockMode,
+        duration: 'permanent' as Duration,
+        reason: '',
+    });
     const errors = form.errors as Partial<Record<string, string>>;
     const title = t('block.title', { name: person.name });
     const submit = () => {

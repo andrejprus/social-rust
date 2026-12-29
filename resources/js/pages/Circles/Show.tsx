@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, useRemember } from '@inertiajs/react';
 import { useId, useState, type ReactNode } from 'react';
 
 import { AppIcon, type IconName } from '../../components/AppIcon';
@@ -151,14 +151,17 @@ function Card({ title, icon, children }: { title: string; icon: IconName; childr
 function Details({ circle }: { circle: CircleDetails }) {
     const t = useT();
     const change = useConfirmed();
-    const [values, setValues] = useState<CircleValues>({
-        name: circle.name,
-        color: circle.color,
-        symbol: circle.symbol,
-        restricted: circle.restricted,
-        include_new_friends: circle.includeNewFriends,
-        pinned: circle.pinned,
-    });
+    const [values, setValues] = useRemember<CircleValues>(
+        {
+            name: circle.name,
+            color: circle.color,
+            symbol: circle.symbol,
+            restricted: circle.restricted,
+            include_new_friends: circle.includeNewFriends,
+            pinned: circle.pinned,
+        },
+        `circle:${circle.id}`,
+    );
 
     return (
         <FormCard

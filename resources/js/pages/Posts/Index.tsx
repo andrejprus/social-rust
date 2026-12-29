@@ -39,6 +39,9 @@ const stageIcons: Record<PostStage, IconName> = {
 
 const editable = (stage: PostStage) => stage === 'draft' || stage === 'shelved';
 
+/** What a change on this screen can alter; the rest of the page stays as it is. */
+const CHANGED = ['posts', 'total', 'pins', 'status', 'navigation'];
+
 export default function PostsIndex({
     posts,
     total,
@@ -102,14 +105,18 @@ export default function PostsIndex({
         { name: 'to', label: t('posts.filter_to'), icon: 'calendar', date: true },
     ];
     const apply = (values: FilterValues) =>
-        router.get('/posts', filled(values), action.track('list', { preserveScroll: true, preserveState: true }));
+        router.get(
+            '/posts',
+            filled(values),
+            action.track('list', { only: ['posts', 'filters'], preserveScroll: true, preserveState: true }),
+        );
 
     const restore = (id: string, confirmed: boolean) => {
         setRestoring(id);
         router.post(
             `/posts/${id}/restore`,
             { confirm_widening: confirmed },
-            action.track('restore', { preserveScroll: true, preserveState: true }),
+            action.track('restore', { only: CHANGED, preserveScroll: true, preserveState: true }),
         );
     };
 
@@ -147,7 +154,7 @@ export default function PostsIndex({
                                             router.put(
                                                 `/posts/${pin.id}/pin/position`,
                                                 { up: way === 'up' },
-                                                action.track('pin', { preserveScroll: true }),
+                                                action.track('pin', { only: CHANGED, preserveScroll: true }),
                                             )
                                         }
                                     >
@@ -161,7 +168,7 @@ export default function PostsIndex({
                                     onClick={() =>
                                         router.delete(
                                             `/posts/${pin.id}/pin`,
-                                            action.track('pin', { preserveScroll: true }),
+                                            action.track('pin', { only: CHANGED, preserveScroll: true }),
                                         )
                                     }
                                 >
@@ -284,7 +291,11 @@ export default function PostsIndex({
                 onConfirm={() =>
                     router.delete(
                         `/posts/${purging}/purge`,
-                        action.track('purge', { preserveScroll: true, onSuccess: () => setPurging(null) }),
+                        action.track('purge', {
+                            only: CHANGED,
+                            preserveScroll: true,
+                            onSuccess: () => setPurging(null),
+                        }),
                     )
                 }
                 onClose={() => setPurging(null)}

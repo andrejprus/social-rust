@@ -74,3 +74,6 @@ export interface MuteTarget {
     key: string;
     name: string;
 }
+
+/** What a change to the sources can alter on their screen; a source looked up stays in view. */
+export const CHANGED_SOURCES = ['people', 'topics', 'returns', 'accidental', 'audit', 'status', 'navigation'];

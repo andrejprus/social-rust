@@ -1,5 +1,5 @@
-import { Link, router } from '@inertiajs/react';
-import { useId, useState } from 'react';
+import { Link, router, useRemember } from '@inertiajs/react';
+import { useId } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { CircleFields, emptyCircle } from '../../components/CircleFields';
@@ -43,7 +43,7 @@ export default function CirclesIndex({
     const action = useAction<string>();
     const refreshing = useLatched(action.running === 'list');
     const creation = useConfirmed();
-    const [values, setValues] = useState(emptyCircle);
+    const [values, setValues] = useRemember(emptyCircle, 'circle-new');
 
     const fields: FilterField[] = [
         {
@@ -71,7 +71,11 @@ export default function CirclesIndex({
         },
     ];
     const apply = (next: FilterValues) =>
-        router.get('/circles', filled(next), action.track('list', { preserveScroll: true, preserveState: true }));
+        router.get(
+            '/circles',
+            filled(next),
+            action.track('list', { only: ['friends', 'filters', 'total'], preserveScroll: true, preserveState: true }),
+        );
 
     return (
         <>

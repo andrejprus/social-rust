@@ -49,6 +49,9 @@ interface Chosen {
     to: string;
 }
 
+/** What a change on this screen can alter; the rest of the page stays as it is. */
+const CHANGED = ['follows', 'total', 'status', 'navigation'];
+
 export default function Following({
     follows,
     total,
@@ -99,8 +102,12 @@ export default function Following({
         { name: 'to', label: t('follow.filter_to'), icon: 'calendar', date: true },
     ];
     const apply = (values: FilterValues) =>
-        router.get('/following', filled(values), action.track('list', { preserveScroll: true, preserveState: true }));
-    const visit = (name: string) => action.track(name, { preserveScroll: true, preserveState: true });
+        router.get(
+            '/following',
+            filled(values),
+            action.track('list', { only: ['follows', 'filters', 'total'], preserveScroll: true, preserveState: true }),
+        );
+    const visit = (name: string) => action.track(name, { only: CHANGED, preserveScroll: true, preserveState: true });
     const unfollow = () => {
         if (keep) {
             const gone = follows.items.flatMap((row) =>
@@ -114,6 +121,7 @@ export default function Following({
             '/following',
             action.track('batch', {
                 data: { authors: chosen },
+                only: CHANGED,
                 preserveScroll: true,
                 preserveState: true,
                 onSuccess: () => setSelected([]),
@@ -310,7 +318,7 @@ function Manage({ row, tomorrow, onDone }: { row: FollowRow; tomorrow: string; o
         hide_reposts: row.hideReposts,
         originals_only: row.originalsOnly,
     });
-    const options = (name: string) => action.track(name, { preserveScroll: true, preserveState: true });
+    const options = (name: string) => action.track(name, { only: CHANGED, preserveScroll: true, preserveState: true });
 
     return (
         <div className="form-stack">
@@ -320,6 +328,7 @@ function Manage({ row, tomorrow, onDone }: { row: FollowRow; tomorrow: string; o
                 intro={<p className="muted">{t('follow.preferences_hint')}</p>}
                 onSubmit={() =>
                     form.put(`/following/${row.userId}`, {
+                        only: CHANGED,
                         preserveScroll: true,
                         preserveState: true,
                         onSuccess: onDone,
@@ -461,6 +470,7 @@ function Former({ former }: { former: ReturnType<typeof useFormer> }) {
                                     '/following',
                                     { author: person.id },
                                     action.track(person.id, {
+                                        only: CHANGED,
                                         preserveScroll: true,
                                         preserveState: true,
                                         onSuccess: () => forget(person.id),

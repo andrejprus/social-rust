@@ -103,7 +103,11 @@ export default function FriendRequests({
         router.get(
             '/friends/requests',
             { ...(to === 'incoming' ? {} : { tab: to }), ...filled(values) },
-            action.track('list', { preserveScroll: true, preserveState: true }),
+            action.track('list', {
+                only: ['tab', 'requests', 'filters', 'counts'],
+                preserveScroll: true,
+                preserveState: true,
+            }),
         );
     const options = (name: string) =>
         action.track(name, {

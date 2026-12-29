@@ -111,7 +111,11 @@ export default function PrivacyCenter({
         router.get(
             '/settings/privacy',
             Object.fromEntries(Object.entries(values).filter(([, value]) => value)),
-            action.track('list', { preserveScroll: true, preserveState: true }),
+            action.track('list', {
+                only: ['rules', 'exceptions', 'filters'],
+                preserveScroll: true,
+                preserveState: true,
+            }),
         );
 
     return (

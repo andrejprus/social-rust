@@ -33,7 +33,7 @@ export default function FeedSets({ sets, covers, windows, limit, today, counts }
     const action = useAction<'order' | 'remove' | 'fork'>();
     const [reaching, setReaching] = useState<number | null>(null);
     const [removing, setRemoving] = useState<SetCard | null>(null);
-    const quiet = { preserveScroll: true, preserveState: true };
+    const quiet = { only: ['sets', 'counts', 'status', 'navigation'], preserveScroll: true, preserveState: true };
     const failed = page.rescuedProps?.includes('counts');
 
     return (

@@ -132,6 +132,8 @@ The server builds the navigation for each visitor (`src/domain/navigation.rs`), 
 
 Each account keeps up to eight pinned sections in its own order, and a side menu that folds to icons and has three widths; `/sections` lists everything the account may open.
 
+Changing a filter or acting on a list asks the server only for what can have changed (partial reloads). Words typed and not sent, such as a reply being edited, a friend request, private notes about a friend, a block reason or a new circle, come back when you return to the page; the browser's history is encrypted and cleared on logout.
+
 The interface strings travel to a browser once per language file (an Inertia once prop keyed by the file's time of writing), so later pages carry only their own data.
 
 The header, the menus, the side lists and their counters stay on screen between screens (persistent layouts, `resources/js/layouts/frames.ts` says which frame each page sits in); only the content changes and fades, open header menus close, and another account starts with a fresh frame.
@@ -178,12 +180,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.92**
+**Current version 03.93**
 
 ### 2026-12-30
 
 #### Design
 
+- **03.93** · Filters and list actions refresh just the list, and text you typed but did not send comes back when you return to a page
 - **03.92** · Pages arrive lighter: the interface texts are sent once and kept by the browser
 - **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
 

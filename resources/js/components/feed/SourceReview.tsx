@@ -12,7 +12,7 @@ import { Select } from '../Select';
 import { ErrorState } from '../States';
 import { Button } from '../ui';
 import { When } from '../When';
-import type { Addition, Source, SourceAudit, SourceComparison } from './sources';
+import { CHANGED_SOURCES, type Addition, type Source, type SourceAudit, type SourceComparison } from './sources';
 
 function unfollow(authors: number[], options: Parameters<typeof router.delete>[1]) {
     router.delete('/feed/sources', { ...options, data: { authors } });
@@ -29,7 +29,9 @@ export function Review({ audit }: { audit?: SourceAudit }) {
             icon="forbidden"
             busy={action.running === id}
             aria-label={t('feed.unfollow_label', { name })}
-            onClick={() => unfollow([id], action.track(id, { preserveScroll: true, preserveState: true }))}
+            onClick={() =>
+                unfollow([id], action.track(id, { only: CHANGED_SOURCES, preserveScroll: true, preserveState: true }))
+            }
         >
             {t('follow.unfollow')}
         </Button>
@@ -254,6 +256,7 @@ export function Accidental({ added }: { added: Addition[] }) {
                     router.delete(
                         '/feed/sources/accidental',
                         action.track('undo', {
+                            only: CHANGED_SOURCES,
                             preserveScroll: true,
                             onSuccess: () => setConfirming(false),
                         }),

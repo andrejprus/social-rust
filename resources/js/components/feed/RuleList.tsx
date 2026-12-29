@@ -10,7 +10,7 @@ import { IconButton } from '../IconButton';
 import { SortableList } from '../SortableList';
 import { ErrorText } from '../ui';
 import { When } from '../When';
-import { ruleData, ruleIcons, ruleName, type Rule } from './rules';
+import { CHANGED_RULES, ruleData, ruleIcons, ruleName, type Rule } from './rules';
 
 /** The rules in the order they are tried, each with what can be done to it. */
 export function RuleList({ rules, onEdit }: { rules: Rule[]; onEdit: (rule: Rule) => void }) {
@@ -18,7 +18,7 @@ export function RuleList({ rules, onEdit }: { rules: Rule[]; onEdit: (rule: Rule
     const action = useAction<'order' | 'remove' | number>();
     const { errors } = usePage().props;
     const [removing, setRemoving] = useState<Rule | null>(null);
-    const quiet = { preserveScroll: true, preserveState: true };
+    const quiet = { only: CHANGED_RULES, preserveScroll: true, preserveState: true };
 
     if (rules.length === 0) return <p className="muted">{t('feed.rules_none')}</p>;
 

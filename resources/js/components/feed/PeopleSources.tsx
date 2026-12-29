@@ -12,7 +12,7 @@ import { SortableList } from '../SortableList';
 import { Button, ErrorText } from '../ui';
 import { When } from '../When';
 import { MuteList } from './Mutes';
-import type { MuteTarget, Source } from './sources';
+import { CHANGED_SOURCES, type MuteTarget, type Source } from './sources';
 
 /** The favourite authors, in the order they are raised in. */
 export function Favourites({ people }: { people: Source[] }) {
@@ -135,6 +135,7 @@ export function PeopleSources({
                                                     router.delete(
                                                         `/following/${person.id}/pause`,
                                                         action.track(`resume-${person.id}`, {
+                                                            only: CHANGED_SOURCES,
                                                             preserveScroll: true,
                                                             preserveState: true,
                                                         }),
@@ -156,6 +157,7 @@ export function PeopleSources({
                                                         `/following/${person.id}/pause`,
                                                         { until: addMonths(source.pausedUntil!, 1) },
                                                         action.track(`extend-${person.id}`, {
+                                                            only: CHANGED_SOURCES,
                                                             preserveScroll: true,
                                                             preserveState: true,
                                                         }),
@@ -244,6 +246,7 @@ export function PeopleSources({
                 onConfirm={() =>
                     router.delete('/feed/sources', {
                         ...action.track('bulk', {
+                            only: CHANGED_SOURCES,
                             preserveScroll: true,
                             preserveState: true,
                             onSuccess: () => {

@@ -58,3 +58,6 @@ export const ruleData = (rule: Rule) => ({
     paused_tabs: rule.pausedTabs,
     enabled: rule.enabled,
 });
+
+/** What a change to the rules can alter on their screen; the rest stays as it is. */
+export const CHANGED_RULES = ['rules', 'conflicts', 'merges', 'skipped', 'shown', 'off', 'status', 'navigation'];

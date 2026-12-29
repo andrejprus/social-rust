@@ -108,9 +108,9 @@ export default function FeedSetCompare({ sets, comparison, chosen, days }: Props
                             '/feed/sets/compare',
                             { a: first, b: second, zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
                             action.track('compare', {
+                                only: ['comparison', 'chosen'],
                                 preserveState: true,
                                 preserveScroll: true,
-                                only: ['comparison', 'chosen'],
                             }),
                         )
                     }

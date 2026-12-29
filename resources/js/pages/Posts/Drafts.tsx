@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, useRemember } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
@@ -26,6 +26,9 @@ export interface DraftRow {
     updatedAt: string;
 }
 
+/** What a change on this screen can alter; the rest of the page stays as it is. */
+const CHANGED = ['drafts', 'total', 'unused', 'status', 'navigation'];
+
 export default function Drafts({
     drafts,
     total,
@@ -43,7 +46,7 @@ export default function Drafts({
     const t = useT();
     const action = useAction<'list' | 'search' | 'shelf' | 'free' | 'delete'>();
     const refreshing = useLatched(action.running === 'list' || action.running === 'search');
-    const [words, setWords] = useState(filters.q);
+    const [words, setWords] = useRemember(filters.q, 'drafts-words');
     const [asking, setAsking] = useState<{ kind: 'free' } | { kind: 'delete'; id: string } | null>(null);
 
     const fields: FilterField[] = [
@@ -78,7 +81,11 @@ export default function Drafts({
         },
     ];
     const show = (name: 'list' | 'search', values: FilterValues) =>
-        router.get('/posts/drafts', filled(values), action.track(name, { preserveScroll: true, preserveState: true }));
+        router.get(
+            '/posts/drafts',
+            filled(values),
+            action.track(name, { only: ['drafts', 'filters'], preserveScroll: true, preserveState: true }),
+        );
     const editorial = filters.scope === 'editorial';
 
     return (
@@ -158,7 +165,7 @@ export default function Drafts({
                                     icon={draft.stage === 'shelved' ? 'undo' : 'saved'}
                                     disabled={action.running !== null}
                                     onClick={() => {
-                                        const options = action.track('shelf', { preserveScroll: true });
+                                        const options = action.track('shelf', { only: CHANGED, preserveScroll: true });
                                         if (draft.stage === 'shelved')
                                             router.delete(`/posts/${draft.id}/shelf`, options);
                                         else router.put(`/posts/${draft.id}/shelf`, {}, options);
@@ -198,7 +205,7 @@ export default function Drafts({
                 onConfirm={() =>
                     router.delete(
                         '/posts/drafts/unused-pictures',
-                        action.track('free', { onSuccess: () => setAsking(null) }),
+                        action.track('free', { only: CHANGED, onSuccess: () => setAsking(null) }),
                     )
                 }
                 onClose={() => setAsking(null)}
@@ -214,7 +221,11 @@ export default function Drafts({
                     if (asking?.kind !== 'delete') return;
                     router.delete(
                         `/posts/${asking.id}`,
-                        action.track('delete', { data: { from: '/posts/drafts' }, onSuccess: () => setAsking(null) }),
+                        action.track('delete', {
+                            only: CHANGED,
+                            data: { from: '/posts/drafts' },
+                            onSuccess: () => setAsking(null),
+                        }),
                     );
                 }}
                 onClose={() => setAsking(null)}

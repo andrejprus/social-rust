@@ -55,7 +55,11 @@ export default function CircleCompare({
                     router.get(
                         '/circles/compare',
                         one && other ? { first: one, second: other } : {},
-                        action.track('compare', { preserveScroll: true, preserveState: true }),
+                        action.track('compare', {
+                            only: ['first', 'second', 'compared'],
+                            preserveScroll: true,
+                            preserveState: true,
+                        }),
                     )
                 }
             >

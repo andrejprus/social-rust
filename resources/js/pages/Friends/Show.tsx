@@ -177,7 +177,7 @@ export default function FriendShow({ friend, today }: { friend: Friend; today: s
 
 function Preferences({ id, kept, today }: { id: number; kept: Friend['kept']; today: string }) {
     const t = useT();
-    const form = useForm({
+    const form = useForm(`friend-notes:${id}`, {
         alias: kept.alias ?? '',
         note: kept.note ?? '',
         pinned: kept.pinned,

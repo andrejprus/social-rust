@@ -107,7 +107,11 @@ export default function FriendsIndex({
         },
     ];
     const apply = (values: FilterValues) =>
-        router.get('/friends', filled(values), action.track('list', { preserveScroll: true, preserveState: true }));
+        router.get(
+            '/friends',
+            filled(values),
+            action.track('list', { only: ['friends', 'filters'], preserveScroll: true, preserveState: true }),
+        );
     const options = (name: string) => action.track(name, { preserveScroll: true, preserveState: true });
     const answer = (waiting: Waiting, agree: boolean) =>
         router.put(`/friends/introductions/${waiting.id}`, { agree }, options(`answer-${waiting.id}-${agree}`));
