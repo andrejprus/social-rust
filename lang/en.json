@@ -2841,5 +2841,21 @@
     "discussions.said": "Written :date",
     "discussions.filter_replies": "Filter replies",
     "discussions.this_branch": "Filter this branch",
-    "discussions.this_writer": "Replies by this person here"
+    "discussions.this_writer": "Replies by this person here",
+    "comments.follow_branch": "Follow this branch",
+    "comments.unfollow_branch": "Stop following this branch",
+    "comments.follow_until_solved": "Stop following once solved",
+    "comments.follow_always": "Keep following after a solution",
+    "comments.outcome_on": "Tell me the outcome",
+    "comments.outcome_off": "Do not tell me the outcome",
+    "comments.mute_branch": "Mute this branch",
+    "comments.unmute_branch": "Unmute this branch",
+    "comments.following": "Following",
+    "comments.muted": "Muted",
+    "comments.follow_thread": "Follow discussion",
+    "comments.unfollow_thread": "Stop following discussion",
+    "comments.outcome_thread": "Tell me when a question is answered",
+    "comments.away": "Since your last visit: :new new, :edited edited.",
+    "comments.bad_follow": "Choose follow, mute or neither.",
+    "discussions.only_followed": "What I follow"
 }

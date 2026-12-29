@@ -47,6 +47,7 @@ pub mod reaction_settings;
 pub mod reactions;
 pub mod recovery;
 pub mod starter_sets;
+pub mod thread_follows;
 pub mod thread_settings;
 pub mod two_factor;
 pub mod verification;

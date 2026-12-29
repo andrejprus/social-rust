@@ -14,6 +14,7 @@ import { ErrorState } from '../States';
 import { Button, buttonClass } from '../ui';
 import { When } from '../When';
 import { Composer, selectionWithin } from './Composer';
+import { Checkbox } from '../Choice';
 import { EditReply } from './EditReply';
 import { LinkDialog } from './LinkDialog';
 import { NoteDialog, type Noting } from './NoteDialog';
@@ -27,11 +28,13 @@ import {
     type ReplyView,
     type ThreadMeta,
     type ThreadProps,
+    type FollowChoice,
 } from './types';
 
 const PROPS = ['thread', 'roots'];
 /** Replies read are reported together, this long after the last one. */
 const REPORT_AFTER = 1500;
+const unchosen: FollowChoice = { muted: false, following: false, untilSolved: false, notifyOutcome: false };
 
 /** Asks for the thread again, from its first page. */
 const refresh = (address: string, data: Record<string, string> = {}, options: object = {}) =>
@@ -154,6 +157,7 @@ function Branches({
     const [picked, setPicked] = useState<Picked | null>(null);
     const [editing, setEditing] = useState<number | null>(null);
     const [configuring, setConfiguring] = useState(false);
+    const [choices, setChoices] = useState<Record<number, FollowChoice>>({});
     const [noting, setNoting] = useState<Noting | null>(null);
     const [linking, setLinking] = useState<number | null>(null);
     const [doomed, setDoomed] = useState<number | null>(null);
@@ -172,6 +176,7 @@ function Branches({
     useEffect(() => {
         setExtra({});
         setMarked([]);
+        setChoices({});
     }, [meta]);
 
     /** Asks for the thread again, in the order it is being read. */
@@ -302,6 +307,37 @@ function Branches({
             onSuccess: () => reload(),
             onError: () => toast('comments.state_failed', 'error'),
         });
+
+    const choiceOf = (root: number, held: FollowChoice | null | undefined) => choices[root] ?? held ?? unchosen;
+
+    const whole = choiceOf(0, meta.follow);
+
+    /** Shown as chosen at once; put back if the server does not take it. */
+    const choose = (root: number, next: FollowChoice) => {
+        setChoices((held) => ({ ...held, [root]: next }));
+        const back = () => {
+            setChoices((held) => Object.fromEntries(Object.entries(held).filter(([key]) => key !== String(root))));
+            toast('comments.state_failed', 'error');
+        };
+        router.put(
+            `${address}/follow`,
+            {
+                root,
+                mode: next.muted ? 'mute' : next.following ? 'follow' : 'none',
+                until_solved: next.untilSolved,
+                notify_outcome: next.notifyOutcome,
+            },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                only: ['thread'],
+                onSuccess: () => reload(),
+                onError: back,
+                onHttpException: back,
+                onNetworkError: back,
+            },
+        );
+    };
 
     const copy = (id: number) => {
         const url = new URL(`/comments/${id}`, window.location.origin).href;
@@ -477,6 +513,29 @@ function Branches({
                 });
             }
             if (isRoot) {
+                const choice = choiceOf(held.id, held.follow);
+                items.push({
+                    label: t(choice.following ? 'comments.unfollow_branch' : 'comments.follow_branch'),
+                    icon: 'follow',
+                    onSelect: () => choose(held.id, { ...unchosen, following: !choice.following }),
+                });
+                if (choice.following && node.question) {
+                    items.push({
+                        label: t(choice.untilSolved ? 'comments.follow_always' : 'comments.follow_until_solved'),
+                        icon: 'success',
+                        onSelect: () => choose(held.id, { ...choice, untilSolved: !choice.untilSolved }),
+                    });
+                    items.push({
+                        label: t(choice.notifyOutcome ? 'comments.outcome_off' : 'comments.outcome_on'),
+                        icon: 'notifications',
+                        onSelect: () => choose(held.id, { ...choice, notifyOutcome: !choice.notifyOutcome }),
+                    });
+                }
+                items.push({
+                    label: t(choice.muted ? 'comments.unmute_branch' : 'comments.mute_branch'),
+                    icon: 'mute',
+                    onSelect: () => choose(held.id, { ...unchosen, muted: !choice.muted }),
+                });
                 items.push({
                     label: t('discussions.this_branch'),
                     icon: 'search',
@@ -627,6 +686,12 @@ function Branches({
 
         return (
             <li key={held.id} data-branch className="card-body form-stack">
+                {(choiceOf(held.id, held.follow).following || choiceOf(held.id, held.follow).muted) && (
+                    <p className="muted label-icon">
+                        <AppIcon name={choiceOf(held.id, held.follow).muted ? 'mute' : 'follow'} />
+                        {t(choiceOf(held.id, held.follow).muted ? 'comments.muted' : 'comments.following')}
+                    </p>
+                )}
                 <ul className="form-stack">{tops.map(render)}</ul>
                 {held.position !== null && (
                     <Button type="button" variant="link" icon="history" onClick={() => jump(held.position!)}>
@@ -735,12 +800,34 @@ function Branches({
                         <When text="comments.closes_at" at={meta.closesAt} time />
                     </p>
                 )}
-                <div>
+                <div className="flex flex-wrap items-center gap-2">
                     <Link href={`/discussions?post=${post}`} className={buttonClass('secondary')}>
                         <AppIcon name="filter" />
                         {t('discussions.filter_replies')}
                     </Link>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        icon="follow"
+                        aria-pressed={whole.following}
+                        onClick={() => choose(0, { ...unchosen, following: !whole.following })}
+                    >
+                        {t(whole.following ? 'comments.unfollow_thread' : 'comments.follow_thread')}
+                    </Button>
+                    {whole.following && (
+                        <Checkbox
+                            label={t('comments.outcome_thread')}
+                            icon="notifications"
+                            checked={whole.notifyOutcome}
+                            onChange={(event) => choose(0, { ...whole, notifyOutcome: event.target.checked })}
+                        />
+                    )}
                 </div>
+                {meta.returning && meta.unread > 0 && (
+                    <p role="status" className="alert-info">
+                        {t('comments.away', { new: meta.unreadNew, edited: meta.unread - meta.unreadNew })}
+                    </p>
+                )}
                 {meta.pinned && (
                     <div className="reply-pinned">
                         <Button type="button" variant="link" icon="pin" onClick={() => jump(meta.pinned!.id)}>

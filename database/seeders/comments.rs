@@ -5,6 +5,7 @@
 use super::Demo;
 use super::posts::picture;
 use crate::domain::comments::controls::{self, Settings};
+use crate::domain::comments::follows::{self, Wanted};
 use crate::domain::comments::write::{self, Draft, Picked};
 use crate::domain::comments::{self, Access, Closed, curation, quote, reads};
 use crate::models::{Comment, CommentMark, CommentSetting, Post, User};
@@ -231,6 +232,35 @@ async fn curate(access: &Access, index: usize, said: &[u64]) -> laravel::Result<
     Ok(())
 }
 
+/// The author follows their own discussion and hears of its outcomes, follows one branch
+/// until it is answered and mutes another.
+async fn follow(access: &Access, said: &[u64]) -> laravel::Result<()> {
+    if !follows::of(access.viewer, access.post.id).await?.is_empty() {
+        return Ok(());
+    }
+    let [opening, .., quoted, _, _, _, _, _, _] = *said else {
+        return Ok(());
+    };
+    let choices = [
+        (follows::WHOLE_POST, follows::FOLLOW),
+        (opening, follows::FOLLOW),
+        (quoted, follows::MUTE),
+    ];
+    for (root, mode) in choices {
+        let wanted = Wanted {
+            root,
+            mode: Some(mode),
+            until_solved: true,
+            notify_outcome: true,
+        };
+        if !follows::set(access, wanted).await? {
+            return Err(laravel::abort_with(422, "A demo follow was refused."));
+        }
+    }
+
+    Ok(())
+}
+
 /// The post the account published under this key.
 async fn demo_post(author: u64, client: &str) -> laravel::Result<Option<Post>> {
     Post::query()
@@ -301,6 +331,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
             continue;
         };
         curate(&access, index, &said).await?;
+        follow(&access, &said).await?;
         // The author has seen all but the newest, and left the first branch open.
         if let Some((_, seen)) = said.split_last() {
             reads::mark(&access, seen).await?;

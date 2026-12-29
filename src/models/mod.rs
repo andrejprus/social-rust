@@ -22,7 +22,7 @@ pub use circle::{
 };
 pub use comment::{
     Comment, CommentAddressee, CommentFactory, CommentLink, CommentMark, CommentRead, CommentSetting,
-    CommentSettingFactory, EVERY_READER, MENTION, MarkKind, POST_AUTHOR_ONLY, REPLY_TO, ThreadState,
+    CommentSettingFactory, EVERY_READER, MENTION, MarkKind, POST_AUTHOR_ONLY, REPLY_TO, ThreadFollow, ThreadState,
 };
 pub use feed::{
     FeedChange, FeedChangeFactory, FeedChoice, FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedRuleFactory,

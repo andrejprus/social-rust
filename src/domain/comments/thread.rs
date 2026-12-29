@@ -11,6 +11,7 @@ use serde::Serialize;
 
 use super::controls::{self, Settings};
 use super::curation;
+use super::follows;
 use super::tree::{self, Tree};
 use super::{Access, Closed, MAX_BODY, excerpt, hidden_handles, quote, without_handles};
 use crate::domain::feed::prefs;
@@ -174,6 +175,8 @@ pub struct Branch {
     pub view: String,
     /// Where they stopped in it.
     pub position: Option<i64>,
+    /// What they chose about following it.
+    pub follow: Option<follows::Choice>,
     /// In reading order, parents before their replies.
     pub nodes: Vec<View>,
 }
@@ -194,8 +197,14 @@ pub struct Roots {
 pub struct Meta {
     /// Shown replies in all.
     pub total: u64,
-    /// New or edited since the reader saw them.
+    /// New or edited since the reader saw them, muted branches apart.
     pub unread: u64,
+    /// Of those, the ones that are new.
+    pub unread_new: u64,
+    /// The reader has read this discussion before.
+    pub returning: bool,
+    /// What the reader chose about following the whole discussion.
+    pub follow: Option<follows::Choice>,
     /// Why no reply is taken: `post`, `audience`, `not_yet`, `ended` or `mentioned`.
     pub closed: Option<&'static str>,
     /// The one branch that still takes replies after the closing time.
@@ -627,14 +636,24 @@ pub async fn meta(access: &Access, wanted: Wanted) -> laravel::Result<Meta> {
         None => None,
     };
 
+    let chosen_here = follows::of(access.viewer, access.post.id).await?;
+    let awaiting: Vec<&str> = listed
+        .iter()
+        .filter(|row| {
+            !row.root_id
+                .is_some_and(|root| chosen_here.get(&root).is_some_and(|choice| choice.muted))
+        })
+        .filter_map(|row| unread(access.viewer, row, read.get(&row.id).copied()))
+        .collect();
+
     Ok(Meta {
+        unread_new: awaiting.iter().filter(|kind| **kind == "new").count() as u64,
+        returning: !read.is_empty(),
+        follow: chosen_here.get(&follows::WHOLE_POST).copied(),
         pinned,
         editor: curation::edits(access).await?,
         total: listed.len() as u64,
-        unread: listed
-            .iter()
-            .filter(|row| unread(access.viewer, row, read.get(&row.id).copied()).is_some())
-            .count() as u64,
+        unread: awaiting.len() as u64,
         closed: closed.map(Closed::as_str),
         open_root,
         opens_at: settings.opens_at,
@@ -709,11 +728,13 @@ fn chosen(tree: &Tree, root: u64, view: &str, highlight: Option<u64>) -> Vec<u64
 pub async fn roots(access: &Access, wanted: Wanted) -> laravel::Result<Roots> {
     let loaded = load(access, wanted.newest_first, wanted.cursor.map(|cursor| cursor.as_of)).await?;
     let viewer = access.viewer;
+    let chosen_here = follows::of(viewer, access.post.id).await?;
     let single = |root: u64, nodes: Vec<View>| Roots {
         data: vec![Branch {
             id: root,
             view: "open".to_owned(),
             position: None,
+            follow: chosen_here.get(&root).copied(),
             nodes,
         }],
         next: None,
@@ -800,7 +821,12 @@ pub async fn roots(access: &Access, wanted: Wanted) -> laravel::Result<Roots> {
     let mut data = Vec::new();
     for root in ids {
         let state = held.get(&root);
-        let view = state.map_or("auto", |state| state.view.as_str()).to_owned();
+        let follow = chosen_here.get(&root).copied();
+        // A muted branch stays folded until it is opened on purpose.
+        let view = match follow {
+            Some(choice) if choice.muted => "closed".to_owned(),
+            _ => state.map_or("auto", |state| state.view.as_str()).to_owned(),
+        };
         let kept = chosen(&loaded.tree, root, &view, wanted.highlight);
         data.push(Branch {
             id: root,
@@ -808,6 +834,7 @@ pub async fn roots(access: &Access, wanted: Wanted) -> laravel::Result<Roots> {
                 .map(|state| state.position_comment_id)
                 .filter(|place| u64::try_from(*place).is_ok_and(|place| place != root)),
             view,
+            follow,
             nodes: views(access, &loaded, &kept).await?,
         });
     }

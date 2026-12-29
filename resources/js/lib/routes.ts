@@ -151,6 +151,7 @@ export const dataRoutes = [
     '/comments/{id}/branch',
     '/reactions/{type}/{id}/people',
     '/posts/{post}/thread-settings',
+    '/posts/{post}/follow',
     '/comments/{id}/pin',
     '/comments/{id}/solution',
     '/comments/{id}/clarification',

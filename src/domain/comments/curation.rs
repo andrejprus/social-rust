@@ -174,7 +174,7 @@ pub async fn solve(access: &Access, comment: &Comment) -> Outcome {
     })
     .await?;
     if done {
-        super::follows::solved(access, root.id).await?;
+        super::follows::solved(access, root.id, comment.id).await?;
     }
 
     Ok(Ok(()))

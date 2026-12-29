@@ -64,6 +64,7 @@ export interface Branch {
     id: number;
     view: 'auto' | 'open' | 'closed';
     position: number | null;
+    follow: FollowChoice | null;
     nodes: ReplyView[];
 }
 
@@ -79,9 +80,23 @@ export interface DiscussionSettings {
 
 export type ClosedReason = 'post' | 'audience' | 'not_yet' | 'ended' | 'mentioned';
 
+/** What the reader chose about following a discussion or one of its branches. */
+export interface FollowChoice {
+    muted: boolean;
+    following: boolean;
+    untilSolved: boolean;
+    notifyOutcome: boolean;
+}
+
 export interface ThreadMeta {
     total: number;
+    /** New or edited since the reader saw them, muted branches apart. */
     unread: number;
+    /** Of those, the ones that are new. */
+    unreadNew: number;
+    /** The reader has read this discussion before. */
+    returning: boolean;
+    follow: FollowChoice | null;
     closed: ClosedReason | null;
     /** The one branch that still takes replies after the closing time. */
     openRoot: number | null;

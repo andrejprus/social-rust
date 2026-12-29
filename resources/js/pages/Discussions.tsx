@@ -79,6 +79,7 @@ export default function Discussions({
                 { value: 'links', label: t('discussions.only_links'), icon: 'link' },
                 { value: 'mentions', label: t('discussions.only_mentions'), icon: 'at' },
                 { value: 'after_edit', label: t('discussions.only_after_edit'), icon: 'edit' },
+                { value: 'followed', label: t('discussions.only_followed'), icon: 'follow' },
             ],
         },
         {

@@ -7,15 +7,22 @@ use laravel::db::{self, Condition, col};
 use laravel::time::Timestamp;
 use serde::Serialize;
 
-use super::{blocked_with, hidden_among, without_handles};
+use super::{blocked_with, follows, hidden_among, without_handles};
 use crate::domain::accounts;
 use crate::domain::posts::{audience, mentions};
 use crate::domain::reactions::{self, prefs};
-use crate::models::{Comment, CommentAddressee, EVERY_READER, MENTION, Post, Profile, Reaction, User};
+use crate::models::{Comment, CommentAddressee, EVERY_READER, MENTION, Post, Profile, Reaction, ThreadFollow, User};
 
 pub const PER_PAGE: usize = 20;
 /// Kinds of replies or branches to keep.
-pub const ONLY: [&str; 5] = ["questions", "unanswered_by_author", "links", "mentions", "after_edit"];
+pub const ONLY: [&str; 6] = [
+    "questions",
+    "unanswered_by_author",
+    "links",
+    "mentions",
+    "after_edit",
+    "followed",
+];
 pub const REPLIES: [&str; 3] = ["mine", "to_me", "unanswered"];
 pub const VISIBILITY: [&str; 2] = ["thread", "post_author"];
 
@@ -140,6 +147,25 @@ impl Reader {
         )
     }
 
+    /// The discussions and branches the reader follows, muted branches apart.
+    async fn followed(&self) -> laravel::Result<Condition> {
+        let held = ThreadFollow::query()
+            .filter(ThreadFollow::user_id.eq(self.viewer))
+            .get()
+            .await?;
+        let (mut posts, mut branches, mut muted) = (Vec::new(), Vec::new(), Vec::new());
+        for row in held.iter() {
+            match (row.mode.as_str(), u64::try_from(row.root_id).unwrap_or_default()) {
+                (follows::MUTE, root) => muted.push(root),
+                (_, follows::WHOLE_POST) => posts.push(row.post_id),
+                (_, root) => branches.push(root),
+            }
+        }
+        let wanted = col("comments.post_id").is_in(posts) | col("comments.root_id").is_in(branches);
+
+        Ok(wanted & col("comments.root_id").is_not_in(muted))
+    }
+
     /// Replies written after the words of their post were last changed.
     async fn after_edit(&self) -> laravel::Result<Condition> {
         let edited = Post::query()
@@ -213,6 +239,7 @@ impl Reader {
             }
             "unanswered_by_author" => wanted &= self.untouched_by_author().await?,
             "after_edit" => wanted &= self.after_edit().await?,
+            "followed" => wanted &= self.followed().await?,
             _ => {}
         }
 

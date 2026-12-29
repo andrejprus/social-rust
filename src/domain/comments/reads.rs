@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use laravel::model::row;
 
+use super::follows;
 use super::thread::{listing, unread};
 use super::{Access, private_rule};
 use crate::models::{Comment, CommentRead, ThreadState};
@@ -124,6 +125,7 @@ pub async fn set_view(access: &Access, root: u64, view: &str) -> laravel::Result
 /// over from the top at the end.
 pub async fn next_unread(access: &Access, after: Option<u64>, newest_first: bool) -> laravel::Result<Option<u64>> {
     let (order, rows, read) = listing(access, newest_first).await?;
+    let muted = follows::muted(access.viewer, access.post.id).await?;
     let from = after
         .and_then(|after| order.iter().position(|id| *id == after))
         .map_or(0, |at| at + 1);
@@ -133,8 +135,10 @@ pub async fn next_unread(access: &Access, after: Option<u64>, newest_first: bool
         .skip(from)
         .chain(order.iter().take(from))
         .find(|id| {
-            rows.get(*id)
-                .is_some_and(|row| unread(access.viewer, row, read.get(*id).copied()).is_some())
+            rows.get(*id).is_some_and(|row| {
+                !row.root_id.is_some_and(|root| muted.contains(&root))
+                    && unread(access.viewer, row, read.get(*id).copied()).is_some()
+            })
         })
         .copied())
 }

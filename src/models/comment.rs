@@ -88,6 +88,21 @@ pub struct ThreadState {
     pub updated_at: Timestamp,
 }
 
+/// A discussion or a branch an account follows or keeps quiet.
+#[model]
+pub struct ThreadFollow {
+    pub id: u64,
+    pub user_id: u64,
+    pub post_id: u64,
+    /// The first reply of the branch; nought for the whole discussion.
+    pub root_id: i64,
+    pub mode: String,
+    pub until_solved: bool,
+    pub notify_outcome: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
 /// What a mark says about a reply.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
