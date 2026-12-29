@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AppIcon, type IconName } from '../../components/AppIcon';
 import { Checkbox } from '../../components/Choice';
 import { Form } from '../../components/Form';
+import { PostBody } from '../../components/posts/PostBody';
 import type { PostBlock } from '../../components/posts/types';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
 import AppLayout from '../../layouts/AppLayout';
@@ -35,16 +36,8 @@ function Side({ title, block }: { title: string; block: PostBlock | null }) {
             <h3 className="font-semibold break-words">{title}</h3>
             {block === null ? (
                 <p className="muted">{t('posts.not_in_this')}</p>
-            ) : block.type === 'paragraph' ? (
-                <p className="post-text">{block.text}</p>
             ) : (
-                <img
-                    src={block.url}
-                    alt={block.alt}
-                    width={block.width}
-                    height={block.height}
-                    className="post-picture"
-                />
+                <PostBody blocks={[block]} level={3} />
             )}
         </div>
     );

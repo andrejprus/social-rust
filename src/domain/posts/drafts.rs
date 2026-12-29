@@ -35,9 +35,9 @@ pub fn readiness(blocks: &[Block], topics: &[String], choice: &Choice) -> i64 {
     if blocks.is_empty() {
         return 0;
     }
-    let words = blocks.iter().any(|block| matches!(block, Block::Paragraph { .. }));
-    let described = blocks
-        .iter()
+    let words = content::length(blocks) > 0;
+    let described = content::walk(blocks)
+        .into_iter()
         .all(|block| !matches!(block, Block::Image { alt, .. } if alt.is_empty()));
 
     i64::from(words) * 40
@@ -406,6 +406,23 @@ pub enum Restored {
 }
 
 /// Brings a kept state back. What is there now is kept first, so this can be undone.
+/// The blocks without the pictures that are not among `there`.
+fn without_lost(blocks: Vec<Block>, there: &[u64]) -> Vec<Block> {
+    blocks
+        .into_iter()
+        .filter_map(|mut block| match &mut block {
+            Block::Image { media, .. } => there.contains(media).then_some(block),
+            Block::Columns { columns, .. } => {
+                for column in columns {
+                    column.blocks = without_lost(std::mem::take(&mut column.blocks), there);
+                }
+                Some(block)
+            }
+            _ => Some(block),
+        })
+        .collect()
+}
+
 pub async fn restore(author: u64, public_id: &str, point: u64, version: i64) -> laravel::Result<Restored> {
     db::transaction(async |_| {
         let Some(mut post) = owned(author, public_id).await?.filter(editable) else {
@@ -420,20 +437,19 @@ pub async fn restore(author: u64, public_id: &str, point: u64, version: i64) -> 
         if post.version != version {
             return Ok(Restored::Stale);
         }
-        let mut blocks = revisions::parse(&revision);
-        let mut missing = 0;
-        let mut kept = Vec::new();
-        for block in blocks.drain(..) {
-            if let Block::Image { media, .. } = &block
-                && MediaAsset::find(*media)
-                    .await?
-                    .is_none_or(|asset| asset.owner_id != author)
+        let blocks = revisions::parse(&revision);
+        // Pictures deleted meanwhile cannot come back; everything else does.
+        let mut there = Vec::new();
+        for media in content::media_of(&blocks) {
+            if MediaAsset::find(media)
+                .await?
+                .is_some_and(|asset| asset.owner_id == author)
             {
-                missing += 1;
-                continue;
+                there.push(media);
             }
-            kept.push(block);
         }
+        let missing = content::media_of(&blocks).len() - there.len();
+        let kept = content::normalize(without_lost(blocks, &there));
         revisions::keep(&post, author, &revisions::blocks_of(&post).await?, None).await?;
         if !advance(&mut post, version).await? {
             return Ok(Restored::Stale);

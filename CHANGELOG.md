@@ -1,11 +1,17 @@
 # Changelog
 
-**Current version 02.51**
+**Current version 02.57**
 
 ## 2026-12-29
 
 ### Posts
 
+- **02.57** · Code is coloured by its language, can show line numbers and is copied without them
+- **02.56** · Pasted text keeps its structure and links, loses outside styles and shows what was removed
+- **02.55** · Drag blocks or move them with the keyboard, choose several to duplicate, copy, turn into cards or columns, or delete
+- **02.54** · Add blocks from a palette opened with a slash, with an example of each kind and the often used ones first
+- **02.53** · Make text bold, italic, struck through, highlighted or inline code, centre a short paragraph and insert a space that does not break
+- **02.52** · Write with headings, quotes and their source, bulleted, numbered and checklist lists, code, dividers, cards and cards in two or three columns
 - **02.51** · Pictures removed from a draft are deleted a day later, and publication notices work on every server clock
 - **02.50** · Back and Forward ask before unsaved text is dropped, and keeping today's members holds after saving a draft
 - **02.49** · Narrowing older posts can be started again after an attempt failed

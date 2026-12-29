@@ -1,6 +1,7 @@
 //! Posts: what a member publishes, who may read it and how it is shown.
 
 pub mod audience;
+pub mod blocks;
 pub mod bulk;
 pub mod content;
 pub mod drafts;

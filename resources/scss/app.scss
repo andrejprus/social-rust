@@ -38,6 +38,11 @@
     --circle-violet: #5b3a9e;
     --circle-red: #b3261e;
     --circle-amber: #8a4b00;
+    --highlight: #ffe58a;
+    --code-keyword: #8c2c09;
+    --code-string: #12643b;
+    --code-number: #1f4e99;
+    --code-title: #5b3a9e;
 }
 
 :root.dark {
@@ -65,6 +70,11 @@
     --circle-violet: #c9b0ff;
     --circle-red: #ff9a90;
     --circle-amber: #f5c265;
+    --highlight: #6b5200;
+    --code-keyword: #ffab85;
+    --code-string: #7fd6a4;
+    --code-number: #9dc1ff;
+    --code-title: #c9b0ff;
 }
 
 @theme inline {
@@ -86,6 +96,11 @@
     --color-ok: var(--ok);
     --color-ok-soft: var(--ok-soft);
     --color-warn: var(--warn);
+    --color-highlight: var(--highlight);
+    --color-code-keyword: var(--code-keyword);
+    --color-code-string: var(--code-string);
+    --color-code-number: var(--code-number);
+    --color-code-title: var(--code-title);
     --radius-control: 0.625rem;
     --radius-card: 1rem;
 }
@@ -513,31 +528,357 @@
         @apply h-auto max-h-[70vh] w-full rounded-control bg-sunken object-contain;
     }
 
-    /* The field and its copy share one cell, so the copy sets the height of both. */
-    .grow-field {
-        @apply grid min-w-0 flex-1;
+    /* A cover reaches the edges of the card it stands in. */
+    .post-cover {
+        @apply -mx-4 sm:-mx-6;
 
-        > .grow-mirror,
-        > .input {
-            @apply min-h-28 py-2 pr-1 pl-2 text-base leading-relaxed wrap-anywhere whitespace-pre-wrap;
-            grid-area: 1 / 1;
+        .post-picture {
+            @apply rounded-none object-cover;
         }
 
-        > .input {
-            @apply resize-none overflow-hidden bg-transparent;
-        }
-
-        mark {
-            @apply rounded-sm bg-danger/25 text-transparent;
+        figcaption {
+            @apply px-4 sm:px-6;
         }
     }
 
-    .grow-mirror {
-        @apply pointer-events-none text-transparent select-none;
+    .post-heading {
+        @apply text-xl font-semibold wrap-anywhere;
+    }
 
-        span {
-            scroll-margin-block: 6rem;
+    .post-subheading {
+        @apply text-lg font-semibold wrap-anywhere;
+    }
+
+    .post-quote {
+        @apply space-y-1 border-l-4 border-line pl-3;
+    }
+
+    .post-divider {
+        @apply mx-auto w-24 border-t-2 border-line;
+    }
+
+    .post-card {
+        @apply rounded-control border border-line bg-sunken p-3;
+    }
+
+    .post-list {
+        @apply space-y-1 pl-6 text-base leading-relaxed wrap-anywhere whitespace-pre-wrap;
+
+        .post-list {
+            @apply mt-1;
         }
+    }
+
+    .post-list-bullet {
+        @apply list-disc;
+    }
+
+    .post-list-ordered {
+        @apply list-decimal;
+    }
+
+    .post-list-check {
+        @apply list-none pl-0;
+
+        .post-list-check {
+            @apply pl-6;
+        }
+    }
+
+    .post-check {
+        @apply flex items-start gap-2;
+
+        .check {
+            @apply min-h-0;
+        }
+    }
+
+    .post-columns {
+        @apply grid gap-3;
+    }
+
+    @media (width >= 40rem) {
+        .post-columns-2 {
+            &.post-columns-even {
+                @apply grid-cols-2;
+            }
+
+            &.post-columns-first {
+                grid-template-columns: 2fr 1fr;
+            }
+
+            &.post-columns-last {
+                grid-template-columns: 1fr 2fr;
+            }
+        }
+
+        .post-columns-3 {
+            &.post-columns-even {
+                @apply grid-cols-3;
+            }
+
+            &.post-columns-first {
+                grid-template-columns: 2fr 1fr 1fr;
+            }
+
+            &.post-columns-last {
+                grid-template-columns: 1fr 1fr 2fr;
+            }
+        }
+    }
+
+    .post-column {
+        @apply min-w-0 space-y-3;
+    }
+
+    .post-body,
+    .editor-content {
+        mark {
+            @apply rounded-sm bg-highlight text-ink;
+        }
+    }
+
+    .inline-code {
+        @apply rounded-sm bg-sunken px-1 font-mono text-[0.9em];
+    }
+
+    /* Code: colours of the highlighter's classes, numbers that cannot be selected. */
+    .code-block {
+        @apply min-w-0 rounded-control border border-line bg-sunken;
+    }
+
+    .code-head {
+        @apply flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-1 text-sm;
+    }
+
+    .code {
+        @apply overflow-x-auto p-3 font-mono text-sm leading-6 whitespace-pre;
+    }
+
+    .code-numbered {
+        counter-reset: code-line;
+
+        .code-line::before {
+            @apply mr-3 inline-block w-8 text-right text-muted select-none;
+            counter-increment: code-line;
+            content: counter(code-line);
+        }
+    }
+
+    .hljs-comment,
+    .hljs-quote,
+    .hljs-meta {
+        @apply text-muted italic;
+    }
+
+    .hljs-keyword,
+    .hljs-selector-tag,
+    .hljs-literal,
+    .hljs-name {
+        @apply text-code-keyword;
+    }
+
+    .hljs-string,
+    .hljs-regexp,
+    .hljs-attr,
+    .hljs-attribute {
+        @apply text-code-string;
+    }
+
+    .hljs-number,
+    .hljs-symbol,
+    .hljs-built_in,
+    .hljs-type {
+        @apply text-code-number;
+    }
+
+    .hljs-title,
+    .hljs-section,
+    .hljs-variable {
+        @apply text-code-title;
+    }
+
+    /* The block editor. */
+    .editor {
+        @apply space-y-2;
+    }
+
+    .editor-bar,
+    .editor-options,
+    .editor-chosen,
+    .editor-loss {
+        @apply flex flex-wrap items-end gap-2;
+    }
+
+    .editor-bar {
+        @apply items-center gap-1;
+
+        [aria-pressed='true'] {
+            @apply bg-accent-soft text-accent-ink;
+        }
+    }
+
+    .editor-style {
+        @apply min-w-44;
+
+        .label {
+            @apply sr-only;
+        }
+    }
+
+    .editor-options,
+    .editor-chosen,
+    .editor-loss {
+        @apply rounded-control border border-line bg-sunken p-2;
+
+        &:empty {
+            display: none;
+        }
+    }
+
+    .editor-host {
+        @apply min-w-0 flex-1;
+    }
+
+    /* The gutter on the left holds the handles; each stands where its block begins. */
+    .editor-content {
+        @apply relative min-h-28 space-y-3 py-2 pr-1 pl-12 text-base leading-relaxed wrap-anywhere whitespace-pre-wrap outline-none;
+
+        > p,
+        > .post-card,
+        li {
+            @apply min-h-6;
+        }
+
+        .over-limit {
+            @apply rounded-sm bg-danger/25;
+        }
+
+        .post-columns {
+            @apply rounded-control border border-dashed border-line p-2;
+        }
+
+        .editor-column {
+            @apply rounded-control border border-dashed border-line p-1;
+        }
+
+        .post-list-bullet,
+        .post-list-ordered {
+            @apply pl-6;
+        }
+
+        .depth-1 {
+            @apply ml-6;
+        }
+
+        .depth-2 {
+            @apply ml-12;
+        }
+
+        .depth-3 {
+            @apply ml-18;
+        }
+
+        /* The box of a checklist line; a click on it ticks the line. */
+        .post-list-check > li {
+            @apply relative list-none pl-7;
+
+            &::before {
+                @apply absolute top-1 left-0 size-5 cursor-pointer rounded border border-control bg-surface text-center text-sm leading-4;
+                content: '';
+            }
+
+            &[data-checked='true']::before {
+                @apply border-accent bg-accent text-surface;
+                content: '\2713';
+            }
+        }
+
+        blockquote[data-source]:not([data-source=''])::after {
+            @apply block text-sm text-muted italic;
+            content: attr(data-source);
+        }
+
+        figure.ProseMirror-selectednode,
+        hr.ProseMirror-selectednode {
+            @apply outline-2 outline-accent;
+        }
+    }
+
+    /* What the editor's own library needs, copied from it: nothing is injected at run time. */
+    .editor-content {
+        white-space: break-spaces;
+        font-variant-ligatures: none;
+        overflow-wrap: break-word;
+
+        pre {
+            white-space: pre-wrap;
+        }
+
+        li {
+            position: relative;
+        }
+
+        img.ProseMirror-separator {
+            display: inline !important;
+            margin: 0 !important;
+        }
+    }
+
+    .ProseMirror-hideselection {
+        caret-color: transparent;
+
+        *::selection {
+            background: transparent;
+        }
+    }
+
+    .editor-empty::after {
+        @apply pointer-events-none absolute top-2 left-12 text-muted;
+        content: attr(data-placeholder);
+    }
+
+    .editor-line-number::before {
+        @apply mr-3 inline-block w-8 text-right text-muted select-none;
+        content: attr(data-line);
+    }
+
+    .block-handle {
+        @apply absolute left-0 grid size-11 cursor-grab touch-none place-items-center rounded-control text-muted select-none;
+
+        &:hover,
+        &:focus-visible {
+            @apply bg-sunken text-ink;
+        }
+    }
+
+    .block-chosen {
+        @apply rounded-control bg-accent-soft outline-2 outline-accent;
+    }
+
+    .drop-line {
+        @apply h-1 rounded-full bg-accent;
+    }
+
+    /* The palette: the kinds beside an example of the one at hand. */
+    .palette {
+        @apply grid gap-3 sm:grid-cols-2;
+    }
+
+    .palette-list {
+        @apply max-h-72 overflow-y-auto rounded-control border border-line;
+    }
+
+    .palette-option {
+        @apply flex min-h-11 cursor-pointer items-center gap-2 px-3 py-1;
+
+        &[aria-selected='true'] {
+            @apply bg-accent-soft text-accent-ink;
+        }
+    }
+
+    .palette-preview {
+        @apply min-w-0 rounded-control border border-line p-3;
     }
 
     .composer-full {

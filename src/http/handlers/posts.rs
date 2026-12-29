@@ -15,6 +15,7 @@ use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::friends::{PersonSummary, list as friend_list};
 use crate::domain::login::internal_path;
 use crate::domain::posts::audience::{self, Choice, ChoiceError, Reach};
+use crate::domain::posts::blocks;
 use crate::domain::posts::content::{self, Block, ContentError};
 use crate::domain::posts::list::{self, Filters};
 use crate::domain::posts::share::{self, Opened};
@@ -27,17 +28,6 @@ use crate::models::{Audience, MediaAsset, Post, PostAttachment, PostStage, User}
 pub const PUBLISHED: &str = "published_post";
 /// Longer than any share menu sends.
 const SHARED_MAX: usize = 4000;
-
-#[laravel::input]
-#[derive(Clone)]
-pub struct BlockInput {
-    kind: String,
-    key: String,
-    text: Option<String>,
-    media: Option<u64>,
-    alt: Option<String>,
-    caption: Option<String>,
-}
 
 #[laravel::input]
 pub struct ChoiceInput {
@@ -96,7 +86,7 @@ pub struct Compose {
     client_id: Option<String>,
     version: Option<i64>,
     #[serde(default)]
-    blocks: Vec<BlockInput>,
+    blocks: Vec<Value>,
     choice: ChoiceInput,
     #[validate(max_length(8))]
     language: Option<String>,
@@ -113,7 +103,7 @@ pub struct Compose {
     #[validate(max_length(64))]
     fingerprint: Option<String>,
     /// The text as it was before a large paste or a clearing.
-    before: Option<Vec<BlockInput>>,
+    before: Option<Vec<Value>>,
     #[validate(max_length(500))]
     from: Option<String>,
 }
@@ -256,23 +246,17 @@ pub(super) fn widening_error(reach: Reach) -> laravel::Error {
     invalid("confirm_widening", message)
 }
 
-pub(super) fn blocks_of(input: &[BlockInput]) -> laravel::Result<Vec<Block>> {
+/// The blocks as sent. Anything that is not one of the known kinds is refused as a whole.
+pub(super) fn blocks_of(input: &[Value]) -> laravel::Result<Vec<Block>> {
     input
         .iter()
-        .map(|block| match block.kind.as_str() {
-            "paragraph" => Ok(Block::Paragraph {
-                key: block.key.clone(),
-                text: block.text.clone().unwrap_or_default(),
-            }),
-            "image" => Ok(Block::Image {
-                key: block.key.clone(),
-                media: block.media.ok_or_else(|| content_error(ContentError::Invalid))?,
-                alt: block.alt.clone().unwrap_or_default(),
-                caption: block.caption.clone(),
-            }),
-            _ => Err(content_error(ContentError::Invalid)),
-        })
+        .map(|block| serde_json::from_value::<Block>(block.clone()).map_err(|_| content_error(ContentError::Invalid)))
         .collect()
+}
+
+/// Which kinds of block may stand where, for the palette.
+pub(super) fn block_rules() -> Value {
+    json!({ "root": content::ROOT_BLOCKS, "column": content::COLUMN_BLOCKS })
 }
 
 /// Everything the composer offers, for a new post or a draft.
@@ -307,6 +291,8 @@ async fn composer(
             "languages" => posts::LANGUAGES,
             "maxChars" => limits.max_chars,
             "maxImages" => limits.max_images,
+            "blockUses" => blocks::frequent(user.id).await?,
+            "blockRules" => block_rules(),
             "from" => from,
             "prefill" => prefill,
             "clientId" => laravel::str::random(24),

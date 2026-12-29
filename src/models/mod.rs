@@ -27,7 +27,7 @@ pub use navigation::{NavigationPreference, NavigationPreferenceFactory};
 pub use password_reset::{PasswordReset, PasswordResetFactory, RecoveryRequest, RecoveryRequestFactory};
 pub use post::{
     EditKind, ExceptionRule, Post, PostAttachment, PostAudienceChange, PostAudienceList, PostAudienceMember,
-    PostFactory, PostFormat, PostRevision, PostShareLink, PostStage, PostTopic, RevisionKind,
+    PostBlockUsage, PostFactory, PostFormat, PostRevision, PostShareLink, PostStage, PostTopic, RevisionKind,
 };
 pub use privacy::{
     AudienceListEntry, AudienceMemberEntry, AudienceMemberEntryFactory, AudienceRule, AudienceRuleFactory, BulkStatus,

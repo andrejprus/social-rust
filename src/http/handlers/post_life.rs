@@ -5,13 +5,13 @@ use laravel::inertia::{self, props};
 use laravel::lang;
 use laravel::prelude::*;
 
-use super::posts::{BlockInput, blocks_of, content_error, invalid, widening_error};
+use super::posts::{block_rules, blocks_of, content_error, invalid, widening_error};
 use crate::config::posts::PostsConfig;
 use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::login::internal_path;
 use crate::domain::onboarding;
 use crate::domain::posts::life::{self, Back, Corrected, Correction, Pinned, Thrown};
-use crate::domain::posts::{self, view};
+use crate::domain::posts::{self, blocks, view};
 use crate::models::{Post, User};
 
 /// The screen that corrects a published post.
@@ -31,6 +31,8 @@ pub(super) async fn correcting(post: &Post) -> laravel::Result<Response> {
             "languages" => posts::LANGUAGES,
             "maxChars" => limits.max_chars,
             "maxNote" => life::MAX_NOTE,
+            "blockUses" => blocks::frequent(post.author_id).await?,
+            "blockRules" => block_rules(),
         },
     )
     .into_response())
@@ -41,7 +43,7 @@ pub(super) async fn correcting(post: &Post) -> laravel::Result<Response> {
 pub struct Correct {
     version: i64,
     #[serde(default)]
-    blocks: Vec<BlockInput>,
+    blocks: Vec<serde_json::Value>,
     #[validate(max_length(8))]
     language: Option<String>,
     #[serde(default)]

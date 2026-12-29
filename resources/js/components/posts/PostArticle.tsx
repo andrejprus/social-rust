@@ -5,6 +5,7 @@ import { useT, type Key } from '../../lib/i18n';
 import { AppIcon } from '../AppIcon';
 import { Avatar } from '../ui';
 import { When } from '../When';
+import { PostBody } from './PostBody';
 import type { PostView } from './types';
 
 /** A post as its readers see it. */
@@ -50,27 +51,7 @@ export function PostArticle({
                     )}
                 </div>
             </header>
-            <div className="post-body" lang={post.language}>
-                {post.blocks.map((block) =>
-                    block.type === 'paragraph' ? (
-                        <p key={block.key} className="post-text">
-                            {block.text}
-                        </p>
-                    ) : (
-                        <figure key={block.key}>
-                            <img
-                                src={block.url}
-                                alt={block.alt}
-                                width={block.width}
-                                height={block.height}
-                                loading="lazy"
-                                className="post-picture"
-                            />
-                            {block.caption && <figcaption className="muted">{block.caption}</figcaption>}
-                        </figure>
-                    ),
-                )}
-            </div>
+            <PostBody blocks={post.blocks} language={post.language} level={level} />
             {post.editedAt && post.editNote && (
                 <p className="muted break-words">{t('posts.edit_note_shown', { note: post.editNote })}</p>
             )}

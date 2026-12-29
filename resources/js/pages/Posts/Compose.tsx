@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { Checkbox } from '../../components/Choice';
@@ -9,9 +9,19 @@ import { Form } from '../../components/Form';
 import { Pending, Skeleton } from '../../components/Loading';
 import { AudienceChoice, AudienceDetails } from '../../components/posts/AudienceDetails';
 import { ConflictResolver, resolved, type Conflict } from '../../components/posts/ConflictResolver';
+import {
+    blocksLength,
+    forSave,
+    freshKey,
+    mapPictures,
+    picturesOf,
+    plainText,
+    type SentBlock,
+} from '../../components/posts/blocks';
+import { BlockEditor } from '../../components/posts/editor/BlockEditor';
+import type { BlockRules } from '../../components/posts/editor/palette';
 import { PostArticle } from '../../components/posts/PostArticle';
-import { PostText } from '../../components/posts/PostText';
-import { alignParagraphs, paragraphs, postLength, type Paragraph } from '../../components/posts/text';
+import { paragraphs } from '../../components/posts/text';
 import {
     choiceInput,
     postAudienceIcons,
@@ -58,34 +68,21 @@ export interface ComposeProps {
     from: string | null;
     prefill: string;
     clientId: string;
+    /** Kinds of block the author uses most, first. */
+    blockUses?: string[];
+    blockRules?: BlockRules;
 }
 
-const textOf = (draft: Draft) =>
-    draft.blocks.flatMap((block) => (block.type === 'paragraph' ? [block.text] : [])).join('\n\n');
+/** The blocks of the draft, then pictures uploaded and not yet named by a saved block. */
+function blocksOfDraft(draft: Draft): PostBlock[] {
+    const named = new Set(picturesOf(draft.blocks).map((picture) => picture.media));
 
-/** The pictures the draft names, then those uploaded and not yet named by a saved block. */
-function picturesOf(draft: Draft): PictureBlock[] {
-    const named = draft.blocks.filter((block): block is PictureBlock => block.type === 'image');
-
-    return [...named, ...draft.pictures.filter((it) => !named.some((block) => block.media === it.media))];
+    return [...draft.blocks, ...draft.pictures.filter((picture) => !named.has(picture.media))];
 }
 
-/** Paragraphs first, then the pictures, as the composer lays a post out. */
-export function blocksOf(words: Paragraph[], pictures: PictureBlock[]) {
-    return [
-        ...words.map(({ key, text }) => ({ kind: 'paragraph', key, text })),
-        ...pictures.map((picture) => ({
-            kind: 'image',
-            key: picture.key,
-            media: picture.media,
-            alt: picture.alt,
-            caption: picture.caption || null,
-        })),
-    ];
-}
-
-const wordsOf = (draft: Draft) =>
-    draft.blocks.flatMap((block) => (block.type === 'paragraph' ? [{ key: block.key, text: block.text }] : []));
+/** Text shared from elsewhere, a block to a paragraph. */
+const blocksOfText = (text: string): PostBlock[] =>
+    paragraphs(text).map((part) => ({ type: 'paragraph', key: freshKey(), text: part }));
 
 /** A paste this long keeps the text as it was, to go back to. */
 export const LARGE_PASTE = 500;
@@ -124,15 +121,18 @@ export default function Compose({
     from,
     prefill,
     clientId,
+    blockUses,
+    blockRules,
 }: ComposeProps) {
     const t = useT();
     const id = useId();
     const errors = usePage().props.errors;
     const action = useAction<'publish' | 'save' | 'picture' | 'delete'>();
-    const textarea = useRef<HTMLTextAreaElement>(null);
+    const area = useRef<HTMLElement>(null);
+    const picker = useRef<HTMLDivElement>(null);
     const [composer] = useState(() => draft?.clientId ?? clientId);
-    const [text, setText] = useState(() => (draft ? textOf(draft) : prefill));
-    const [pictures, setPictures] = useState<PictureBlock[]>(() => (draft ? picturesOf(draft) : []));
+    const [blocks, setBlocks] = useState<PostBlock[]>(() => (draft ? blocksOfDraft(draft) : blocksOfText(prefill)));
+    const pictures = picturesOf(blocks);
     const [choice, setChoice] = useState<Choice>(() => draft?.choice ?? defaults);
     const [keepMembers, setKeepMembers] = useState(false);
     const [language, setLanguage] = useState(draft?.language ?? 'en');
@@ -147,11 +147,10 @@ export default function Compose({
     // The readers and pictures the author last looked at; a change makes it stale.
     const [fingerprint, setFingerprint] = useState<string | null>(null);
 
-    const snapshot = JSON.stringify([text, pictures, choice, language, chosen]);
+    const snapshot = JSON.stringify([blocks, choice, language, chosen]);
     const [saved, setSaved] = useState(() =>
         JSON.stringify([
-            draft ? textOf(draft) : '',
-            draft ? picturesOf(draft) : [],
+            draft ? blocksOfDraft(draft) : [],
             draft?.choice ?? defaults,
             draft?.language ?? 'en',
             draft?.topics ?? [],
@@ -174,16 +173,8 @@ export default function Compose({
     // names what somebody else saved, and writing on from there would overwrite it.
     const adopted = (page: { props: unknown }) => (page.props as { draft?: Draft | null }).draft ?? null;
 
-    // Keys stay with their paragraphs across saves.
-    const known = useRef<Paragraph[]>(draft ? wordsOf(draft) : []);
-    const words = useMemo(() => {
-        known.current = alignParagraphs(paragraphs(text), known.current);
-
-        return known.current;
-    }, [text]);
-
     // The text before a large paste or a clearing, until a save has taken it along.
-    const before = useRef<ReturnType<typeof blocksOf> | null>(null);
+    const before = useRef<SentBlock[] | null>(null);
     const [saving, setSaving] = useState<Saving>('idle');
     const [savedAt, setSavedAt] = useState<string | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
@@ -197,7 +188,7 @@ export default function Compose({
         const fresh = (draft?.pictures ?? []).filter((picture) => !seen.current.has(picture.media));
         if (fresh.length === 0) return;
         for (const picture of fresh) seen.current.add(picture.media);
-        setPictures((current) => [...current, ...fresh]);
+        setBlocks((current) => [...current, ...fresh]);
         setFingerprint(null);
     }, [draft?.pictures]);
 
@@ -215,7 +206,7 @@ export default function Compose({
     const payload = () => ({
         client_id: composer,
         version: post.current?.version,
-        blocks: blocksOf(words, pictures),
+        blocks: forSave(blocks),
         choice: choiceInput(choice, keepMembers),
         language,
         topics: chosen,
@@ -256,7 +247,7 @@ export default function Compose({
                     keep({ id: data.id, version: data.version });
                     if (kept && data.choice) {
                         const next = JSON.parse(sent) as unknown[];
-                        next[2] = data.choice;
+                        next[1] = data.choice;
                         setSaved(JSON.stringify(next));
                         adoptKept(sentChoice, data.choice);
                     } else {
@@ -268,13 +259,16 @@ export default function Compose({
                     failed.current = null;
                     if (before.current === carried) before.current = null;
                     // A picture's address changes when it is attached anew.
-                    setPictures((current) =>
-                        current.map((picture) => {
+                    setBlocks((current) => {
+                        const moved = (picture: PictureBlock) => {
                             const url = data.pictures.find((it) => it.media === picture.media)?.url;
 
-                            return url && url !== picture.url ? { ...picture, url } : picture;
-                        }),
-                    );
+                            return url && url !== picture.url ? url : null;
+                        };
+                        if (!picturesOf(current).some(moved)) return current;
+
+                        return mapPictures(current, (picture) => ({ ...picture, url: moved(picture) ?? picture.url }));
+                    });
 
                     return;
                 }
@@ -311,7 +305,7 @@ export default function Compose({
 
     const writing = useRef(autosave);
     writing.current = autosave;
-    const worth = stored !== null || text.trim() !== '' || pictures.length > 0;
+    const worth = stored !== null || blocksLength(blocks) > 0 || pictures.length > 0;
     const paused = !dirty || !worth || conflict !== null || action.running !== null || question !== null;
     useEffect(() => {
         if (paused || saving === 'saving' || failed.current === snapshot) return;
@@ -337,41 +331,31 @@ export default function Compose({
     /** Takes the chosen sides of two versions onto the screen; they are saved from there. */
     const settle = (sides: Record<string, 'mine' | 'theirs' | 'both'>) => {
         if (!conflict) return;
-        const blocks = resolved(conflict.pieces, sides, () => `p${Math.random().toString(36).slice(2, 10)}`);
         const files = [...conflict.pictures, ...pictures];
-        const kept = blocks.flatMap((block) => (block.type === 'paragraph' ? [block] : []));
-        known.current = kept.map(({ key, text }) => ({ key, text }));
-        setText(kept.map((block) => block.text).join('\n\n'));
-        setPictures(
-            blocks.flatMap((block) => {
-                if (block.type !== 'image') return [];
-                const file = files.find((it) => it.media === block.media);
+        const taken = resolved(conflict.pieces, sides, freshKey) as PostBlock[];
+        setBlocks(
+            mapPictures(taken, (picture) => {
+                const file = files.find((it) => it.media === picture.media);
 
-                return file ? [{ ...file, key: block.key, alt: block.alt, caption: block.caption ?? null }] : [];
+                return file ? { ...file, ...picture, url: file.url, width: file.width, height: file.height } : null;
             }),
         );
         // What was not changed here follows what was saved elsewhere.
-        const [, , lastChoice, lastLanguage, lastTopics] = JSON.parse(saved) as [
-            string,
-            unknown,
-            Choice,
-            string,
-            string[],
-        ];
+        const [, lastChoice, lastLanguage, lastTopics] = JSON.parse(saved) as [unknown, Choice, string, string[]];
         if (JSON.stringify(choice) === JSON.stringify(lastChoice)) setChoice(conflict.choice);
         if (language === lastLanguage) setLanguage(conflict.language);
         if (JSON.stringify(chosen) === JSON.stringify(lastTopics)) setChosen(conflict.topics);
         setFingerprint(null);
         keep({ id: post.current!.id, version: conflict.version });
         // What the server holds is not what is on screen now, whatever was chosen.
-        setSaved(JSON.stringify([null, [], conflict.choice, conflict.language, conflict.topics]));
+        setSaved(JSON.stringify([null, conflict.choice, conflict.language, conflict.topics]));
         failed.current = null;
         setSaving('idle');
         setProblem(null);
         setConflict(null);
     };
 
-    const length = postLength(text);
+    const length = blocksLength(blocks);
     const over = length - maxChars;
     const reason =
         over > 0
@@ -386,7 +370,7 @@ export default function Compose({
     const shownPost = {
         id: stored?.id ?? '',
         author: { id: 0, name: author.name, handle: '', avatarUrl: author.avatarUrl },
-        blocks: [...words.map(({ key, text }) => ({ type: 'paragraph' as const, key, text })), ...pictures],
+        blocks,
         language,
         topics: chosen,
         stage: 'draft' as const,
@@ -421,7 +405,7 @@ export default function Compose({
                 if (next) keep({ id: next.id, version: next.version });
                 if (kept && next) {
                     const taken = JSON.parse(sent) as unknown[];
-                    taken[2] = next.choice;
+                    taken[1] = next.choice;
                     setSaved(JSON.stringify(taken));
                     adoptKept(sentChoice, next.choice);
                 } else {
@@ -448,13 +432,13 @@ export default function Compose({
     };
 
     const publish = (confirmed = false) => {
-        if (reason) return textarea.current?.focus();
+        if (reason) return area.current?.focus();
         void send('publish', { confirm_widening: confirmed });
     };
 
     /** The last look before it goes out. */
     const review = () => {
-        if (reason) return textarea.current?.focus();
+        if (reason) return area.current?.focus();
         setQuestion({ kind: 'preview' });
     };
 
@@ -489,18 +473,29 @@ export default function Compose({
 
     const clear = () => {
         // What was there stays as a checkpoint of the draft.
-        if (text.trim() !== '' || pictures.length > 0) before.current = blocksOf(words, pictures);
-        setText('');
-        setPictures([]);
+        if (blocks.length > 0) before.current = forSave(blocks);
+        setBlocks([]);
         setFingerprint(null);
         setQuestion(null);
-        textarea.current?.focus();
+        area.current?.focus();
     };
 
-    const pasted = (event: React.ClipboardEvent) => {
-        if (event.clipboardData.getData('text').length >= LARGE_PASTE && text.trim() !== '') {
-            before.current = blocksOf(words, pictures);
+    const onPaste = (event: React.ClipboardEvent) => {
+        if (event.clipboardData.getData('text').length >= LARGE_PASTE && plainText(blocks) !== '') {
+            before.current = forSave(blocks);
         }
+    };
+
+    /** A picture taken out or moved changes what the preview showed. */
+    const edit = (next: PostBlock[]) => {
+        const media = (of: PostBlock[]) =>
+            String(
+                picturesOf(of)
+                    .map((picture) => picture.media)
+                    .sort((a, b) => a - b),
+            );
+        if (media(next) !== media(blocks)) setFingerprint(null);
+        setBlocks(next);
     };
 
     const leave = (to: string) => {
@@ -520,8 +515,12 @@ export default function Compose({
         );
     };
 
-    const describe = (index: number, changes: Partial<PictureBlock>) =>
-        setPictures(pictures.map((picture, at) => (at === index ? { ...picture, ...changes } : picture)));
+    const describe = (media: number, changes: Partial<PictureBlock> | null) =>
+        edit(
+            mapPictures(blocks, (picture) =>
+                picture.media === media ? changes && { ...picture, ...changes } : picture,
+            ),
+        );
 
     return (
         <AppLayout title={t('posts.compose_title')}>
@@ -597,16 +596,23 @@ export default function Compose({
                     )}
 
                     {/* Held still while two versions are being settled. */}
-                    <fieldset className="min-w-0" disabled={conflict !== null} onPaste={pasted}>
-                        <PostText
-                            value={text}
-                            onChange={setText}
+                    <div className="min-w-0" inert={conflict !== null} onPaste={onPaste}>
+                        <BlockEditor
+                            value={blocks}
+                            onChange={edit}
                             max={maxChars}
                             error={errors.blocks}
                             describedBy={`${id}-count`}
-                            inputRef={textarea}
+                            frequent={blockUses}
+                            rules={blockRules}
+                            onPicture={
+                                pictures.length < maxImages
+                                    ? () => picker.current?.querySelector('input')?.click()
+                                    : undefined
+                            }
+                            inputRef={area}
                         />
-                    </fieldset>
+                    </div>
                     <p id={`${id}-count`} className={over > 0 ? 'field-error' : 'muted'}>
                         {t('posts.characters', { count: length, max: maxChars })}
                     </p>
@@ -650,23 +656,29 @@ export default function Compose({
                                         icon="about"
                                         maxLength={300}
                                         value={picture.alt}
-                                        onChange={(event) => describe(index, { alt: event.target.value })}
+                                        onChange={(event) => describe(picture.media, { alt: event.target.value })}
                                     />
                                     <Field
                                         label={t('posts.picture_caption', { number: index + 1 })}
                                         icon="edit"
                                         maxLength={300}
                                         value={picture.caption ?? ''}
-                                        onChange={(event) => describe(index, { caption: event.target.value })}
+                                        onChange={(event) => describe(picture.media, { caption: event.target.value })}
                                     />
+                                    {blocks[0]?.key === picture.key && (
+                                        <Checkbox
+                                            label={t('posts.full_width_cover')}
+                                            checked={picture.full_width ?? false}
+                                            onChange={(event) =>
+                                                describe(picture.media, { full_width: event.target.checked })
+                                            }
+                                        />
+                                    )}
                                     <Button
                                         type="button"
                                         variant="secondary"
                                         icon="delete"
-                                        onClick={() => {
-                                            setPictures(pictures.filter((it) => it.media !== picture.media));
-                                            setFingerprint(null);
-                                        }}
+                                        onClick={() => describe(picture.media, null)}
                                     >
                                         {t('posts.picture_remove', { number: index + 1 })}
                                     </Button>
@@ -675,15 +687,17 @@ export default function Compose({
                         </ul>
                     )}
                     {pictures.length < maxImages && (
-                        <FilePicker
-                            label={t('posts.add_picture')}
-                            name="image"
-                            accept="image/jpeg,image/png,image/webp"
-                            maxBytes={8 * 1024 * 1024}
-                            value={file}
-                            onChange={upload}
-                            error={errors.image}
-                        />
+                        <div ref={picker}>
+                            <FilePicker
+                                label={t('posts.add_picture')}
+                                name="image"
+                                accept="image/jpeg,image/png,image/webp"
+                                maxBytes={8 * 1024 * 1024}
+                                value={file}
+                                onChange={upload}
+                                error={errors.image}
+                            />
+                        </div>
                     )}
                     {action.running === 'picture' && (
                         <div>
@@ -777,7 +791,7 @@ export default function Compose({
                             type="button"
                             variant="secondary"
                             icon="clear"
-                            disabled={text === '' && pictures.length === 0}
+                            disabled={blocks.length === 0}
                             onClick={() => setQuestion({ kind: 'clear' })}
                         >
                             {t('posts.clear')}

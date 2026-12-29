@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 
 import { AppIcon } from '../../components/AppIcon';
+import { PostBody } from '../../components/posts/PostBody';
 import type { PostBlock } from '../../components/posts/types';
 import { buttonClass, EmptyState } from '../../components/ui';
 import { When } from '../../components/When';
@@ -66,25 +67,7 @@ export default function History({
                                     {t('posts.edit_note_shown', { note: version.note })}
                                 </p>
                             )}
-                            <div className="post-body">
-                                {version.blocks.map((block) =>
-                                    block.type === 'paragraph' ? (
-                                        <p key={block.key} className="post-text">
-                                            {block.text}
-                                        </p>
-                                    ) : (
-                                        <img
-                                            key={block.key}
-                                            src={block.url}
-                                            alt={block.alt}
-                                            width={block.width}
-                                            height={block.height}
-                                            loading="lazy"
-                                            className="post-picture"
-                                        />
-                                    ),
-                                )}
-                            </div>
+                            <PostBody blocks={version.blocks} level={3} />
                         </li>
                     ))}
                 </ol>

@@ -5,6 +5,7 @@ use laravel::model::{create, update};
 use laravel::time::{Timestamp, ToSpan};
 
 use super::audience::{self, Choice, ChoiceError, Reach};
+use super::blocks;
 use super::content::{self, Block, ContentError};
 use super::jobs::AnnouncePost;
 use super::revisions::{self, About};
@@ -89,19 +90,20 @@ pub(crate) async fn pictures_usable(author: u64, blocks: &[Block]) -> laravel::R
 /// keeps its file: a checkpoint may still name it, and it goes with the draft or account.
 pub(crate) async fn attach(post: u64, blocks: &[Block]) -> laravel::Result<()> {
     let mut kept = Vec::new();
-    for (position, block) in (0_i64..).zip(blocks) {
-        let Block::Image {
+    let pictures = content::walk(blocks).into_iter().filter_map(|block| match block {
+        Block::Image {
             key,
             media,
             alt,
             caption,
-        } = block
-        else {
-            continue;
-        };
-        kept.push(*media);
+            ..
+        } => Some((key, *media, alt, caption)),
+        _ => None,
+    });
+    for (position, (key, media, alt, caption)) in (0_i64..).zip(pictures) {
+        kept.push(media);
         let existing = PostAttachment::query()
-            .filter(PostAttachment::post_id.eq(post) & PostAttachment::media_asset_id.eq(*media))
+            .filter(PostAttachment::post_id.eq(post) & PostAttachment::media_asset_id.eq(media))
             .first()
             .await?;
         match existing {
@@ -117,7 +119,7 @@ pub(crate) async fn attach(post: u64, blocks: &[Block]) -> laravel::Result<()> {
             None => {
                 create!(PostAttachment {
                     post_id: post,
-                    media_asset_id: *media,
+                    media_asset_id: media,
                     block_key: key.clone(),
                     position: position,
                     alt: alt.clone(),
@@ -306,6 +308,7 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
     } else {
         RevisionKind::Draft
     };
+    blocks::count_usage(author, &revisions::blocks_of(&post).await?, &blocks).await?;
     revisions::append(&mut post, author, &blocks, kind, About::default()).await?;
     attach(post.id, &blocks).await?;
     label(post.id, &topics).await?;

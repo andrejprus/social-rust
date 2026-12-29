@@ -54,7 +54,7 @@ Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the pr
 
 ## Posts
 
-A post is a list of typed blocks (paragraphs and pictures) with revisions; `src/domain/posts` holds its rules. The composer is at `/posts/create` and opens from the feed: the field grows with the text, marks what is over `POST_MAX_CHARS` (5000), takes up to `POST_MAX_IMAGES` (10) pictures, saves drafts and offers to continue the last one. A published post can be taken back into a draft for `POST_UNDO_SECONDS` (30). `/posts` lists one's own posts with filters by audience, format, stage and publication date. The share menu of a phone or desktop can send text and links to the composer once the site is installed; nothing is published by itself.
+A post is a list of typed blocks with revisions; `src/domain/posts` holds its rules. Blocks are paragraphs, two levels of headings, quotes with their source, bulleted, numbered and checklist lists, code, dividers, cards, cards in two or three columns and pictures; text can be bold, italic, struck through, highlighted, inline code or a link. The server rebuilds every block from what was sent, so no markup is ever stored. The composer is at `/posts/create` and opens from the feed: the editor offers a palette of blocks (type `/`), moves them by their handles or the keyboard, chooses several to duplicate, copy or lay out, cleans pasted formatting and says what was removed, marks what is over `POST_MAX_CHARS` (5000), takes up to `POST_MAX_IMAGES` (10) pictures, saves drafts and offers to continue the last one. A published post can be taken back into a draft for `POST_UNDO_SECONDS` (30). `/posts` lists one's own posts with filters by audience, format, stage and publication date. The share menu of a phone or desktop can send text and links to the composer once the site is installed; nothing is published by itself.
 
 Each post has its own audience: everyone, members, friends, close friends, chosen circles and people, or only its author, with exclusions that always win. Opening a post to more people than usual asks first. `/posts/{id}/audience` shows who can read, checks one friend with the reason, simulates a signed-out visitor, keeps a history of changes and makes temporary links (1, 7 or 30 days) that never pass a block or an exclusion and end when the audience narrows. A public post can be allowed inside other sites (`/posts/{id}/embed`) and listed by search engines. Pictures are re-encoded without their metadata, kept on a private disk and served only after the post's rule is checked. Under Settings, Privacy the owner sets where new posts start and narrows older posts in bulk.
 
@@ -112,12 +112,18 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.51**
+**Current version 02.57**
 
 ### 2026-12-29
 
 #### Posts
 
+- **02.57** · Code is coloured by its language, can show line numbers and is copied without them
+- **02.56** · Pasted text keeps its structure and links, loses outside styles and shows what was removed
+- **02.55** · Drag blocks or move them with the keyboard, choose several to duplicate, copy, turn into cards or columns, or delete
+- **02.54** · Add blocks from a palette opened with a slash, with an example of each kind and the often used ones first
+- **02.53** · Make text bold, italic, struck through, highlighted or inline code, centre a short paragraph and insert a space that does not break
+- **02.52** · Write with headings, quotes and their source, bulleted, numbered and checklist lists, code, dividers, cards and cards in two or three columns
 - **02.51** · Pictures removed from a draft are deleted a day later, and publication notices work on every server clock
 - **02.50** · Back and Forward ask before unsaved text is dropped, and keeping today's members holds after saving a draft
 - **02.49** · Narrowing older posts can be started again after an attempt failed

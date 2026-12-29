@@ -4,15 +4,15 @@ import { useRef, useState } from 'react';
 import { AppIcon } from '../../components/AppIcon';
 import { Checkbox, RadioGroup, Switch } from '../../components/Choice';
 import { Form } from '../../components/Form';
-import { PostText } from '../../components/posts/PostText';
-import { alignParagraphs, paragraphs, postLength, type Paragraph } from '../../components/posts/text';
-import type { PictureBlock, PostView } from '../../components/posts/types';
+import { blocksLength, forSave, mapPictures, picturesOf } from '../../components/posts/blocks';
+import { BlockEditor } from '../../components/posts/editor/BlockEditor';
+import type { BlockRules } from '../../components/posts/editor/palette';
+import type { PictureBlock, PostBlock, PostView } from '../../components/posts/types';
 import { Select } from '../../components/Select';
 import { Button, buttonClass, ErrorText, Field } from '../../components/ui';
 import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
-import { blocksOf } from './Compose';
 
 /** Corrections of a published post: its address, date and readers stay as they are. */
 export default function Edit({
@@ -22,6 +22,8 @@ export default function Edit({
     languages,
     maxChars,
     maxNote,
+    blockUses,
+    blockRules,
 }: {
     post: PostView;
     version: number;
@@ -29,6 +31,8 @@ export default function Edit({
     languages: string[];
     maxChars: number;
     maxNote: number;
+    blockUses?: string[];
+    blockRules?: BlockRules;
 }) {
     const t = useT();
     const { errors } = usePage().props;
@@ -36,30 +40,29 @@ export default function Edit({
     // The version the text on screen was written from. A refused save reloads the page's data
     // with somebody else's newer one, and sending that would overwrite their correction.
     const [version] = useState(current);
-    const textarea = useRef<HTMLTextAreaElement>(null);
-    const original = useRef<Paragraph[]>(
-        post.blocks.flatMap((block) => (block.type === 'paragraph' ? [{ key: block.key, text: block.text }] : [])),
-    );
-    const [text, setText] = useState(() => original.current.map((block) => block.text).join('\n\n'));
-    const [pictures, setPictures] = useState(() =>
-        post.blocks.filter((block): block is PictureBlock => block.type === 'image'),
-    );
+    const area = useRef<HTMLElement>(null);
+    const [blocks, setBlocks] = useState(post.blocks);
+    const pictures = picturesOf(blocks);
     const [language, setLanguage] = useState(post.language);
     const [chosen, setChosen] = useState(post.topics);
     const [note, setNote] = useState('');
     const [kind, setKind] = useState('minor');
     const [open, setOpen] = useState(post.historyPublic);
-    const length = postLength(text);
+    const length = blocksLength(blocks);
 
-    const describe = (index: number, changes: Partial<PictureBlock>) =>
-        setPictures(pictures.map((picture, at) => (at === index ? { ...picture, ...changes } : picture)));
+    const describe = (media: number, changes: Partial<PictureBlock> | null) =>
+        setBlocks(
+            mapPictures(blocks, (picture) =>
+                picture.media === media ? changes && { ...picture, ...changes } : picture,
+            ),
+        );
 
     const save = () =>
         router.put(
             `/posts/${post.id}/content`,
             {
                 version,
-                blocks: blocksOf(alignParagraphs(paragraphs(text), original.current), pictures),
+                blocks: forSave(blocks),
                 language,
                 topics: chosen,
                 note,
@@ -79,12 +82,14 @@ export default function Edit({
                     intro={<p className="muted">{t('posts.correct_text')}</p>}
                     onSubmit={save}
                 >
-                    <PostText
-                        value={text}
-                        onChange={setText}
+                    <BlockEditor
+                        value={blocks}
+                        onChange={(next: PostBlock[]) => setBlocks(next)}
                         max={maxChars}
                         error={errors.blocks}
-                        inputRef={textarea}
+                        frequent={blockUses}
+                        rules={blockRules}
+                        inputRef={area}
                     />
                     <p className={length > maxChars ? 'field-error' : 'muted'}>
                         {t('posts.characters', { count: length, max: maxChars })}
@@ -116,20 +121,29 @@ export default function Edit({
                                         icon="about"
                                         maxLength={300}
                                         value={picture.alt}
-                                        onChange={(event) => describe(index, { alt: event.target.value })}
+                                        onChange={(event) => describe(picture.media, { alt: event.target.value })}
                                     />
                                     <Field
                                         label={t('posts.picture_caption', { number: index + 1 })}
                                         icon="edit"
                                         maxLength={300}
                                         value={picture.caption ?? ''}
-                                        onChange={(event) => describe(index, { caption: event.target.value })}
+                                        onChange={(event) => describe(picture.media, { caption: event.target.value })}
                                     />
+                                    {blocks[0]?.key === picture.key && (
+                                        <Checkbox
+                                            label={t('posts.full_width_cover')}
+                                            checked={picture.full_width ?? false}
+                                            onChange={(event) =>
+                                                describe(picture.media, { full_width: event.target.checked })
+                                            }
+                                        />
+                                    )}
                                     <Button
                                         type="button"
                                         variant="secondary"
                                         icon="delete"
-                                        onClick={() => setPictures(pictures.filter((it) => it.media !== picture.media))}
+                                        onClick={() => describe(picture.media, null)}
                                     >
                                         {t('posts.picture_remove', { number: index + 1 })}
                                     </Button>

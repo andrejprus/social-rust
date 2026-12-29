@@ -5,12 +5,14 @@ import { AppIcon } from '../AppIcon';
 import { RadioGroup } from '../Choice';
 import { Form } from '../Form';
 import { Button } from '../ui';
-import type { Choice, PictureBlock } from './types';
+import { mapPictures } from './blocks';
+import { PostBody } from './PostBody';
+import type { Choice, PictureBlock, PostBlock } from './types';
 
 /** A block as it is stored: a picture is named by its file, without an address. */
 export type StoredBlock =
-    | { type: 'paragraph'; key: string; text: string }
-    | { type: 'image'; key: string; media: number; alt: string; caption?: string | null };
+    | Exclude<PostBlock, PictureBlock>
+    | { type: 'image'; key: string; media: number; alt: string; caption?: string | null; full_width?: boolean };
 
 export type Piece =
     | { kind: 'clean'; block: StoredBlock }
@@ -42,10 +44,35 @@ export function resolved(pieces: Piece[], sides: Record<string, Side>, fresh: ()
     // One picture can stand in a post once.
     const seen = new Set<number>();
 
-    return blocks.filter((block) => block.type !== 'image' || (!seen.has(block.media) && !!seen.add(block.media)));
+    return once(blocks, seen);
 }
 
-function Version({ title, block }: { title: string; block: StoredBlock | null }) {
+function once(blocks: StoredBlock[], seen: Set<number>): StoredBlock[] {
+    return blocks.flatMap((block): StoredBlock[] => {
+        if (block.type === 'columns') {
+            const columns = block.columns.map((column) => ({
+                blocks: once(column.blocks, seen) as PostBlock[],
+            }));
+
+            return [{ ...block, columns }];
+        }
+        if (block.type !== 'image') return [block];
+        if (seen.has(block.media)) return [];
+        seen.add(block.media);
+
+        return [block];
+    });
+}
+
+/** The pictures inside columns get their addresses back. */
+const described = (block: Exclude<StoredBlock, { type: 'image' }>, pictures: PictureBlock[]) =>
+    mapPictures([block], (picture) => {
+        const file = pictures.find((it) => it.media === picture.media);
+
+        return file ? { ...file, ...picture, url: file.url, width: file.width, height: file.height } : null;
+    })[0] ?? block;
+
+function Version({ title, block, pictures }: { title: string; block: StoredBlock | null; pictures: PictureBlock[] }) {
     const t = useT();
 
     return (
@@ -56,13 +83,13 @@ function Version({ title, block }: { title: string; block: StoredBlock | null })
                     <AppIcon name="delete" />
                     {t('posts.block_removed')}
                 </p>
-            ) : block.type === 'paragraph' ? (
-                <p className="post-text">{block.text}</p>
-            ) : (
+            ) : block.type === 'image' ? (
                 <p className="label-icon break-words">
                     <AppIcon name="photo" />
                     {t('posts.picture_with', { alt: block.alt || t('posts.no_description') })}
                 </p>
+            ) : (
+                <PostBody blocks={[described(block, pictures)]} level={3} />
             )}
         </div>
     );
@@ -99,8 +126,16 @@ export function ConflictResolver({
                     piece.kind === 'conflict' ? (
                         <div key={piece.key} className="form-stack">
                             <div className="side-by-side">
-                                <Version title={t('posts.conflict_mine')} block={piece.mine} />
-                                <Version title={t('posts.conflict_theirs')} block={piece.theirs} />
+                                <Version
+                                    title={t('posts.conflict_mine')}
+                                    block={piece.mine}
+                                    pictures={conflict.pictures}
+                                />
+                                <Version
+                                    title={t('posts.conflict_theirs')}
+                                    block={piece.theirs}
+                                    pictures={conflict.pictures}
+                                />
                             </div>
                             <RadioGroup
                                 label={t('posts.conflict_keep', { number: index + 1 })}

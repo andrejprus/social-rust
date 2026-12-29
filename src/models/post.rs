@@ -182,6 +182,15 @@ pub struct PostAttachment {
     pub updated_at: Timestamp,
 }
 
+/// How often an author has put each kind of block into a post.
+#[model]
+pub struct PostBlockUsage {
+    pub id: u64,
+    pub user_id: u64,
+    pub block_type: String,
+    pub uses: i64,
+}
+
 #[model]
 pub struct PostTopic {
     pub id: u64,

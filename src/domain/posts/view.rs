@@ -1,32 +1,19 @@
 //! A post as a page shows it. Pages never get the stored rows.
 
+use std::collections::HashMap;
+
 use laravel::time::Timestamp;
 use serde::Serialize;
 
-use super::content::Block;
+use super::content::{Block, PictureFile};
 use super::revisions;
 use crate::domain::friends::PersonSummary;
 use crate::domain::privacy::profile::{may_see_card, may_see_card_as_told};
 use crate::domain::profiles;
 use crate::models::{AVATAR_PATH, MediaAsset, Post, PostAttachment, PostStage, PostTopic, User};
 
-#[derive(Debug, Serialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum ViewBlock {
-    Paragraph {
-        key: String,
-        text: String,
-    },
-    Image {
-        key: String,
-        media: u64,
-        url: String,
-        alt: String,
-        caption: Option<String>,
-        width: i64,
-        height: i64,
-    },
-}
+/// A block as a page shows it: a picture knows where its file is.
+pub type ViewBlock = Block;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -85,49 +72,56 @@ pub async fn pictures(post: &Post, share: Option<&str>) -> laravel::Result<Vec<V
         let Some(asset) = MediaAsset::find(attachment.media_asset_id).await? else {
             continue;
         };
-        found.push(ViewBlock::Image {
+        found.push(Block::Image {
             key: attachment.block_key.clone(),
             media: asset.id,
-            url: format!("/posts/{}/media/{}{query}", post.public_id, attachment.id),
             alt: attachment.alt.clone(),
             caption: attachment.caption.clone(),
-            width: asset.width,
-            height: asset.height,
+            full_width: false,
+            file: Some(PictureFile {
+                url: format!("/posts/{}/media/{}{query}", post.public_id, attachment.id),
+                width: asset.width,
+                height: asset.height,
+            }),
         });
     }
 
     Ok(found)
 }
 
-/// Blocks as a page shows them. A picture that is gone is left out.
-pub fn shown(blocks: Vec<Block>, mut pictures: Vec<ViewBlock>) -> Vec<ViewBlock> {
+/// Blocks as a page shows them. A picture that is gone is left out; the words are this
+/// version's own, the file the one attached now.
+pub fn shown(blocks: Vec<Block>, pictures: Vec<ViewBlock>) -> Vec<ViewBlock> {
+    let mut files: HashMap<u64, PictureFile> = pictures
+        .into_iter()
+        .filter_map(|picture| match picture {
+            Block::Image {
+                media,
+                file: Some(file),
+                ..
+            } => Some((media, file)),
+            _ => None,
+        })
+        .collect();
+
+    placed(blocks, &mut files)
+}
+
+fn placed(blocks: Vec<Block>, files: &mut HashMap<u64, PictureFile>) -> Vec<Block> {
     blocks
         .into_iter()
-        .filter_map(|block| match block {
-            Block::Paragraph { key, text } => Some(ViewBlock::Paragraph { key, text }),
-            Block::Image {
-                key,
-                media,
-                alt,
-                caption,
-            } => {
-                let at = pictures
-                    .iter()
-                    .position(|picture| matches!(picture, ViewBlock::Image { media: id, .. } if *id == media))?;
-                let ViewBlock::Image { url, width, height, .. } = pictures.remove(at) else {
-                    return None;
-                };
-                // The words are this version's own, the file the one attached now.
-                Some(ViewBlock::Image {
-                    key,
-                    media,
-                    url,
-                    alt,
-                    caption,
-                    width,
-                    height,
-                })
+        .filter_map(|mut block| {
+            match &mut block {
+                Block::Image { media, file, .. } => *file = Some(files.remove(media)?),
+                Block::Columns { columns, .. } => {
+                    for column in columns {
+                        column.blocks = placed(std::mem::take(&mut column.blocks), files);
+                    }
+                }
+                _ => {}
             }
+
+            Some(block)
         })
         .collect()
 }

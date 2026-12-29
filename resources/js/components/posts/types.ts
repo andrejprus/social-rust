@@ -44,6 +44,27 @@ export function choiceInput(choice: Choice, keepMembers = false) {
     };
 }
 
+export type MarkKind = 'bold' | 'italic' | 'strike' | 'highlight' | 'code' | 'link';
+
+/** Formatting over a block's text; the ends count the way strings do here. */
+export interface Mark {
+    type: MarkKind;
+    from: number;
+    to: number;
+    href?: string;
+}
+
+export type ListStyle = 'bullet' | 'ordered' | 'check';
+
+export interface Item {
+    text: string;
+    marks?: Mark[];
+    depth: number;
+    checked: boolean;
+}
+
+export type Ratio = 'even' | 'first_wide' | 'last_wide';
+
 export interface PictureBlock {
     type: 'image';
     key: string;
@@ -53,9 +74,25 @@ export interface PictureBlock {
     caption: string | null;
     width: number;
     height: number;
+    full_width?: boolean;
 }
 
-export type PostBlock = { type: 'paragraph'; key: string; text: string } | PictureBlock;
+export interface Column {
+    blocks: PostBlock[];
+}
+
+export type PostBlock =
+    | { type: 'paragraph'; key: string; text: string; marks?: Mark[]; align?: 'center' | null }
+    | { type: 'heading'; key: string; level: 2 | 3; text: string; marks?: Mark[] }
+    | { type: 'quote'; key: string; text: string; marks?: Mark[]; source?: string | null }
+    | { type: 'list'; key: string; style: ListStyle; start: number; continues: boolean; items: Item[] }
+    | { type: 'code'; key: string; language: string; line_numbers: boolean; text: string }
+    | { type: 'divider'; key: string }
+    | { type: 'card'; key: string; text: string; marks?: Mark[] }
+    | { type: 'columns'; key: string; ratio: Ratio; mobile_order: number[]; columns: Column[] }
+    | PictureBlock;
+
+export type BlockKind = PostBlock['type'];
 
 export type PostStage = 'draft' | 'shelved' | 'published' | 'archived' | 'trashed';
 

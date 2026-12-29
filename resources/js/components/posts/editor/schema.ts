@@ -1,0 +1,242 @@
+/**
+ * What the editor can hold: exactly the blocks and marks the server keeps. Anything else is
+ * dropped while it is parsed, styles and classes included.
+ */
+
+import { Schema, type DOMOutputSpec, type MarkSpec, type NodeSpec } from 'prosemirror-model';
+
+import { codeLanguages } from '../blocks';
+
+const key = { key: { default: '' } };
+
+/** Only addresses of the web and of mail ever become links. */
+export const safeHref = (href: string | null) =>
+    href && /^(https?:\/\/|mailto:)[^\s]+$/i.test(href) && href.length <= 2000 ? href : null;
+
+const ratioClass = { even: 'post-columns-even', first_wide: 'post-columns-first', last_wide: 'post-columns-last' };
+
+const nodes: Record<string, NodeSpec> = {
+    doc: { content: 'block+' },
+    paragraph: {
+        group: 'block cell',
+        content: 'inline*',
+        whitespace: 'pre',
+        attrs: { ...key, align: { default: null } },
+        parseDOM: [
+            { tag: 'p', getAttrs: (dom) => ({ align: dom.getAttribute('data-align') === 'center' ? 'center' : null }) },
+        ],
+        toDOM: (node) =>
+            node.attrs.align === 'center'
+                ? ['p', { class: 'post-text text-center', 'data-align': 'center' }, 0]
+                : ['p', { class: 'post-text' }, 0],
+    },
+    heading: {
+        group: 'block cell',
+        content: 'inline*',
+        whitespace: 'pre',
+        defining: true,
+        attrs: { ...key, level: { default: 2 } },
+        parseDOM: [
+            { tag: 'h1', attrs: { level: 2 } },
+            { tag: 'h2', attrs: { level: 2 } },
+            { tag: 'h3', attrs: { level: 3 } },
+            { tag: 'h4', attrs: { level: 3 } },
+            { tag: 'h5', attrs: { level: 3 } },
+            { tag: 'h6', attrs: { level: 3 } },
+        ],
+        toDOM: (node) =>
+            node.attrs.level === 2 ? ['h2', { class: 'post-heading' }, 0] : ['h3', { class: 'post-subheading' }, 0],
+    },
+    quote: {
+        group: 'block cell',
+        content: 'inline*',
+        whitespace: 'pre',
+        defining: true,
+        attrs: { ...key, source: { default: '' } },
+        parseDOM: [{ tag: 'blockquote', getAttrs: (dom) => ({ source: dom.getAttribute('data-source') ?? '' }) }],
+        toDOM: (node) => ['blockquote', { class: 'post-quote post-text', 'data-source': node.attrs.source }, 0],
+    },
+    list: {
+        group: 'block cell',
+        content: 'item+',
+        attrs: { ...key, style: { default: 'bullet' }, start: { default: 1 }, continues: { default: false } },
+        parseDOM: [
+            {
+                tag: 'ul',
+                getAttrs: (dom) => ({
+                    style:
+                        dom.getAttribute('data-style') === 'check' || dom.querySelector('input[type=checkbox]')
+                            ? 'check'
+                            : 'bullet',
+                }),
+            },
+            { tag: 'ol', getAttrs: (dom) => ({ style: 'ordered', start: Number(dom.getAttribute('start')) || 1 }) },
+        ],
+        toDOM: (node): DOMOutputSpec => {
+            const style = node.attrs.style as string;
+            const attrs = { class: `post-list post-list-${style}`, 'data-style': style };
+
+            return style === 'ordered' ? ['ol', { ...attrs, start: String(node.attrs.start) }, 0] : ['ul', attrs, 0];
+        },
+    },
+    item: {
+        content: 'inline*',
+        whitespace: 'pre',
+        defining: true,
+        attrs: { depth: { default: 0 }, checked: { default: false } },
+        parseDOM: [
+            {
+                tag: 'li',
+                getAttrs: (dom) => ({
+                    depth: Math.min(Number(dom.getAttribute('data-depth')) || 0, 3),
+                    checked:
+                        dom.getAttribute('data-checked') === 'true' ||
+                        dom.querySelector('input[type=checkbox]')?.hasAttribute('checked') === true,
+                }),
+            },
+        ],
+        toDOM: (node) => [
+            'li',
+            { class: `editor-item depth-${node.attrs.depth}`, 'data-checked': String(node.attrs.checked) },
+            0,
+        ],
+    },
+    code: {
+        group: 'block',
+        content: 'text*',
+        marks: '',
+        code: true,
+        defining: true,
+        attrs: { ...key, language: { default: 'plaintext' }, lineNumbers: { default: false } },
+        parseDOM: [
+            {
+                tag: 'pre',
+                preserveWhitespace: 'full',
+                getAttrs: (dom) => {
+                    const language = dom.getAttribute('data-language') ?? '';
+
+                    return {
+                        language: codeLanguages.includes(language) ? language : 'plaintext',
+                        lineNumbers: dom.getAttribute('data-lines') === 'true',
+                    };
+                },
+            },
+        ],
+        // Nothing corrects or completes what is typed here.
+        toDOM: (node) => [
+            'pre',
+            {
+                class: 'code editor-code',
+                'data-language': node.attrs.language as string,
+                'data-lines': String(node.attrs.lineNumbers),
+                spellcheck: 'false',
+                autocorrect: 'off',
+                autocapitalize: 'off',
+                translate: 'no',
+            },
+            ['code', 0],
+        ],
+    },
+    divider: {
+        group: 'block',
+        atom: true,
+        selectable: true,
+        attrs: key,
+        parseDOM: [{ tag: 'hr' }],
+        toDOM: () => ['hr', { class: 'post-divider' }],
+    },
+    card: {
+        group: 'block cell',
+        content: 'inline*',
+        whitespace: 'pre',
+        defining: true,
+        attrs: key,
+        parseDOM: [{ tag: 'div[data-card]' }],
+        toDOM: () => ['div', { class: 'post-card post-text', 'data-card': '' }, 0],
+    },
+    columns: {
+        group: 'block',
+        content: 'column{2,3}',
+        isolating: true,
+        attrs: { ...key, ratio: { default: 'even' }, mobileOrder: { default: [] } },
+        parseDOM: [{ tag: 'div[data-columns]' }],
+        toDOM: (node) => [
+            'div',
+            {
+                class: `post-columns ${ratioClass[node.attrs.ratio as keyof typeof ratioClass]} post-columns-${node.childCount}`,
+                'data-columns': '',
+            },
+            0,
+        ],
+    },
+    column: {
+        content: 'cell+',
+        isolating: true,
+        parseDOM: [{ tag: 'div[data-column]' }],
+        toDOM: () => ['div', { class: 'post-column editor-column', 'data-column': '' }, 0],
+    },
+    image: {
+        group: 'block cell',
+        atom: true,
+        selectable: true,
+        attrs: {
+            ...key,
+            media: { default: 0 },
+            alt: { default: '' },
+            caption: { default: '' },
+            url: { default: '' },
+            width: { default: 0 },
+            height: { default: 0 },
+            fullWidth: { default: false },
+        },
+        // Pictures come from uploads alone: nothing pasted can become one.
+        toDOM: (node) => [
+            'figure',
+            { class: node.attrs.fullWidth ? 'post-cover' : '' },
+            [
+                'img',
+                {
+                    src: node.attrs.url,
+                    alt: node.attrs.alt,
+                    width: String(node.attrs.width),
+                    height: String(node.attrs.height),
+                    class: 'post-picture',
+                },
+            ],
+            ['figcaption', { class: 'muted' }, node.attrs.caption as string],
+        ],
+    },
+    text: { group: 'inline' },
+};
+
+const marks: Record<string, MarkSpec> = {
+    link: {
+        attrs: { href: {} },
+        inclusive: false,
+        parseDOM: [
+            {
+                tag: 'a[href]',
+                getAttrs: (dom) => {
+                    const href = safeHref(dom.getAttribute('href'));
+
+                    return href ? { href } : false;
+                },
+            },
+        ],
+        toDOM: (mark) => ['a', { href: mark.attrs.href as string, class: 'link', rel: 'noopener noreferrer' }, 0],
+    },
+    bold: {
+        parseDOM: [
+            { tag: 'strong' },
+            // Some editors wrap a whole document in a bold tag that is not bold.
+            { tag: 'b', getAttrs: (dom) => dom.style.fontWeight !== 'normal' && null },
+        ],
+        toDOM: () => ['strong', 0],
+    },
+    italic: { parseDOM: [{ tag: 'em' }, { tag: 'i' }], toDOM: () => ['em', 0] },
+    strike: { parseDOM: [{ tag: 's' }, { tag: 'del' }, { tag: 'strike' }], toDOM: () => ['s', 0] },
+    highlight: { parseDOM: [{ tag: 'mark' }], toDOM: () => ['mark', 0] },
+    code: { parseDOM: [{ tag: 'code' }], toDOM: () => ['code', { class: 'inline-code', spellcheck: 'false' }, 0] },
+};
+
+export const schema = new Schema({ nodes, marks });

@@ -1,5 +1,6 @@
 use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
+use laravel::http::middleware::{ConvertEmptyStringsToNull, TrimStrings};
 use laravel::time::ToSpan;
 use laravel::{Application, inertia, model};
 
@@ -81,6 +82,10 @@ pub fn configure() -> ApplicationBuilder {
             errors.dont_flash(["token"]);
         })
         .with_middleware(|middleware, _| {
+            // The words of a post stay as typed: its formatting counts them, and code keeps
+            // its indentation.
+            middleware.replace(TrimStrings::except(["blocks.*", "before.*"]));
+            middleware.replace(ConvertEmptyStringsToNull::except(["blocks.*", "before.*"]));
             // A local nginx terminates HTTPS and forwards the request.
             middleware.trust_proxies(["127.0.0.1", "::1"]);
             middleware.web(|web| {

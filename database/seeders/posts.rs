@@ -3,6 +3,7 @@
 //!
 //! No image model is installed, so the pictures are plain colour studies made here.
 
+use std::collections::BTreeMap;
 use std::io::Cursor;
 
 use image::{ImageFormat, Rgb, RgbImage};
@@ -14,12 +15,12 @@ use sha2::{Digest, Sha256};
 use crate::domain::media;
 use crate::domain::onboarding;
 use crate::domain::posts::audience::{self, Choice};
-use crate::domain::posts::content::{self, Block};
+use crate::domain::posts::content::{self, Block, Column, Item, ListStyle, Mark, MarkKind, Ratio};
 use crate::domain::posts::drafts;
 use crate::models::{
     Audience, BulkStatus, Circle, EditKind, ExceptionRule, MediaAsset, MediaStatus, Post, PostAttachment,
-    PostAudienceChange, PostAudienceList, PostAudienceMember, PostRevision, PostShareLink, PostStage, PostTopic,
-    PrivacyBulkChange, RevisionKind, User,
+    PostAudienceChange, PostAudienceList, PostAudienceMember, PostBlockUsage, PostRevision, PostShareLink, PostStage,
+    PostTopic, PrivacyBulkChange, RevisionKind, User,
 };
 
 use super::{Demo, ensure_not_production};
@@ -77,6 +78,301 @@ const WRITING: [[&str; 3]; 10] = [
         "Colour study in evening violet",
     ],
 ];
+
+/// What one account's post of every kind of block says.
+struct Showcase {
+    heading: &'static str,
+    /// The intro, and the word of it that is set in bold.
+    intro: (&'static str, &'static str),
+    quote: (&'static str, &'static str),
+    list: (ListStyle, [&'static str; 3]),
+    code: (&'static str, &'static str),
+    card: &'static str,
+    columns: [&'static str; 2],
+}
+
+const SHOWCASES: [Showcase; 10] = [
+    Showcase {
+        heading: "Printing the harbour series",
+        intro: (
+            "Three papers on trial this week, and only one kept the shadows open.",
+            "one",
+        ),
+        quote: ("Meter for the light you want to keep.", "Note from my first darkroom"),
+        list: (
+            ListStyle::Check,
+            ["Cut the test strips", "Soak the cotton rag", "Label the drying rack"],
+        ),
+        code: (
+            "python",
+            "stops = [1, 2, 4, 8]\nfor seconds in stops:\n    print(f\"expose {seconds}s\")",
+        ),
+        card: "Prints go on sale on the first of spring.",
+        columns: ["Matte: soft and quiet.", "Gloss: deeper blacks, more glare."],
+    },
+    Showcase {
+        heading: "The dough, by the numbers",
+        intro: (
+            "Hydration went up to seventy eight percent and the crumb finally opened.",
+            "hydration",
+        ),
+        quote: ("Watch the dough, not the clock.", "A baker at the Saturday market"),
+        list: (
+            ListStyle::Ordered,
+            [
+                "Mix and rest for an hour",
+                "Fold four times",
+                "Proof cold for eighteen hours",
+            ],
+        ),
+        code: (
+            "javascript",
+            "const flour = 500;\nconst water = flour * 0.78;\nconsole.log(water);",
+        ),
+        card: "Starter feeds at eight in the evening.",
+        columns: ["Round tin: taller loaf.", "Open tray: more crust."],
+    },
+    Showcase {
+        heading: "Measuring the old staircase",
+        intro: (
+            "Every step was drawn twice, and the second drawing disagreed with the first.",
+            "twice",
+        ),
+        quote: (
+            "A building tells you where people hurried.",
+            "Lecture notes on circulation",
+        ),
+        list: (
+            ListStyle::Bullet,
+            [
+                "Rise between 16 and 19 cm",
+                "Treads worn on the inside",
+                "One rail replaced",
+            ],
+        ),
+        code: (
+            "sql",
+            "SELECT step, rise_cm\nFROM stair\nWHERE rise_cm > 18\nORDER BY step;",
+        ),
+        card: "The library opens the stair to visitors on Fridays.",
+        columns: ["Stone: the lower flight.", "Oak: everything above the landing."],
+    },
+    Showcase {
+        heading: "Ridge loop, second week of thaw",
+        intro: (
+            "The north side is still iced until noon, so start late and carry poles.",
+            "iced",
+        ),
+        quote: ("Turn around while it is still a choice.", "My climbing partner"),
+        list: (
+            ListStyle::Check,
+            ["Check the forecast", "Tell somebody the route", "Pack the second layer"],
+        ),
+        code: ("bash", "for gpx in ridge-*.gpx; do\n    echo \"$gpx\"\ndone"),
+        card: "Water is available at the second marker again.",
+        columns: ["Out: along the stream.", "Back: over the saddle."],
+    },
+    Showcase {
+        heading: "Drawing a patient bird",
+        intro: (
+            "The heron only looks still; the neck moves a little with every breath.",
+            "neck",
+        ),
+        quote: ("Draw what stays, then add what moves.", "Margin of an old field guide"),
+        list: (
+            ListStyle::Bullet,
+            ["Graphite for the pose", "Ink for the legs", "A thin wash for the water"],
+        ),
+        code: ("css", ".plate {\n    color: slategray;\n    margin: 2rem auto;\n}"),
+        card: "The book has room for two more wading birds.",
+        columns: ["Spread one: the hunt.", "Spread two: the flight."],
+    },
+    Showcase {
+        heading: "A siege on a chessboard",
+        intro: (
+            "We gave the defenders fewer pieces and more time, and the argument began.",
+            "time",
+        ),
+        quote: ("Supplies decide what courage cannot.", "From the classroom wall"),
+        list: (
+            ListStyle::Ordered,
+            ["Set the walls", "Count the grain", "Play one month each turn"],
+        ),
+        code: (
+            "typescript",
+            "const grain: number = 90;\nconst days = (mouths: number) => grain / mouths;",
+        ),
+        card: "Next lesson: the same siege with a river.",
+        columns: ["Inside: ration and wait.", "Outside: dig and hope."],
+    },
+    Showcase {
+        heading: "Seedlings after the night shift",
+        intro: (
+            "Water early, never at noon, and turn the trays so nothing leans.",
+            "never",
+        ),
+        quote: ("A garden forgives one mistake a week.", "My neighbour over the fence"),
+        list: (
+            ListStyle::Check,
+            ["Harden off the tomatoes", "Stake the tallest", "Save the egg boxes"],
+        ),
+        code: (
+            "json",
+            "{\n    \"tray\": 3,\n    \"sown\": \"early March\",\n    \"sprouted\": 41\n}",
+        ),
+        card: "Spare plants are on the doorstep, help yourself.",
+        columns: ["South window: fast and thin.", "Cold frame: slow and sturdy."],
+    },
+    Showcase {
+        heading: "A pattern in seven",
+        intro: (
+            "Count it out loud until your hands stop asking where the downbeat is.",
+            "loud",
+        ),
+        quote: ("Slow is a speed you can trust.", "Every drum teacher I ever had"),
+        list: (
+            ListStyle::Ordered,
+            ["Kick on one and four", "Snare on six", "Hats all the way through"],
+        ),
+        code: (
+            "rust",
+            "let pattern = [1, 0, 0, 1, 0, 1, 0];\nfor beat in pattern {\n    print!(\"{beat} \");\n}",
+        ),
+        card: "Rehearsal moves to Wednesday.",
+        columns: ["Verse: brushes.", "Chorus: sticks."],
+    },
+    Showcase {
+        heading: "Knots worth keeping",
+        intro: (
+            "The bowline holds a loop that does not slip, and unties after a hard day.",
+            "bowline",
+        ),
+        quote: ("Practise it in the dark.", "Written inside a sail bag"),
+        list: (
+            ListStyle::Bullet,
+            [
+                "Bowline for a fixed loop",
+                "Clove hitch for a post",
+                "Reef knot for a sail",
+            ],
+        ),
+        code: ("xml", "<knot name=\"bowline\">\n    <use>mooring</use>\n</knot>"),
+        card: "Spare line is in the blue locker.",
+        columns: ["Port: the old sheets.", "Starboard: the new halyard."],
+    },
+    Showcase {
+        heading: "A quiet week, itemised",
+        intro: (
+            "Nothing urgent happened, which is exactly why it is worth writing down.",
+            "exactly",
+        ),
+        quote: ("Keep one evening that belongs to nobody.", "A note on my fridge"),
+        list: (
+            ListStyle::Check,
+            ["Finish the second book", "Walk the long way", "Ring my sister"],
+        ),
+        code: ("plaintext", "monday    read\ntuesday   walk\nwednesday nothing at all"),
+        card: "The list for next week is shorter on purpose.",
+        columns: ["Kept: mornings.", "Dropped: the news."],
+    },
+];
+
+fn showcase(of: &Showcase) -> Vec<Block> {
+    let (intro, strong) = of.intro;
+    let from = intro
+        .to_lowercase()
+        .find(&strong.to_lowercase())
+        .map_or(0, |at| intro[..at].encode_utf16().count());
+    let card = |key: &str, text: &str| Block::Card {
+        key: key.to_owned(),
+        text: text.to_owned(),
+        marks: Vec::new(),
+    };
+    let (style, lines) = &of.list;
+
+    content::normalize(vec![
+        Block::Heading {
+            key: "title".to_owned(),
+            level: 2,
+            text: of.heading.to_owned(),
+            marks: Vec::new(),
+        },
+        Block::Paragraph {
+            key: "intro".to_owned(),
+            text: intro.to_owned(),
+            marks: vec![Mark {
+                kind: MarkKind::Bold,
+                from,
+                to: from + strong.encode_utf16().count(),
+                href: None,
+            }],
+            align: None,
+        },
+        Block::Quote {
+            key: "said".to_owned(),
+            text: of.quote.0.to_owned(),
+            marks: Vec::new(),
+            source: Some(of.quote.1.to_owned()),
+        },
+        Block::List {
+            key: "list".to_owned(),
+            style: *style,
+            start: 1,
+            continues: false,
+            items: lines
+                .iter()
+                .enumerate()
+                .map(|(at, text)| Item {
+                    text: (*text).to_owned(),
+                    marks: Vec::new(),
+                    depth: u8::from(at == 2),
+                    checked: at == 0,
+                })
+                .collect(),
+        },
+        Block::Code {
+            key: "code".to_owned(),
+            language: of.code.0.to_owned(),
+            line_numbers: true,
+            text: of.code.1.to_owned(),
+        },
+        Block::Divider { key: "rule".to_owned() },
+        card("note", of.card),
+        Block::Columns {
+            key: "pair".to_owned(),
+            ratio: Ratio::Even,
+            mobile_order: vec![0, 1],
+            columns: ["left", "right"]
+                .iter()
+                .zip(of.columns)
+                .map(|(key, text)| Column {
+                    blocks: vec![card(key, text)],
+                })
+                .collect(),
+        },
+    ])
+}
+
+/// Every account has used these kinds of block.
+async fn count_usage(author: u64, blocks: &[Block]) -> laravel::Result<()> {
+    let mut uses = BTreeMap::new();
+    for block in content::walk(blocks) {
+        *uses.entry(block.kind()).or_insert(0_i64) += 1;
+    }
+    for (kind, uses) in uses {
+        PostBlockUsage::first_or_create(
+            PostBlockUsage::user_id.eq(author) & PostBlockUsage::block_type.eq(kind),
+            create!(PostBlockUsage {
+                user_id: author,
+                block_type: kind,
+                uses: uses,
+            }),
+        )
+        .await?;
+    }
+
+    Ok(())
+}
 
 /// Who reads the first post of each of the ten.
 const AUDIENCES: [Audience; 10] = [
@@ -136,6 +432,8 @@ fn paragraph(key: &str, text: &str) -> Block {
     Block::Paragraph {
         key: key.to_owned(),
         text: text.to_owned(),
+        marks: Vec::new(),
+        align: None,
     }
 }
 
@@ -270,6 +568,8 @@ async fn attach_picture(post: &Post, number: usize, alt: &str) -> laravel::Resul
         media: asset.id,
         alt: alt.to_owned(),
         caption: Some("Made for this demo".to_owned()),
+        full_width: false,
+        file: None,
     });
     let json = serde_json::to_string(&blocks)?;
     update!(revision { blocks: json }).await?;
@@ -329,6 +629,24 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         )
         .await?;
         attach_picture(&shown, number, alt).await?;
+
+        let blocks = showcase(&SHOWCASES[index % SHOWCASES.len()]);
+        let members = Choice {
+            audience: Audience::Members,
+            comment: Audience::Friends,
+            ..Choice::default()
+        };
+        post(
+            author,
+            &format!("demo-post-{number}-blocks"),
+            PostStage::Published,
+            &members,
+            &blocks,
+            &topics,
+            age + 1,
+        )
+        .await?;
+        count_usage(author, &blocks).await?;
 
         // A chosen list: a circle of the author's and one more person.
         if audience == Audience::Custom {
