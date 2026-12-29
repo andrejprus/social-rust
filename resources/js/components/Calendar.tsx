@@ -16,6 +16,7 @@ export function Calendar({
     min,
     max,
     marked,
+    focusOnOpen = true,
     onSelect,
 }: {
     value: string;
@@ -23,6 +24,8 @@ export function Calendar({
     max: string;
     /** Days with something on them. */
     marked?: string[];
+    /** A calendar that is part of the page leaves the focus where it is. */
+    focusOnOpen?: boolean;
     onSelect: (value: string) => void;
 }) {
     const t = useT();
@@ -33,7 +36,7 @@ export function Calendar({
     const [cursor, setCursor] = useState(() => clampDate(chosen ?? addMonths(today(), -25 * 12), min, max));
     const grid = useRef<HTMLDivElement>(null);
     // Focus follows the cursor after keys and view changes, not after the arrow buttons.
-    const follow = useRef(true);
+    const follow = useRef(focusOnOpen);
     const { year, month } = parseDate(cursor)!;
 
     useEffect(() => {

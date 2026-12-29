@@ -10,7 +10,7 @@ const MOST = 100;
  * that they stop counting as new and the feed can be opened where it was left. A report
  * that fails is sent again with the next one.
  */
-export function useSeen(count: number) {
+export function useSeen(cards: string) {
     const list = useRef<HTMLDivElement>(null);
     const waiting = useRef(new Set<string>());
     const told = useRef(new Set<string>());
@@ -68,7 +68,7 @@ export function useSeen(count: number) {
             visible.current.clear();
             if (timer.current !== undefined) send();
         };
-    }, [count]);
+    }, [cards]);
 
     return list;
 }

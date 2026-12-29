@@ -2,6 +2,7 @@ import { router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { useAction } from '../../lib/action';
+import { addMonths } from '../../lib/date';
 import { useT } from '../../lib/i18n';
 import { AppIcon } from '../AppIcon';
 import { Checkbox } from '../Choice';
@@ -141,6 +142,27 @@ export function PeopleSources({
                                                 }
                                             >
                                                 {t('feed.show_again')}
+                                            </Button>
+                                        )}
+                                        {source.paused && source.pausedUntil && (
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                icon="clock"
+                                                busy={action.running === `extend-${person.id}`}
+                                                aria-label={t('feed.extend_pause_label', { name: person.name })}
+                                                onClick={() =>
+                                                    router.put(
+                                                        `/following/${person.id}/pause`,
+                                                        { until: addMonths(source.pausedUntil!, 1) },
+                                                        action.track(`extend-${person.id}`, {
+                                                            preserveScroll: true,
+                                                            preserveState: true,
+                                                        }),
+                                                    )
+                                                }
+                                            >
+                                                {t('feed.extend')}
                                             </Button>
                                         )}
                                         <Button

@@ -17,6 +17,18 @@ export function lookAt(data: Record<string, string>, options = {}) {
     router.get('/feed/sources', data, { ...LOOK, ...options });
 }
 
+/** The page of a starter set of this site, which previews and follows its authors itself. */
+function setPage(address: string): string | null {
+    try {
+        const url = new URL(address.trim(), window.location.origin);
+        const set = url.origin === window.location.origin && /^\/starter-sets\/\d+$/.test(url.pathname);
+
+        return set ? url.pathname : null;
+    } catch {
+        return null;
+    }
+}
+
 /** Adds a source by the address of its page here, with a look at its posts first. */
 export function FollowByAddress({ preview, follows }: { preview: SourcePreview | null; follows: boolean }) {
     const t = useT();
@@ -31,7 +43,11 @@ export function FollowByAddress({ preview, follows }: { preview: SourcePreview |
                 title={t('feed.add_by_address')}
                 icon="link"
                 intro={<p className="muted">{t('feed.address_hint')}</p>}
-                onSubmit={() => lookAt({ address }, action.track('find'))}
+                onSubmit={() => {
+                    const set = setPage(address);
+                    if (set) router.visit(set);
+                    else lookAt({ address }, action.track('find'));
+                }}
             >
                 <Field
                     label={t('feed.address')}

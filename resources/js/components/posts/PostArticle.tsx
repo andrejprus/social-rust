@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import { useT, type Key } from '../../lib/i18n';
 import { AppIcon } from '../AppIcon';
@@ -16,6 +16,7 @@ export function PostArticle({
     linked = true,
     level = 1,
     voting = true,
+    children,
 }: {
     post: PostView;
     linked?: boolean;
@@ -23,6 +24,8 @@ export function PostArticle({
     level?: 1 | 2 | 3;
     /** Whether its polls take votes here; in a list they are answered on the post's page. */
     voting?: boolean;
+    /** What the list showing the post offers at its end. */
+    children?: ReactNode;
 }) {
     const t = useT();
     const id = useId();
@@ -85,6 +88,7 @@ export function PostArticle({
                     ))}
                 </ul>
             )}
+            {children}
         </article>
     );
 }

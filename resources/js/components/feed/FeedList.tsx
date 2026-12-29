@@ -1,4 +1,4 @@
-import { InfiniteScroll, router } from '@inertiajs/react';
+import { InfiniteScroll, router, usePage } from '@inertiajs/react';
 import { Fragment, useState } from 'react';
 
 import { useT } from '../../lib/i18n';
@@ -13,8 +13,10 @@ import type { FeedItem } from './types';
 /** The posts of a feed, a page at a time and only when the reader asks. */
 export function FeedList({ items }: { items: FeedItem[] }) {
     const t = useT();
-    const list = useSeen(items.length);
-    const [failed, setFailed] = useState(false);
+    const list = useSeen(items.map((item) => item.id).join(' '));
+    const [refused, setRefused] = useState(false);
+    // A page the server could not read comes back without the posts, named as rescued.
+    const failed = usePage().rescuedProps?.includes('posts') || refused;
 
     return (
         <InfiniteScroll
@@ -23,9 +25,9 @@ export function FeedList({ items }: { items: FeedItem[] }) {
             preserveUrl
             onlyNext
             params={{
-                onStart: () => setFailed(false),
-                onHttpException: () => setFailed(true),
-                onNetworkError: () => setFailed(true),
+                onStart: () => setRefused(false),
+                onHttpException: () => setRefused(true),
+                onNetworkError: () => setRefused(true),
             }}
             next={({ fetch, hasMore, loading }) => (
                 <div className="form-stack">
@@ -74,8 +76,13 @@ export function FeedList({ items }: { items: FeedItem[] }) {
 }
 
 /** The list could not be read at all: not the same as a feed with nothing in it. */
-export function FeedFailed() {
+export function FeedFailed({ onRead }: { onRead?: () => void }) {
     const t = useT();
 
-    return <ErrorState text={t('feed.failed')} onRetry={() => router.reload({ only: ['posts'], reset: ['posts'] })} />;
+    return (
+        <ErrorState
+            text={t('feed.failed')}
+            onRetry={() => router.reload({ only: ['posts'], reset: ['posts'], onSuccess: onRead })}
+        />
+    );
 }

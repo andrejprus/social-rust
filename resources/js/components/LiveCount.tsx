@@ -15,7 +15,7 @@ export function filled(values: FilterValues): FilterValues {
 }
 
 /** How many entries the filters being chosen would leave, asked of the server at `url`. */
-export function LiveCount({ url, values, total }: { url: string; values: FilterValues; total: number }) {
+export function LiveCount({ url, values, total }: { url: string; values: FilterValues; total?: number }) {
     const t = useT();
     const query = new URLSearchParams(filled(values)).toString();
     const address = query ? `${url}${url.includes('?') ? '&' : '?'}${query}` : url;
@@ -48,7 +48,9 @@ export function LiveCount({ url, values, total }: { url: string; values: FilterV
             >
                 {count !== null && (
                     <p role="status" className="muted">
-                        {t('filter.matches', { count, total })}
+                        {total === undefined
+                            ? t('filter.matches_only', { count })
+                            : t('filter.matches', { count, total })}
                     </p>
                 )}
             </Pending>

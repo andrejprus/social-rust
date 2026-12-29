@@ -95,11 +95,18 @@ async fn named(reader: u64, address: &str) -> laravel::Result<Option<(&'static s
             },
             _ => None,
         },
-        ["feed", "sources"] => query
-            .split('&')
-            .find_map(|pair| pair.strip_prefix("topic="))
-            .filter(|topic| onboarding::offered_interests().iter().any(|offered| offered == topic))
-            .map(|topic| ("topic", topic.to_owned())),
+        // The address shown while looking at a topic, or the short one.
+        ["feed", "sources"] => {
+            let looking = query.split('&').any(|pair| pair == "preview_kind=topic");
+            query
+                .split('&')
+                .find_map(|pair| {
+                    pair.strip_prefix("topic=")
+                        .or_else(|| pair.strip_prefix("preview_key=").filter(|_| looking))
+                })
+                .filter(|topic| onboarding::offered_interests().iter().any(|offered| offered == topic))
+                .map(|topic| ("topic", topic.to_owned()))
+        }
         _ => None,
     })
 }

@@ -36,6 +36,7 @@ export function Returns({ returns }: { returns: SourceReturn[] }) {
                             min={now}
                             max={addMonths(now, 24)}
                             marked={returns.map((entry) => entry.date)}
+                            focusOnOpen={false}
                             onSelect={(date) => setDay(date === day ? '' : date)}
                         />
                     )}

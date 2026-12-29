@@ -130,12 +130,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.99**
+**Current version 03.00**
 
 ### 2026-12-29
 
 #### Feed
 
+- **03.00** · A feed that fails to load or to filter now says so with a retry, a paused author can be given another month, and topic or starter set addresses are accepted.
 - **02.99** · An empty feed now says why, and suggests people and example posts when you follow nobody yet.
 - **02.98** · Feed settings: start tab, remember it per device, open where you left off and put favourites first.
 - **02.97** · A new Feed sources screen: add by address, hide for a month or for good, favourites, return dates, a review of quiet sources and bulk unfollowing.

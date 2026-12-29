@@ -89,6 +89,9 @@ export default function Feed({
     const action = useAction<'refresh' | 'filters'>();
     const held = useHeldOnScrollUp();
     const narrowing = useLatched(action.running === 'filters');
+    // Filters that could not be applied leave the old posts behind: they are not the answer.
+    const [unfiltered, setUnfiltered] = useState(false);
+    const rescued = usePage().rescuedProps?.includes('posts') ?? false;
     const notice = useRef<HTMLElement>(null);
     const any = { value: '', label: t('privacy.filter_any'), icon: 'list-check' as const };
 
@@ -166,9 +169,20 @@ export default function Feed({
                 reset: ['posts'],
                 preserveState: true,
                 preserveScroll: true,
+                onStart: () => setUnfiltered(false),
+                onSuccess: (page) => setUnfiltered(page.rescuedProps.includes('posts')),
             }),
         );
-    const newest = () => router.get('/feed', { tab, fresh: 1 }, action.track('refresh', { preserveState: false }));
+    // The wish for the newest is for this once: it does not stay in the address.
+    const newest = () =>
+        router.get(
+            '/feed',
+            { tab, fresh: 1 },
+            action.track('refresh', {
+                preserveState: false,
+                onSuccess: () => router.replace({ url: `/feed?tab=${tab}`, preserveState: true, preserveScroll: true }),
+            }),
+        );
 
     return (
         <AppLayout title={t('nav.home')} endless>
@@ -269,9 +283,7 @@ export default function Feed({
             <FilterPanel
                 fields={fields}
                 value={{ ...filters }}
-                status={(values) => (
-                    <LiveCount url={`/feed/count?tab=${tab}`} values={values} total={posts?.data.length ?? 0} />
-                )}
+                status={(values) => <LiveCount url={`/feed/count?tab=${tab}`} values={values} />}
                 busy={action.running === 'filters'}
                 onApply={apply}
             />
@@ -288,8 +300,8 @@ export default function Feed({
             )}
             {narrowing ? (
                 <Skeleton shape="post" />
-            ) : posts === undefined ? (
-                <FeedFailed />
+            ) : posts === undefined || (unfiltered && rescued) ? (
+                <FeedFailed onRead={() => setUnfiltered(false)} />
             ) : posts.data.length === 0 ? (
                 <EmptyState
                     icon={emptyIcons[posts.empty ?? 'quiet']}

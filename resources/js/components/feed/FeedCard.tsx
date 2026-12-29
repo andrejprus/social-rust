@@ -39,8 +39,7 @@ export function Card({ post }: { post: PostView }) {
     const t = useT();
 
     return (
-        <div className="card-body form-stack">
-            <PostArticle post={post} level={2} voting={false} />
+        <PostArticle post={post} level={2} voting={false}>
             <Link
                 href={`/posts/${post.id}`}
                 className={buttonClass('secondary')}
@@ -49,6 +48,6 @@ export function Card({ post }: { post: PostView }) {
                 <AppIcon name="reveal" />
                 {t('posts.open')}
             </Link>
-        </div>
+        </PostArticle>
     );
 }
