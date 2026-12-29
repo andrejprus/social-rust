@@ -1,4 +1,5 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, usePage, usePoll } from '@inertiajs/react';
+import { useEffect } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { CopyLink } from '../../components/CopyLink';
@@ -14,6 +15,9 @@ import { buttonClass } from '../../components/ui';
 import AppLayout from '../../layouts/AppLayout';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
+import { BACKGROUND } from '../../lib/poll';
+
+const POLL_EVERY = 20_000;
 
 export default function Show({
     post,
@@ -46,6 +50,20 @@ export default function Show({
     const t = useT();
     const { user } = usePage().props;
     const title = t('posts.by', { name: post.author.name });
+    // Votes of others and the closing of a poll show up by themselves, while one is running
+    // and the tab is looked at.
+    const running = post.blocks.some((block) => block.type === 'poll' && block.state && !block.state.closed);
+    const { start, stop } = usePoll(
+        POLL_EVERY,
+        { only: ['post'], headers: BACKGROUND },
+        { autoStart: false, background: 'pause', mode: 'rest' },
+    );
+    useEffect(() => {
+        if (!running) return;
+        start();
+
+        return stop;
+    }, [running, start, stop]);
     const content = (
         <>
             {shared && (

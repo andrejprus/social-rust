@@ -7,6 +7,7 @@ import { AppIcon } from '../AppIcon';
 import { Checkbox, RadioGroup } from '../Choice';
 import { ConfirmDialog } from '../Dialog';
 import { Form } from '../Form';
+import { IconButton } from '../IconButton';
 import { Select } from '../Select';
 import { Button, ErrorText, Field } from '../ui';
 import { When } from '../When';
@@ -123,6 +124,7 @@ function Running({ block, post, state }: { block: PollBlock; post: string; state
             ) : (
                 state.results && <Results block={block} results={state.results} />
             )}
+            {(state.added?.length ?? 0) > 0 && <Added block={block} post={post} added={state.added!} />}
             {state.canAdd && <Addition post={post} poll={block.key} />}
         </section>
     );
@@ -369,6 +371,47 @@ function Results({ block, results }: { block: PollBlock; results: NonNullable<Po
                     })}
                 </p>
             )}
+        </>
+    );
+}
+
+/** The author's hold over what others put into their question. */
+function Added({ block, post, added }: { block: PollBlock; post: string; added: string[] }) {
+    const t = useT();
+    const action = useAction<'remove'>();
+    const [removing, setRemoving] = useState<{ key: string; label: string } | null>(null);
+    const offered = block.options.filter((option) => added.includes(option.key));
+
+    return (
+        <>
+            <p className="label">{t('poll.added_by_voters')}</p>
+            <ul className="poll-options">
+                {offered.map((option) => (
+                    <li key={option.key}>
+                        <span className="min-w-0 flex-1 break-words">{option.label}</span>
+                        <IconButton
+                            icon="delete"
+                            label={t('poll.remove_option', { option: option.label })}
+                            onClick={() => setRemoving(option)}
+                        />
+                    </li>
+                ))}
+            </ul>
+            <ConfirmDialog
+                open={removing !== null}
+                title={t('poll.remove_title')}
+                text={t('poll.remove_text', { option: removing?.label ?? '' })}
+                confirmLabel={t('poll.remove_confirm')}
+                icon="delete"
+                busy={action.running === 'remove'}
+                onConfirm={() =>
+                    router.delete(
+                        `/posts/${post}/polls/${block.key}/options/${removing?.key}`,
+                        action.track('remove', { preserveScroll: true, onFinish: () => setRemoving(null) }),
+                    )
+                }
+                onClose={() => setRemoving(null)}
+            />
         </>
     );
 }

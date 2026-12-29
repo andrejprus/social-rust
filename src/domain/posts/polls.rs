@@ -146,9 +146,12 @@ pub(crate) async fn sync(post: &Post, blocks: &[Block]) -> laravel::Result<()> {
         .into_iter()
         .map(|row| (row.block_key.clone(), row))
         .collect();
-    let opened = post.published_at.unwrap_or_else(now);
+    let published = post.published_at.unwrap_or_else(now);
     for (key, poll) in polls(blocks) {
-        let closes_at = poll.closes_in_hours.map(|hours| opened + i64::from(hours).hours());
+        // A poll added by a later correction runs from then, not from the publication: else it
+        // could be over before anybody saw it.
+        let began = held.get(key).map_or_else(now, |row| row.created_at).max(published);
+        let closes_at = poll.closes_in_hours.map(|hours| began + i64::from(hours).hours());
         let hint = poll.hint.clone();
         let max_choices = poll.max_choices.map(i64::from);
         let scale = (poll.mode == PollMode::Scale).then_some((poll.scale_min, poll.scale_max));
@@ -475,6 +478,60 @@ pub async fn add_option(post: &Post, key: &str, user: u64, label: &str) -> larav
     .await
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Removed {
+    /// Also when it was gone already.
+    Done,
+    NotFound,
+}
+
+/// Takes away an answer a voter put forward, at the post author's word, closed poll or not.
+/// The author's own answers are changed by editing the post. A ballot left with nothing
+/// chosen goes, so that its owner may vote again; a ranking closes its gap.
+pub async fn remove_option(post: &Post, key: &str, author: u64, option: &str) -> laravel::Result<Removed> {
+    db::transaction(async |_| {
+        if post.author_id != author || post.stage == PostStage::Trashed {
+            return Ok(Removed::NotFound);
+        }
+        let Some(row) = PostPoll::first_where(PostPoll::post_id.eq(post.id) & PostPoll::block_key.eq(key)).await? else {
+            return Ok(Removed::NotFound);
+        };
+        let Some(found) = options(row.id).await?.into_iter().find(|held| held.option_key == option) else {
+            return Ok(Removed::Done);
+        };
+        if !found.voter_added {
+            return Ok(Removed::NotFound);
+        }
+        let chosen = PollAnswer::query()
+            .filter(PollAnswer::option_id.eq(found.id))
+            .get()
+            .await?;
+        for answer in chosen.into_iter() {
+            let ballot = answer.ballot_id;
+            answer.delete().await?;
+            let mut left = answers(ballot).await?;
+            if left.is_empty() {
+                if let Some(held) = PollBallot::find(ballot).await?
+                    && !held.abstain
+                {
+                    held.delete().await?;
+                }
+                continue;
+            }
+            if row.mode == "ranked" {
+                left.sort_by_key(|answer| answer.rank);
+                for (place, mut answer) in (1_i64..).zip(left) {
+                    update!(answer { rank: Some(place) }).await?;
+                }
+            }
+        }
+        found.delete().await?;
+
+        Ok(Removed::Done)
+    })
+    .await
+}
+
 /// One line of the result.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -526,6 +583,8 @@ pub struct State {
     pub closed: bool,
     pub can_vote: bool,
     pub can_add: bool,
+    /// Answers voters added, named to the post's author alone, who may remove them.
+    pub added: Vec<String>,
     pub mine: Option<Mine>,
     /// Interim numbers are held back until the end; then none are sent at all.
     pub hidden: bool,
@@ -556,6 +615,7 @@ async fn count(row: &PostPoll, offered: &[PollOption]) -> laravel::Result<Result
             .push((answer.rank, answer.value));
     }
     let places = offered.len() as i64;
+    let mut sums: Vec<i64> = Vec::with_capacity(offered.len());
     let mut lines: Vec<Line> = offered
         .iter()
         .map(|option| {
@@ -568,6 +628,7 @@ async fn count(row: &PostPoll, offered: &[PollOption]) -> laravel::Result<Result
                 .sum();
             let firsts = found.iter().filter(|(rank, _)| *rank == Some(1)).count() as u64;
             let sum: i64 = found.iter().filter_map(|(_, value)| *value).sum();
+            sums.push(sum);
             let average_tenths =
                 (row.mode == "scale" && votes > 0).then(|| (sum * 10 + votes as i64 / 2) / votes as i64);
 
@@ -583,21 +644,30 @@ async fn count(row: &PostPoll, offered: &[PollOption]) -> laravel::Result<Result
             }
         })
         .collect();
-    // What decides depends on the way of voting.
-    let weight = |line: &Line| match row.mode.as_str() {
-        "ranked" => line.score as i64,
-        "scale" => line.average_tenths.unwrap_or(0),
-        _ => line.votes as i64,
+    // What decides depends on the way of voting. A mean is compared as the fraction it is:
+    // rounded to tenths, two different ones can look the same.
+    let weight = |at: usize| -> (i128, i128) {
+        let line: &Line = &lines[at];
+        match row.mode.as_str() {
+            "ranked" => (i128::from(line.score), 1),
+            "scale" => (i128::from(sums[at]), i128::from(line.votes.max(1))),
+            _ => (i128::from(line.votes), 1),
+        }
     };
-    let best = lines.iter().filter(|line| line.votes > 0).map(&weight).max();
+    let compare = |one: (i128, i128), other: (i128, i128)| (one.0 * other.1).cmp(&(other.0 * one.1));
+    let chosen: Vec<usize> = (0..lines.len()).filter(|at| lines[*at].votes > 0).collect();
+    let best = chosen
+        .iter()
+        .map(|at| weight(*at))
+        .max_by(|one, other| compare(*one, *other));
     if let Some(best) = best {
-        let leaders = lines
-            .iter()
-            .filter(|line| line.votes > 0 && weight(line) == best)
-            .count();
-        for line in &mut lines {
-            line.leading = line.votes > 0 && weight(line) == best;
-            line.tied = line.leading && leaders > 1;
+        let leaders: Vec<usize> = chosen
+            .into_iter()
+            .filter(|at| compare(weight(*at), best).is_eq())
+            .collect();
+        for at in &leaders {
+            lines[*at].leading = true;
+            lines[*at].tied = leaders.len() > 1;
         }
     }
     let taken = ballots.len() as u64;
@@ -698,11 +768,21 @@ pub async fn present(
         } else {
             Some(count(row, &offered).await?)
         };
+        let added = if viewer == Some(post.author_id) {
+            offered
+                .iter()
+                .filter(|option| option.voter_added)
+                .map(|option| option.option_key.clone())
+                .collect()
+        } else {
+            Vec::new()
+        };
         poll.state = Some(Box::new(State {
             closes_at: row.closes_at,
             closed,
             can_vote,
             can_add: can_vote && row.allow_additions && offered.len() < MAX_OPTIONS,
+            added,
             mine,
             hidden,
             results,

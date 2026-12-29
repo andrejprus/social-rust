@@ -1,6 +1,7 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 
 import { lastVisit, pageLoading } from './lib/loading';
+import { BACKGROUND } from './lib/poll';
 import { toast } from './lib/toast';
 import { createWatchdog, slowVisit } from './lib/visits';
 
@@ -27,7 +28,11 @@ if (typeof document !== 'undefined') {
         toast('error.timeout', 'error', target ? () => router.visit(target) : undefined);
     });
 
+    const background = (headers: Record<string, unknown> | undefined) =>
+        Object.keys(BACKGROUND).every((name) => headers?.[name] !== undefined);
+
     router.on('start', (event) => {
+        if (background(event.detail.visit.headers)) return;
         const { method, url, only, except, prefetch, async } = event.detail.visit;
         const leaving = url.pathname !== window.location.pathname;
         heading = null;
@@ -44,6 +49,7 @@ if (typeof document !== 'undefined') {
         loading = window.setTimeout(() => document.documentElement.classList.add('is-loading'), 250);
     });
     router.on('finish', (event) => {
+        if (background(event.detail.visit.headers)) return;
         const { async, prefetch } = event.detail.visit;
         if (!async && !prefetch) watchdog.finish();
         pageLoading.finish();

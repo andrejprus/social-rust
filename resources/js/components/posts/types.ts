@@ -129,6 +129,8 @@ export interface PollState {
     closed: boolean;
     canVote: boolean;
     canAdd: boolean;
+    /** Answers voters added; named to the post's author alone, who may remove them. */
+    added?: string[];
     mine: { abstain: boolean; answers: PollAnswer[] } | null;
     hidden: boolean;
     results: {

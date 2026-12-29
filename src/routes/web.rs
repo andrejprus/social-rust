@@ -357,6 +357,9 @@ fn voting(route: &mut Router) {
     route
         .post("/posts/{post}/polls/{poll}/options", post_polls::store)
         .middleware(Throttle::per_minute(10).bucket("poll-option"));
+    route
+        .delete("/posts/{post}/polls/{poll}/options/{option}", post_polls::destroy_option)
+        .middleware(Throttle::per_minute(30).bucket("poll-option-removal"));
 }
 
 /// What an author does with a post once it is out, and with deleted ones.

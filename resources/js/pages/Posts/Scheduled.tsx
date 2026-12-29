@@ -6,6 +6,7 @@ import { Checkbox, Switch } from '../../components/Choice';
 import { Form } from '../../components/Form';
 import { ScheduledActions } from '../../components/posts/ScheduledActions';
 import { Select } from '../../components/Select';
+import { BACKGROUND } from '../../lib/poll';
 import { Button, EmptyState, ErrorText } from '../../components/ui';
 import PostsLayout from '../../layouts/PostsLayout';
 import { useAction } from '../../lib/action';
@@ -44,7 +45,7 @@ export default function Scheduled({ queue, paused }: { queue: QueuedPost[]; paus
     // Posts that went out meanwhile leave the list by themselves.
     const marked = chosen.filter((id) => queue.some((post) => post.id === id));
 
-    usePoll(POLL, { only: ['queue', 'paused'] }, { autoStart: true });
+    usePoll(POLL, { only: ['queue', 'paused'], headers: BACKGROUND }, { autoStart: true });
 
     const pause = (on: boolean) => {
         const options = action.track('pause', { preserveScroll: true, preserveState: true });

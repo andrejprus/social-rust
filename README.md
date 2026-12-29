@@ -124,12 +124,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.91**
+**Current version 02.95**
 
 ### 2026-12-29
 
 #### Posts
 
+- **02.95** · Scale polls no longer call a tie when averages only round alike
+- **02.94** · A poll added by a correction runs from the moment it was added
+- **02.93** · An open post refreshes its poll results by itself while the tab is visible
+- **02.92** · Authors can remove answers that voters added to their poll
 - **02.91** · A refused mention no longer highlights words as the reader's name
 - **02.90** · A block now removes a waiting mention request from your sent list
 - **02.89** · Permission to mention somebody is checked again when the post is published

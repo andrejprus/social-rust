@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
 use crate::domain::email_verification::ensure_can_publish;
-use crate::domain::posts::polls::{self, Added, Answer, Cast, Refusal, Voted};
+use crate::domain::posts::polls::{self, Added, Answer, Cast, Refusal, Removed, Voted};
 use crate::models::{Post, User};
 
 #[laravel::input]
@@ -110,4 +110,15 @@ pub async fn store(
     };
 
     Err(invalid("label", message))
+}
+
+/// The post's author takes away an answer somebody else put forward.
+pub async fn destroy_option(
+    Authenticated(user): Authenticated<User>,
+    Params((id, key, option)): Params<(String, String, String)>,
+) -> laravel::Result<Redirect> {
+    match polls::remove_option(&post(&id).await?, &key, user.id, &option).await? {
+        Removed::Done => Ok(Redirect::back().with("status", lang::get!("flash.poll_option_removed"))),
+        Removed::NotFound => laravel::abort!(404),
+    }
 }
