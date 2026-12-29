@@ -7,6 +7,7 @@ use laravel::storage;
 use laravel::time::civil::Date;
 use laravel::validation::InvalidInput;
 
+use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::profiles::{self, Audiences, Viewer};
 use crate::domain::registration::{MinimumAge, VisibleText};
 use crate::models::{AVATAR_DISK, Audience, User};
@@ -83,6 +84,7 @@ pub async fn update(
     Authenticated(mut user): Authenticated<User>,
     Valid(form): Valid<UpdateProfile>,
 ) -> laravel::Result<Redirect> {
+    ensure_can_publish(&user)?;
     if !profiles::handle_is_well_formed(&form.handle) {
         return Err(handle_error(lang::get!("validation_rule.handle_format")));
     }
@@ -114,6 +116,7 @@ pub async fn update_avatar(
     Authenticated(mut user): Authenticated<User>,
     Valid(form): Valid<UpdateAvatar>,
 ) -> laravel::Result<Redirect> {
+    ensure_can_publish(&user)?;
     let previous = user.avatar.clone();
     let path = form.avatar.store("users").disk(AVATAR_DISK).await?;
 
