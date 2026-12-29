@@ -41,6 +41,10 @@ pub fn configure() -> ApplicationBuilder {
                 .channels(routes::channels::routes)
                 .health("/up");
         })
+        // A failed submission must not park a reset token in the session.
+        .with_errors(|errors, _| {
+            errors.dont_flash(["token"]);
+        })
         .with_middleware(|middleware, _| {
             // A local nginx terminates HTTPS and forwards the request.
             middleware.trust_proxies(["127.0.0.1", "::1"]);

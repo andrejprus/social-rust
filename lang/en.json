@@ -249,7 +249,7 @@
     "onboarding.saved": "Saved.",
     "onboarding.stale": "This questionnaire was changed somewhere else. The latest version is shown; please try again.",
     "onboarding.title": "Set up your profile",
-    "password.expired_text": "Reset links work once and expire after an hour. Request a new one.",
+    "password.expired_text": "Reset links work once and expire after 30 minutes, and a newer link replaces the older one. Request a new one.",
     "password.expired_title": "This link no longer works",
     "password.forgot_text": "Enter your email address and we will send you a link to set a new password.",
     "password.forgot_title": "Reset your password",
@@ -342,5 +342,13 @@
     "password.show": "Show password",
     "password.too_short": "Use at least :min characters.",
     "password.unmet": "Still needed:",
-    "password.used": ":used of :max bytes used"
+    "password.used": ":used of :max bytes used",
+    "mail.password_reset_done_subject": "Your password was changed",
+    "mail.password_reset_done_text": "The password of your account was just reset, and every device was logged out. Log in at :url with the new password. If you did not do this, request a new reset link right away.",
+    "password.incomplete_link": "This page lost the secret part of the link. Open the link in the email again, or request a new one.",
+    "password.same_as_current": "Choose a password different from your current one.",
+    "password.too_many_requests": "Too many requests for this address. Try again in :minutes min.",
+    "password.used_text": "This link has already set a new password. Log in with it, or request another link.",
+    "password.used_title": "This link was already used",
+    "password.why_not_sent": "We cannot send your old password: we keep only a one-way fingerprint of it that cannot be turned back into the password."
 }

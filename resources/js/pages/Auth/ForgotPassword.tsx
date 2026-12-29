@@ -12,12 +12,14 @@ export default function ForgotPassword() {
         <GuestLayout title={t('password.forgot_title')}>
             <h1 className="text-xl font-bold">{t('password.forgot_title')}</h1>
             <p className="muted">{t('password.forgot_text')}</p>
+            <p className="muted">{t('password.why_not_sent')}</p>
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
                     form.post('/forgot-password');
                 }}
                 className="form-stack"
+                noValidate
             >
                 <Field
                     label={t('field.email')}
