@@ -36,7 +36,7 @@ A new account confirms its address from the link in the email before it can go o
 
 One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
 
-Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the profile, with filters. There the owner excludes particular people, checks what a chosen person sees and why, and turns on limited mode, which keeps everyone who is not a friend to the name, handle and photo. Every change that would show more to anybody is confirmed with the numbers first.
+Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the profile, with filters. There the owner excludes particular people, checks what a chosen person sees and why, and turns on limited mode, which keeps everyone who is not a friend to the name, handle and photo. Every change that would show more to anybody is confirmed with the numbers first. The numbers are also shown while the audiences are first chosen in the questionnaire. Exclusions and the person check work by handle for any account, including one that hides its own card; nothing of that card is revealed.
 
 ## Portal shell
 
@@ -84,9 +84,24 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.75**
+**Current version 01.77**
 
 ### 2026-12-29
+
+#### Privacy
+
+- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
+- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
+- **01.56** · Screen readers hear each active filter with its chosen value
+- **01.55** · The person check never shows an answer for a handle you have since changed
+- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
+- **01.53** · Check what a chosen person sees of your profile, and why
+- **01.52** · Exclude particular people from a part of your profile
+- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
+- **01.50** · Accounts under a temporary block are no longer shown to others
+- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
+- **01.48** · The profile form shows how many people each part reaches
+- **01.47** · Profile photos are shown only to people who may see your profile card
 
 #### Design
 
@@ -126,19 +141,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
 - **01.15** · Empty states for sections that are not built yet.
 - **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
-
-#### Privacy
-
-- **01.56** · Screen readers hear each active filter with its chosen value
-- **01.55** · The person check never shows an answer for a handle you have since changed
-- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
-- **01.53** · Check what a chosen person sees of your profile, and why
-- **01.52** · Exclude particular people from a part of your profile
-- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
-- **01.50** · Accounts under a temporary block are no longer shown to others
-- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
-- **01.48** · The profile form shows how many people each part reaches
-- **01.47** · Profile photos are shown only to people who may see your profile card
 
 #### Setup
 

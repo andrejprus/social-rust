@@ -10,7 +10,8 @@ import { Button, Field } from './ui';
 
 interface Explanation {
     handle: string;
-    name: string;
+    /** Absent when that person's card is not shown to the owner. */
+    name: string | null;
     parts: { part: ProfilePart; allowed: boolean; reason: string }[];
 }
 
@@ -71,7 +72,9 @@ export function PersonCheck() {
                         {person === null && <p className="muted">{t('privacy.unknown_handle')}</p>}
                         {person && (
                             <>
-                                <p className="font-semibold break-words">{`${person.name} (@${person.handle})`}</p>
+                                <p className="font-semibold break-words">
+                                    {person.name ? `${person.name} (@${person.handle})` : `@${person.handle}`}
+                                </p>
                                 <ul className="rows">
                                     {person.parts.map((item) => (
                                         <li key={item.part} className="row">

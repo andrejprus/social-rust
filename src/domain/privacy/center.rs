@@ -10,7 +10,7 @@ use serde::Serialize;
 use super::profile::{Exceptions, ProfilePart, ProfileRules, stored};
 use super::reach::{self, Reach, Widening};
 use super::{Reason, policy, relation};
-use crate::domain::profiles;
+use crate::domain::{accounts, profiles};
 use crate::models::{Audience, AudienceMemberEntry, OfferedAudience, PrivacySetting, Profile, User};
 
 const PER_PAGE: u64 = 20;
@@ -191,17 +191,17 @@ pub async fn set_limited_mode(owner: u64, limited: bool, confirmed: bool) -> lar
     .await
 }
 
-/// The account behind a handle, as far as `asker` may know about it. A hidden account and an
-/// unused handle look the same.
-async fn known_by_handle(asker: u64, handle: &str) -> laravel::Result<Option<(User, Profile)>> {
+/// The account behind a handle. Every account that is shown to others at all is found,
+/// whatever its owner lets the asker see: otherwise hiding one's own card from somebody would
+/// keep that person from restricting one back. Nothing of the card comes with it.
+async fn account_by_handle(handle: &str) -> laravel::Result<Option<(User, Profile)>> {
     let handle = handle.trim().trim_start_matches('@').to_lowercase();
     let Some(profile) = Profile::first_where(Profile::handle.eq(handle.as_str())).await? else {
         return Ok(None);
     };
     let user = User::find_or_fail(profile.user_id).await?;
-    let known = profiles::card_for(&user, &profile, Some(asker)).await?.is_some();
 
-    Ok(known.then_some((user, profile)))
+    Ok(accounts::is_visible(&user).then_some((user, profile)))
 }
 
 pub enum Exclusion {
@@ -212,7 +212,7 @@ pub enum Exclusion {
 
 /// Keeps somebody out of a part of the owner's profile. Repeating it changes nothing.
 pub async fn exclude(owner: u64, handle: &str, part: ProfilePart) -> laravel::Result<Exclusion> {
-    let Some((member, _)) = known_by_handle(owner, handle).await? else {
+    let Some((member, _)) = account_by_handle(handle).await? else {
         return Ok(Exclusion::UnknownHandle);
     };
     if member.id == owner {
@@ -287,12 +287,13 @@ pub struct PartDecision {
 #[derive(Debug, Serialize)]
 pub struct Explanation {
     pub handle: String,
-    pub name: String,
+    /// Absent when the owner may not see that person's card.
+    pub name: Option<String>,
     pub parts: Vec<PartDecision>,
 }
 
 pub async fn explain(owner: u64, handle: &str) -> laravel::Result<Option<Explanation>> {
-    let Some((person, address)) = known_by_handle(owner, handle).await? else {
+    let Some((person, address)) = account_by_handle(handle).await? else {
         return Ok(None);
     };
     let Some(profile) = profiles::find(owner).await? else {
@@ -300,10 +301,13 @@ pub async fn explain(owner: u64, handle: &str) -> laravel::Result<Option<Explana
     };
     let rules = ProfileRules::of(&profile).await?;
     let relation = relation(owner, Some(person.id)).await?;
+    let name = profiles::card_for(&person, &address, Some(owner))
+        .await?
+        .map(|card| card.name);
 
     Ok(Some(Explanation {
         handle: address.handle,
-        name: person.name,
+        name,
         parts: ProfilePart::ALL
             .into_iter()
             .map(|part| {

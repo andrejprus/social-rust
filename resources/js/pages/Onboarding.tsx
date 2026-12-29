@@ -8,11 +8,12 @@ import { AppIcon } from '../components/AppIcon';
 import { Checkbox } from '../components/Choice';
 import { HandleField } from '../components/HandleField';
 import { Pending } from '../components/Loading';
+import { ReachLine, useReach } from '../components/Reach';
 import { Button, ErrorText, Field, TextArea } from '../components/ui';
 import GuestLayout from '../layouts/GuestLayout';
 import { useAction } from '../lib/action';
 import { useT, type Key } from '../lib/i18n';
-import type { Audience, PublicCard } from '../types';
+import type { Audience, ProfilePart, PublicCard } from '../types';
 
 const steps = ['basics', 'about', 'privacy', 'summary'] as const;
 type Step = (typeof steps)[number];
@@ -34,11 +35,11 @@ const stepFields: Record<Step, (keyof Fields)[]> = {
     privacy: ['card_audience', 'bio_audience', 'birth_date_audience', 'gender_audience'],
     summary: [],
 };
-const audienceLabels: [keyof Fields, Key][] = [
-    ['card_audience', 'audience.card'],
-    ['bio_audience', 'field.bio'],
-    ['birth_date_audience', 'field.birth_date'],
-    ['gender_audience', 'field.gender'],
+const audienceLabels: [keyof Fields, Key, ProfilePart][] = [
+    ['card_audience', 'audience.card', 'card'],
+    ['bio_audience', 'field.bio', 'bio'],
+    ['birth_date_audience', 'field.birth_date', 'birth_date'],
+    ['gender_audience', 'field.gender', 'gender'],
 ];
 
 interface Draft {
@@ -372,19 +373,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                     </>
                 )}
                 {step === 'privacy' && (
-                    <>
-                        <p className="muted">{t('onboarding.purpose_privacy')}</p>
-                        {audienceLabels.map(([name, label]) => (
-                            <div key={name} data-field={name}>
-                                <AudienceSelect
-                                    name={name}
-                                    label={required(label)}
-                                    value={values[name] as Audience}
-                                    onChange={(value) => set(name, value)}
-                                />
-                            </div>
-                        ))}
-                    </>
+                    <PrivacyStep values={values} required={required} onChange={(name, value) => set(name, value)} />
                 )}
                 {step === 'summary' && (
                     <>
@@ -472,6 +461,42 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                 </Button>
             </div>
             {example && <Preview title={t('onboarding.example_title')} card={exampleCard} />}
+        </>
+    );
+}
+
+/** The audiences, each with how many people it would reach, counted before anything is published. */
+function PrivacyStep({
+    values,
+    required,
+    onChange,
+}: {
+    values: Fields;
+    required: (key: Key) => string;
+    onChange: (name: keyof Fields, value: Audience) => void;
+}) {
+    const t = useT();
+    const reach = useReach({
+        card: values.card_audience,
+        bio: values.bio_audience,
+        birth_date: values.birth_date_audience,
+        gender: values.gender_audience,
+    });
+
+    return (
+        <>
+            <p className="muted">{t('onboarding.purpose_privacy')}</p>
+            {audienceLabels.map(([name, label, part]) => (
+                <div key={name} data-field={name}>
+                    <AudienceSelect
+                        name={name}
+                        label={required(label)}
+                        value={values[name] as Audience}
+                        onChange={(value) => onChange(name, value)}
+                    />
+                    <ReachLine asked={reach} part={part} />
+                </div>
+            ))}
         </>
     );
 }

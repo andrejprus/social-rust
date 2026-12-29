@@ -12,7 +12,7 @@ pub struct Person {
     handle: String,
 }
 
-/// A hidden account is answered like a handle nobody has.
+/// An account whose card the owner may not see is answered without its name.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<Person>,

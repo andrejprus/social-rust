@@ -126,6 +126,10 @@ fn verified(route: &mut Router) {
     route
         .get("/settings/handle/availability", handle::availability)
         .middleware(Throttle::per_minute(30).bucket("handle-availability"));
+    // The questionnaire counts too, before there is a profile.
+    route
+        .get("/settings/privacy/reach", privacy_reach::show)
+        .middleware(Throttle::per_minute(60).bucket("privacy-reach"));
 }
 
 /// Pages for accounts that finished the questionnaire.
@@ -214,7 +218,4 @@ fn privacy_settings(route: &mut Router) {
     route
         .get("/settings/privacy/check", privacy_check::show)
         .middleware(Throttle::per_minute(20).bucket("privacy-check"));
-    route
-        .get("/settings/privacy/reach", privacy_reach::show)
-        .middleware(Throttle::per_minute(60).bucket("privacy-reach"));
 }
