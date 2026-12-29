@@ -4,6 +4,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
 
+use crate::domain::login as sign_in;
 use crate::domain::password_reset;
 use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::normalize_email;
@@ -63,11 +64,9 @@ pub async fn show_reset_password(Params(token): Params<String>) -> laravel::Resu
     Ok(page.into_response().with_header("referrer-policy", "no-referrer"))
 }
 
-pub async fn reset_password(
-    passwords: Passwords<User>,
-    Valid(form): Valid<ResetPassword>,
-) -> laravel::Result<Redirect> {
-    password_reset::complete(
+pub async fn reset_password(passwords: Passwords<User>, request: Request) -> laravel::Result<Redirect> {
+    let form: ResetPassword = request.validate().await?;
+    let user = password_reset::complete(
         &passwords,
         &form.link,
         &normalize_email(&form.email),
@@ -75,6 +74,15 @@ pub async fn reset_password(
         &form.password,
     )
     .await?;
+    // The mail about the new password covers this browser, so its next sign-in sends no other.
+    let device = sign_in::trust_device(
+        &user,
+        request.cookie(sign_in::DEVICE_COOKIE),
+        request.header("user-agent"),
+    )
+    .await?;
 
-    Ok(redirect!(auth::show_login).with("status", lang::get!("flash.password_reset")))
+    Ok(redirect!(auth::show_login)
+        .with("status", lang::get!("flash.password_reset"))
+        .with_cookie(sign_in::device_cookie(device)))
 }

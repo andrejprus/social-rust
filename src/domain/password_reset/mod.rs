@@ -159,7 +159,7 @@ pub async fn complete(
     email: &str,
     token: &str,
     password: &Password,
-) -> laravel::Result<()> {
+) -> laravel::Result<User> {
     let Some(reset) = find_link(public_id).await?.filter(PasswordReset::is_open) else {
         return Err(invalid_link());
     };
@@ -199,7 +199,7 @@ pub async fn complete(
         let login_url = format!("{}/login", laravel::config().app.url);
         mail::to(&user).queue(ResetDoneMail { login_url }).await?;
 
-        Ok(())
+        Ok(user)
     })
     .await
 }

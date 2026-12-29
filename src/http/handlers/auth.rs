@@ -2,7 +2,6 @@ use laravel::auth::Auth;
 use laravel::auth::events::Registered;
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
-use laravel::mail::{self, Message};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
@@ -107,16 +106,7 @@ pub async fn register(Valid(form): Valid<Register>) -> laravel::Result<Redirect>
             laravel::event::dispatch(Registered { user: user.clone() }).await?;
             email_verification::register(&user).await?;
         }
-        Err(error) if db::is_unique_violation(&error) => {
-            let text = lang::get!("mail.account_exists_text", url = laravel::url::to("/login"));
-            mail::to(email.as_str())
-                .send(
-                    Message::new()
-                        .subject(lang::get!("mail.account_exists_subject"))
-                        .text(text),
-                )
-                .await?;
-        }
+        Err(error) if db::is_unique_violation(&error) => registration::tell_owner(&email).await?,
         Err(error) => return Err(error),
     }
 

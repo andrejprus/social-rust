@@ -1,16 +1,19 @@
 //! Creating an account: what is accepted, and what is stored together with it.
 
-use laravel::db;
 use laravel::hash::Password;
+use laravel::mail::{self, Message};
 use laravel::model::create;
+use laravel::rate_limit::{self, Limit};
 use laravel::time::ToSpan;
 use laravel::time::civil::Date;
 use laravel::validation::{Field, RuleError, ValidationRule};
+use laravel::{db, lang};
 
 use crate::models::{AccountStatus, Audience, ConsentRecord, ProfileDraft, User};
 
 pub const MINIMUM_AGE: i16 = 13;
 pub const TERMS_VERSION: &str = "2026-12-29";
+const TAKEN_ADDRESS_NOTES_PER_HOUR: u32 = 1;
 
 /// Rejects text made only of spaces, control or other invisible characters.
 pub struct VisibleText;
@@ -129,4 +132,25 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
         User::find_or_fail(user.id).await
     })
     .await
+}
+
+/// Tells the owner of a taken address that someone tried to register it, however often that
+/// happens no more than once an hour.
+pub async fn tell_owner(email: &str) -> laravel::Result<()> {
+    let key = format!("account-exists:{}", email.to_lowercase());
+    let limit = Limit::per_hour(TAKEN_ADDRESS_NOTES_PER_HOUR);
+    if rate_limit::attempt(&key, limit).await?.is_err() {
+        return Ok(());
+    }
+
+    let text = lang::get!("mail.account_exists_text", url = laravel::url::to("/login"));
+    mail::to(email)
+        .send(
+            Message::new()
+                .subject(lang::get!("mail.account_exists_subject"))
+                .text(text),
+        )
+        .await?;
+
+    Ok(())
 }

@@ -52,9 +52,22 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.37**
+**Current version 01.39**
 
 ### 2026-12-29
+
+#### Authentication
+
+- **01.39** · Signing up again with a taken address emails its owner at most once an hour
+- **01.38** · No new device email after your first sign-in or after resetting your password from that browser
+- **01.32** · Email confirmation now has its own screens: a preview before confirming, resend with a countdown, address correction, and clean-up of accounts that were never confirmed.
+- **01.30** · Password recovery with single-use links, sign-out of other sessions after a reset, and a recovery request page for a lost mailbox.
+- **01.29** · Sign in with email or handle, with attempt limits, temporary account freeze, session protection and a notice on sign-in from a new device.
+- **01.11** · Two-factor authentication with an authenticator app and recovery codes.
+- **01.10** · Password confirmation before sensitive settings, password change and log out of other sessions.
+- **01.09** · Forgotten password reset by email.
+- **01.08** · Log in with "Remember me", log out, and rate-limited sign-in.
+- **01.07** · Registration with first and last name, optional birth date and gender, and email confirmation.
 
 #### Design
 
@@ -69,17 +82,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
 - **01.15** · Empty states for sections that are not built yet.
 - **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
-
-#### Authentication
-
-- **01.32** · Email confirmation now has its own screens: a preview before confirming, resend with a countdown, address correction, and clean-up of accounts that were never confirmed.
-- **01.30** · Password recovery with single-use links, sign-out of other sessions after a reset, and a recovery request page for a lost mailbox.
-- **01.29** · Sign in with email or handle, with attempt limits, temporary account freeze, session protection and a notice on sign-in from a new device.
-- **01.11** · Two-factor authentication with an authenticator app and recovery codes.
-- **01.10** · Password confirmation before sensitive settings, password change and log out of other sessions.
-- **01.09** · Forgotten password reset by email.
-- **01.08** · Log in with "Remember me", log out, and rate-limited sign-in.
-- **01.07** · Registration with first and last name, optional birth date and gender, and email confirmation.
 
 #### Profile
 

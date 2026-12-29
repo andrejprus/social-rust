@@ -163,38 +163,44 @@ pub async fn record_sign_in(user: &User) -> laravel::Result<()> {
     .await
 }
 
-/// Remembers the browser, and tells the owner the first time it is seen.
-/// Returns the value the browser has to keep.
-pub async fn record_device(user: &User, known: Option<String>, user_agent: Option<&str>) -> laravel::Result<String> {
-    let device = known
+fn device_id(known: Option<String>) -> String {
+    known
         .filter(|id| id.len() == DEVICE_LENGTH && id.bytes().all(|b| b.is_ascii_alphanumeric()))
-        .unwrap_or_else(|| laravel::str::random(DEVICE_LENGTH));
-    let seen = LoginDevice::query()
-        .filter(LoginDevice::user_id.eq(user.id))
-        .filter(LoginDevice::device.eq(&device))
-        .first()
-        .await?;
-    if seen.is_some() {
-        return Ok(device);
-    }
+        .unwrap_or_else(|| laravel::str::random(DEVICE_LENGTH))
+}
 
+pub fn device_cookie(device: String) -> Cookie {
+    Cookie::new(DEVICE_COOKIE, device).forever()
+}
+
+async fn is_known(user: &User, device: &str) -> laravel::Result<bool> {
+    LoginDevice::query()
+        .filter(LoginDevice::user_id.eq(user.id))
+        .filter(LoginDevice::device.eq(device))
+        .exists()
+        .await
+}
+
+async fn store_device(user: &User, device: &str, user_agent: Option<&str>, report: bool) -> laravel::Result<()> {
     let user_agent = user_agent.map(|agent| agent.chars().take(200).collect::<String>());
     let stored = db::transaction(async |_| {
         create!(LoginDevice {
             user_id: user.id,
-            device: &device,
+            device: device,
             user_agent: user_agent.clone(),
         })
         .await?;
-        create!(SecurityNotice {
-            user_id: user.id,
-            kind: "new_device",
-            user_agent: user_agent.clone(),
-        })
-        .await?;
-        mail::to(user)
-            .queue(NewDeviceEmail::new(laravel::now().timestamp(), user_agent.as_deref()))
+        if report {
+            create!(SecurityNotice {
+                user_id: user.id,
+                kind: "new_device",
+                user_agent: user_agent.clone(),
+            })
             .await?;
+            mail::to(user)
+                .queue(NewDeviceEmail::new(laravel::now().timestamp(), user_agent.as_deref()))
+                .await?;
+        }
 
         Ok(())
     })
@@ -203,8 +209,34 @@ pub async fn record_device(user: &User, known: Option<String>, user_agent: Optio
     match stored {
         // A simultaneous sign-in from the same browser got there first.
         Err(error) if !db::is_unique_violation(&error) => Err(error),
-        _ => Ok(device),
+        _ => Ok(()),
     }
+}
+
+/// Remembers the browser, and tells the owner when an account that already has one is used from
+/// another. Returns the value the browser has to keep.
+pub async fn record_device(user: &User, known: Option<String>, user_agent: Option<&str>) -> laravel::Result<String> {
+    let device = device_id(known);
+    if !is_known(user, &device).await? {
+        // The first browser of an account has nothing to differ from.
+        let report = LoginDevice::query()
+            .filter(LoginDevice::user_id.eq(user.id))
+            .exists()
+            .await?;
+        store_device(user, &device, user_agent, report).await?;
+    }
+
+    Ok(device)
+}
+
+/// Remembers a browser whose owner is being told about it in another way.
+pub async fn trust_device(user: &User, known: Option<String>, user_agent: Option<&str>) -> laravel::Result<String> {
+    let device = device_id(known);
+    if !is_known(user, &device).await? {
+        store_device(user, &device, user_agent, false).await?;
+    }
+
+    Ok(device)
 }
 
 /// The path of `url` if it points into this application, never at another site.
@@ -261,7 +293,5 @@ pub async fn complete(user: &User, request: &Request) -> laravel::Result<Redirec
     record_sign_in(user).await?;
     let device = record_device(user, request.cookie(DEVICE_COOKIE), request.header("user-agent")).await?;
 
-    Ok(destination(user, request)
-        .await?
-        .with_cookie(Cookie::new(DEVICE_COOKIE, device).forever()))
+    Ok(destination(user, request).await?.with_cookie(device_cookie(device)))
 }
