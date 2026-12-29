@@ -915,8 +915,9 @@
             @apply w-80;
         }
 
+        /* Folded, it scrolls with the page: a scroll area of its own would cut off the hints. */
         &[data-collapsed] {
-            @apply w-14 overflow-visible;
+            @apply static max-h-none w-14 overflow-visible;
 
             .nav-row {
                 @apply justify-center px-0;

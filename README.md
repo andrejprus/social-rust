@@ -90,35 +90,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.82**
+**Current version 01.85**
 
 ### 2026-12-29
 
-#### Safety
-
-- **01.82** · Unblocking from a profile leads to the list of blocked people, so it never ends on a missing page
-- **01.81** · Somebody whose profile you cannot open can be blocked by their handle
-- **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
-- **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note
-- **01.78** · Two people kept apart by a block no longer see each other's profile or photo
-
-#### Privacy
-
-- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
-- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
-- **01.56** · Screen readers hear each active filter with its chosen value
-- **01.55** · The person check never shows an answer for a handle you have since changed
-- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
-- **01.53** · Check what a chosen person sees of your profile, and why
-- **01.52** · Exclude particular people from a part of your profile
-- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
-- **01.50** · Accounts under a temporary block are no longer shown to others
-- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
-- **01.48** · The profile form shows how many people each part reaches
-- **01.47** · Profile photos are shown only to people who may see your profile card
-
 #### Design
 
+- **01.85** · The side menu marks All sections on a section without its own row, and names your profile when folded
+- **01.84** · A signed-in person who opens help or another public page keeps their header and can go on or log out
+- **01.83** · Help for signing in is offered in the bar of the entry screens
 - **01.75** · Hints at the lower edge of the screen open upward and the guest bar fits small phones
 - **01.74** · Settings and breadcrumbs list only the screens your account may open
 - **01.73** · Quick changes to pins and the side menu no longer undo each other
@@ -155,6 +135,29 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
 - **01.15** · Empty states for sections that are not built yet.
 - **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
+
+#### Safety
+
+- **01.82** · Unblocking from a profile leads to the list of blocked people, so it never ends on a missing page
+- **01.81** · Somebody whose profile you cannot open can be blocked by their handle
+- **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
+- **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note
+- **01.78** · Two people kept apart by a block no longer see each other's profile or photo
+
+#### Privacy
+
+- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
+- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
+- **01.56** · Screen readers hear each active filter with its chosen value
+- **01.55** · The person check never shows an answer for a handle you have since changed
+- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
+- **01.53** · Check what a chosen person sees of your profile, and why
+- **01.52** · Exclude particular people from a part of your profile
+- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
+- **01.50** · Accounts under a temporary block are no longer shown to others
+- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
+- **01.48** · The profile form shows how many people each part reaches
+- **01.47** · Profile photos are shown only to people who may see your profile card
 
 #### Setup
 

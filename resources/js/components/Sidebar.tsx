@@ -17,15 +17,15 @@ export function Sidebar() {
     const t = useT();
     const { url, props } = usePage();
     const user = props.user!;
-    const { service, pinned, context, modules } = props.navigation;
+    const { tabs, service, pinned, context, modules } = props.navigation;
     const arrangement = useArrangement();
     const { collapsed, width } = arrangement.sidebar;
     const step = sidebarWidths.indexOf(width);
 
     // Folded, only the icon shows: the words stay as the name and become the hint.
-    const row = (item: NavItem, words: string) => {
+    const row = (item: NavItem, words: string, current = currentOf(url, item.path)) => {
         const link = (
-            <Link href={item.path} aria-current={currentOf(url, item.path)} className="nav-row">
+            <Link href={item.path} aria-current={current} className="nav-row">
                 <AppIcon name={item.icon} />
                 <span className={collapsed ? 'sr-only' : 'truncate'}>{words}</span>
             </Link>
@@ -42,17 +42,30 @@ export function Sidebar() {
         );
     };
     const named = (item: NavItem) => row(item, t(`nav.${item.key}` as Key));
+    // A module with no tab or row of its own is reached through "All sections", which is marked then.
+    const listed = [...tabs, ...service, ...pinned].some((item) => currentOf(url, item.path));
+    const elsewhere = !listed && modules.some((item) => currentOf(url, item.path));
+    const all: NavItem = { key: 'sections', path: '/sections', icon: 'sections' };
+    const profile = (
+        <Link
+            href={user.handle ? `/profiles/${user.id}` : '/onboarding'}
+            aria-current={currentOf(ownAddress(url, user), `/profiles/${user.id}`)}
+            className="nav-row"
+        >
+            <Avatar user={user} className="avatar-small" />
+            <span className={collapsed ? 'sr-only' : 'truncate'}>{user.name}</span>
+        </Link>
+    );
 
     return (
         <aside className="sidebar sidebar-main lg:block" data-width={width} data-collapsed={collapsed || undefined}>
-            <Link
-                href={user.handle ? `/profiles/${user.id}` : '/onboarding'}
-                aria-current={currentOf(ownAddress(url, user), `/profiles/${user.id}`)}
-                className="nav-row"
-            >
-                <Avatar user={user} className="avatar-small" />
-                <span className={collapsed ? 'sr-only' : 'truncate'}>{user.name}</span>
-            </Link>
+            {collapsed ? (
+                <Tooltip text={user.name} align="start">
+                    {profile}
+                </Tooltip>
+            ) : (
+                profile
+            )}
             {context && row(context, t('context.acting_as'))}
             {pinned.length > 0 && (
                 <nav aria-label={t('sidebar.pinned')}>
@@ -62,7 +75,8 @@ export function Sidebar() {
             )}
             <nav aria-label={t('sidebar.service')} className="sidebar-service">
                 {service.filter((item) => !pinned.some((other) => other.key === item.key)).map(named)}
-                {modules.length > 0 && named({ key: 'sections', path: '/sections', icon: 'sections' })}
+                {modules.length > 0 &&
+                    row(all, t('nav.sections'), currentOf(url, all.path) ?? (elsewhere ? 'true' : undefined))}
             </nav>
             <div className="sidebar-tools">
                 <IconButton

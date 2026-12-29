@@ -28,7 +28,7 @@ const screens: [RegExp, HelpTopic][] = [
     [/^\/settings\/security$/, 'security'],
     [/^\/settings\/two-factor$/, 'two_factor'],
     [/^\/settings\/delete-account$/, 'delete_account'],
-    [/^\/(login|register|forgot-password|reset-password|email)(\/|$)/, 'sign_in'],
+    [/^\/(login|register|forgot-password|reset-password|email|two-factor-challenge|account-recovery)(\/|$)/, 'sign_in'],
 ];
 
 /** The topic about the screen at `url`; finding one's way for every screen without its own. */

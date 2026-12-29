@@ -1,12 +1,13 @@
 import { Link, router, usePage } from '@inertiajs/react';
 
-import { helpTopicOf, helpTopics } from '../lib/help';
+import { helpTopicOf } from '../lib/help';
 import { useT, type Key } from '../lib/i18n';
 import { currentOf, ownAddress } from '../lib/nav';
 import { forgetOrigin } from '../lib/origin';
 import { toggleTheme } from '../lib/theme';
 import type { NavItem } from '../types';
-import { AppIcon, type IconName } from './AppIcon';
+import { AppIcon } from './AppIcon';
+import { ContextHelp, Panel } from './ContextHelp';
 import { Disclosure } from './Disclosure';
 import { Logo } from './icons';
 import { Menu, type MenuItem } from './Menu';
@@ -14,51 +15,6 @@ import { NetworkIndicator, OfflineBar } from './NetworkStatus';
 import { SearchForm } from './SearchForm';
 import { Tooltip } from './Tooltip';
 import { Avatar } from './ui';
-
-/** An empty panel of the header with the way to its full screen. */
-function Panel({
-    icon,
-    title,
-    text,
-    href,
-    open,
-}: {
-    icon: IconName;
-    title: string;
-    text: string;
-    href: string;
-    open: string;
-}) {
-    return (
-        <div className="panel">
-            <h2 className="title-card label-icon">
-                <AppIcon name={icon} />
-                {title}
-            </h2>
-            <p className="muted">{text}</p>
-            <Link href={href} className="link">
-                <AppIcon name="forward" />
-                {open}
-            </Link>
-        </div>
-    );
-}
-
-export function ContextHelp() {
-    const t = useT();
-    const { url } = usePage();
-    const topic = helpTopicOf(url);
-
-    return (
-        <Panel
-            icon={helpTopics[topic]}
-            title={t(`help.${topic}_title`)}
-            text={t(`help.${topic}_text`)}
-            href={`/help#${topic}`}
-            open={t('help.open')}
-        />
-    );
-}
 
 /**
  * The header of the signed-in application. It offers what the server listed for this account,
@@ -86,9 +42,8 @@ export function AppHeader({ endless = false }: { endless?: boolean }) {
         ...navigation.account.map((item) =>
             item.key === 'profile' ? { ...entry(item), label: user.name } : entry(item),
         ),
-        ...(navigation.context
-            ? [{ ...entry(navigation.context), label: t('context.acting_as'), className: 'lg:hidden' }]
-            : []),
+        // Also in the side list, which not every screen has.
+        ...(navigation.context ? [{ ...entry(navigation.context), label: t('context.acting_as') }] : []),
         ...tasks.map((task) => ({
             label: t(`task.${task.key}` as Key),
             href: task.path,

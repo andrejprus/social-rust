@@ -4,6 +4,8 @@ import { useT } from '../lib/i18n';
 import { currentOf } from '../lib/nav';
 import { toggleTheme } from '../lib/theme';
 import { AppIcon } from './AppIcon';
+import { ContextHelp } from './ContextHelp';
+import { Disclosure } from './Disclosure';
 import { IconButton } from './IconButton';
 import { Logo } from './icons';
 import { OfflineBar } from './NetworkStatus';
@@ -46,6 +48,9 @@ export function GuestHeader() {
                     </div>
                 )}
                 <div className="guest-theme">
+                    <Disclosure label={t('help.context')} icon="help">
+                        <ContextHelp />
+                    </Disclosure>
                     <IconButton
                         icon="theme"
                         label={t('theme.toggle')}
