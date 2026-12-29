@@ -1,9 +1,9 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 
+import { expired, SIGNED_IN } from './lib/expired';
 import { lastVisit, pageLoading } from './lib/loading';
-import { BACKGROUND } from './lib/poll';
 import { toast } from './lib/toast';
-import { createWatchdog, slowVisit } from './lib/visits';
+import { createProgress, createWatchdog, slowVisit, visitKind } from './lib/visits';
 
 // The same value on the server and in the browser, so rendering matches.
 const appName = import.meta.env.VITE_APP_NAME ?? '';
@@ -15,10 +15,9 @@ void createInertiaApp({
 });
 
 if (typeof document !== 'undefined') {
-    let loading: number | undefined;
-
-    // Where a failed visit was going, so retry goes there again.
+    // Where the page visit under way is going, so retry goes there again.
     let heading: URL | null = null;
+    let signedIn = false;
 
     // A page that never comes is given up on. Inertia drops the answer of a stopped or replaced
     // visit, so a late one cannot write over the page on screen.
@@ -27,34 +26,36 @@ if (typeof document !== 'undefined') {
         router.cancelAll({ async: false, prefetch: false });
         toast('error.timeout', 'error', target ? () => router.visit(target) : undefined);
     });
+    const progress = createProgress((on) => document.documentElement.classList.toggle('is-loading', on));
+    const kindOf = (visit: Parameters<typeof visitKind>[0]) => visitKind(visit, window.location.pathname);
 
-    const background = (headers: Record<string, unknown> | undefined) =>
-        Object.keys(BACKGROUND).every((name) => headers?.[name] !== undefined);
-
+    router.on('before', (event) => {
+        const { visit } = event.detail;
+        if (signedIn && visit.method !== 'get') visit.headers[SIGNED_IN] = '1';
+    });
     router.on('start', (event) => {
-        if (background(event.detail.visit.headers)) return;
-        const { method, url, only, except, prefetch, async } = event.detail.visit;
-        const leaving = url.pathname !== window.location.pathname;
-        heading = null;
-        if (!prefetch && !async) lastVisit.method = method;
-        if (method === 'get' && leaving && !prefetch && !async && !only.length && !except.length) {
-            heading = url;
-            pageLoading.start(url.pathname);
-        }
-        if (!prefetch && !async) {
-            if (method === 'get') watchdog.start();
-            else watchdog.finish();
-        }
-        window.clearTimeout(loading);
-        loading = window.setTimeout(() => document.documentElement.classList.add('is-loading'), 250);
+        const { visit } = event.detail;
+        const kind = kindOf(visit);
+        if (kind === 'silent') return;
+        progress.start();
+        // A block filling itself in is none of the screen's business beyond the progress line.
+        if (kind === 'async') return;
+        lastVisit.method = visit.method;
+        heading = kind === 'page' ? visit.url : null;
+        if (kind === 'page') pageLoading.start(visit.url.pathname);
+        if (visit.method === 'get') watchdog.start();
+        else watchdog.finish();
     });
     router.on('finish', (event) => {
-        if (background(event.detail.visit.headers)) return;
-        const { async, prefetch } = event.detail.visit;
-        if (!async && !prefetch) watchdog.finish();
+        const { visit } = event.detail;
+        // The address has changed by now, so only what does not depend on it is read.
+        const kind = visitKind(visit, visit.url.pathname);
+        if (kind === 'silent') return;
+        progress.finish();
+        if (kind === 'async') return;
+        heading = null;
+        watchdog.finish();
         pageLoading.finish();
-        window.clearTimeout(loading);
-        document.documentElement.classList.remove('is-loading');
     });
     // After a rejected form the first field with a message gets the focus.
     router.on('error', () => {
@@ -68,6 +69,10 @@ if (typeof document !== 'undefined') {
     // in front of it or a crash, and Inertia would open it as a raw document in a dialog.
     router.on('httpException', (event) => {
         const { response } = event.detail;
+        if (expired(response.headers)) {
+            event.preventDefault();
+            return;
+        }
         // In development that document is the debug page.
         if (response.headers['x-inertia'] || (import.meta.env.DEV && response.status === 500)) return;
         event.preventDefault();
@@ -75,6 +80,7 @@ if (typeof document !== 'undefined') {
         toast('error.503', 'error', target ? () => router.visit(target) : undefined);
     });
     router.on('navigate', (event) => {
+        signedIn = Boolean(event.detail.page.props.user);
         document.documentElement.lang = String(event.detail.page.props.locale).replace('_', '-');
         document.documentElement.dir = event.detail.page.props.direction;
     });

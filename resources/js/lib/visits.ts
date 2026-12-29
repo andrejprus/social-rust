@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { BACKGROUND } from './poll';
+
 /** After this long the person is told the page is slow and may give up. */
 export const SLOW_MS = 6000;
 /** After this long the visit is stopped: the answer is no longer wanted. */
@@ -53,3 +55,48 @@ export const useSlowVisit = () =>
         () => waiting,
         () => false,
     );
+
+/**
+ * How a visit concerns the screen. Only a `page` visit leaves it for another; `inPage` asks for
+ * the same page again or sends something; `async` fills or refreshes one block while the person
+ * goes on; `silent` refreshes by itself, or ahead of time, and shows nothing.
+ */
+export type VisitKind = 'page' | 'inPage' | 'async' | 'silent';
+
+export function visitKind(
+    visit: {
+        method: string;
+        url: URL;
+        only: string[];
+        except: string[];
+        async: boolean;
+        prefetch: boolean;
+        headers?: Record<string, unknown>;
+    },
+    path: string,
+): VisitKind {
+    const unasked = Object.keys(BACKGROUND).every((name) => visit.headers?.[name] !== undefined);
+    if (unasked || visit.prefetch) return 'silent';
+    if (visit.async) return 'async';
+    const elsewhere = visit.url.pathname !== path;
+
+    return visit.method === 'get' && elsewhere && !visit.only.length && !visit.except.length ? 'page' : 'inPage';
+}
+
+/** The progress line under the header: on while any request the person waits for is running. */
+export function createProgress(shown: (on: boolean) => void, delay = 250) {
+    let running = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    return {
+        start: () => {
+            if (running++ === 0) timer = setTimeout(() => shown(true), delay);
+        },
+        finish: () => {
+            running = Math.max(0, running - 1);
+            if (running > 0) return;
+            clearTimeout(timer);
+            shown(false);
+        },
+    };
+}

@@ -1,5 +1,5 @@
 use laravel::auth::Auth;
-use laravel::http::{Next, Request, Response, middleware};
+use laravel::http::{Method, Next, Request, Response, StatusCode, middleware};
 use laravel::prelude::*;
 
 use crate::domain::login;
@@ -9,7 +9,12 @@ use crate::models::User;
 /// Ends the sessions of frozen accounts, remembered ones included, and notes remembered sign-ins.
 #[middleware]
 pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
-    if let Some(user) = guard.user().await? {
+    let user = guard.user().await?;
+    if user.is_none() && lost_session(&request) {
+        // Not a redirect to the sign-in page: the client keeps the form and what was typed.
+        return Ok((StatusCode::UNAUTHORIZED, [("x-session-expired", "1")]).into_response());
+    }
+    if let Some(user) = user {
         if let Some(until) = user.frozen_until.filter(|_| user.is_frozen()) {
             guard.logout_current_device().await?;
 
@@ -23,4 +28,12 @@ pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> 
     }
 
     Ok(next.run(request).await)
+}
+
+/// A change sent from a page of a signed-in account. Logging out again is left to run.
+fn lost_session(request: &Request) -> bool {
+    request.method() != Method::GET
+        && request.header("x-inertia").is_some()
+        && request.header("x-signed-in").is_some()
+        && request.path() != "/logout"
 }

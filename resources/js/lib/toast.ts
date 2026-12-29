@@ -5,6 +5,8 @@ export interface Toast {
     message: Key;
     kind: 'success' | 'error';
     retry?: () => void;
+    /** What the button of `retry` says, where trying again is not it. */
+    action?: { label: Key; icon: 'login' | 'refresh' };
 }
 
 let toasts: Toast[] = [];
@@ -19,9 +21,9 @@ function set(next: Toast[]) {
 export const dismissToast = (id: number) => set(toasts.filter((toast) => toast.id !== id));
 
 /** Shows a short message over the page. The same message is not stacked twice. */
-export function toast(message: Key, kind: Toast['kind'] = 'success', retry?: () => void) {
+export function toast(message: Key, kind: Toast['kind'] = 'success', retry?: () => void, action?: Toast['action']) {
     const id = ++nextId;
-    set([...toasts.filter((old) => old.message !== message), { id, message, kind, retry }]);
+    set([...toasts.filter((old) => old.message !== message), { id, message, kind, retry, action }]);
 
     // Errors stay until they are read.
     if (kind === 'success') setTimeout(() => dismissToast(id), 6000);

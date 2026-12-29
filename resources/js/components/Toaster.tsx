@@ -30,7 +30,7 @@ export function Toaster() {
                     </Button>
                 </div>
             )}
-            {toasts.map(({ id, message, kind, retry }) => (
+            {toasts.map(({ id, message, kind, retry, action }) => (
                 <div key={id} className={`toast toast-${kind}`}>
                     <AppIcon name={kind} />
                     <span className="min-w-0 flex-1">{t(message)}</span>
@@ -38,13 +38,13 @@ export function Toaster() {
                         <Button
                             type="button"
                             variant="secondary"
-                            icon="refresh"
+                            icon={action?.icon ?? 'refresh'}
                             onClick={() => {
                                 dismissToast(id);
                                 retry();
                             }}
                         >
-                            {t('state.retry')}
+                            {t(action?.label ?? 'state.retry')}
                         </Button>
                     )}
                     <IconButton

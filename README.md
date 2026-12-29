@@ -160,6 +160,8 @@ location = /errors/unavailable.html {
 
 Leave `proxy_intercept_errors` off, so that the application's own error screens still come through.
 
+A page left open too long never loses what was typed. A change refused because the page's security token is old (HTTP 403 with `x-csrf-error`) keeps the form on screen and offers to refresh the token; one sent after the session ended is answered with 401 and `x-session-expired` instead of a redirect, so the person can sign in in another tab and send it again (`resources/js/lib/expired.ts`).
+
 ## Styles
 
 All styling lives in one file, `resources/scss/app.scss`. Sass compiles it and `@tailwindcss/postcss` (Tailwind CSS 4) processes the result. Supported browsers follow Tailwind 4: Chrome and Edge 111+, Safari 16.4+, Firefox 128+.
@@ -174,9 +176,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.89**
+**Current version 03.91**
 
 ### 2026-12-30
+
+#### Errors
+
+- **03.91** · Blocks that load or refresh by themselves no longer cancel the placeholder or the time limit of the page you are opening
+- **03.90** · A form sent from a page left open too long, or after being signed out elsewhere, keeps what you typed and says how to send it again
 
 #### Design
 

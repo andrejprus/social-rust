@@ -1,8 +1,13 @@
 # Changelog
 
-**Current version 03.89**
+**Current version 03.91**
 
 ## 2026-12-30
+
+### Errors
+
+- **03.91** · Blocks that load or refresh by themselves no longer cancel the placeholder or the time limit of the page you are opening
+- **03.90** · A form sent from a page left open too long, or after being signed out elsewhere, keeps what you typed and says how to send it again
 
 ### Design
 
