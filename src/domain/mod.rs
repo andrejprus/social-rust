@@ -4,6 +4,7 @@ pub mod accounts;
 pub mod blocking;
 pub mod circles;
 pub mod email_verification;
+pub mod feed;
 pub mod follows;
 pub mod friends;
 pub mod handles;

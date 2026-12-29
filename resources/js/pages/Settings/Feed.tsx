@@ -1,0 +1,107 @@
+import { useForm } from '@inertiajs/react';
+
+import { RadioGroup, Switch } from '../../components/Choice';
+import { FormCard } from '../../components/Form';
+import { tabIcons, type FeedTab } from '../../components/feed/types';
+import { Select } from '../../components/Select';
+import { Button } from '../../components/ui';
+import SettingsLayout from '../../layouts/SettingsLayout';
+import { useT } from '../../lib/i18n';
+
+interface FeedSettingsValues {
+    tab: FeedTab;
+    openAt: 'top' | 'resume';
+    rememberTab: boolean;
+    autoRefresh: boolean;
+    orderBy: 'newest' | 'faves';
+    faveShare: number;
+}
+
+export default function FeedSettings({ settings, shares }: { settings: FeedSettingsValues; shares: number[] }) {
+    const t = useT();
+    const form = useForm({
+        tab: settings.tab,
+        open_at: settings.openAt,
+        remember_tab: settings.rememberTab,
+        auto_refresh: settings.autoRefresh,
+        order_by: settings.orderBy,
+        fave_share: settings.faveShare,
+    });
+
+    return (
+        <SettingsLayout title={t('settings.feed')}>
+            <FormCard
+                title={t('feed.settings_title')}
+                intro={<p className="muted">{t('feed.settings_intro')}</p>}
+                onSubmit={() => form.put('/settings/feed', { preserveScroll: true })}
+            >
+                <Select
+                    label={t('feed.start_tab')}
+                    name="tab"
+                    icon="list"
+                    value={form.data.tab}
+                    options={(Object.keys(tabIcons) as FeedTab[]).map((tab) => ({
+                        value: tab,
+                        label: t(`feed.tab_${tab}`),
+                        icon: tabIcons[tab],
+                    }))}
+                    onChange={(tab) => form.setData('tab', tab as FeedTab)}
+                    error={form.errors.tab}
+                />
+                <Switch
+                    label={t('feed.remember_tab')}
+                    icon="saved"
+                    name="remember_tab"
+                    checked={form.data.remember_tab}
+                    onChange={(event) => form.setData('remember_tab', event.target.checked)}
+                />
+                <RadioGroup
+                    label={t('feed.open_at')}
+                    name="open_at"
+                    value={form.data.open_at}
+                    options={[
+                        { value: 'top', label: t('feed.open_top'), icon: 'move-up' },
+                        { value: 'resume', label: t('feed.open_resume'), icon: 'history' },
+                    ]}
+                    onChange={(at) => form.setData('open_at', at as FeedSettingsValues['openAt'])}
+                    error={form.errors.open_at}
+                />
+                <Switch
+                    label={t('feed.auto_refresh')}
+                    icon="refresh"
+                    name="auto_refresh"
+                    checked={form.data.auto_refresh}
+                    onChange={(event) => form.setData('auto_refresh', event.target.checked)}
+                />
+                <p className="muted">{t('feed.auto_refresh_hint')}</p>
+                <RadioGroup
+                    label={t('feed.order')}
+                    name="order_by"
+                    value={form.data.order_by}
+                    options={[
+                        { value: 'newest', label: t('feed.order_newest'), icon: 'clock' },
+                        { value: 'faves', label: t('feed.order_faves'), icon: 'star' },
+                    ]}
+                    onChange={(order) => form.setData('order_by', order as FeedSettingsValues['orderBy'])}
+                    error={form.errors.order_by}
+                />
+                <Select
+                    label={t('feed.fave_share')}
+                    name="fave_share"
+                    icon="star"
+                    value={String(form.data.fave_share)}
+                    options={shares.map((share) => ({
+                        value: String(share),
+                        label: t('feed.share_percent', { percent: share }),
+                        icon: 'star',
+                    }))}
+                    onChange={(share) => form.setData('fave_share', Number(share))}
+                    error={form.errors.fave_share}
+                />
+                <Button icon="save" busy={form.processing}>
+                    {t('common.save')}
+                </Button>
+            </FormCard>
+        </SettingsLayout>
+    );
+}

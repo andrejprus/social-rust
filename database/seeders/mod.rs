@@ -6,6 +6,7 @@
 
 mod blocking;
 mod circles;
+mod feed;
 mod follows;
 mod friends;
 mod navigation;
@@ -118,6 +119,8 @@ pub async fn database() -> laravel::Result<()> {
     blocking::demo(&DEMOS).await?;
     // Pictures are written to disk, so no transaction is held around them.
     posts::demo(&DEMOS).await?;
+    // Last: what was read and where each one stopped point at posts.
+    db::transaction(async |_| feed::demo(&DEMOS).await).await?;
 
     Ok(())
 }

@@ -302,7 +302,7 @@ pub async fn follow(viewer: u64, id: u64, left_out: &[u64]) -> laravel::Result<O
         if author.id == viewer || left_out.contains(&author.id) {
             continue;
         }
-        results.push((author.id, follows::follow(viewer, author.id).await?));
+        results.push((author.id, follows::follow_via(viewer, author.id, "starter_set").await?));
     }
 
     Ok(Some(results))

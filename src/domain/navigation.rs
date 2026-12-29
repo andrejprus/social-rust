@@ -533,6 +533,11 @@ const PERSONAL_SETTINGS: &[Link] = &[
         icon: "lock",
     },
     Link {
+        key: "feed",
+        path: "/settings/feed",
+        icon: "feed",
+    },
+    Link {
         key: "friends",
         path: "/settings/friends",
         icon: "friends",

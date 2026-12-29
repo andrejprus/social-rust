@@ -11,7 +11,7 @@ import { Pending } from './Loading';
 export function filled(values: FilterValues): FilterValues {
     const set = Object.fromEntries(Object.entries(values).filter(([name, value]) => value && name !== 'zone'));
 
-    return set.from || set.to ? { ...set, zone: Intl.DateTimeFormat().resolvedOptions().timeZone } : set;
+    return set.from || set.to || set.period ? { ...set, zone: Intl.DateTimeFormat().resolvedOptions().timeZone } : set;
 }
 
 /** How many entries the filters being chosen would leave, asked of the server at `url`. */

@@ -493,10 +493,15 @@ pub async fn remove_option(post: &Post, key: &str, author: u64, option: &str) ->
         if post.author_id != author || post.stage == PostStage::Trashed {
             return Ok(Removed::NotFound);
         }
-        let Some(row) = PostPoll::first_where(PostPoll::post_id.eq(post.id) & PostPoll::block_key.eq(key)).await? else {
+        let Some(row) = PostPoll::first_where(PostPoll::post_id.eq(post.id) & PostPoll::block_key.eq(key)).await?
+        else {
             return Ok(Removed::NotFound);
         };
-        let Some(found) = options(row.id).await?.into_iter().find(|held| held.option_key == option) else {
+        let Some(found) = options(row.id)
+            .await?
+            .into_iter()
+            .find(|held| held.option_key == option)
+        else {
             return Ok(Removed::Done);
         };
         if !found.voter_added {

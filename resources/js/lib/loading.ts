@@ -43,7 +43,12 @@ export function shapeOf(path: string): Shape {
     if (path === '/posts/create' || /^\/posts\/[^/]+\/(edit|audience|versions|compare)$/.test(path)) return 'form';
     if (path === '/posts/mentions' || path === '/posts/scheduled' || path === '/posts/coauthoring') return 'list';
     if (/^\/posts(\/|$)/.test(path)) return 'post';
-    if (path === '/settings/blocks' || /^\/(friends|circles|following|starter-sets)(\/|$)/.test(path)) return 'list';
+    if (
+        path === '/settings/blocks' ||
+        path === '/feed/sources' ||
+        /^\/(friends|circles|following|starter-sets)(\/|$)/.test(path)
+    )
+        return 'list';
     if (/^\/(settings|confirm-password|email|onboarding|login|register|forgot-password|reset-password)/.test(path)) {
         return 'form';
     }

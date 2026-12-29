@@ -1,0 +1,122 @@
+import { Deferred, Link, router, usePage } from '@inertiajs/react';
+
+import { useAction } from '../../lib/action';
+import { useT, type Key } from '../../lib/i18n';
+import { AppIcon } from '../AppIcon';
+import { Skeleton } from '../Loading';
+import { ErrorState } from '../States';
+import { Avatar, Button, buttonClass, ErrorText } from '../ui';
+import { Card } from './FeedCard';
+import type { Suggestion } from './types';
+import type { PostView } from '../posts/types';
+
+/** Somewhere to start for a reader whose feed has nothing to draw from. */
+export function FeedWelcome({
+    first,
+    suggestions,
+    sample,
+}: {
+    first: boolean;
+    suggestions?: Suggestion[];
+    sample?: PostView[];
+}) {
+    const t = useT();
+
+    // Open on the first visit; afterwards it waits to be asked.
+    return (
+        <details className="card-body feed-welcome" open={first}>
+            <summary className="label-icon">
+                <AppIcon name="user-plus" />
+                <h2 className="title-card">{t('feed.welcome_title')}</h2>
+                <AppIcon name="expand" />
+            </summary>
+            <div className="form-stack mt-4">
+                <p className="muted">{t('feed.welcome_text')}</p>
+                <Deferred
+                    data={['suggestions', 'sample']}
+                    fallback={<Skeleton shape="list" />}
+                    rescue={
+                        <ErrorState
+                            text={t('feed.welcome_failed')}
+                            onRetry={() => router.reload({ only: ['suggestions', 'sample'] })}
+                        />
+                    }
+                >
+                    <Suggested suggestions={suggestions ?? []} />
+                    {(sample?.length ?? 0) > 0 && (
+                        <section className="form-stack" aria-labelledby="sample">
+                            <h3 id="sample" className="label label-icon">
+                                <AppIcon name="posts" />
+                                {t('feed.example')}
+                            </h3>
+                            <p className="muted">{t('feed.example_text')}</p>
+                            {sample!.map((post) => (
+                                <Card key={post.id} post={post} />
+                            ))}
+                        </section>
+                    )}
+                </Deferred>
+                <div className="flex flex-wrap gap-2">
+                    <Link href="/people" className={buttonClass('secondary')}>
+                        <AppIcon name="search" />
+                        {t('feed.find_author')}
+                    </Link>
+                    <Link href="/feed/sources" className={buttonClass('secondary')}>
+                        <AppIcon name="rss" />
+                        {t('feed.sources')}
+                    </Link>
+                </div>
+            </div>
+        </details>
+    );
+}
+
+function Suggested({ suggestions }: { suggestions: Suggestion[] }) {
+    const t = useT();
+    const action = useAction<number>();
+    const { errors } = usePage().props;
+
+    if (suggestions.length === 0) return <p className="muted">{t('feed.no_suggestions')}</p>;
+
+    return (
+        <section className="form-stack" aria-labelledby="suggested">
+            <h3 id="suggested" className="label">
+                {t('feed.suggested')}
+            </h3>
+            <ul className="rows">
+                {suggestions.map(({ person, topics }) => (
+                    <li key={person.id} className="row flex-wrap">
+                        <Avatar user={person} />
+                        <div className="min-w-0 flex-1">
+                            <Link href={`/u/${person.handle}`} className="link break-words">
+                                {person.name}
+                            </Link>
+                            {topics.length > 0 && (
+                                <p className="muted break-words">
+                                    {topics.map((topic) => t(`interest.${topic}` as Key)).join(', ')}
+                                </p>
+                            )}
+                        </div>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            icon="rss"
+                            busy={action.running === person.id}
+                            aria-label={t('follow.follow_label', { name: person.name })}
+                            onClick={() =>
+                                router.post(
+                                    '/following',
+                                    { author: person.id, via: 'suggestion' },
+                                    action.track(person.id, { preserveScroll: true }),
+                                )
+                            }
+                        >
+                            {t('follow.follow')}
+                        </Button>
+                    </li>
+                ))}
+            </ul>
+            <ErrorText>{errors.follow}</ErrorText>
+        </section>
+    );
+}

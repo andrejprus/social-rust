@@ -452,6 +452,16 @@
         }
     }
 
+    /* A day with something on it carries a dot. */
+    .cell-marked {
+        @apply relative font-bold;
+
+        &::after {
+            @apply absolute bottom-1 size-1.5 rounded-full bg-current;
+            content: '';
+        }
+    }
+
     /* Dialog */
     .dialog {
         @apply m-auto w-[min(28rem,calc(100vw-2rem))] rounded-card border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/60;
@@ -816,7 +826,8 @@
         @apply overflow-x-auto;
     }
 
-    .poll-results {
+    .poll-results,
+    .feed-table {
         @apply w-full text-sm;
 
         caption {
@@ -846,6 +857,42 @@
             .progress {
                 @apply mt-1 block;
             }
+        }
+    }
+
+    /* The feed: its title stays at hand while scrolling back up. */
+    .feed-head {
+        @apply flex flex-wrap items-center gap-2 bg-canvas py-1;
+
+        &.is-held {
+            @apply sticky z-10;
+            top: calc(3.5rem + env(safe-area-inset-top) + 1px);
+        }
+    }
+
+    .feed-item-unread > .card-body {
+        @apply border-l-4 border-l-accent;
+    }
+
+    .feed-boundary {
+        @apply flex items-center justify-center gap-2 text-sm font-medium text-muted;
+
+        &::before,
+        &::after {
+            @apply h-px flex-1 bg-line;
+            content: '';
+        }
+    }
+
+    .feed-dot {
+        @apply size-2 shrink-0 rounded-full bg-accent;
+    }
+
+    .feed-welcome > summary {
+        @apply min-h-11 cursor-pointer list-none;
+
+        &::-webkit-details-marker {
+            display: none;
         }
     }
 

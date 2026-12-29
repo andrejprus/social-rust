@@ -3,7 +3,7 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::http::handlers::pages;
+use crate::http::handlers::feed;
 use crate::models::User;
 
 #[laravel::input]
@@ -21,5 +21,5 @@ pub async fn show() -> Page {
 pub async fn confirm(auth: Auth<User>, form: Valid<ConfirmPassword>) -> laravel::Result<Redirect> {
     auth.confirm_password(&form.password).await?;
 
-    Ok(Redirect::intended(pages::feed, ()))
+    Ok(Redirect::intended(feed::show, ()))
 }

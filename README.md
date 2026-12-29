@@ -44,7 +44,13 @@ One row per pair records a friendship, and one row per pair records a request, w
 
 ## Following
 
-Following is separate from friendship: neither starts nor ends the other. Under Settings, Friends an author lets every member follow, approves followers one by one or accepts nobody, and may let friends follow without approval. A refusal is never told. `/following` lists followed authors, followers, mutual follows and requests with filters; a follow can be paused (until a day or until resumed), narrowed to topics of the portal, reposts hidden, or ended in a batch, optionally keeping the list in the browser. These feed choices are saved for the feed that comes later. The follower lists are closed by default and can be opened to all members, friends or chosen circles; signed-out visitors never see them. `/starter-sets` holds public sets of authors that can be previewed and followed all at once or in part, with the result shown per author.
+Following is separate from friendship: neither starts nor ends the other. Under Settings, Friends an author lets every member follow, approves followers one by one or accepts nobody, and may let friends follow without approval. A refusal is never told. `/following` lists followed authors, followers, mutual follows and requests with filters; a follow can be paused (until a day or until resumed), narrowed to topics of the portal, reposts hidden, or ended in a batch, optionally keeping the list in the browser. The feed honours these choices. The follower lists are closed by default and can be opened to all members, friends or chosen circles; signed-out visitors never see them. `/starter-sets` holds public sets of authors that can be previewed and followed all at once or in part, with the result shown per author.
+
+## Feed
+
+`/feed` shows the posts a member may read from what they chose: their own, friends, followed authors and followed public topics, newest first, with tabs for everything, following, close friends and favourites. A tab with nothing to draw from is not shown, and a dot marks one with posts newer than the last visit. Posts load twenty at a time, only when asked, and a post that arrives meanwhile does not move the reading place. The list can be narrowed by source, format, period, language and by what has not been seen yet. An empty feed says whether it has no sources, everything in it is hidden, the filters match nothing or nothing was posted; somebody without sources is offered people to follow and a sample of public posts. What one may read is checked again for every page, so drafts, scheduled posts, blocked people and narrowed audiences never appear.
+
+`/feed/sources` adds a source by the address of a profile or topic on this site, with a look at its posts first; raises favourite authors and orders them; hides an author or topic for a month or until brought back, from every tab or one; shows when hidden sources return; points out silent, never opened, doubled and no longer readable follows; compares how often two authors post; and unfollows several at once. Hiding is private: the author is never told. Under Settings, Feed a member chooses the tab to start with, whether each device remembers the last one, whether to open at the top or where reading stopped, whether entering loads the latest posts, and whether favourites come first.
 
 ## Privacy
 
@@ -124,9 +130,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.95**
+**Current version 02.99**
 
 ### 2026-12-29
+
+#### Feed
+
+- **02.99** · An empty feed now says why, and suggests people and example posts when you follow nobody yet.
+- **02.98** · Feed settings: start tab, remember it per device, open where you left off and put favourites first.
+- **02.97** · A new Feed sources screen: add by address, hide for a month or for good, favourites, return dates, a review of quiet sources and bulk unfollowing.
+- **02.96** · The home screen is now a feed of your friends, followed authors and topics, with tabs, filters, new-post marks and a show more button.
 
 #### Posts
 

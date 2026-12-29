@@ -54,6 +54,12 @@ pub struct Follow {
     /// The chosen interests of the author, as JSON; empty means everything.
     pub topics: String,
     pub cooldown_until: Option<Timestamp>,
+    /// The place among the favourites, 1 the highest; zero for everybody else.
+    #[default]
+    pub fave_rank: i64,
+    /// How the follow came about.
+    #[default]
+    pub via: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

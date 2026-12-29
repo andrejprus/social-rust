@@ -11,7 +11,7 @@ use crate::domain::email_verification;
 use crate::domain::login as sign_in;
 use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::{self, MinimumAge, NewAccount, VisibleText, mask_email, normalize_email};
-use crate::http::handlers::pages;
+use crate::http::handlers::feed;
 use crate::models::User;
 
 #[laravel::input]
@@ -58,7 +58,7 @@ pub async fn show_login() -> Page {
 /// The front page: the sign-in screen for guests, the feed for everyone else.
 pub async fn root(auth: Auth<User>) -> laravel::Result<Response> {
     if auth.check().await? {
-        return Ok(redirect!(pages::feed).into_response());
+        return Ok(redirect!(feed::show).into_response());
     }
 
     Ok(inertia::render("Auth/Login", props! {}).into_response())

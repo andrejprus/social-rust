@@ -1,0 +1,74 @@
+import type { PersonSummary } from '../../types';
+import type { PostView } from '../posts/types';
+import type { FeedTab } from './types';
+
+/** A feed a mute applies to; `every` is all of them. */
+export type MuteTab = FeedTab | 'every';
+
+export const muteTabs: MuteTab[] = ['every', 'all', 'following', 'close', 'faves'];
+
+export interface Quiet {
+    id: number;
+    tab: MuteTab;
+    until: string | null;
+    reason: string;
+}
+
+export interface Source {
+    person: PersonSummary;
+    following: boolean;
+    friend: boolean;
+    faveRank: number;
+    pausedUntil: string | null;
+    paused: boolean;
+    mutes: Quiet[];
+}
+
+export interface TopicSource {
+    key: string;
+    followed: boolean;
+    mutes: Quiet[];
+}
+
+export interface SourceReturn {
+    date: string;
+    mute: number | null;
+    author: number | null;
+    name: string | null;
+    topic: string | null;
+    tab: MuteTab;
+}
+
+export interface SourceAudit {
+    silent: { person: PersonSummary; lastPostAt: string | null }[];
+    unseen: PersonSummary[];
+    duplicates: { first: PersonSummary; second: PersonSummary; shared: number }[];
+    lost: { author: number; since: string | null }[];
+}
+
+export interface SourceComparison {
+    first: PersonSummary;
+    second: PersonSummary;
+    weeks: { from: string; first: number; second: number }[];
+}
+
+export interface Addition {
+    person: PersonSummary | null;
+    topic: string | null;
+    via: string;
+}
+
+export interface SourcePreview {
+    kind: 'author' | 'topic' | null;
+    key: string;
+    name: string | null;
+    following: boolean;
+    posts: PostView[];
+}
+
+/** What a mute is about. */
+export interface MuteTarget {
+    kind: 'author' | 'topic';
+    key: string;
+    name: string;
+}

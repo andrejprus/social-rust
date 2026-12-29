@@ -84,6 +84,7 @@ import {
     IconLock,
     IconLogin,
     IconLogout,
+    IconLayoutList,
     IconMail,
     IconMailCheck,
     IconMailForward,
@@ -201,6 +202,7 @@ export const signIcons = {
 /** What a field, a value or a piece of content is. */
 export const dataIcons = {
     at: IconAt,
+    feed: IconLayoutList,
     mail: IconMail,
     key: IconKey,
     user: IconUser,

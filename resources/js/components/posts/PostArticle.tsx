@@ -15,11 +15,14 @@ export function PostArticle({
     post,
     linked = true,
     level = 1,
+    voting = true,
 }: {
     post: PostView;
     linked?: boolean;
-    /** Lower where the post is shown as an example inside another screen. */
-    level?: 1 | 3;
+    /** Lower where the post is shown as part of another screen. */
+    level?: 1 | 2 | 3;
+    /** Whether its polls take votes here; in a list they are answered on the post's page. */
+    voting?: boolean;
 }) {
     const t = useT();
     const id = useId();
@@ -67,12 +70,12 @@ export function PostArticle({
                 </div>
             </header>
             {post.linkCard?.position === 'above' && <LinkCard card={post.linkCard} />}
-            <PostBody blocks={post.blocks} language={post.language} level={level} post={post.id} />
+            <PostBody blocks={post.blocks} language={post.language} level={level} post={voting ? post.id : undefined} />
             {post.linkCard?.position === 'below' && <LinkCard card={post.linkCard} />}
             {post.editedAt && post.editNote && (
                 <p className="muted break-words">{t('posts.edit_note_shown', { note: post.editNote })}</p>
             )}
-            <MentionFooter post={post.id} blocks={post.blocks} />
+            {voting && <MentionFooter post={post.id} blocks={post.blocks} />}
             {post.topics.length > 0 && (
                 <ul className="chips" aria-label={t('posts.topics')}>
                     {post.topics.map((topic) => (

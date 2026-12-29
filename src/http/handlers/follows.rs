@@ -41,6 +41,8 @@ impl Chosen {
 #[validate(authenticated)]
 pub struct Follow {
     author: u64,
+    /// Where the button stood: a suggestion or an address can be taken back later.
+    via: Option<String>,
 }
 
 #[laravel::input]
@@ -119,7 +121,9 @@ pub async fn count(
 pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<Follow>) -> laravel::Result<Redirect> {
     ensure_can_publish(&user)?;
 
-    answer(follows::follow(user.id, form.author).await?)
+    let via = form.via.unwrap_or_default();
+
+    answer(follows::follow_via(user.id, form.author, &via).await?)
 }
 
 /// Unfollows several at once.

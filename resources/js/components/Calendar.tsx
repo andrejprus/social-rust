@@ -15,11 +15,14 @@ export function Calendar({
     value,
     min,
     max,
+    marked,
     onSelect,
 }: {
     value: string;
     min: string;
     max: string;
+    /** Days with something on them. */
+    marked?: string[];
     onSelect: (value: string) => void;
 }) {
     const t = useT();
@@ -144,10 +147,14 @@ export function Calendar({
                             <button
                                 key={date}
                                 type="button"
-                                className="cell"
+                                className={marked?.includes(date) ? 'cell cell-marked' : 'cell'}
                                 data-date={date}
                                 tabIndex={date === cursor ? 0 : -1}
-                                aria-label={format(date, { dateStyle: 'full' })}
+                                aria-label={
+                                    marked?.includes(date)
+                                        ? t('date.marked', { date: format(date, { dateStyle: 'full' }) })
+                                        : format(date, { dateStyle: 'full' })
+                                }
                                 aria-pressed={date === chosen}
                                 aria-current={date === today() ? 'date' : undefined}
                                 disabled={outside(date, date)}

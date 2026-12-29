@@ -1,8 +1,15 @@
 # Changelog
 
-**Current version 02.95**
+**Current version 02.99**
 
 ## 2026-12-29
+
+### Feed
+
+- **02.99** · An empty feed now says why, and suggests people and example posts when you follow nobody yet.
+- **02.98** · Feed settings: start tab, remember it per device, open where you left off and put favourites first.
+- **02.97** · A new Feed sources screen: add by address, hide for a month or for good, favourites, return dates, a review of quiet sources and bulk unfollowing.
+- **02.96** · The home screen is now a feed of your friends, followed authors and topics, with tabs, filters, new-post marks and a show more button.
 
 ### Posts
 

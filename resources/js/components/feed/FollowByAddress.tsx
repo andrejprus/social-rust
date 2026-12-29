@@ -1,0 +1,95 @@
+import { router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
+
+import { useAction } from '../../lib/action';
+import { useT, type Key } from '../../lib/i18n';
+import { AppIcon } from '../AppIcon';
+import { Form } from '../Form';
+import { Skeleton } from '../Loading';
+import { Button, ErrorText, Field } from '../ui';
+import { Card } from './FeedCard';
+import type { SourcePreview } from './sources';
+
+/** Looking a source up leaves the rest of the screen as it is. */
+const LOOK = { only: ['preview'], preserveState: true, preserveScroll: true };
+
+export function lookAt(data: Record<string, string>, options = {}) {
+    router.get('/feed/sources', data, { ...LOOK, ...options });
+}
+
+/** Adds a source by the address of its page here, with a look at its posts first. */
+export function FollowByAddress({ preview, follows }: { preview: SourcePreview | null; follows: boolean }) {
+    const t = useT();
+    const action = useAction<'find' | 'follow'>();
+    const { errors } = usePage().props;
+    const [address, setAddress] = useState('');
+    const name = preview?.kind === 'topic' ? t(`interest.${preview.key}` as Key) : (preview?.name ?? '');
+
+    return (
+        <section className="card-body form-stack">
+            <Form
+                title={t('feed.add_by_address')}
+                icon="link"
+                intro={<p className="muted">{t('feed.address_hint')}</p>}
+                onSubmit={() => lookAt({ address }, action.track('find'))}
+            >
+                <Field
+                    label={t('feed.address')}
+                    name="address"
+                    icon="link"
+                    inputMode="url"
+                    value={address}
+                    onChange={(event) => setAddress(event.target.value)}
+                />
+                <Button icon="search" busy={action.running === 'find'}>
+                    {t('feed.find_source')}
+                </Button>
+            </Form>
+            {action.running === 'find' && <Skeleton shape="post" />}
+            {action.running !== 'find' && preview && preview.kind === null && (
+                <p role="status" className="muted label-icon">
+                    <AppIcon name="forbidden" />
+                    {t('feed.source_not_found')}
+                </p>
+            )}
+            {action.running !== 'find' && preview && preview.kind !== null && (
+                <section className="form-stack" aria-labelledby="preview">
+                    <h3 id="preview" className="title-card label-icon">
+                        <AppIcon name={preview.kind === 'topic' ? 'list' : 'user'} />
+                        {t('feed.preview_of', { name })}
+                    </h3>
+                    {preview.following ? (
+                        <p className="status status-ok">
+                            <AppIcon name="done" />
+                            {t('feed.following_already')}
+                        </p>
+                    ) : (
+                        (preview.kind === 'topic' || follows) && (
+                            <Button
+                                type="button"
+                                icon="rss"
+                                busy={action.running === 'follow'}
+                                aria-label={t('follow.follow_label', { name })}
+                                onClick={() =>
+                                    router.post(
+                                        '/feed/sources',
+                                        { kind: preview.kind!, key: preview.key, via: 'address' },
+                                        action.track('follow', { preserveScroll: true, preserveState: true }),
+                                    )
+                                }
+                            >
+                                {t('follow.follow')}
+                            </Button>
+                        )
+                    )}
+                    <ErrorText>{errors.key}</ErrorText>
+                    {preview.posts.length === 0 ? (
+                        <p className="muted">{t('feed.preview_empty')}</p>
+                    ) : (
+                        preview.posts.map((post) => <Card key={post.id} post={post} />)
+                    )}
+                </section>
+            )}
+        </section>
+    );
+}

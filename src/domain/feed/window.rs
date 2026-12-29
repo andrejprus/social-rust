@@ -1,0 +1,463 @@
+//! One page of a feed. A page is found by `(published_at, id)` below the last one shown, never
+//! past the moment the reader started reading: what appears meanwhile moves nothing.
+
+use std::collections::{HashMap, HashSet};
+
+use laravel::db::{Condition, col};
+use laravel::time::{Timestamp, ToSpan};
+use serde::Serialize;
+
+use super::scope::{Scope, of_topics};
+use super::{Tab, rank};
+use crate::domain::day_start;
+use crate::domain::follows::{self, State};
+use crate::domain::friends::{self, PersonSummary};
+use crate::domain::posts::view::{self, View};
+use crate::domain::posts::{self, audience};
+use crate::models::{FeedRead, Post, PostFormat, PostTopic, UserInterest};
+
+pub const PER_PAGE: usize = 20;
+/// Posts shown to choose a source by, or as an example.
+const PREVIEW: u64 = 5;
+const SUGGESTED: usize = 5;
+/// How far back an author has to have written to be suggested.
+const RECENT_DAYS: i64 = 90;
+
+fn now() -> Timestamp {
+    laravel::now().timestamp()
+}
+
+/// Where the next page starts: the slice being read and the last post shown of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cursor {
+    pub slice: Timestamp,
+    /// Nothing for the first page.
+    pub after: Option<(Timestamp, u64)>,
+}
+
+impl Cursor {
+    pub fn start(slice: Timestamp) -> Self {
+        Self { slice, after: None }
+    }
+
+    /// Everything from `post` down, itself first.
+    pub fn from(slice: Timestamp, post: &Post) -> Self {
+        Self {
+            slice,
+            after: post.published_at.map(|at| (at, post.id.saturating_add(1))),
+        }
+    }
+
+    pub fn encode(&self) -> String {
+        let (at, id) = self.after.unwrap_or((self.slice, u64::MAX));
+
+        format!("{}.{}.{id}", self.slice.as_microsecond(), at.as_microsecond())
+    }
+
+    /// Anything that is not a cursor reads as none. It holds nothing to protect: the right
+    /// to read is asked of every row whatever the cursor says.
+    pub fn decode(value: &str) -> Option<Self> {
+        let mut parts = value.split('.');
+        let slice = Timestamp::from_microsecond(parts.next()?.parse().ok()?).ok()?;
+        let at = Timestamp::from_microsecond(parts.next()?.parse().ok()?).ok()?;
+        let id = parts.next()?.parse().ok()?;
+
+        parts.next().is_none().then_some(Self {
+            slice,
+            after: Some((at, id)),
+        })
+    }
+}
+
+/// The filters of a feed. A value nobody offers matches nothing.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Filters {
+    /// `author:<id>` or `topic:<key>`.
+    pub source: String,
+    pub format: String,
+    /// `today`, `since_yesterday` or `week`, in the reader's zone.
+    pub period: String,
+    /// `unread`.
+    pub read: String,
+    pub language: String,
+    pub zone: String,
+}
+
+impl Filters {
+    pub fn active(&self) -> bool {
+        [&self.source, &self.format, &self.period, &self.read, &self.language]
+            .iter()
+            .any(|value| !value.is_empty())
+    }
+}
+
+fn nothing() -> Condition {
+    laravel::db::any(std::iter::empty::<Condition>())
+}
+
+/// Published by `as_of` and, for everybody but the author, past the time it could still be
+/// taken back.
+fn out(viewer: u64, as_of: Timestamp) -> Condition {
+    col("posts.stage").eq("published")
+        & col("posts.published_at").le(as_of)
+        & (col("posts.author_id").eq(viewer) | col("posts.announce_at").is_null() | col("posts.announce_at").le(as_of))
+        & (col("posts.expires_at").is_null() | col("posts.expires_at").gt(now()))
+}
+
+/// What the reader may read of what is out.
+fn readable(viewer: u64, as_of: Timestamp) -> Condition {
+    audience::readable_by(Some(viewer)) & out(viewer, as_of)
+}
+
+/// Everything `tab` holds for the reader.
+fn held(scope: &Scope, tab: Tab, as_of: Timestamp) -> Condition {
+    readable(scope.viewer, as_of) & scope.sources(tab) & scope.allowed(tab)
+}
+
+/// The posts the reader has had on their screen.
+fn seen_by(viewer: u64) -> Condition {
+    col("posts.id").is_in(
+        laravel::db::table("feed_reads")
+            .select(["post_id"])
+            .filter(col("feed_reads.user_id").eq(viewer)),
+    )
+}
+
+/// The first moment of the period, in the reader's zone.
+fn since(period: &str, zone: &str) -> Option<Timestamp> {
+    let today = now()
+        .in_tz(zone)
+        .or_else(|_| now().in_tz("UTC"))
+        .ok()?
+        .date()
+        .to_string();
+    let back = match period {
+        "today" => 0,
+        "since_yesterday" => -1,
+        "week" => -6,
+        _ => return None,
+    };
+
+    day_start(&today, back, zone)
+}
+
+fn narrowed(viewer: u64, filters: &Filters) -> Condition {
+    let mut wanted = col("posts.id").is_not_null();
+    if !filters.source.is_empty() {
+        wanted &= match filters.source.split_once(':') {
+            Some(("author", id)) => id
+                .parse::<u64>()
+                .map_or_else(|_| nothing(), |id| col("posts.author_id").eq(id)),
+            Some(("topic", key)) => of_topics(vec![key.to_owned()]),
+            _ => nothing(),
+        };
+    }
+    match filters.format.as_str() {
+        "" => {}
+        "link" => wanted &= col("posts.canonical_url").is_not_null(),
+        format @ ("text" | "image" | "mixed" | "poll") => wanted &= col("posts.format").eq(format.to_owned()),
+        _ => wanted &= nothing(),
+    }
+    if !filters.period.is_empty() {
+        wanted &=
+            since(&filters.period, &filters.zone).map_or_else(nothing, |start| col("posts.published_at").ge(start));
+    }
+    match filters.read.as_str() {
+        "" => {}
+        "unread" => wanted &= !seen_by(viewer) & col("posts.author_id").ne(viewer),
+        _ => wanted &= nothing(),
+    }
+    if !filters.language.is_empty() {
+        wanted &= col("posts.language").eq(filters.language.clone());
+    }
+
+    wanted
+}
+
+/// The formats a feed can be narrowed to.
+pub const FORMATS: [PostFormat; 4] = [PostFormat::Text, PostFormat::Image, PostFormat::Mixed, PostFormat::Poll];
+
+/// How many posts these filters leave in `tab`, counted after everything that hides one.
+pub async fn count(scope: &Scope, tab: Tab, filters: &Filters) -> laravel::Result<u64> {
+    Post::query()
+        .filter(held(scope, tab, now()) & narrowed(scope.viewer, filters))
+        .count()
+        .await
+}
+
+/// One card of the feed.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Item {
+    pub id: String,
+    pub post: View,
+    /// Never on the reader's screen before.
+    pub unread: bool,
+    /// Came out after the reader's previous visit.
+    pub new_since_visit: bool,
+    pub fave: bool,
+}
+
+#[derive(Debug)]
+pub struct Page {
+    pub items: Vec<Item>,
+    pub next: Option<Cursor>,
+}
+
+/// How the reader wants a page arranged.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Arrangement {
+    pub faves_first: bool,
+    pub fave_share: i64,
+    /// When the reader was here before.
+    pub previous_visit: Option<Timestamp>,
+}
+
+/// When others were told of a post.
+fn announced(post: &Post) -> Option<Timestamp> {
+    post.announce_at.or(post.published_at)
+}
+
+async fn items(scope: &Scope, found: Vec<Post>, arrangement: Arrangement) -> laravel::Result<Vec<Item>> {
+    let seen: HashSet<u64> = FeedRead::query()
+        .filter(FeedRead::user_id.eq(scope.viewer))
+        .filter(FeedRead::post_id.is_in(found.iter().map(|post| post.id).collect::<Vec<_>>()))
+        .get()
+        .await?
+        .iter()
+        .map(|row| row.post_id)
+        .collect();
+    let faves = scope.faves();
+    let mut items = Vec::new();
+    for post in found {
+        let Some(view) = view::view(&post, Some(scope.viewer), None).await? else {
+            continue;
+        };
+        let own = post.author_id == scope.viewer;
+        items.push(Item {
+            id: post.public_id.clone(),
+            post: view,
+            unread: !own && !seen.contains(&post.id),
+            new_since_visit: !own
+                && arrangement
+                    .previous_visit
+                    .is_some_and(|visit| announced(&post).is_some_and(|at| at > visit)),
+            fave: faves.contains_key(&post.author_id),
+        });
+    }
+
+    Ok(items)
+}
+
+pub async fn page(
+    scope: &Scope,
+    tab: Tab,
+    filters: &Filters,
+    cursor: Cursor,
+    arrangement: Arrangement,
+) -> laravel::Result<Page> {
+    let mut wanted = held(scope, tab, cursor.slice) & narrowed(scope.viewer, filters);
+    if let Some((at, id)) = cursor.after {
+        wanted &= col("posts.published_at").lt(at) | (col("posts.published_at").eq(at) & col("posts.id").lt(id));
+    }
+    let mut found: Vec<Post> = Post::query()
+        .filter(wanted)
+        .order_by(Post::published_at.desc())
+        .order_by(Post::id.desc())
+        .limit(PER_PAGE as u64 + 1)
+        .get()
+        .await?
+        .into_iter()
+        .collect();
+    let more = found.len() > PER_PAGE;
+    found.truncate(PER_PAGE);
+    let next = found
+        .last()
+        .filter(|_| more)
+        .and_then(|last| last.published_at.map(|at| (at, last.id)))
+        .map(|after| Cursor {
+            slice: cursor.slice,
+            after: Some(after),
+        });
+    if arrangement.faves_first {
+        let faves = scope.faves();
+        found = rank::faves_first(
+            found,
+            |post| faves.get(&post.author_id).copied().unwrap_or(0),
+            arrangement.fave_share,
+        );
+    }
+
+    Ok(Page {
+        items: items(scope, found, arrangement).await?,
+        next,
+    })
+}
+
+/// Why a feed shows nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Empty {
+    Filtered,
+    /// Nothing to draw from yet.
+    NoSources,
+    /// There are posts, and the reader's own mutes keep them out.
+    Muted,
+    /// Sources there are; they wrote nothing the reader may read.
+    Quiet,
+}
+
+pub async fn why_empty(scope: &Scope, tab: Tab, filters: &Filters) -> laravel::Result<Empty> {
+    if filters.active() {
+        return Ok(Empty::Filtered);
+    }
+    if !scope.has_sources(tab).await? {
+        return Ok(Empty::NoSources);
+    }
+    let unmuted = Post::query()
+        .filter(readable(scope.viewer, now()) & scope.sources(tab))
+        .exists()
+        .await?;
+
+    Ok(if unmuted { Empty::Muted } else { Empty::Quiet })
+}
+
+/// Whether `tab` holds something unseen that came out after `visit`.
+pub async fn has_new(scope: &Scope, tab: Tab, visit: Timestamp) -> laravel::Result<bool> {
+    let later =
+        col("posts.announce_at").gt(visit) | (col("posts.announce_at").is_null() & col("posts.published_at").gt(visit));
+
+    Post::query()
+        .filter(held(scope, tab, now()) & later & col("posts.author_id").ne(scope.viewer) & !seen_by(scope.viewer))
+        .exists()
+        .await
+}
+
+async fn views(viewer: u64, wanted: Condition, limit: u64) -> laravel::Result<Vec<View>> {
+    let found = Post::query()
+        .filter(wanted)
+        .order_by(Post::published_at.desc())
+        .order_by(Post::id.desc())
+        .limit(limit)
+        .get()
+        .await?;
+    let mut shown = Vec::new();
+    for post in found.into_iter() {
+        if let Some(view) = view::view(&post, Some(viewer), None).await? {
+            shown.push(view);
+        }
+    }
+
+    Ok(shown)
+}
+
+/// The newest posts of a source one might follow, as far as they are open to the reader.
+pub async fn preview(viewer: u64, kind: &str, key: &str) -> laravel::Result<Vec<View>> {
+    let source = match (kind, key.parse::<u64>()) {
+        ("author", Ok(author)) => col("posts.author_id").eq(author),
+        ("topic", _) => of_topics(vec![key.to_owned()]),
+        _ => return Ok(Vec::new()),
+    };
+
+    views(viewer, readable(viewer, now()) & source, PREVIEW).await
+}
+
+fn open_to_members() -> Condition {
+    col("posts.audience").is_in(vec!["everyone", "members"])
+}
+
+/// What a feed looks like, for a reader who has no source yet: a few public posts.
+pub async fn sample(viewer: u64) -> laravel::Result<Vec<View>> {
+    let public = col("posts.audience").eq("everyone") & col("posts.author_id").ne(viewer);
+    let scope = Scope::of(viewer).await?;
+
+    views(viewer, readable(viewer, now()) & public & scope.allowed(Tab::All), 3).await
+}
+
+/// The post a link from elsewhere pointed at, if the reader may read it now.
+pub async fn linked(viewer: u64, public_id: &str) -> laravel::Result<Option<View>> {
+    let Some(post) = posts::find(public_id).await? else {
+        return Ok(None);
+    };
+    let unannounced = post.author_id != viewer && post.announce_at.is_some_and(|at| at > now());
+    if post.stage != crate::models::PostStage::Published
+        || unannounced
+        || !audience::can_read(&post, Some(viewer)).await?
+    {
+        return Ok(None);
+    }
+
+    view::view(&post, Some(viewer), None).await
+}
+
+/// An author worth a first follow.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Suggestion {
+    pub person: PersonSummary,
+    /// What of the reader's interests they write about.
+    pub topics: Vec<String>,
+}
+
+/// Authors with public posts the reader may follow, those writing about the reader's
+/// interests first. Blocked, quieted and muted people are never among them.
+pub async fn suggestions(viewer: u64) -> laravel::Result<Vec<Suggestion>> {
+    let scope = Scope::of(viewer).await?;
+    let recent = col("posts.published_at").gt(now() - (RECENT_DAYS * 24).hours());
+    let wanted = readable(viewer, now())
+        & open_to_members()
+        & recent
+        & col("posts.author_id").ne(viewer)
+        & !friends::ids_condition("posts.author_id", viewer)
+        & scope.allowed(Tab::All);
+    let found = Post::query()
+        .filter(wanted)
+        .order_by(Post::published_at.desc())
+        .limit(200)
+        .get()
+        .await?;
+    let interests: Vec<String> = UserInterest::query()
+        .filter(UserInterest::user_id.eq(viewer))
+        .get()
+        .await?
+        .iter()
+        .map(|row| row.interest.clone())
+        .collect();
+    let marks = PostTopic::query()
+        .filter(PostTopic::post_id.is_in(found.iter().map(|post| post.id).collect::<Vec<_>>()))
+        .get()
+        .await?;
+    // Newest first, each author once, with the shared interests of all their posts.
+    let mut order = Vec::new();
+    let mut shared: HashMap<u64, Vec<String>> = HashMap::new();
+    for post in found.iter() {
+        if !shared.contains_key(&post.author_id) {
+            order.push(post.author_id);
+        }
+        let topics = shared.entry(post.author_id).or_default();
+        for mark in marks.iter().filter(|mark| mark.post_id == post.id) {
+            if interests.contains(&mark.topic) && !topics.contains(&mark.topic) {
+                topics.push(mark.topic.clone());
+            }
+        }
+    }
+    order.sort_by_key(|author| std::cmp::Reverse(shared.get(author).map_or(0, Vec::len)));
+    let mut offered = Vec::new();
+    for author in order {
+        if offered.len() == SUGGESTED {
+            break;
+        }
+        if follows::state(viewer, author).await? != State::None {
+            continue;
+        }
+        let Some(person) = friends::summary(viewer, author).await? else {
+            continue;
+        };
+        offered.push(Suggestion {
+            person,
+            topics: shared.remove(&author).unwrap_or_default(),
+        });
+    }
+
+    Ok(offered)
+}

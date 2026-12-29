@@ -10,14 +10,14 @@ use crate::domain::posts::life;
 use crate::domain::privacy::Relation;
 use crate::domain::privacy::policy;
 use crate::domain::profiles::{self, Seen};
-use crate::http::handlers::{blocks, handle, pages};
+use crate::http::handlers::{blocks, feed, handle};
 use crate::models::{OfferedAudience, Step, User};
 
 /// The current step, or the interest selection right after finishing.
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
     if profiles::find(user.id).await?.is_some() {
         if !onboarding::awaits_interests(user.id).await? {
-            return Ok(redirect!(pages::feed).into_response());
+            return Ok(redirect!(feed::show).into_response());
         }
         return Ok(
             inertia::render("Onboarding", props! { "interests" => onboarding::offered_interests() }).into_response(),
@@ -135,7 +135,7 @@ pub async fn interests(
     Valid(form): Valid<Interests>,
 ) -> laravel::Result<Redirect> {
     Ok(match onboarding::choose_interests(user.id, form.interests).await? {
-        Outcome::Saved | Outcome::Closed => redirect!(pages::feed),
+        Outcome::Saved | Outcome::Closed => redirect!(feed::show),
         outcome => respond(outcome)?,
     })
 }

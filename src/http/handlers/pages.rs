@@ -1,18 +1,8 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use laravel::session::Session;
 
 use crate::domain::navigation;
 use crate::domain::registration::TERMS_VERSION;
-use crate::models::User;
-
-#[laravel::auth::page(home)]
-pub async fn feed(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Page> {
-    Ok(inertia::render(
-        "Home",
-        props! { "published" => super::posts::published_notice(user.id, &session).await? },
-    ))
-}
 
 /// A part of the portal that is not built yet, shown as an honest empty state. A module that
 /// is switched off does not exist.

@@ -6,11 +6,11 @@ use laravel::prelude::*;
 use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, circles, confirmation, follows, friend_requests, friend_settings, friends, handle,
-    introductions, name, navigation_preferences, onboarding, pages, passwords, post_audience, post_coauthors,
-    post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls, post_schedule, posts, privacy,
-    privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery, starter_sets, two_factor,
-    verification,
+    account, auth, avatar, blocks, circles, confirmation, feed, feed_settings, feed_sources, follows, friend_requests,
+    friend_settings, friends, handle, introductions, name, navigation_preferences, onboarding, pages, passwords,
+    post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
+    post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery,
+    starter_sets, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -137,7 +137,7 @@ fn verified(route: &mut Router) {
 
 /// Pages for accounts that finished the questionnaire.
 fn members(route: &mut Router) {
-    route.get("/feed", pages::feed);
+    route.group(feeds);
     route.get("/search", pages::search);
     route.get("/sections", pages::sections);
     route
@@ -165,6 +165,37 @@ fn members(route: &mut Router) {
     route.middleware(require_friends_module).group(circle_pages);
     route.middleware(require_friends_module).group(follow_pages);
     route.middleware(require_friends_module).group(starter_set_pages);
+}
+
+/// The feed, its sources and how it opens. Every row belongs to the reader who asks.
+fn feeds(route: &mut Router) {
+    route.get("/feed", feed::show);
+    route
+        .get("/feed/count", feed::count)
+        .middleware(Throttle::per_minute(60).bucket("feed-count"));
+    route
+        .put("/feed/reads", feed::seen)
+        .middleware(Throttle::per_minute(120).bucket("feed-seen"));
+    route.get("/feed/sources", feed_sources::index);
+    route
+        .post("/feed/sources", feed_sources::store)
+        .middleware(Throttle::per_minute(30).bucket("feed-source"));
+    route
+        .delete("/feed/sources", feed_sources::destroy)
+        .middleware(Throttle::per_minute(30).bucket("feed-source"));
+    route
+        .delete("/feed/sources/accidental", feed_sources::undo)
+        .middleware(Throttle::per_minute(10).bucket("feed-source-undo"));
+    route
+        .put("/feed/faves", feed_sources::faves)
+        .middleware(Throttle::per_minute(60).bucket("feed-faves"));
+    route
+        .post("/feed/mutes", feed_sources::mute)
+        .middleware(Throttle::per_minute(30).bucket("feed-mute"));
+    route.put("/feed/mutes/{id}", feed_sources::extend);
+    route.delete("/feed/mutes/{id}", feed_sources::resume);
+    route.get("/settings/feed", feed_settings::edit);
+    route.put("/settings/feed", feed_settings::update);
 }
 
 /// The modules that are not built yet, one honest screen each.
@@ -358,7 +389,10 @@ fn voting(route: &mut Router) {
         .post("/posts/{post}/polls/{poll}/options", post_polls::store)
         .middleware(Throttle::per_minute(10).bucket("poll-option"));
     route
-        .delete("/posts/{post}/polls/{poll}/options/{option}", post_polls::destroy_option)
+        .delete(
+            "/posts/{post}/polls/{poll}/options/{option}",
+            post_polls::destroy_option,
+        )
         .middleware(Throttle::per_minute(30).bucket("poll-option-removal"));
 }
 

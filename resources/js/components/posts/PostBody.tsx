@@ -263,7 +263,7 @@ export function PostBody({
 }: {
     blocks: PostBlock[];
     language?: string;
-    level?: 1 | 3;
+    level?: 1 | 2 | 3;
     /** The post shown, where its polls take votes. */
     post?: string;
 }) {

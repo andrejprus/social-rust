@@ -87,6 +87,16 @@ pub enum Followed {
 
 /// Follows an author, or asks to. Repeating it changes nothing.
 pub async fn follow(viewer: u64, author: u64) -> laravel::Result<Followed> {
+    follow_via(viewer, author, "manual").await
+}
+
+/// The ways a follow comes about. Those that are not the reader's own search can be taken
+/// back together.
+pub const VIA: [&str; 4] = ["manual", "address", "suggestion", "starter_set"];
+
+/// `follow`, noting how it came about.
+pub async fn follow_via(viewer: u64, author: u64, via: &str) -> laravel::Result<Followed> {
+    let via = VIA.into_iter().find(|known| *known == via).unwrap_or("manual");
     let done = db::transaction(async |_| {
         let existing = find(viewer, author).await?;
         if existing.as_ref().is_some_and(|row| row.status == FollowStatus::Active) {
@@ -119,6 +129,8 @@ pub async fn follow(viewer: u64, author: u64) -> laravel::Result<Followed> {
                     paused: false,
                     paused_until: None::<Date>,
                     cooldown_until: None::<Timestamp>,
+                    fave_rank: 0,
+                    via: via,
                 })
                 .await?;
             }
@@ -130,6 +142,7 @@ pub async fn follow(viewer: u64, author: u64) -> laravel::Result<Followed> {
                     by_friendship: by_friendship,
                     started_at: started,
                     topics: "[]",
+                    via: via,
                 })
                 .await?;
             }
@@ -320,7 +333,7 @@ fn paused_now() -> Condition {
         & (col("follows.paused_until").is_null() | col("follows.paused_until").gt(requests::today()))
 }
 
-fn is_paused(row: &Follow) -> bool {
+pub(crate) fn is_paused(row: &Follow) -> bool {
     row.paused && row.paused_until.is_none_or(|until| until > requests::today())
 }
 
@@ -347,6 +360,23 @@ pub async fn followed_ids(viewer: u64) -> laravel::Result<Vec<u64>> {
         .await?;
 
     Ok(rows.iter().map(|row| row.followed_id).collect())
+}
+
+/// The active follows whose author still reaches `viewer`, paused ones included.
+pub(crate) async fn reaching(viewer: u64) -> laravel::Result<Vec<Follow>> {
+    let open = db::table("profiles")
+        .select(["user_id"])
+        .filter(scope::readable_profiles(Some(viewer)));
+
+    Ok(Follow::query()
+        .filter(Follow::follower_id.eq(viewer) & Follow::status.eq(FollowStatus::Active))
+        .filter(around("follows.followed_id", viewer))
+        .filter(col("follows.followed_id").is_in(open))
+        .order_by(Follow::id)
+        .get()
+        .await?
+        .into_iter()
+        .collect())
 }
 
 /// Which side of the follows to list. A value nobody offers matches nothing.

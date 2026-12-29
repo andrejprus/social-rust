@@ -1,0 +1,316 @@
+import { Link, router, usePage } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
+
+import { AppIcon, type IconName } from '../../components/AppIcon';
+import { FeedFailed, FeedList } from '../../components/feed/FeedList';
+import { Card } from '../../components/feed/FeedCard';
+import { FeedWelcome } from '../../components/feed/FeedWelcome';
+import {
+    tabIcons,
+    type FeedFilters,
+    type FeedPosts,
+    type FeedTab,
+    type SourceChoice,
+    type Suggestion,
+} from '../../components/feed/types';
+import { FilterPanel, type FilterField, type FilterValues } from '../../components/FilterPanel';
+import { filled, LiveCount } from '../../components/LiveCount';
+import { Skeleton } from '../../components/Loading';
+import { UndoPublication } from '../../components/posts/UndoPublication';
+import type { PostView } from '../../components/posts/types';
+import { ForbiddenState } from '../../components/States';
+import { Avatar, Button, buttonClass, EmptyState } from '../../components/ui';
+import AppLayout from '../../layouts/AppLayout';
+import { useAction } from '../../lib/action';
+import { useT, type Key } from '../../lib/i18n';
+import { useLatched } from '../../lib/loading';
+
+interface Props {
+    /** Absent where reading it failed. */
+    posts?: FeedPosts;
+    tab: FeedTab;
+    tabs: { key: FeedTab; hasNew: boolean }[];
+    filters: FeedFilters;
+    sources: SourceChoice[];
+    languages: string[];
+    order: 'newest' | 'faves';
+    welcome: { first: boolean; starting: boolean };
+    resumed: boolean;
+    linked: { post: PostView | null } | null;
+    published?: { id: string; undoUntil: string | null } | null;
+    suggestions?: Suggestion[];
+    sample?: PostView[];
+}
+
+/** Hidden while scrolling down, back and held at the top as soon as the reader turns. */
+function useHeldOnScrollUp() {
+    const [held, setHeld] = useState(false);
+
+    useEffect(() => {
+        let last = window.scrollY;
+        const onScroll = () => {
+            const now = window.scrollY;
+            if (Math.abs(now - last) < 8) return;
+            setHeld(now < last && now > 0);
+            last = now;
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        return () => window.removeEventListener('scroll', onScroll);
+    }, []);
+
+    return held;
+}
+
+const emptyIcons: Record<NonNullable<FeedPosts['empty']>, IconName> = {
+    filtered: 'filter',
+    no_sources: 'user-plus',
+    muted: 'hide',
+    quiet: 'posts',
+};
+
+export default function Feed({
+    posts,
+    tab,
+    tabs,
+    filters,
+    sources,
+    languages,
+    order,
+    welcome,
+    resumed,
+    linked,
+    published = null,
+    suggestions,
+    sample,
+}: Props) {
+    const t = useT();
+    const user = usePage().props.user!;
+    const action = useAction<'refresh' | 'filters'>();
+    const held = useHeldOnScrollUp();
+    const narrowing = useLatched(action.running === 'filters');
+    const notice = useRef<HTMLElement>(null);
+    const any = { value: '', label: t('privacy.filter_any'), icon: 'list-check' as const };
+
+    // After publishing the reader lands back here, on what just happened.
+    useEffect(() => {
+        notice.current?.focus();
+    }, [published?.id]);
+
+    const fields: FilterField[] = [
+        {
+            name: 'source',
+            label: t('feed.filter_source'),
+            icon: 'rss',
+            options: [
+                any,
+                ...sources.map((source) => ({
+                    value: source.value,
+                    label: source.name ?? t(`interest.${source.topic}` as Key),
+                    icon: (source.topic ? 'list' : 'user') as IconName,
+                })),
+            ],
+        },
+        {
+            name: 'format',
+            label: t('posts.filter_format'),
+            icon: 'photo',
+            options: [
+                any,
+                { value: 'text', label: t('posts.format_text'), icon: 'posts' },
+                { value: 'image', label: t('posts.format_image'), icon: 'photo' },
+                { value: 'mixed', label: t('posts.format_mixed'), icon: 'album' },
+                { value: 'poll', label: t('posts.format_poll'), icon: 'polls' },
+                { value: 'link', label: t('posts.format_link'), icon: 'link' },
+            ],
+        },
+        {
+            name: 'period',
+            label: t('feed.filter_period'),
+            icon: 'calendar',
+            options: [
+                any,
+                { value: 'today', label: t('feed.period_today'), icon: 'clock' },
+                { value: 'since_yesterday', label: t('feed.period_since_yesterday'), icon: 'history' },
+                { value: 'week', label: t('feed.period_week'), icon: 'calendar' },
+            ],
+        },
+        {
+            name: 'read',
+            label: t('feed.filter_read'),
+            icon: 'reveal',
+            options: [any, { value: 'unread', label: t('feed.unread_only'), icon: 'pending' }],
+        },
+        {
+            name: 'language',
+            label: t('posts.language'),
+            icon: 'about',
+            options: [
+                any,
+                ...languages.map((code) => ({
+                    value: code,
+                    label: t(`language.${code}` as Key),
+                    icon: 'about' as const,
+                })),
+            ],
+        },
+    ];
+    const narrowed = fields.some((field) => filters[field.name as keyof FeedFilters]);
+    // Only the list and what follows from the filters is asked for again.
+    const apply = (values: FilterValues) =>
+        router.get(
+            '/feed',
+            { tab, ...filled(values) },
+            action.track('filters', {
+                only: ['posts', 'filters', 'resumed'],
+                reset: ['posts'],
+                preserveState: true,
+                preserveScroll: true,
+            }),
+        );
+    const newest = () => router.get('/feed', { tab, fresh: 1 }, action.track('refresh', { preserveState: false }));
+
+    return (
+        <AppLayout title={t('nav.home')} endless>
+            <header className={held ? 'feed-head is-held' : 'feed-head'}>
+                <h1 className="title-page">{t('nav.home')}</h1>
+                <p className="status status-quiet">
+                    <AppIcon name={order === 'faves' ? 'star' : 'clock'} />
+                    {t(`feed.order_${order}`)}
+                </p>
+                <div className="ml-auto flex flex-wrap gap-2">
+                    <Button type="button" icon="refresh" busy={action.running === 'refresh'} onClick={newest}>
+                        {t('feed.refresh')}
+                    </Button>
+                    <Link
+                        href="/settings/feed"
+                        className={buttonClass('secondary')}
+                        aria-label={t('feed.settings_title')}
+                    >
+                        <AppIcon name="settings" />
+                        {t('nav.settings')}
+                    </Link>
+                </div>
+            </header>
+            {published && (
+                <section ref={notice} tabIndex={-1} className="card-body form-stack" aria-label={t('posts.published')}>
+                    <p className="label-icon">
+                        <AppIcon name="success" />
+                        {t('posts.published')}
+                    </p>
+                    <div className="flex flex-wrap items-start gap-2">
+                        <Link href={`/posts/${published.id}`} className={buttonClass('secondary')}>
+                            <AppIcon name="reveal" />
+                            {t('posts.open')}
+                        </Link>
+                        {published.undoUntil && <UndoPublication post={published.id} until={published.undoUntil} />}
+                    </div>
+                </section>
+            )}
+            <section className="card-body form-stack" aria-label={t('posts.launcher')}>
+                <div className="flex items-center gap-3">
+                    <Avatar user={user} />
+                    <p className="min-w-0 truncate font-semibold">{t('home.welcome', { name: user.firstName })}</p>
+                </div>
+                {user.verified ? (
+                    <div className="flex flex-wrap gap-2">
+                        <Link href="/posts/create?from=/feed" className={`${buttonClass()} flex-1`}>
+                            <AppIcon name="edit" />
+                            {t('posts.launcher')}
+                        </Link>
+                        <Link href="/posts" className={buttonClass('secondary')}>
+                            <AppIcon name="posts" />
+                            {t('posts.yours')}
+                        </Link>
+                        <Link href="/feed/sources" className={buttonClass('secondary')}>
+                            <AppIcon name="rss" />
+                            {t('feed.sources')}
+                        </Link>
+                    </div>
+                ) : (
+                    <p className="muted">{t('posts.confirm_first')}</p>
+                )}
+                {!user.avatarUrl && (
+                    <Link href="/settings/profile" className={buttonClass('secondary')}>
+                        <AppIcon name="photo" />
+                        {t('home.add_photo')}
+                    </Link>
+                )}
+            </section>
+            {welcome.starting && <FeedWelcome first={welcome.first} suggestions={suggestions} sample={sample} />}
+            {linked && (
+                <section className="form-stack" aria-labelledby="linked">
+                    <h2 id="linked" className="title-card label-icon">
+                        <AppIcon name="link" />
+                        {t('feed.linked')}
+                    </h2>
+                    {linked.post ? <Card post={linked.post} /> : <ForbiddenState text={t('feed.linked_unavailable')} />}
+                </section>
+            )}
+            <nav aria-label={t('feed.tabs')} className="tabs card-body">
+                {tabs.map(({ key, hasNew }) => (
+                    <Link
+                        key={key}
+                        href={`/feed?tab=${key}`}
+                        aria-current={key === tab ? 'page' : undefined}
+                        className="tabs-tab"
+                    >
+                        <AppIcon name={tabIcons[key]} />
+                        {t(`feed.tab_${key}`)}
+                        {hasNew && (
+                            <>
+                                <span aria-hidden="true" className="feed-dot" />
+                                <span className="sr-only">{t('feed.has_new')}</span>
+                            </>
+                        )}
+                    </Link>
+                ))}
+            </nav>
+            <FilterPanel
+                fields={fields}
+                value={{ ...filters }}
+                status={(values) => (
+                    <LiveCount url={`/feed/count?tab=${tab}`} values={values} total={posts?.data.length ?? 0} />
+                )}
+                busy={action.running === 'filters'}
+                onApply={apply}
+            />
+            {resumed && (
+                <p className="card-body flex flex-wrap items-center justify-between gap-2">
+                    <span className="label-icon">
+                        <AppIcon name="history" />
+                        {t('feed.resumed')}
+                    </span>
+                    <Button type="button" variant="secondary" icon="move-up" onClick={newest}>
+                        {t('feed.show_newest')}
+                    </Button>
+                </p>
+            )}
+            {narrowing ? (
+                <Skeleton shape="post" />
+            ) : posts === undefined ? (
+                <FeedFailed />
+            ) : posts.data.length === 0 ? (
+                <EmptyState
+                    icon={emptyIcons[posts.empty ?? 'quiet']}
+                    title={t(`feed.empty_${posts.empty ?? 'quiet'}_title`)}
+                    text={t(`feed.empty_${posts.empty ?? 'quiet'}_text`)}
+                >
+                    {posts.empty === 'filtered' && narrowed ? (
+                        <Button type="button" variant="secondary" icon="clear" onClick={() => apply({})}>
+                            {t('filter.reset')}
+                        </Button>
+                    ) : (
+                        <Link href="/feed/sources" className={`${buttonClass('secondary')} mt-4`}>
+                            <AppIcon name="rss" />
+                            {t('feed.sources')}
+                        </Link>
+                    )}
+                </EmptyState>
+            ) : (
+                // A new first page starts the list again: the key tells it from more of the old.
+                <FeedList key={`${tab}:${posts.data[0].id}`} items={posts.data} />
+            )}
+        </AppLayout>
+    );
+}
