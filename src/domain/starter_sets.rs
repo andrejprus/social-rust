@@ -198,6 +198,7 @@ pub async fn save(
         chosen.dedup();
         chosen.truncate(MAX_AUTHORS);
 
+        let existing_id = existing.as_ref().map(|set| set.id);
         let set = match existing {
             Some(mut set) => {
                 update!(set {
@@ -216,9 +217,15 @@ pub async fn save(
                 .await?
             }
         };
+        // The form lists only the authors the curator can see now. One who is out of sight
+        // for the time being was not left out, and stays.
+        let seen: Vec<u64> = match &existing_id {
+            Some(set) => authors(curator, *set).await?.iter().map(|person| person.id).collect(),
+            None => Vec::new(),
+        };
         let mut kept = Vec::new();
         for row in held {
-            if chosen.contains(&row.author_id) {
+            if chosen.contains(&row.author_id) || !seen.contains(&row.author_id) {
                 kept.push(row.author_id);
             } else {
                 row.delete().await?;
@@ -240,6 +247,26 @@ pub async fn save(
         Err(error) if db::is_unique_violation(&error) => Ok(Outcome::NameTaken),
         other => other,
     }
+}
+
+/// A block takes each of the two out of the other's sets, so that neither goes on being
+/// recommended by somebody they blocked or were blocked by.
+pub(crate) async fn sever(one: u64, other: u64) -> laravel::Result<()> {
+    for (curator, author) in [(one, other), (other, one)] {
+        let sets = db::table("starter_sets")
+            .select(["id"])
+            .filter(col("starter_sets.curator_id").eq(curator));
+        let rows = StarterSetAuthor::query()
+            .filter(StarterSetAuthor::author_id.eq(author))
+            .filter(col("starter_set_authors.starter_set_id").is_in(sets))
+            .get()
+            .await?;
+        for row in rows.into_iter() {
+            row.delete().await?;
+        }
+    }
+
+    Ok(())
 }
 
 /// Deletes one of the curator's sets. Those who followed from it keep following.

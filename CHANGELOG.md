@@ -1,8 +1,15 @@
 # Changelog
 
-**Current version 02.29**
+**Current version 02.33**
 
 ## 2026-12-29
+
+### Following
+
+- **02.33** · The circle filter of friend requests no longer tells who knows a friend with a hidden card
+- **02.32** · Blocking takes each person out of the other's starter sets
+- **02.31** · Editing a starter set keeps the authors who are out of sight for the moment
+- **02.30** · An author can no longer tell from their follower list who paused them
 
 ### Posts
 

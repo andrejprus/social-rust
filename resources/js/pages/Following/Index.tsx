@@ -91,7 +91,7 @@ export default function Following({
             options: [
                 { value: '', label: t('privacy.filter_any'), icon: 'list-check' },
                 { value: 'active', label: t('follow.status_active'), icon: 'check' },
-                { value: 'paused', label: t('follow.status_paused'), icon: 'pause' },
+                ...(incoming ? [] : [{ value: 'paused', label: t('follow.status_paused'), icon: 'pause' as const }]),
                 { value: 'pending', label: t('follow.status_pending'), icon: 'reminders' },
             ],
         },

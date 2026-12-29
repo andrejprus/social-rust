@@ -479,7 +479,9 @@ async fn listed(user: u64, tab: Tab, filters: &Filters) -> laravel::Result<Condi
             Ok(circle) => {
                 wanted
                     & super::friends_of(theirs, |known| {
-                        ids_condition(known, user) & circles::in_circle(known, user, circle)
+                        ids_condition(known, user)
+                            & circles::in_circle(known, user, circle)
+                            & super::shown_to(known, user)
                     })
             }
             Err(_) => wanted & nothing(),

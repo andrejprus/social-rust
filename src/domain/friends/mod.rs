@@ -13,7 +13,7 @@ use serde::Serialize;
 
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::privacy::{policy, scope};
-use crate::domain::{circles, follows};
+use crate::domain::{circles, follows, starter_sets};
 use crate::events::{FriendshipEnded, FriendshipEstablished};
 use crate::models::{
     AVATAR_PATH, FriendRequest, Friendship, FriendshipSource, Profile, RelationshipPref, RequestStatus, User,
@@ -187,6 +187,7 @@ pub(crate) async fn end(one: u64, other: u64) -> laravel::Result<bool> {
 pub async fn sever(one: u64, other: u64) -> laravel::Result<()> {
     end(one, other).await?;
     follows::sever(one, other).await?;
+    starter_sets::sever(one, other).await?;
     introductions::cancel_of(one, other).await?;
     introductions::cancel_between(one, other).await?;
     let (min, max) = pair(one, other);

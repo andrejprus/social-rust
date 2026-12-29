@@ -394,10 +394,13 @@ fn matching(owner: u64, filters: &Filters) -> Condition {
         _ => return nothing(),
     };
     wanted &= around(other, owner);
+    // Whether a follower paused or how they set their follow is theirs alone: from the
+    // author's side a paused follow reads like any other.
     wanted &= match filters.status.as_str() {
         "" => return dated(wanted, filters),
+        "active" if filters.incoming() => status("active"),
         "active" => status("active") & !paused_now(),
-        "paused" => status("active") & paused_now(),
+        "paused" if !filters.incoming() => status("active") & paused_now(),
         "pending" => status("pending"),
         _ => nothing(),
     };
@@ -405,17 +408,27 @@ fn matching(owner: u64, filters: &Filters) -> Condition {
     dated(wanted, filters)
 }
 
-/// Narrowed to what last changed within the days given.
+/// The moment a row is sorted and narrowed by: for the author's own side the last change,
+/// for followers only what the author can know of anyway.
+fn moment(filters: &Filters) -> &'static str {
+    match filters.kind.as_str() {
+        "followers" => "follows.started_at",
+        "requests" => "follows.created_at",
+        _ => "follows.updated_at",
+    }
+}
+
+/// Narrowed to the days given.
 fn dated(mut wanted: Condition, filters: &Filters) -> Condition {
     let nothing = || db::any(std::iter::empty::<Condition>());
     let bound = |date: &str, days: i64| (!date.is_empty()).then(|| day_start(date, days, &filters.zone));
     match bound(&filters.from, 0) {
-        Some(Some(from)) => wanted &= col("follows.updated_at").ge(from),
+        Some(Some(from)) => wanted &= col(moment(filters)).ge(from),
         Some(None) => wanted &= nothing(),
         None => {}
     }
     match bound(&filters.to, 1) {
-        Some(Some(before)) => wanted &= col("follows.updated_at").lt(before),
+        Some(Some(before)) => wanted &= col(moment(filters)).lt(before),
         Some(None) => wanted &= nothing(),
         None => {}
     }
@@ -448,9 +461,14 @@ pub struct Row {
 }
 
 pub async fn list(owner: u64, filters: &Filters) -> laravel::Result<friends::Page<Row>> {
+    let newest = match filters.kind.as_str() {
+        "followers" => Follow::started_at.desc(),
+        "requests" => Follow::created_at.desc(),
+        _ => Follow::updated_at.desc(),
+    };
     let rows: Paginator<Follow> = Follow::query()
         .filter(matching(owner, filters))
-        .order_by(Follow::updated_at.desc())
+        .order_by(newest)
         .order_by(Follow::id.desc())
         .paginate(PER_PAGE)
         .await?
