@@ -100,10 +100,7 @@ pub async fn finish(Authenticated(user): Authenticated<User>) -> laravel::Result
     })
 }
 
-pub async fn card(
-    auth: laravel::auth::Auth<User>,
-    Params(address): Params<String>,
-) -> laravel::Result<Response> {
+pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<String>) -> laravel::Result<Response> {
     let visitor = auth.user().await?.map(|user| user.id);
     let Some((card, viewer)) = profiles::card_by_handle(&address.to_lowercase(), visitor).await? else {
         return Ok(handle::former_address(&address, visitor).await?.into_response());

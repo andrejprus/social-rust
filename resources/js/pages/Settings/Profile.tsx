@@ -10,7 +10,6 @@ import { useT } from '../../lib/i18n';
 import type { Audience, PublicCard } from '../../types';
 
 interface Editable {
-    handle: string;
     bio: string | null;
     cardAudience: Audience;
     bioAudience: Audience;
@@ -30,11 +29,8 @@ export default function ProfileSettings({
     const fileId = useId();
     const photo = useForm<{ avatar: File | null }>({ avatar: null });
     const form = useForm({
-        first_name: user.firstName,
-        last_name: user.lastName,
         birth_date: user.birthDate ?? '',
         gender: user.gender ?? '',
-        handle: profile.handle,
         bio: profile.bio ?? '',
         card_audience: profile.cardAudience,
         bio_audience: profile.bioAudience,
@@ -103,7 +99,6 @@ export default function ProfileSettings({
                     <Link href="/settings/name" className="link">
                         {t('settings.name')}
                     </Link>
-                    <ErrorText>{form.errors.first_name ?? form.errors.last_name ?? form.errors.handle}</ErrorText>
                     <GenderAndBirthDate
                         birthDateRequired
                         birthDate={form.data.birth_date}

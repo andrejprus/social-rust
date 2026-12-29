@@ -16,8 +16,9 @@ use crate::models::{AVATAR_DISK, Audience, NameOrder, User};
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdateProfile {
-    #[validate(required, max_length(100), VisibleText, OneAlphabet, label = "attribute.first_name")]
-    first_name: String,
+    /// Names and handle are edited on their own screen; absent ones stay as they are.
+    #[validate(max_length(100), VisibleText, OneAlphabet, label = "attribute.first_name")]
+    first_name: Option<String>,
     #[validate(max_length(100), VisibleText, OneAlphabet, label = "attribute.last_name")]
     last_name: Option<String>,
     #[validate(required, before_today, MinimumAge, label = "attribute.birth_date")]
@@ -25,8 +26,7 @@ pub struct UpdateProfile {
     #[validate(one_of(["female", "male", "custom"]), label = "attribute.gender")]
     gender: Option<String>,
     #[transform(lowercase)]
-    #[validate(required, label = "attribute.handle")]
-    handle: String,
+    handle: Option<String>,
     #[validate(max_length(500), label = "attribute.bio")]
     bio: Option<String>,
     card_audience: Audience,
@@ -85,25 +85,32 @@ pub async fn update(
     Authenticated(mut user): Authenticated<User>,
     Valid(form): Valid<UpdateProfile>,
 ) -> laravel::Result<Redirect> {
-    if let Err(rejection) = handles::check(&form.handle, user.id).await? {
+    let Some(profile) = profiles::find(user.id).await? else {
+        laravel::abort!(404);
+    };
+    // An unchanged handle is not checked again: it may predate a newer rule.
+    let handle = form.handle.clone().unwrap_or_else(|| profile.handle.clone());
+    if handle != profile.handle
+        && let Err(rejection) = handles::check(&handle, user.id).await?
+    {
         return Err(handle_error(rejection.message()));
     }
-    let order = profiles::find(user.id)
-        .await?
-        .and_then(|profile| profile.name_order)
-        .unwrap_or(NameOrder::GivenFirst);
-    let last_name = form.last_name.clone().unwrap_or_default();
+    let order = profile.name_order.unwrap_or(NameOrder::GivenFirst);
+    let (first_name, last_name) = match form.first_name.clone() {
+        Some(first) => (first, form.last_name.clone().unwrap_or_default()),
+        None => (user.first_name.clone(), user.last_name.clone()),
+    };
     let audiences = Audiences {
         card: form.card_audience,
         bio: form.bio_audience,
         birth_date: form.birth_date_audience,
         gender: form.gender_audience,
     };
-    let changed = profiles::change(user.id, &form.handle, form.bio.clone(), audiences, async || {
+    let changed = profiles::change(user.id, &handle, form.bio.clone(), audiences, async || {
         update!(user {
-            first_name: &form.first_name,
+            first_name: &first_name,
             last_name: &last_name,
-            name: names::display_name(&form.first_name, &last_name, order),
+            name: names::display_name(&first_name, &last_name, order),
             birth_date: form.birth_date,
             gender: form.gender.clone(),
         })
