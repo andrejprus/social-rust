@@ -350,5 +350,17 @@
     "password.too_many_requests": "Too many requests for this address. Try again in :minutes min.",
     "password.used_text": "This link has already set a new password. Log in with it, or request another link.",
     "password.used_title": "This link was already used",
-    "password.why_not_sent": "We cannot send your old password: we keep only a one-way fingerprint of it that cannot be turned back into the password."
+    "password.why_not_sent": "We cannot send your old password: we keep only a one-way fingerprint of it that cannot be turned back into the password.",
+    "attribute.account_email": "account email address",
+    "attribute.contact_email": "contact email address",
+    "attribute.recovery_details": "description",
+    "field.account_email": "Email address of the account",
+    "field.contact_email": "Email address you can read now",
+    "field.recovery_details": "What happened",
+    "recovery.link": "No access to your email?",
+    "recovery.saved": "Your request is saved. Nothing was changed on any account.",
+    "recovery.submit": "Send request",
+    "recovery.text": "Use this only if you can no longer read the email of your account. A person has to check each request, there is no promised reply time, and sending it does not give access to anything.",
+    "recovery.title": "Lost access to your email",
+    "recovery.too_many": "Too many requests from this contact address. Try again tomorrow."
 }

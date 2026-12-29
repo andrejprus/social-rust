@@ -15,3 +15,15 @@ pub struct PasswordReset {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
+
+/// A plea from someone who can no longer read the mail of their account. A person reads it;
+/// nothing here changes the account.
+#[model]
+pub struct RecoveryRequest {
+    pub id: u64,
+    pub account_email: String,
+    pub contact_email: String,
+    pub details: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}

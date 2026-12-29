@@ -1,5 +1,6 @@
-//! Password reset links. The framework's `Passwords` makes, hashes and checks the token; the row
-//! here gives each link a shorter life, a state, and the claim that lets it be used only once.
+//! Password reset links and the contact path for people without their mailbox. The framework's
+//! `Passwords` makes, hashes and checks the token; the row here gives each link a shorter life,
+//! a state, and the claim that lets it be used only once.
 
 use laravel::auth::Passwords;
 use laravel::hash::{self, Password};
@@ -11,12 +12,15 @@ use laravel::validation::invalid;
 use laravel::view::{data, view};
 use laravel::{db, lang, str};
 
-use crate::models::{PasswordReset, User};
+use crate::models::{PasswordReset, RecoveryRequest, User};
 
 pub const LINK_MINUTES: i64 = 30;
 
 /// Reset requests one address may make per hour, whether or not it has an account.
 pub const REQUESTS_PER_HOUR: u32 = 5;
+
+/// Contact requests accepted per contact address per day.
+pub const RECOVERY_PER_DAY: u32 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResetState {
@@ -198,4 +202,35 @@ pub async fn complete(
         Ok(())
     })
     .await
+}
+
+/// Keeps a contact request for a person to read. It never touches an account, and the answer does
+/// not depend on whether one exists.
+pub async fn request_recovery(account_email: &str, contact_email: &str, details: &str) -> laravel::Result<()> {
+    let key = format!("account-recovery:{contact_email}");
+    if rate_limit::attempt(&key, Limit::per_day(RECOVERY_PER_DAY))
+        .await?
+        .is_err()
+    {
+        invalid!(contact_email => lang::get!("recovery.too_many"));
+    }
+
+    let repeated = RecoveryRequest::query()
+        .filter(
+            RecoveryRequest::account_email.eq(account_email.to_owned())
+                & RecoveryRequest::contact_email.eq(contact_email.to_owned())
+                & RecoveryRequest::details.eq(details.to_owned()),
+        )
+        .exists()
+        .await?;
+    if !repeated {
+        create!(RecoveryRequest {
+            account_email: account_email,
+            contact_email: contact_email,
+            details: details,
+        })
+        .await?;
+    }
+
+    Ok(())
 }

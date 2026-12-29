@@ -36,6 +36,11 @@ export default function ForgotPassword() {
                 </Button>
             </form>
             <p className="text-center">
+                <Link href="/account-recovery" className="link">
+                    {t('recovery.link')}
+                </Link>
+            </p>
+            <p className="text-center">
                 <Link href="/login" className="link">
                     {t('auth.back_to_login')}
                 </Link>

@@ -14,5 +14,16 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
             table.index(["user_id"]);
         })
+        .await?;
+    tx.schema()
+        .create("recovery_requests", |table| {
+            table.id();
+            table.string("account_email");
+            table.string("contact_email");
+            table.text("details");
+            table.timestamps();
+
+            table.index(["account_email"]);
+        })
         .await
 }
