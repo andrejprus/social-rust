@@ -63,7 +63,7 @@ export function FilterPanel({
                                 variant="secondary"
                                 busy={busy}
                                 className="chip"
-                                aria-label={t('filter.remove', { name: field.label })}
+                                aria-label={t('filter.remove', { name: `${field.label}: ${chosen(field)}` })}
                                 onClick={() => apply({ ...value, [field.name]: '' })}
                             >
                                 <AppIcon name={field.icon} />

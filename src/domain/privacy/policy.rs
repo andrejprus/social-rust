@@ -2,6 +2,7 @@
 //! forwarding, mentions, tags, lists and discovery. A missing setting means the safe default
 //! and an unknown stored value means no.
 
+use super::profile::may_see_card;
 use super::{Decision, Relation, Rule, decide, decide_chain, relation};
 use crate::domain::accounts;
 use crate::domain::registration::normalize_email;
@@ -21,6 +22,7 @@ async fn limited(user: u64) -> laravel::Result<bool> {
 }
 
 /// The rule `owner` stored for a subject that is not an item of its own, else `default`.
+/// Limited mode caps every one of them to friends.
 pub async fn stored_rule(owner: u64, subject_type: &str, ability: &str, default: Audience) -> laravel::Result<Rule> {
     let row = AudienceRule::first_where(
         AudienceRule::user_id.eq(owner)
@@ -49,6 +51,7 @@ pub async fn stored_rule(owner: u64, subject_type: &str, ability: &str, default:
     for entry in entries.iter() {
         rule.add_exception(entry, ability);
     }
+    rule.limited = limited(owner).await?;
 
     Ok(rule)
 }
@@ -91,8 +94,7 @@ pub async fn may_mention(author: u64, target: &User) -> laravel::Result<bool> {
     if !accounts::is_visible(target) {
         return Ok(false);
     }
-    let mut rule = stored_rule(target.id, MENTION, "view", Audience::Friends).await?;
-    rule.limited = limited(target.id).await?;
+    let rule = stored_rule(target.id, MENTION, "view", Audience::Friends).await?;
 
     Ok(decide(&rule, &relation(target.id, Some(author)).await?).allowed)
 }
@@ -154,18 +156,30 @@ pub async fn find_by_email(asker: u64, address: &str) -> laravel::Result<Option<
     Ok(found.then_some(user))
 }
 
-/// Whether `viewer` may see whom `owner` follows.
-pub async fn may_see_follow_list(owner: u64, viewer: Option<u64>) -> laravel::Result<bool> {
-    let rule = stored_rule(owner, FOLLOW_LIST, "view", Audience::OnlyMe).await?;
+/// A list of people belongs to a profile: nobody sees it who may not see the card.
+async fn may_see_list(owner: u64, viewer: Option<u64>, subject: &str, default: Audience) -> laravel::Result<bool> {
+    if viewer == Some(owner) {
+        return Ok(true);
+    }
+    let Some(user) = User::find(owner).await? else {
+        return Ok(false);
+    };
+    if !may_see_card(&user, viewer).await? {
+        return Ok(false);
+    }
+    let rule = stored_rule(owner, subject, "view", default).await?;
 
     Ok(decide(&rule, &relation(owner, viewer).await?).allowed)
 }
 
+/// Whether `viewer` may see whom `owner` follows.
+pub async fn may_see_follow_list(owner: u64, viewer: Option<u64>) -> laravel::Result<bool> {
+    may_see_list(owner, viewer, FOLLOW_LIST, Audience::OnlyMe).await
+}
+
 /// Whether `viewer` may see the friend list of `owner` at all.
 pub async fn may_see_friend_list(owner: u64, viewer: Option<u64>) -> laravel::Result<bool> {
-    let rule = stored_rule(owner, FRIEND_LIST, "view", Audience::Friends).await?;
-
-    Ok(decide(&rule, &relation(owner, viewer).await?).allowed)
+    may_see_list(owner, viewer, FRIEND_LIST, Audience::Friends).await
 }
 
 /// Whether a permitted visitor of the friend list gets only the friends they share with the

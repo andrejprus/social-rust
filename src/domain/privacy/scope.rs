@@ -13,6 +13,9 @@ pub struct Memberships {
     pub friend: Condition,
     pub close: Condition,
     pub listed: Condition,
+    /// The rows that keep this viewer out by an exclusion; for a signed-out visitor, the
+    /// rows that have any exclusion at all.
+    pub denied: Condition,
 }
 
 impl Default for Memberships {
@@ -23,6 +26,7 @@ impl Default for Memberships {
             friend: nothing(),
             close: nothing(),
             listed: nothing(),
+            denied: nothing(),
         }
     }
 }
@@ -32,20 +36,31 @@ fn visible_owner(column: &str) -> Condition {
     col(column).is_in(db::table("users").select(["id"]).filter(accounts::visible()))
 }
 
+/// The owners who are in limited mode, whose items only friends see.
+fn limited_owner(column: &str) -> Condition {
+    col(column).is_in(
+        db::table("privacy_settings")
+            .select(["user_id"])
+            .filter(col("privacy_settings.limited_mode").eq(true)),
+    )
+}
+
 /// Which rows of an item table `viewer` may see, by the owner and audience columns.
 pub fn audience_condition(owner: &str, audience: &str, viewer: Option<u64>, is: Memberships) -> Condition {
     let is_one_of = |audiences: &[Audience]| {
         col(audience).is_in(audiences.iter().copied().map(Audience::as_str).collect::<Vec<_>>())
     };
     let Some(viewer) = viewer else {
-        return visible_owner(owner) & is_one_of(&[Audience::Everyone]);
+        return visible_owner(owner) & is_one_of(&[Audience::Everyone]) & !limited_owner(owner) & !is.denied;
     };
     let others = is_one_of(&[Audience::Everyone, Audience::Members])
-        | (is_one_of(&[Audience::Friends]) & is.friend)
+        | (is_one_of(&[Audience::Friends]) & is.friend.clone())
         | (is_one_of(&[Audience::Close]) & is.close)
         | (is_one_of(&[Audience::Custom]) & is.listed);
 
-    col(owner).eq(viewer) | (visible_owner(owner) & others)
+    let open = (!limited_owner(owner) | is.friend) & !is.denied;
+
+    col(owner).eq(viewer) | (visible_owner(owner) & others & open)
 }
 
 /// Which profiles `viewer` may see the card of, over the `profiles` table.

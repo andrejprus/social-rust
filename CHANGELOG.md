@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 01.54**
+**Current version 01.56**
 
 ## 2026-12-29
 
 ### Privacy
 
+- **01.56** · Screen readers hear each active filter with its chosen value
+- **01.55** · The person check never shows an answer for a handle you have since changed
 - **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
 - **01.53** · Check what a chosen person sees of your profile, and why
 - **01.52** · Exclude particular people from a part of your profile

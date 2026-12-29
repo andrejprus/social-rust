@@ -4,7 +4,7 @@ use laravel::auth::Auth;
 use laravel::prelude::*;
 use laravel::storage::{self, FileResponse};
 
-use crate::domain::privacy::profile::may_see_avatar;
+use crate::domain::privacy::profile::may_see_card;
 use crate::models::{AVATAR_DISK, User};
 
 /// Anyone else gets the same answer as for a photo that does not exist.
@@ -14,7 +14,7 @@ pub async fn show(auth: Auth<User>, Params(file): Params<String>) -> laravel::Re
         laravel::abort!(404);
     };
     let visitor = auth.user().await?.map(|user| user.id);
-    if !may_see_avatar(&owner, visitor).await? {
+    if !may_see_card(&owner, visitor).await? {
         laravel::abort!(404);
     }
     let photo: FileResponse = storage::disk(AVATAR_DISK)?.response(&path)?;

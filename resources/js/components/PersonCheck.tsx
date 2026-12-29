@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useT, type Key } from '../lib/i18n';
 import type { ProfilePart } from '../types';
@@ -21,18 +21,37 @@ export function PersonCheck() {
     const [busy, setBusy] = useState(false);
     const [answer, setAnswer] = useState<{ person: Explanation | null } | 'failed' | 'empty' | null>(null);
 
+    const running = useRef<AbortController | null>(null);
+
+    useEffect(() => () => running.current?.abort(), []);
+
+    // A reply for a handle that has been edited since is dropped.
+    const stop = () => {
+        running.current?.abort();
+        setBusy(false);
+    };
     const ask = () => {
+        stop();
         if (handle.trim() === '') return setAnswer('empty');
 
+        const abort = new AbortController();
+        running.current = abort;
         setBusy(true);
         setAnswer(null);
         fetch(`/settings/privacy/check?${new URLSearchParams({ handle })}`, {
             headers: { Accept: 'application/json' },
+            signal: abort.signal,
         })
             .then((response) => (response.ok ? response.json() : Promise.reject(response)))
-            .then((body: { person: Explanation | null }) => setAnswer(body))
-            .catch(() => setAnswer('failed'))
-            .finally(() => setBusy(false));
+            .then((body: { person: Explanation | null }) => {
+                if (!abort.signal.aborted) setAnswer(body);
+            })
+            .catch(() => {
+                if (!abort.signal.aborted) setAnswer('failed');
+            })
+            .finally(() => {
+                if (!abort.signal.aborted) setBusy(false);
+            });
     };
     const person = typeof answer === 'object' ? answer?.person : undefined;
 
@@ -84,6 +103,7 @@ export function PersonCheck() {
                 maxLength={100}
                 value={handle}
                 onChange={(event) => {
+                    stop();
                     setHandle(event.target.value);
                     setAnswer(null);
                 }}

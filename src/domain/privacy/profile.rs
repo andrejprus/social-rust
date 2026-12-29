@@ -153,9 +153,9 @@ pub fn stored(profile: &Profile) -> [&str; 4] {
     ]
 }
 
-/// Whether `visitor` may see the photo of `owner`: it follows the card. The owner is let in
+/// Whether `visitor` may see the card of `owner`, and with it the photo. The owner is let in
 /// first, since a photo can be uploaded before there is a profile.
-pub async fn may_see_avatar(owner: &User, visitor: Option<u64>) -> laravel::Result<bool> {
+pub async fn may_see_card(owner: &User, visitor: Option<u64>) -> laravel::Result<bool> {
     if visitor == Some(owner.id) {
         return Ok(true);
     }
