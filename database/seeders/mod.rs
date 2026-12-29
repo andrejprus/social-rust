@@ -11,12 +11,14 @@ mod friends;
 mod navigation;
 mod onboarding;
 mod password_reset;
+mod posts;
 mod privacy;
 
 pub use blocking::blocking_states;
 pub use friends::friend_states;
 pub use onboarding::questionnaire_states;
 pub use password_reset::password_reset_states;
+pub use posts::post_states;
 pub use privacy::privacy_states;
 
 use laravel::config::app::Environment;
@@ -114,6 +116,8 @@ pub async fn database() -> laravel::Result<()> {
     db::transaction(async |_| circles::demo(&DEMOS).await).await?;
     db::transaction(async |_| follows::demo(&DEMOS).await).await?;
     blocking::demo(&DEMOS).await?;
+    // Pictures are written to disk, so no transaction is held around them.
+    posts::demo(&DEMOS).await?;
 
     Ok(())
 }

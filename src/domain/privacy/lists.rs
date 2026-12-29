@@ -3,10 +3,12 @@
 
 use laravel::model::{create, update};
 
+use crate::domain::posts;
 use crate::models::{Audience, AudienceListEntry, AudienceMemberEntry, AudienceRule, CircleMember};
 
 /// Keeps one person out of everything the circle keeps out, before they leave it.
 pub async fn keep_excluded(owner: u64, list: u64, member: u64) -> laravel::Result<()> {
+    posts::audience::keep_excluded(owner, list, member).await?;
     let denying = AudienceListEntry::query()
         .filter(AudienceListEntry::user_id.eq(owner))
         .filter(AudienceListEntry::list_id.eq(list))
@@ -49,6 +51,7 @@ pub async fn on_list_deleted(owner: u64, list: u64, replacement: Option<u64>) ->
     {
         keep_excluded(owner, list, member.member_id).await?;
     }
+    posts::audience::on_circle_deleted(owner, list, replacement).await?;
     let entries = AudienceListEntry::query()
         .filter(AudienceListEntry::user_id.eq(owner) & AudienceListEntry::list_id.eq(list))
         .get()
@@ -85,6 +88,9 @@ pub async fn on_list_deleted(owner: u64, list: u64, replacement: Option<u64>) ->
     Ok(())
 }
 
+/// Stands for the owner's posts among the subjects.
+pub const POSTS: &str = "posts";
+
 /// The subjects whose rules the circle counts in now. A permission is only read while the
 /// audience is the chosen circles; an exclusion always.
 pub async fn used_in(owner: u64, list: u64) -> laravel::Result<Vec<String>> {
@@ -107,6 +113,9 @@ pub async fn used_in(owner: u64, list: u64) -> laravel::Result<Vec<String>> {
         if counts {
             subjects.push(entry.subject_type.clone());
         }
+    }
+    if posts::audience::uses_circle(owner, list).await? {
+        subjects.push(POSTS.to_owned());
     }
     subjects.sort();
     subjects.dedup();

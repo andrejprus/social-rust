@@ -500,6 +500,74 @@
         @apply rounded-full;
     }
 
+    /* Posts */
+    .post-text {
+        @apply text-base leading-relaxed wrap-anywhere whitespace-pre-wrap;
+    }
+
+    .post-body {
+        @apply space-y-3;
+    }
+
+    .post-picture {
+        @apply h-auto max-h-[70vh] w-full rounded-control bg-sunken object-contain;
+    }
+
+    /* The field and its copy share one cell, so the copy sets the height of both. */
+    .grow-field {
+        @apply grid min-w-0 flex-1;
+
+        > .grow-mirror,
+        > .input {
+            @apply min-h-28 py-2 pr-1 pl-2 text-base leading-relaxed wrap-anywhere whitespace-pre-wrap;
+            grid-area: 1 / 1;
+        }
+
+        > .input {
+            @apply resize-none overflow-hidden bg-transparent;
+        }
+
+        mark {
+            @apply rounded-sm bg-danger/25 text-transparent;
+        }
+    }
+
+    .grow-mirror {
+        @apply pointer-events-none text-transparent select-none;
+
+        span {
+            scroll-margin-block: 6rem;
+        }
+    }
+
+    .composer-full {
+        @apply fixed inset-0 z-40 overflow-y-auto bg-surface px-4 sm:px-6;
+        padding-top: max(1rem, env(safe-area-inset-top));
+
+        > * {
+            @apply mx-auto max-w-3xl;
+        }
+    }
+
+    /* Stays at the bottom of the screen while the form is longer than it. */
+    .composer-bar {
+        @apply sticky bottom-0 z-10 flex flex-wrap items-end gap-2 border-t border-line bg-surface py-3;
+        padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+
+        button[aria-disabled='true'] {
+            @apply opacity-60;
+        }
+    }
+
+    .composer-audience {
+        @apply min-w-44 flex-1;
+    }
+
+    /* A public post alone inside another site's frame. */
+    .embed {
+        @apply mx-auto max-w-2xl space-y-2 p-3;
+    }
+
     /* The count under an audience keeps its line while it is fetched. */
     .reach-line {
         @apply mt-1 min-h-10;
@@ -897,6 +965,11 @@
 
         body:has(.tab-nav) .toaster {
             bottom: 4.25rem;
+        }
+
+        /* The submit bar of the composer stands above the tab bar, unless the form covers it. */
+        body:has(.tab-nav) .composer:not(.composer-full) .composer-bar {
+            bottom: calc(3.625rem + env(safe-area-inset-bottom));
         }
     }
 

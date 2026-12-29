@@ -7,8 +7,9 @@ use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
     account, auth, avatar, blocks, circles, confirmation, follows, friend_requests, friend_settings, friends, handle,
-    introductions, name, navigation_preferences, onboarding, pages, passwords, privacy, privacy_check,
-    privacy_exceptions, privacy_reach, profile, recovery, starter_sets, two_factor, verification,
+    introductions, name, navigation_preferences, onboarding, pages, passwords, post_audience, posts, privacy,
+    privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery, starter_sets, two_factor,
+    verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -26,6 +27,7 @@ pub fn routes(route: &mut Router) {
     route.get("/u/{handle}", onboarding::card);
     route.get("/profiles/{id}", handle::permalink);
     route.get("/avatars/users/{file}", avatar::show);
+    route.group(reading_posts);
 
     route.middleware(RedirectIfAuthenticated).group(guest);
     route.middleware(Authenticate).group(signed_in);
@@ -155,6 +157,7 @@ fn members(route: &mut Router) {
     route
         .post("/settings/handle-disputes", handle::store_dispute)
         .middleware(Throttle::per_hour(5).bucket("handle-dispute"));
+    route.group(writing_posts);
     route.group(privacy_settings);
     route.group(blocking_settings);
     route.middleware(require_friends_module).group(friend_pages);
@@ -198,9 +201,52 @@ fn sections(route: &mut Router) {
     route.get("/dating", async || pages::section("dating", "dating").await);
 }
 
+/// Posts as anybody may read them; each handler asks the post's own audience.
+fn reading_posts(route: &mut Router) {
+    route
+        .get("/posts/shared/{token}", posts::shared)
+        .middleware(Throttle::per_minute(30).bucket("shared-post"));
+    // The router prefers the fixed addresses of members over this one.
+    route.get("/posts/{post}", posts::show);
+    route.get("/posts/{post}/embed", posts::embed);
+    route.get("/posts/{post}/media/{attachment}", posts::picture);
+}
+
+/// One's own posts: every id is checked against the reader.
+fn writing_posts(route: &mut Router) {
+    route.get("/posts", posts::index);
+    route
+        .get("/posts/count", posts::count)
+        .middleware(Throttle::per_minute(60).bucket("post-count"));
+    route.get("/posts/create", posts::create);
+    route
+        .post("/posts", posts::store)
+        .middleware(Throttle::per_minute(60).bucket("post-save"));
+    route
+        .post("/posts/media", posts::store_picture)
+        .middleware(Throttle::per_minute(30).bucket("post-picture"));
+    route
+        .get("/posts/audience/preview", post_audience::preview)
+        .middleware(Throttle::per_minute(60).bucket("audience-preview"));
+    route.get("/posts/{post}/edit", posts::edit);
+    route
+        .patch("/posts/{post}", posts::update)
+        .middleware(Throttle::per_minute(60).bucket("post-save"));
+    route.delete("/posts/{post}", posts::destroy);
+    route.delete("/posts/{post}/publication", posts::unpublish);
+    route.get("/posts/{post}/audience", post_audience::show);
+    route
+        .put("/posts/{post}/audience", post_audience::update)
+        .middleware(Throttle::per_minute(30).bucket("post-audience"));
+    route
+        .post("/posts/{post}/share-links", post_audience::store_link)
+        .middleware(Throttle::per_minute(20).bucket("share-link"));
+    route.delete("/posts/{post}/share-links/{link}", post_audience::destroy_link);
+}
+
 /// Where the Create menu leads until publishing is built.
 fn create_screens(route: &mut Router) {
-    route.get("/create/post", async || pages::section("home", "create_post").await);
+    route.get("/create/post", async || Redirect::to("/posts/create"));
     route.get("/create/story", async || {
         pages::section("stories", "create_story").await
     });
@@ -216,6 +262,13 @@ fn create_screens(route: &mut Router) {
 fn privacy_settings(route: &mut Router) {
     route.get("/settings/privacy", privacy::edit);
     route.put("/settings/privacy", privacy::update);
+    route.put("/settings/privacy/defaults", privacy_posts::update);
+    route
+        .get("/settings/privacy/bulk", privacy_posts::preview)
+        .middleware(Throttle::per_minute(30).bucket("privacy-bulk-preview"));
+    route
+        .post("/settings/privacy/bulk", privacy_posts::store)
+        .middleware(Throttle::per_minute(6).bucket("privacy-bulk"));
     route
         .post("/settings/privacy/exceptions", privacy_exceptions::store)
         .middleware(Throttle::per_minute(20).bucket("privacy-exception"));

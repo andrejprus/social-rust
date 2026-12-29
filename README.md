@@ -1,6 +1,6 @@
 # SocialRust
 
-SocialRust is a social network built with Laravel for Rust, Inertia, React, TypeScript, Tailwind CSS 4, SCSS and Tabler icons, with server-side rendering. SQLite is its only database. The project is at an early stage: the application skeleton is in place and accounts are being built.
+SocialRust is a social network built with Laravel for Rust, Inertia, React, TypeScript, Tailwind CSS 4, SCSS and Tabler icons, with server-side rendering. SQLite is its only database. The project is at an early stage: accounts, friends, circles, following, privacy and posts are in place.
 
 ## Requirements
 
@@ -51,6 +51,12 @@ Following is separate from friendship: neither starts nor ends the other. Under 
 One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
 
 Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the profile, with filters. There the owner excludes particular people, checks what a chosen person sees and why, and turns on limited mode, which keeps everyone who is not a friend to the name, handle and photo. Every change that would show more to anybody is confirmed with the numbers first. The numbers are also shown while the audiences are first chosen in the questionnaire. Exclusions and the person check work by handle for any account, including one that hides its own card; nothing of that card is revealed.
+
+## Posts
+
+A post is a list of typed blocks (paragraphs and pictures) with revisions; `src/domain/posts` holds its rules. The composer is at `/posts/create` and opens from the feed: the field grows with the text, marks what is over `POST_MAX_CHARS` (5000), takes up to `POST_MAX_IMAGES` (10) pictures, saves drafts and offers to continue the last one. A published post can be taken back into a draft for `POST_UNDO_SECONDS` (30). `/posts` lists one's own posts with filters by audience, format, stage and publication date. The share menu of a phone or desktop can send text and links to the composer once the site is installed; nothing is published by itself.
+
+Each post has its own audience: everyone, members, friends, close friends, chosen circles and people, or only its author, with exclusions that always win. Opening a post to more people than usual asks first. `/posts/{id}/audience` shows who can read, checks one friend with the reason, simulates a signed-out visitor, keeps a history of changes and makes temporary links (1, 7 or 30 days) that never pass a block or an exclusion and end when the audience narrows. A public post can be allowed inside other sites (`/posts/{id}/embed`) and listed by search engines. Pictures are re-encoded without their metadata, kept on a private disk and served only after the post's rule is checked. Under Settings, Privacy the owner sets where new posts start and narrows older posts in bulk.
 
 ## Blocking
 
@@ -104,9 +110,36 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.17**
+**Current version 02.25**
 
 ### 2026-12-29
+
+#### Privacy
+
+- **02.25** · Narrow who reads many older posts at once
+- **02.24** · Set where new posts start and who may pass them on
+- **02.06** · Open your friend list and follower lists to chosen circles
+- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
+- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
+- **01.56** · Screen readers hear each active filter with its chosen value
+- **01.55** · The person check never shows an answer for a handle you have since changed
+- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
+- **01.53** · Check what a chosen person sees of your profile, and why
+- **01.52** · Exclude particular people from a part of your profile
+- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
+- **01.50** · Accounts under a temporary block are no longer shown to others
+- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
+- **01.48** · The profile form shows how many people each part reaches
+- **01.47** · Profile photos are shown only to people who may see your profile card
+
+#### Posts
+
+- **02.23** · Send text and links to the composer from the share menu of an installed site
+- **02.22** · Your posts are listed with filters by audience, format, stage and date
+- **02.21** · Temporary links, embedding and search engine choices for public posts
+- **02.20** · Take a publication back for a short while after posting
+- **02.19** · Choose who reads each post, with exclusions, chosen circles and a preview of the readers
+- **02.18** · Write posts with text and pictures, save drafts and continue the last one
 
 #### Friends
 
@@ -138,22 +171,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **01.88** · Friend requests: ask from a profile with a short note, accept, decline, postpone or take back, on a new Requests screen
 - **01.87** · Demo accounts have friendships, friend requests in every state and private notes
 - **01.86** · Any part of your profile can be shown to friends only, with a preview of what friends see
-
-#### Privacy
-
-- **02.06** · Open your friend list and follower lists to chosen circles
-- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
-- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
-- **01.56** · Screen readers hear each active filter with its chosen value
-- **01.55** · The person check never shows an answer for a handle you have since changed
-- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
-- **01.53** · Check what a chosen person sees of your profile, and why
-- **01.52** · Exclude particular people from a part of your profile
-- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
-- **01.50** · Accounts under a temporary block are no longer shown to others
-- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
-- **01.48** · The profile form shows how many people each part reaches
-- **01.47** · Profile photos are shown only to people who may see your profile card
 
 #### Safety
 

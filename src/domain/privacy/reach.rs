@@ -1,19 +1,23 @@
 //! How many people a rule reaches, and who gains access when rules change.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::db::{self, col};
 
 use super::profile::{ProfilePart, ProfileRules};
 use super::{Relation, Rule, decide};
 use crate::domain::{accounts, blocking, circles, friends};
-use crate::models::{Audience, User};
+use crate::models::{Audience, CircleMember, User};
 
 /// Whom the owner counts as what.
 #[derive(Clone, Debug, Default)]
 pub struct Known {
     pub friends: BTreeSet<u64>,
     pub close: BTreeSet<u64>,
+    /// The members of each of the owner's circles.
+    pub circles: BTreeMap<u64, BTreeSet<u64>>,
+    /// Those in a restricted circle.
+    pub restricted: BTreeSet<u64>,
 }
 
 impl Known {
@@ -34,7 +38,30 @@ impl Known {
             .filter(|id| !restricted.contains(id))
             .collect();
 
-        Ok(Self { friends, close })
+        let mut members = BTreeMap::new();
+        for circle in circles::of(owner).await? {
+            let rows = CircleMember::query()
+                .filter(CircleMember::circle_id.eq(circle.id))
+                .get()
+                .await?;
+            members.insert(circle.id, rows.iter().map(|row| row.member_id).collect());
+        }
+
+        Ok(Self {
+            friends,
+            close,
+            circles: members,
+            restricted: restricted.into_iter().collect(),
+        })
+    }
+
+    /// Everybody on any of these circles.
+    fn on(&self, lists: &[u64]) -> impl Iterator<Item = u64> {
+        lists
+            .iter()
+            .filter_map(|list| self.circles.get(list))
+            .flatten()
+            .copied()
     }
 }
 
@@ -56,13 +83,26 @@ impl Crowd {
         if rule.group_id.is_some() {
             return Self::nobody();
         }
-        let denied: BTreeSet<u64> = rule.deny_members.iter().copied().collect();
+        let denied: BTreeSet<u64> = rule
+            .deny_members
+            .iter()
+            .copied()
+            .chain(known.on(&rule.deny_lists))
+            .collect();
         let only = |people: &BTreeSet<u64>| Self::Only(people - &denied);
         let crowd = match rule.audience {
             Some(Audience::Everyone | Audience::Members) => Self::AllBut(denied.clone()),
             Some(Audience::Friends) => only(&known.friends),
             Some(Audience::Close) => only(&known.close),
-            Some(Audience::Custom) => only(&rule.allow_members.iter().copied().collect()),
+            Some(Audience::Custom) => {
+                let named: BTreeSet<u64> = rule
+                    .allow_members
+                    .iter()
+                    .copied()
+                    .chain(known.on(&rule.allow_lists))
+                    .collect();
+                only(&(&named - &known.restricted))
+            }
             Some(Audience::OnlyMe) | None => Self::nobody(),
         };
         // Limited mode leaves the friends of whoever the audience lets in.
@@ -104,13 +144,13 @@ impl Crowd {
     }
 
     /// How many visible accounts other than the owner's are in it.
-    async fn count(&self, owner: u64) -> laravel::Result<u64> {
+    pub(crate) async fn count(&self, owner: u64) -> laravel::Result<u64> {
         self.counted(owner, User::query()).await
     }
 
     /// The same without those the owner blocks, for the numbers shown beside an audience.
     /// Those who block the owner stay in, or a falling number would tell of it.
-    async fn count_reached(&self, owner: u64) -> laravel::Result<u64> {
+    pub(crate) async fn count_reached(&self, owner: u64) -> laravel::Result<u64> {
         let others = User::query().filter(!col("users.id").is_in(blocking::blocked_ids(owner)));
 
         self.counted(owner, others).await

@@ -20,6 +20,7 @@ const blocks: Record<Shape, string[]> = {
     form: ['skeleton-title', 'skeleton-label', 'skeleton-field', 'skeleton-label', 'skeleton-field', 'skeleton-button'],
     list: ['skeleton-row', 'skeleton-card', 'skeleton-card'],
     profile: ['skeleton-cover', 'skeleton-row', 'skeleton-card'],
+    post: ['skeleton-row', 'skeleton-card', 'skeleton-label'],
 };
 
 /** The one placeholder for content on its way, in the outline of what will come. */

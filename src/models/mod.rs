@@ -3,8 +3,10 @@ mod circle;
 mod follow;
 mod friendship;
 mod login;
+mod media;
 mod navigation;
 mod password_reset;
+mod post;
 mod privacy;
 mod profile;
 mod user;
@@ -20,11 +22,16 @@ pub use friendship::{
     RequestStatus, WhoCanRequest,
 };
 pub use login::{LoginDevice, SecurityNotice};
+pub use media::{MEDIA_DISK, MediaAsset, MediaAssetFactory, MediaStatus};
 pub use navigation::{NavigationPreference, NavigationPreferenceFactory};
 pub use password_reset::{PasswordReset, PasswordResetFactory, RecoveryRequest, RecoveryRequestFactory};
+pub use post::{
+    ExceptionRule, Post, PostAttachment, PostAudienceChange, PostAudienceList, PostAudienceMember, PostFactory,
+    PostFormat, PostRevision, PostShareLink, PostStage, PostTopic, RevisionKind,
+};
 pub use privacy::{
-    AudienceListEntry, AudienceMemberEntry, AudienceMemberEntryFactory, AudienceRule, AudienceRuleFactory,
-    PrivacySetting, PrivacySettingFactory,
+    AudienceListEntry, AudienceMemberEntry, AudienceMemberEntryFactory, AudienceRule, AudienceRuleFactory, BulkStatus,
+    PrivacyBulkChange, PrivacySetting, PrivacySettingFactory,
 };
 pub use profile::{
     Audience, ConsentRecord, HandleDispute, HandleHistory, HandleHold, NameOrder, OfferedAudience, Profile,

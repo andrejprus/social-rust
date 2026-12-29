@@ -150,3 +150,35 @@ impl AudienceMemberEntryFactory {
         self.state(|entry, _| entry.effect("retired_effect"))
     }
 }
+
+/// Where a change of older posts stands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, laravel::prelude::Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum BulkStatus {
+    #[default]
+    Queued,
+    Running,
+    Done,
+}
+
+/// Narrowing the audience of the posts published before a moment, worked through in batches.
+#[model]
+pub struct PrivacyBulkChange {
+    pub id: u64,
+    pub user_id: u64,
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+    pub audience: String,
+    pub before_at: laravel::time::Timestamp,
+    /// Posts made after the request are never touched.
+    pub max_post_id: u64,
+    #[default]
+    pub cursor: u64,
+    #[default]
+    pub matched: i64,
+    #[default]
+    pub changed: i64,
+    pub status: BulkStatus,
+    pub created_at: laravel::time::Timestamp,
+    pub updated_at: laravel::time::Timestamp,
+}

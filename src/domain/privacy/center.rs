@@ -489,3 +489,89 @@ pub async fn explain(owner: u64, handle: &str) -> laravel::Result<Option<Explana
 pub fn chosen(choice: Option<OfferedAudience>, stored: &str) -> &str {
     choice.map_or(stored, |choice| Audience::from(choice).as_str())
 }
+
+/// Who reads and comments on the owner's next posts, and whether they may be passed on.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct PostDefaults {
+    pub view: Audience,
+    pub comment: Audience,
+    pub shareable: bool,
+}
+
+pub async fn post_defaults(owner: u64) -> laravel::Result<PostDefaults> {
+    let (view, comment) = policy::new_post_rules(owner).await?;
+
+    Ok(PostDefaults {
+        view: view.audience.unwrap_or(Audience::OnlyMe),
+        comment: comment.audience.unwrap_or(Audience::OnlyMe),
+        shareable: view.shareable,
+    })
+}
+
+/// From the narrowest to the widest, to tell widening from narrowing.
+fn breadth(audience: Audience) -> u8 {
+    match audience {
+        Audience::OnlyMe => 0,
+        Audience::Custom | Audience::Close => 1,
+        Audience::Friends => 2,
+        Audience::Members => 3,
+        Audience::Everyone => 4,
+    }
+}
+
+async fn store_default(owner: u64, ability: &str, audience: Audience, shareable: bool) -> laravel::Result<()> {
+    let row = AudienceRule::first_where(
+        AudienceRule::user_id.eq(owner)
+            & AudienceRule::subject_type.eq(policy::DEFAULT_POST)
+            & AudienceRule::subject_id.eq(0)
+            & AudienceRule::ability.eq(ability),
+    )
+    .await?;
+    let value = audience.as_str();
+    match row {
+        Some(mut row) => {
+            update!(row {
+                audience: value,
+                shareable: shareable
+            })
+            .await?;
+        }
+        None => {
+            create!(AudienceRule {
+                user_id: owner,
+                subject_type: policy::DEFAULT_POST,
+                ability: ability,
+                audience: value,
+                shareable: shareable,
+            })
+            .await?;
+        }
+    }
+
+    Ok(())
+}
+
+/// Stores the defaults for new posts. Old posts keep their own. A default that opens more
+/// than before needs `confirmed`.
+pub async fn set_post_defaults(
+    owner: u64,
+    view: Audience,
+    comment: Audience,
+    shareable: bool,
+    confirmed: bool,
+) -> laravel::Result<Outcome> {
+    db::transaction(async |_| {
+        let now = post_defaults(owner).await?;
+        let opens = breadth(view) > breadth(now.view)
+            || breadth(comment) > breadth(now.comment)
+            || (shareable && !now.shareable);
+        if opens && !confirmed {
+            return Ok(Outcome::Widens(Widening::default()));
+        }
+        store_default(owner, "view", view, shareable).await?;
+        store_default(owner, "comment", comment, shareable).await?;
+
+        Ok(Outcome::Done)
+    })
+    .await
+}

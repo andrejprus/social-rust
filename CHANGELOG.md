@@ -1,8 +1,35 @@
 # Changelog
 
-**Current version 02.17**
+**Current version 02.25**
 
 ## 2026-12-29
+
+### Privacy
+
+- **02.25** · Narrow who reads many older posts at once
+- **02.24** · Set where new posts start and who may pass them on
+- **02.06** · Open your friend list and follower lists to chosen circles
+- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
+- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
+- **01.56** · Screen readers hear each active filter with its chosen value
+- **01.55** · The person check never shows an answer for a handle you have since changed
+- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
+- **01.53** · Check what a chosen person sees of your profile, and why
+- **01.52** · Exclude particular people from a part of your profile
+- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
+- **01.50** · Accounts under a temporary block are no longer shown to others
+- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
+- **01.48** · The profile form shows how many people each part reaches
+- **01.47** · Profile photos are shown only to people who may see your profile card
+
+### Posts
+
+- **02.23** · Send text and links to the composer from the share menu of an installed site
+- **02.22** · Your posts are listed with filters by audience, format, stage and date
+- **02.21** · Temporary links, embedding and search engine choices for public posts
+- **02.20** · Take a publication back for a short while after posting
+- **02.19** · Choose who reads each post, with exclusions, chosen circles and a preview of the readers
+- **02.18** · Write posts with text and pictures, save drafts and continue the last one
 
 ### Friends
 
@@ -34,22 +61,6 @@
 - **01.88** · Friend requests: ask from a profile with a short note, accept, decline, postpone or take back, on a new Requests screen
 - **01.87** · Demo accounts have friendships, friend requests in every state and private notes
 - **01.86** · Any part of your profile can be shown to friends only, with a preview of what friends see
-
-### Privacy
-
-- **02.06** · Open your friend list and follower lists to chosen circles
-- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
-- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
-- **01.56** · Screen readers hear each active filter with its chosen value
-- **01.55** · The person check never shows an answer for a handle you have since changed
-- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
-- **01.53** · Check what a chosen person sees of your profile, and why
-- **01.52** · Exclude particular people from a part of your profile
-- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
-- **01.50** · Accounts under a temporary block are no longer shown to others
-- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
-- **01.48** · The profile form shows how many people each part reaches
-- **01.47** · Profile photos are shown only to people who may see your profile card
 
 ### Safety
 

@@ -7,6 +7,7 @@ use laravel::{db, lang};
 
 use crate::domain::email_verification;
 use crate::domain::handles;
+use crate::domain::media;
 use crate::domain::passwords::{self, NewPassword, POLICY};
 use crate::domain::registration::normalize_email;
 use crate::http::handlers::profile::delete_avatar_file;
@@ -101,6 +102,8 @@ pub async fn destroy(
 ) -> laravel::Result<Redirect> {
     let id = user.id;
     let avatar = user.avatar.clone();
+    // Read before the rows go with the account.
+    let pictures = media::files_of(id).await?;
 
     auth.logout().await?;
     // The handle stays reserved after the account is gone.
@@ -113,6 +116,7 @@ pub async fn destroy(
         .delete()
         .await?;
     delete_avatar_file(avatar).await?;
+    media::delete_files(pictures).await?;
     inertia.clear_history();
 
     Ok(Redirect::to("/").with("status", lang::get!("flash.account_deleted")))

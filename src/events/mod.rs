@@ -24,3 +24,21 @@ pub struct FriendshipEnded {
 pub struct MassFriendRequests {
     pub user: u64,
 }
+
+/// A post can now be read by its audience. Dispatched once its time to take it back is over.
+#[derive(Event)]
+pub struct PostPublished {
+    pub post_id: u64,
+}
+
+/// A publication was taken back.
+#[derive(Event)]
+pub struct PostWithdrawn {
+    pub post_id: u64,
+}
+
+/// Who may read a published post changed. Whatever keeps a copy or a preview drops it.
+#[derive(Event)]
+pub struct PostAudienceChanged {
+    pub post_id: u64,
+}

@@ -81,6 +81,13 @@ export const routeIcons: Record<string, IconName> = {
     '/journal': 'journal',
     '/dating': 'dating',
     '/create/post': 'posts',
+    '/posts': 'posts',
+    '/posts/create': 'edit',
+    '/posts/{post}': 'posts',
+    '/posts/{post}/edit': 'edit',
+    '/posts/{post}/audience': 'lock',
+    '/posts/{post}/embed': 'posts',
+    '/posts/shared/{token}': 'key',
     '/create/story': 'story',
     '/create/photo': 'photo',
     '/create/group': 'groups',
@@ -103,6 +110,10 @@ export const dataRoutes = [
     '/friends/count',
     '/circles/count',
     '/following/count',
+    '/posts/count',
+    '/posts/audience/preview',
+    '/posts/{post}/media/{attachment}',
+    '/settings/privacy/bulk',
 ];
 
 const patterns = Object.entries(routeIcons).map(

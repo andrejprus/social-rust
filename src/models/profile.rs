@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// Who may see something. Stored as text: a value this version does not know allows nobody.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Audience {
     Everyone,

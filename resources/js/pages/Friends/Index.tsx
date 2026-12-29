@@ -14,7 +14,7 @@ import { Button, buttonClass, EmptyState, ErrorText } from '../../components/ui'
 import { When } from '../../components/When';
 import FriendsLayout from '../../layouts/FriendsLayout';
 import { useAction } from '../../lib/action';
-import { useT, type Key } from '../../lib/i18n';
+import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { CircleSummary, PersonSummary } from '../../types';
 

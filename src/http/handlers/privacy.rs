@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 use serde::Serialize;
 
+use crate::domain::posts::bulk;
 use crate::domain::privacy::center::{self, Outcome, RuleRow};
 use crate::domain::privacy::policy;
 use crate::domain::privacy::profile::ProfilePart;
@@ -99,6 +100,14 @@ pub async fn edit(Authenticated(user): Authenticated<User>, Query(filters): Quer
             "rules" => rows,
             "exceptions" => exceptions,
             "filters" => chosen,
+            "postDefaults" => center::post_defaults(user.id).await?,
+            "bulk" => bulk::latest(user.id).await?.map(|change| serde_json::json!({
+                "audience": change.audience,
+                "status": change.status,
+                "matched": change.matched,
+                "changed": change.changed,
+                "at": change.created_at,
+            })),
         },
     ))
 }

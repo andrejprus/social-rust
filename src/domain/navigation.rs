@@ -218,7 +218,7 @@ const CREATE: &[(&str, Link)] = &[
         "home",
         Link {
             key: "create_post",
-            path: "/create/post",
+            path: "/posts/create",
             icon: "posts",
         },
     ),

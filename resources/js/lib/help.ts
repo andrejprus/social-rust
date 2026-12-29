@@ -6,6 +6,7 @@ export const helpTopics = {
     navigation: 'sections',
     feed: 'home',
     search: 'search',
+    posts: 'posts',
     profile: 'user',
     friends: 'friends',
     names: 'at',
@@ -22,6 +23,7 @@ export type HelpTopic = keyof typeof helpTopics;
 const screens: [RegExp, HelpTopic][] = [
     [/^\/feed$/, 'feed'],
     [/^\/search$/, 'search'],
+    [/^\/posts(\/|$)/, 'posts'],
     [/^\/friends(\/|$)|^\/settings\/friends$|^\/u\/[^/]+\/friends$/, 'friends'],
     [/^\/settings\/profile$|^\/(u|profiles)\//, 'profile'],
     [/^\/settings\/name$/, 'names'],

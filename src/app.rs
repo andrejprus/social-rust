@@ -8,6 +8,7 @@ use crate::config::friends::FriendsConfig;
 use crate::config::handles::HandleConfig;
 use crate::config::navigation::NavigationConfig;
 use crate::config::onboarding::OnboardingConfig;
+use crate::config::posts::PostsConfig;
 use crate::config::ssr::SsrConfig;
 use crate::config::verification::VerificationConfig;
 use crate::http::middleware::{HandleInertiaRequests, guard_sessions};
@@ -36,6 +37,11 @@ pub fn configure() -> ApplicationBuilder {
                 pending_limit: env.get("FRIEND_REQUEST_PENDING_LIMIT").unwrap_or(100),
                 burst_per_hour: env.get("FRIEND_REQUEST_BURST_PER_HOUR").unwrap_or(20),
                 introduction_days: env.get("INTRODUCTION_EXPIRY_DAYS").unwrap_or(30),
+            });
+            config.set(PostsConfig {
+                max_chars: env.get("POST_MAX_CHARS").unwrap_or(5000),
+                max_images: env.get("POST_MAX_IMAGES").unwrap_or(10),
+                undo_seconds: env.get("POST_UNDO_SECONDS").unwrap_or(30),
             });
             config.set(HandleConfig {
                 cooldown_days: env.get("HANDLE_COOLDOWN_DAYS").unwrap_or(30),

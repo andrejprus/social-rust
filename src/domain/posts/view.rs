@@ -1,0 +1,127 @@
+//! A post as a page shows it. Pages never get the stored rows.
+
+use laravel::time::Timestamp;
+use serde::Serialize;
+
+use super::content::Block;
+use super::write;
+use crate::domain::friends::PersonSummary;
+use crate::domain::privacy::profile::may_see_card;
+use crate::domain::profiles;
+use crate::models::{AVATAR_PATH, MediaAsset, Post, PostAttachment, PostStage, PostTopic, User};
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ViewBlock {
+    Paragraph {
+        key: String,
+        text: String,
+    },
+    Image {
+        key: String,
+        media: u64,
+        url: String,
+        alt: String,
+        caption: Option<String>,
+        width: i64,
+        height: i64,
+    },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct View {
+    pub id: String,
+    pub author: PersonSummary,
+    pub blocks: Vec<ViewBlock>,
+    pub language: String,
+    pub topics: Vec<String>,
+    pub stage: PostStage,
+    pub published_at: Option<Timestamp>,
+}
+
+/// The author as the post signs itself: publishing under one's name shows the name, while the
+/// photo still follows the card.
+async fn author(id: u64, viewer: Option<u64>) -> laravel::Result<Option<PersonSummary>> {
+    let (Some(user), Some(profile)) = (User::find(id).await?, profiles::find(id).await?) else {
+        return Ok(None);
+    };
+    let avatar_url = match &user.avatar {
+        Some(path) if may_see_card(&user, viewer).await? => Some(format!("{AVATAR_PATH}/{path}")),
+        _ => None,
+    };
+
+    Ok(Some(PersonSummary {
+        id: user.id,
+        name: user.name,
+        handle: profile.handle,
+        avatar_url,
+    }))
+}
+
+/// The pictures of a post by their media asset, with their checked addresses.
+pub async fn pictures(post: &Post, share: Option<&str>) -> laravel::Result<Vec<ViewBlock>> {
+    let attachments = PostAttachment::query()
+        .filter(PostAttachment::post_id.eq(post.id))
+        .order_by(PostAttachment::position)
+        .order_by(PostAttachment::id)
+        .get()
+        .await?;
+    let query = share.map(|token| format!("?share={token}")).unwrap_or_default();
+    let mut found = Vec::new();
+    for attachment in attachments.iter() {
+        let Some(asset) = MediaAsset::find(attachment.media_asset_id).await? else {
+            continue;
+        };
+        found.push(ViewBlock::Image {
+            key: attachment.block_key.clone(),
+            media: asset.id,
+            url: format!("/posts/{}/media/{}{query}", post.public_id, attachment.id),
+            alt: attachment.alt.clone(),
+            caption: attachment.caption.clone(),
+            width: asset.width,
+            height: asset.height,
+        });
+    }
+
+    Ok(found)
+}
+
+/// The post for a reader who has already been let in; `None` if its author is gone.
+pub async fn view(post: &Post, viewer: Option<u64>, share: Option<&str>) -> laravel::Result<Option<View>> {
+    let Some(author) = author(post.author_id, viewer).await? else {
+        return Ok(None);
+    };
+    let mut pictures = pictures(post, share).await?;
+    let blocks = write::blocks_of(post)
+        .await?
+        .into_iter()
+        .filter_map(|block| match block {
+            Block::Paragraph { key, text } => Some(ViewBlock::Paragraph { key, text }),
+            Block::Image { media, .. } => {
+                let at = pictures
+                    .iter()
+                    .position(|picture| matches!(picture, ViewBlock::Image { media: id, .. } if *id == media))?;
+                Some(pictures.remove(at))
+            }
+        })
+        .collect();
+    let topics = PostTopic::query()
+        .filter(PostTopic::post_id.eq(post.id))
+        .order_by(PostTopic::topic)
+        .get()
+        .await?
+        .iter()
+        .map(|row| row.topic.clone())
+        .collect();
+
+    Ok(Some(View {
+        id: post.public_id.clone(),
+        author,
+        blocks,
+        language: post.language.clone(),
+        topics,
+        stage: post.stage,
+        published_at: post.published_at,
+    }))
+}

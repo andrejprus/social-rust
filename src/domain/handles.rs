@@ -68,6 +68,7 @@ const RESERVED: &[&str] = &[
     "places",
     "plans",
     "polls",
+    "posts",
     "privacy",
     "profile",
     "profiles",

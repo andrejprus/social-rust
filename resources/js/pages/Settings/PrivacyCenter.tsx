@@ -11,6 +11,7 @@ import { FormCard } from '../../components/Form';
 import { Skeleton } from '../../components/Loading';
 import { Pager } from '../../components/Pager';
 import { PersonCheck } from '../../components/PersonCheck';
+import { NewPosts, OlderPosts, type BulkChange, type PostDefaults } from '../../components/posts/PostPrivacy';
 import { profilePartNames as partNames, profileParts as parts } from '../../components/profileParts';
 import { ReachText } from '../../components/Reach';
 import { Select } from '../../components/Select';
@@ -55,11 +56,15 @@ export default function PrivacyCenter({
     rules,
     exceptions,
     filters,
+    postDefaults,
+    bulk,
 }: {
     limitedMode: boolean;
     rules: Rule[];
     exceptions: Exceptions;
     filters: { object: string; access: string; exclusions: string };
+    postDefaults: PostDefaults;
+    bulk: BulkChange | null;
 }) {
     const t = useT();
     const action = useAction<string>();
@@ -154,6 +159,8 @@ export default function PrivacyCenter({
                 </Link>
             </Card>
 
+            <NewPosts defaults={postDefaults} />
+            <OlderPosts last={bulk} />
             <Exclude />
             <Excluded exceptions={exceptions} refreshing={refreshing} action={action} />
             <PersonCheck />
