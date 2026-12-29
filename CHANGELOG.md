@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 03.87**
+**Current version 03.88**
 
 ## 2026-12-30
+
+### Setup
+
+- **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
 
 ### Reactions
 
