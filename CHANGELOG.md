@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 01.43**
+**Current version 01.45**
 
 ## 2026-12-29
 
 ### Design
 
+- **01.45** · A stand-in page for the web server while the application is down
+- **01.44** · Error pages say what happened and offer a way on
 - **01.43** · Long file names and the search field fit very narrow phones
 - **01.42** · The key, clear and show buttons of password fields sit inside the field
 - **01.41** · Pages fade in softly when you move between them

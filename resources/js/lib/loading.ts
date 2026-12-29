@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 
 /** Quick work shows nothing; what is shown stays long enough not to flicker. */
+/** How the last visit was made. Only asking for a page again repeats nothing. */
+export const lastVisit = { method: 'get' };
+
 export const DELAY_MS = 150;
 export const MINIMUM_MS = 400;
 

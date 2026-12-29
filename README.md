@@ -38,6 +38,20 @@ A new account confirms its address from the link in the email before it can go o
 
 It needs Mailpit on `127.0.0.1:1025`/`8025` and the free ports 18170-18173.
 
+## Error pages
+
+The application draws its own error screens. `npm run build` also writes `public/errors/unavailable.html`, a self-contained page for the web server in front of it to show while the application is down. For nginx, inside the site's `server` block:
+
+```nginx
+error_page 502 503 504 /errors/unavailable.html;
+location = /errors/unavailable.html {
+    internal;
+    root /path/to/social-rust/public;
+}
+```
+
+Leave `proxy_intercept_errors` off, so that the application's own error screens still come through.
+
 ## Styles
 
 All styling lives in one file, `resources/scss/app.scss`. Sass compiles it and `@tailwindcss/postcss` (Tailwind CSS 4) processes the result. Supported browsers follow Tailwind 4: Chrome and Edge 111+, Safari 16.4+, Firefox 128+.
@@ -52,12 +66,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.43**
+**Current version 01.45**
 
 ### 2026-12-29
 
 #### Design
 
+- **01.45** · A stand-in page for the web server while the application is down
+- **01.44** · Error pages say what happened and offer a way on
 - **01.43** · Long file names and the search field fit very narrow phones
 - **01.42** · The key, clear and show buttons of password fields sit inside the field
 - **01.41** · Pages fade in softly when you move between them

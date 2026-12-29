@@ -1,6 +1,6 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 
-import { pageLoading } from './lib/loading';
+import { lastVisit, pageLoading } from './lib/loading';
 import { toast } from './lib/toast';
 
 // The same value on the server and in the browser, so rendering matches.
@@ -22,6 +22,7 @@ if (typeof document !== 'undefined') {
         const { method, url, only, except, prefetch, async } = event.detail.visit;
         const leaving = url.pathname !== window.location.pathname;
         heading = null;
+        if (!prefetch && !async) lastVisit.method = method;
         if (method === 'get' && leaving && !prefetch && !async && !only.length && !except.length) {
             heading = url;
             pageLoading.start(url.pathname);
@@ -41,6 +42,16 @@ if (typeof document !== 'undefined') {
     router.on('networkError', () => {
         const target = heading;
         toast('error.network', 'error', () => (target ? router.visit(target) : router.reload()));
+    });
+    // The application's own error screen arrives as a page. Anything else comes from a web server
+    // in front of it or a crash, and Inertia would open it as a raw document in a dialog.
+    router.on('httpException', (event) => {
+        const { response } = event.detail;
+        // In development that document is the debug page.
+        if (response.headers['x-inertia'] || (import.meta.env.DEV && response.status === 500)) return;
+        event.preventDefault();
+        const target = heading;
+        toast('error.503', 'error', target ? () => router.visit(target) : undefined);
     });
     router.on('navigate', (event) => {
         document.documentElement.lang = String(event.detail.page.props.locale).replace('_', '-');
