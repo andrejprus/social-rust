@@ -218,13 +218,18 @@ pub async fn apply(viewer: u64, target: &Target, key: &str, on: bool, multiple: 
     }
     let slot = if multiple { key } else { SINGLE };
     db::transaction(async |_| {
-        // One sign replaces whatever was there; several stand beside each other.
-        let replaced = if multiple {
-            col("reactions.slot").eq(SINGLE)
-        } else {
-            col("reactions.slot").ne(SINGLE)
-        };
-        own().filter(replaced).delete().await?;
+        // One sign replaces whatever was there; several stand beside each other, among them
+        // one given while only one was allowed.
+        if !multiple {
+            own().filter(col("reactions.slot").ne(SINGLE)).delete().await?;
+        } else if let Some(mut alone) = own().filter(Reaction::slot.eq(SINGLE)).first().await? {
+            let slot = alone.item_key.clone();
+            if own().filter(Reaction::slot.eq(slot.as_str())).exists().await? {
+                alone.delete().await?;
+            } else {
+                update!(alone { slot: slot }).await?;
+            }
+        }
         match own().filter(Reaction::slot.eq(slot)).first().await? {
             Some(mut held) => {
                 update!(held {

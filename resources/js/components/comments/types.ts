@@ -28,6 +28,10 @@ export interface ReplyView {
     own: boolean;
     byPostAuthor: boolean;
     body: string;
+    /** The writer's words as put, where those shown differ. */
+    source?: string;
+    /** The reader put it out of their own sight. */
+    hidden: boolean;
     createdAt: string | null;
     editedAt: string | null;
     note: string | null;
@@ -66,6 +70,8 @@ export interface Branch {
     position: number | null;
     follow: FollowChoice | null;
     promotion: Promotion | null;
+    /** Replies in it whose own replies the reader folded. */
+    folded: number[];
     nodes: ReplyView[];
 }
 

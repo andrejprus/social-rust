@@ -1,7 +1,9 @@
 //! Replies under posts. Who may see a reply is decided here once, for the thread, its counts,
 //! links to it, pictures, quotes and whatever the feed makes of them: the post must be
 //! readable, a private branch is for the post author and its starter alone, and between two
-//! people with a block neither is shown to the other. A reply that may not be shown but has
+//! people with a block neither is shown to the other. A reply written without a name is the
+//! exception: blocking somebody and watching it vanish would tell who wrote it, so it stays,
+//! and a reader may hide it by itself. A reply that may not be shown but has
 //! replies under it stays as an empty place, without saying why.
 
 pub mod controls;
@@ -17,6 +19,7 @@ pub mod tree;
 pub mod write;
 
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 use laravel::db::{Condition, col};
 
@@ -100,6 +103,11 @@ pub async fn access(viewer: u64, public_id: &str) -> laravel::Result<Option<Acce
 }
 
 impl Access {
+    /// Whether a block keeps this reply of `author` from the reader. Never one without a name.
+    pub fn apart(&self, comment: &Comment, author: u64) -> bool {
+        !comment.anonymous && self.blocked.contains(&author)
+    }
+
     /// The rows of `comments` under this post that are the reader's to know of.
     pub fn private_rule(&self) -> Condition {
         private_rule(self.viewer, self.post.author_id)
@@ -138,7 +146,7 @@ impl Access {
                 shown: row.deleted_at.is_none()
                     && row
                         .author_id
-                        .is_some_and(|author| visible.contains(&author) && !self.blocked.contains(&author)),
+                        .is_some_and(|author| visible.contains(&author) && !self.apart(row, author)),
                 at: row.created_at,
             })
             .collect())
@@ -154,7 +162,7 @@ impl Access {
         let Some(comment) = found.filter(|comment| comment.deleted_at.is_none()) else {
             return Ok(None);
         };
-        let Some(author) = comment.author_id.filter(|author| !self.blocked.contains(author)) else {
+        let Some(author) = comment.author_id.filter(|author| !self.apart(&comment, *author)) else {
             return Ok(None);
         };
         let open = User::find(author)
@@ -297,6 +305,40 @@ pub fn without_handles(text: &str, hidden: &HashSet<String>, stand_in: &str) -> 
     out.push_str(&text[from..]);
 
     out
+}
+
+/// The words of `text` behind `wanted`, picked from it as it reads once the `hidden` names
+/// are taken out. A pick that ends inside a name taken out covers all of that name.
+pub(crate) fn unmasked(text: &str, hidden: &HashSet<String>, stand_in: &str, wanted: &str) -> Option<String> {
+    let mut shown = String::with_capacity(text.len());
+    // For each name taken out: where the stand-in is shown, and where the name is written.
+    let mut swaps: Vec<(Range<usize>, Range<usize>)> = Vec::new();
+    let mut from = 0;
+    for (at, name) in tokens(text) {
+        if !hidden.contains(&name.to_ascii_lowercase()) {
+            continue;
+        }
+        shown.push_str(&text[from..at]);
+        let begins = shown.len();
+        shown.push_str(stand_in);
+        from = at + 1 + name.len();
+        swaps.push((begins..shown.len(), at..from));
+    }
+    shown.push_str(&text[from..]);
+    let found = quote::range(&shown, wanted)?;
+    let written = |place: usize, end: bool| {
+        let mut moved = place;
+        for (stood, name) in &swaps {
+            if place >= stood.end {
+                moved = name.end + (place - stood.end);
+            } else if place > stood.start {
+                return if end { name.end } else { name.start };
+            }
+        }
+        moved
+    };
+
+    Some(text[written(found.start, false)..written(found.end, true)].to_owned())
 }
 
 /// The handles among `texts` that name somebody with a block between them and the reader.

@@ -20,8 +20,8 @@ use crate::domain::posts::mentions;
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::reactions;
 use crate::models::{
-    AVATAR_PATH, Comment, CommentAddressee, CommentLink, CommentMark, CommentRead, MENTION, MarkKind, POST_AUTHOR_ONLY,
-    Profile, ThreadState, User,
+    AVATAR_PATH, Comment, CommentAddressee, CommentHide, CommentLink, CommentMark, CommentRead, MENTION, MarkKind,
+    POST_AUTHOR_ONLY, Profile, ThreadState, User,
 };
 
 pub const ROOTS_PER_PAGE: usize = 20;
@@ -129,6 +129,11 @@ pub struct View {
     pub own: bool,
     pub by_post_author: bool,
     pub body: String,
+    /// The words as their writer put them, where those shown differ; for the writer alone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// The reader put it out of their own sight.
+    pub hidden: bool,
     pub created_at: Option<Timestamp>,
     pub edited_at: Option<Timestamp>,
     pub note: Option<String>,
@@ -180,6 +185,8 @@ pub struct Branch {
     pub follow: Option<follows::Choice>,
     /// Where the questions about making a post of it stand, as far as the reader is told.
     pub promotion: Option<promotion::Standing>,
+    /// Replies in it whose own replies they folded.
+    pub folded: Vec<u64>,
     /// In reading order, parents before their replies.
     pub nodes: Vec<View>,
 }
@@ -393,7 +400,12 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
         .filter(|id| shown(*id))
         .filter_map(|id| loaded.rows.get(&id))
         .collect();
-    let texts: Vec<&str> = found.iter().chain(&quoted).map(|row| row.body.as_str()).collect();
+    let texts: Vec<&str> = found
+        .iter()
+        .chain(&quoted)
+        .map(|row| row.body.as_str())
+        .chain(found.iter().filter_map(|row| row.quote_text.as_deref()))
+        .collect();
     let hidden = hidden_handles(access, &texts).await?;
     let someone = lang::get!("posts.mention_someone");
     let of_post = found
@@ -405,6 +417,14 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
     };
     let words = |row: &Comment| without_handles(&row.body, &hidden, &someone);
     let numbers: Vec<u64> = found.iter().map(|row| row.id).collect();
+    let put_away: HashSet<u64> = CommentHide::query()
+        .filter(CommentHide::user_id.eq(viewer))
+        .filter(CommentHide::comment_id.is_in(numbers.clone()))
+        .get()
+        .await?
+        .iter()
+        .map(|row| row.comment_id)
+        .collect();
     let marks: Vec<CommentMark> = CommentMark::query()
         .filter(CommentMark::comment_id.is_in(numbers.clone()))
         .order_by(CommentMark::id)
@@ -498,7 +518,8 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
                             .filter(|source| shown(*source))
                             .and_then(|source| loaded.rows.get(&source));
                         (
-                            source.map(words),
+                            // As the source has it: the quote was kept from there.
+                            source.map(|source| source.body.clone()),
                             source.and_then(|source| source.author_id),
                             source.is_some(),
                         )
@@ -510,7 +531,9 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
                     _ => false,
                 };
                 Quoted {
-                    text: text.filter(|_| !changed || may_keep(source_author)).map(str::to_owned),
+                    text: text
+                        .filter(|_| !changed || may_keep(source_author))
+                        .map(|text| without_handles(text, &hidden, &someone)),
                     changed,
                     source: row.quote_source_id,
                     available: available && text.is_some(),
@@ -536,6 +559,8 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
                 own,
                 by_post_author: !row.anonymous && row.author_id == Some(access.post.author_id),
                 body: words(row),
+                source: (own && words(row) != row.body).then(|| row.body.clone()),
+                hidden: put_away.contains(&row.id),
                 created_at: Some(row.created_at),
                 edited_at: row.edited_at,
                 note: row.correction_note.clone(),
@@ -742,6 +767,7 @@ pub async fn roots(access: &Access, wanted: Wanted) -> laravel::Result<Roots> {
             position: None,
             follow: chosen_here.get(&root).copied(),
             promotion,
+            folded: Vec::new(),
             nodes,
         }],
         next: None,
@@ -845,6 +871,10 @@ pub async fn roots(access: &Access, wanted: Wanted) -> laravel::Result<Roots> {
             view,
             follow,
             promotion: promotion::standing(access, root).await?,
+            folded: state
+                .and_then(|state| state.folded.as_deref())
+                .and_then(|list| serde_json::from_str(list).ok())
+                .unwrap_or_default(),
             nodes: views(access, &loaded, &kept).await?,
         });
     }
@@ -856,15 +886,33 @@ pub async fn roots(access: &Access, wanted: Wanted) -> laravel::Result<Roots> {
     })
 }
 
-/// Everything below one reply, for the branch that was folded.
-pub async fn below(access: &Access, id: u64, newest_first: bool) -> laravel::Result<Option<Vec<View>>> {
+/// Some of what is below one reply.
+#[derive(Debug, Serialize)]
+pub struct Below {
+    pub nodes: Vec<View>,
+    /// The last of them, where more follow.
+    pub next: Option<u64>,
+}
+
+/// What is below one reply, for the branch that was folded: the first stretch, or the one
+/// that follows the reply `after` in reading order.
+pub async fn below(access: &Access, id: u64, newest_first: bool, after: Option<u64>) -> laravel::Result<Option<Below>> {
     let loaded = load(access, newest_first, None).await?;
     if !loaded.tree.nodes.contains_key(&id) {
         return Ok(None);
     }
-    let held: Vec<u64> = loaded.tree.branch(id).into_iter().skip(1).take(MOST).collect();
+    let all: Vec<u64> = loaded.tree.branch(id).into_iter().skip(1).collect();
+    // One that is gone from the branch starts it over; the page drops what it holds already.
+    let from = after
+        .and_then(|after| all.iter().position(|held| *held == after))
+        .map_or(0, |at| at + 1);
+    let held: Vec<u64> = all.iter().skip(from).take(MOST).copied().collect();
+    let next = held.last().copied().filter(|_| all.len() > from + held.len());
 
-    Ok(Some(views(access, &loaded, &held).await?))
+    Ok(Some(Below {
+        nodes: views(access, &loaded, &held).await?,
+        next,
+    }))
 }
 
 /// The replies the reader is shown, in reading order: what is new among them.

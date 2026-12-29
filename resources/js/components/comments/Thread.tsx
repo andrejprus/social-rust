@@ -1,9 +1,10 @@
 import { InfiniteScroll, Link, router, usePage, useRemember, WhenVisible } from '@inertiajs/react';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import { BACKGROUND } from '../../lib/poll';
+import { showWords } from '../../lib/quote';
 import { getJson, sendJson } from '../../lib/send';
 import { toast } from '../../lib/toast';
 import { AppIcon } from '../AppIcon';
@@ -169,6 +170,10 @@ function Branches({
     const [drafts, setDrafts] = useRemember<number[]>([], `drafts:${post}`);
     const [folds, setFolds] = useRemember<Record<number, boolean>>({}, `folds:${post}`);
     const [extra, setExtra] = useState<Record<number, ReplyView[]>>({});
+    // Where the replies below one go on, where more of them than one answer holds.
+    const [further, setFurther] = useState<Record<number, number | null>>({});
+    // Hidden or shown again since the page was read.
+    const [put, setPut] = useState<Record<number, boolean>>({});
     const [fetching, setFetching] = useState<number | null>(null);
     const [failed, setFailed] = useState<number | null>(null);
     const [alone, setAlone] = useState<number | null>(null);
@@ -187,6 +192,7 @@ function Branches({
     const waiting = useLatched(asking);
     const { rescuedProps } = usePage();
     const current = useRef<number | null>(null);
+    const brought = useRef<number | null>(null);
     const container = useRef<HTMLDivElement>(null);
     const pickedUp = useCallback(() => setPicked(null), []);
 
@@ -194,6 +200,8 @@ function Branches({
     // of branches leaves the thread as it was.
     useEffect(() => {
         setExtra({});
+        setFurther({});
+        setPut({});
         setMarked([]);
         setChoices({});
     }, [meta]);
@@ -228,6 +236,8 @@ function Branches({
             const above: Record<number, boolean> = {};
             for (let at = nodes.get(id)?.parentId; at; at = nodes.get(at)?.parentId) above[at] = false;
             if (!nodes.has(id)) {
+                // One asked for again is brought into view again.
+                brought.current = null;
                 reload({ focus: String(id) }, { preserveScroll: false });
 
                 return;
@@ -241,8 +251,8 @@ function Branches({
 
     // The reply an address names, or the one just written, is brought into view once.
     const shown = meta.written ?? meta.focus;
-    const brought = useRef<number | null>(null);
     useEffect(() => {
+        if (!shown) brought.current = null;
         // One just written is waited for: its branch comes with the next answer.
         const here = branches.some((held) => held.nodes.some((node) => node.id === shown));
         if (!shown || brought.current === shown || waiting || !here) return;
@@ -263,18 +273,64 @@ function Branches({
     const load = async (id: number) => {
         setFetching(id);
         setFailed(null);
-        const query = new URLSearchParams({ order: meta.order });
-        const answer = await getJson<{ nodes: ReplyView[] }>(`/comments/${id}/branch?${query}`, BACKGROUND).catch(
-            () => null,
-        );
-        setFetching(null);
-        if (answer?.status !== 200 || !answer.data) {
-            setFailed(id);
+        const held = [...branches.flatMap((branch) => branch.nodes), ...Object.values(extra).flat()];
+        const known = new Set(held.map((node) => node.id));
+        const gathered: ReplyView[] = [];
+        let after = further[id] ?? null;
+        // A stretch the page holds already is passed over for the one that follows it.
+        do {
+            const query = new URLSearchParams({ order: meta.order });
+            if (after !== null) query.set('after', String(after));
+            const answer = await getJson<{ nodes: ReplyView[]; next: number | null }>(
+                `/comments/${id}/branch?${query}`,
+                BACKGROUND,
+            ).catch(() => null);
+            if (answer?.status !== 200 || !answer.data) {
+                setFetching(null);
+                setFailed(id);
 
-            return;
+                return;
+            }
+            gathered.push(...answer.data.nodes);
+            after = answer.data.next;
+        } while (after !== null && gathered.every((node) => known.has(node.id)));
+        setFetching(null);
+        setFurther((all) => ({ ...all, [id]: after }));
+        setExtra((all) => {
+            const before = all[id] ?? [];
+            const fresh = gathered.filter((node) => !before.some((other) => other.id === node.id));
+
+            return { ...all, [id]: [...before, ...fresh] };
+        });
+    };
+
+    /** Which replies inside a branch are folded is kept with the account. */
+    const keepFolded = (held: Branch, id: number, closed: boolean) => {
+        const inside = new Set(held.folded);
+        for (const node of held.nodes) {
+            if (folds[node.id] === true) inside.add(node.id);
+            if (folds[node.id] === false) inside.delete(node.id);
         }
-        const nodes = answer.data.nodes;
-        setExtra((held) => ({ ...held, [id]: nodes }));
+        if (closed) inside.add(id);
+        else inside.delete(id);
+        inside.delete(held.id);
+        const failed = () => toast('comments.state_failed', 'error', () => keepFolded(held, id, closed));
+        void sendJson('PUT', `/threads/${held.id}/state`, { folded: [...inside] }).then(
+            ({ status }) => status !== 200 && failed(),
+            failed,
+        );
+    };
+
+    const putAway = (id: number, hidden: boolean) => {
+        setPut((all) => ({ ...all, [id]: hidden }));
+        const back = () => {
+            setPut((all) => ({ ...all, [id]: !hidden }));
+            toast('comments.state_failed', 'error', () => putAway(id, hidden));
+        };
+        void sendJson(hidden ? 'PUT' : 'DELETE', `/comments/${id}/hidden`, {}).then(
+            ({ status }) => status !== 200 && back(),
+            back,
+        );
     };
 
     /** How a whole branch is left is kept with the account. */
@@ -324,7 +380,10 @@ function Branches({
             preserveState: true,
             only: ['thread'],
             onSuccess: () => reload(),
-            onError: () => toast('comments.state_failed', 'error'),
+            onError: (errors) => {
+                const long = errors.comment === t('comments.branch_too_long');
+                toast(long ? 'comments.branch_too_long' : 'comments.state_failed', 'error');
+            },
         });
 
     const choiceOf = (root: number, held: FollowChoice | null | undefined) => choices[root] ?? held ?? unchosen;
@@ -368,15 +427,6 @@ function Branches({
             );
     };
 
-    const onKeyDown = (event: KeyboardEvent) => {
-        const element = event.target as HTMLElement;
-        const typing = element.closest('input, textarea, [contenteditable=true], [role=menu], dialog');
-        if (!meta.keys || typing || event.ctrlKey || event.metaKey || event.altKey) return;
-        if (event.key !== 'j' && event.key !== 'k') return;
-
-        if (step(event.key === 'j' ? 1 : -1)) event.preventDefault();
-    };
-
     /** Moves to the start of the branch after or before the one the reader is in. */
     const step = (by: 1 | -1) => {
         const all = [...(container.current?.querySelectorAll<HTMLElement>('[data-branch]') ?? [])];
@@ -393,6 +443,24 @@ function Branches({
 
         return true;
     };
+
+    // J and K move between branches from anywhere on the page, not only from inside them.
+    const keys = useRef<(event: KeyboardEvent) => void>(() => {});
+    keys.current = (event) => {
+        const element = event.target instanceof Element ? event.target : null;
+        const typing = element?.closest('input, textarea, select, [contenteditable=true], [role=menu], dialog');
+        const busy = typing || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey;
+        const key = event.key.toLowerCase();
+        if (!meta.keys || busy || (key !== 'j' && key !== 'k')) return;
+
+        if (step(key === 'j' ? 1 : -1)) event.preventDefault();
+    };
+    useEffect(() => {
+        const pressed = (event: KeyboardEvent) => keys.current(event);
+        window.addEventListener('keydown', pressed);
+
+        return () => window.removeEventListener('keydown', pressed);
+    }, []);
 
     const branch = (held: Branch) => {
         const known = new Map<number, ReplyView>();
@@ -423,12 +491,14 @@ function Branches({
         const render = (node: ReplyView): ReactNode => {
             const under = children.get(node.id) ?? [];
             const isRoot = node.id === held.id;
-            const folded = folds[node.id] ?? (isRoot && held.view === 'closed');
+            const folded = folds[node.id] ?? (isRoot ? held.view === 'closed' : held.folded.includes(node.id));
+            const hiddenByReader = put[node.id] ?? node.hidden;
             const hidden = talk ? 0 : Math.max(0, node.replies - present(node));
             const unread = read ? null : node.unread;
             const fold = (closed: boolean) => {
                 setFolds((all) => ({ ...all, [node.id]: closed }));
                 if (isRoot) keep(held.id, closed ? 'closed' : 'open');
+                else keepFolded(held, node.id, closed);
                 if (!closed && hidden > 0) void load(node.id);
             };
             const name = node.anonymous ? t('comments.anonymous_name') : (node.author?.name ?? '');
@@ -496,13 +566,16 @@ function Branches({
                     onSelect: () => curate(pinned ? 'delete' : 'put', `/comments/${node.id}/pin`),
                 });
             }
+            // A reply read by fewer than the question cannot answer it for them.
             if (root?.question && !isRoot && asks) {
                 const solution = marked('solution');
-                items.push({
-                    label: t(solution ? 'comments.unsolve' : 'comments.solve'),
-                    icon: 'success',
-                    onSelect: () => curate(solution ? 'delete' : 'put', `/comments/${node.id}/solution`),
-                });
+                if (solution || node.private === root.private) {
+                    items.push({
+                        label: t(solution ? 'comments.unsolve' : 'comments.solve'),
+                        icon: 'success',
+                        onSelect: () => curate(solution ? 'delete' : 'put', `/comments/${node.id}/solution`),
+                    });
+                }
                 const clear = marked('clarification');
                 items.push({
                     label: t(clear ? 'comments.unclarify' : 'comments.clarify'),
@@ -588,10 +661,13 @@ function Branches({
                 });
             }
             if (node.own) {
-                items.push(
-                    { label: t('comments.edit'), icon: 'edit', onSelect: () => setEditing(node.id) },
-                    { label: t('comments.delete'), icon: 'delete', onSelect: () => setDoomed(node.id) },
-                );
+                // Taking back stays open once replying has ended; rewriting does not.
+                if (answerable) {
+                    items.push({ label: t('comments.edit'), icon: 'edit', onSelect: () => setEditing(node.id) });
+                }
+                items.push({ label: t('comments.delete'), icon: 'delete', onSelect: () => setDoomed(node.id) });
+            } else if (!node.gone && !hiddenByReader) {
+                items.push({ label: t('comments.hide_one'), icon: 'hide', onSelect: () => putAway(node.id, true) });
             }
 
             return (
@@ -604,6 +680,8 @@ function Branches({
                         onReply={() => open(node.id)}
                         onSeen={report}
                         onJump={jump}
+                        hidden={hiddenByReader}
+                        onUnhide={() => putAway(node.id, false)}
                         onUnlink={
                             meta.postAuthor
                                 ? (other) => curate('delete', `/comment-links/${node.id}/${other}`)
@@ -613,7 +691,9 @@ function Branches({
                             if (node.quote?.source) return jump(node.quote.source);
 
                             const source = document.querySelector<HTMLElement>('[data-post-text]');
-                            source?.scrollIntoView({ block: 'center' });
+                            if (source && !showWords(source, node.quote?.text ?? '')) {
+                                source.scrollIntoView({ block: 'center' });
+                            }
                         }}
                     >
                         {editing === node.id ? (
@@ -740,7 +820,7 @@ function Branches({
     const list = alone === null ? branches : branches.filter((held) => held.id === alone);
 
     return (
-        <div ref={container} className="stack" onKeyDown={onKeyDown}>
+        <div ref={container} className="stack">
             <header className="card-body form-stack">
                 <h2 id="replies-title" className="title-card label-icon">
                     <AppIcon name="messages" />

@@ -130,11 +130,13 @@ pub struct Read {
     ids: Vec<u64>,
 }
 
+/// How a branch is left as a whole, or which replies inside it are folded.
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Fold {
-    #[validate(required, max_length(10))]
-    view: String,
+    #[validate(max_length(10))]
+    view: Option<String>,
+    folded: Option<Vec<u64>>,
 }
 
 #[laravel::query]
@@ -266,11 +268,11 @@ pub async fn branch(
         laravel::abort!(404);
     };
     let newest_first = query.order.as_deref() == Some("newest_first");
-    let Some(nodes) = thread::below(&access, id, newest_first).await? else {
+    let Some(below) = thread::below(&access, id, newest_first, query.after).await? else {
         laravel::abort!(404);
     };
 
-    Ok(Json(json!({ "nodes": nodes })))
+    Ok(Json(json!(below)))
 }
 
 /// What a writer is told while typing and before sending.
@@ -326,17 +328,45 @@ pub async fn fold(
     Params(root): Params<u64>,
     Valid(form): Valid<Fold>,
 ) -> laravel::Result<Json<Value>> {
-    if !reads::VIEWS.contains(&form.view.as_str()) {
+    let view = form.view.as_deref();
+    let known = view.is_some_and(|view| reads::VIEWS.contains(&view));
+    if view.is_some() && !known || view.is_none() && form.folded.is_none() {
         return Err(invalid("view", lang::get!("comments.unknown_view")));
     }
     let Some((access, _)) = comments::reach(user.id, root).await? else {
         laravel::abort!(404);
     };
-    if !reads::set_view(&access, root, &form.view).await? {
+    if let Some(view) = view
+        && !reads::set_view(&access, root, view).await?
+    {
+        laravel::abort!(404);
+    }
+    if let Some(folded) = &form.folded
+        && !reads::set_folded(&access, root, folded).await?
+    {
         laravel::abort!(404);
     }
 
-    Ok(Json(json!({ "view": form.view })))
+    Ok(Json(json!({ "view": view })))
+}
+
+/// Puts somebody else's reply out of the reader's own sight.
+pub async fn hide(Authenticated(user): Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Json<Value>> {
+    put_away(user.id, id, true).await
+}
+
+pub async fn unhide(Authenticated(user): Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Json<Value>> {
+    put_away(user.id, id, false).await
+}
+
+async fn put_away(viewer: u64, id: u64, hidden: bool) -> laravel::Result<Json<Value>> {
+    let Some((_, comment)) = comments::find(viewer, id).await? else {
+        laravel::abort!(404);
+    };
+    laravel::abort_unless(comment.author_id != Some(viewer), 403)?;
+    reads::hide(viewer, id, hidden).await?;
+
+    Ok(Json(json!({ "hidden": hidden })))
 }
 
 pub async fn read_branch(

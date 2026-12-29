@@ -84,6 +84,18 @@ pub struct ThreadState {
     pub root_id: u64,
     pub view: String,
     pub position_comment_id: i64,
+    /// Replies whose own replies are folded away, as a JSON list.
+    pub folded: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// A reply its reader put out of their own sight.
+#[model]
+pub struct CommentHide {
+    pub id: u64,
+    pub user_id: u64,
+    pub comment_id: u64,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

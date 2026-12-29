@@ -9,7 +9,7 @@ use laravel::model::{create, update};
 use super::{Access, EVERY_READER, access_to};
 use crate::config::posts::PostsConfig;
 use crate::domain::posts::audience;
-use crate::domain::posts::content::Block;
+use crate::domain::posts::content::{Block, MAX_BLOCKS};
 use crate::domain::posts::write::{self, Saved, Submission, Target};
 use crate::models::{Audience, Comment, Post, PromotionRequest, User};
 
@@ -128,6 +128,11 @@ fn length(blocks: &[Block]) -> usize {
         .sum()
 }
 
+/// Whether one post can hold them.
+fn fits(blocks: &[Block]) -> bool {
+    blocks.len() <= MAX_BLOCKS && length(blocks) <= laravel::config().section::<PostsConfig>().max_chars
+}
+
 /// Brings the questions in line with the branch as it now is: the post author agrees by
 /// asking, an answer about other words is asked for again, a new writer is asked and one who
 /// no longer writes in it is not. A refusal stands until the author asks `again`.
@@ -178,17 +183,15 @@ pub async fn ask(access: &Access, root: u64) -> Outcome {
     let Some(found) = words(access, root).await? else {
         return Ok(Err(Refused::Gone));
     };
-    let limit = laravel::config().section::<PostsConfig>().max_chars;
-    if length(&blocks(&found).await?) > limit {
+    if !fits(&blocks(&found).await?) {
         return Ok(Err(Refused::TooLong));
     }
     if requests(root).await?.iter().any(|row| row.new_post_id.is_some()) {
         return Ok(Ok(()));
     }
     resync(access, root, &found, true).await?;
-    finish(access, root).await?;
 
-    Ok(Ok(()))
+    finish(access, root).await
 }
 
 /// A writer's own answer to the question put to them.
@@ -231,15 +234,14 @@ pub async fn answer(viewer: u64, request: u64, accept: bool) -> Outcome {
         status: ACCEPTED.to_owned()
     })
     .await?;
-    finish(&manager, root).await?;
 
-    Ok(Ok(()))
+    finish(&manager, root).await
 }
 
 /// Makes the draft once every writer of the branch as it now is has agreed to these words.
-async fn finish(manager: &Access, root: u64) -> laravel::Result<()> {
+async fn finish(manager: &Access, root: u64) -> Outcome {
     let Some(found) = words(manager, root).await? else {
-        return Ok(());
+        return Ok(Ok(()));
     };
     let mut held = requests(root).await?;
     let agreed = |writer: u64| {
@@ -247,12 +249,16 @@ async fn finish(manager: &Access, root: u64) -> laravel::Result<()> {
             .any(|row| row.participant_id == writer && row.status == ACCEPTED && row.words == found.mark)
     };
     if held.iter().any(|row| row.new_post_id.is_some()) || !found.writers().into_iter().all(agreed) {
-        return Ok(());
+        return Ok(Ok(()));
+    }
+    let blocks = blocks(&found).await?;
+    if !fits(&blocks) {
+        return Ok(Err(Refused::TooLong));
     }
     let mut choice = audience::stored(&manager.post).await?;
     choice.audience = Audience::parse(&manager.post.audience).unwrap_or(Audience::OnlyMe);
     let mut submission = Submission {
-        blocks: blocks(&found).await?,
+        blocks,
         choice,
         language: manager.post.language.clone(),
         ..Submission::default()
@@ -269,7 +275,7 @@ async fn finish(manager: &Access, root: u64) -> laravel::Result<()> {
         saved = write::save(manager.viewer, target(), submission).await?;
     }
     let Saved::Done { public_id, .. } = saved else {
-        return Ok(());
+        return Ok(Ok(()));
     };
     let draft = Post::first_where(Post::public_id.eq(public_id)).await?;
     if let Some(draft) = draft {
@@ -281,7 +287,7 @@ async fn finish(manager: &Access, root: u64) -> laravel::Result<()> {
         }
     }
 
-    Ok(())
+    Ok(Ok(()))
 }
 
 /// Takes back the questions about a branch that lost a reply, where no post was made yet.

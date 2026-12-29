@@ -9,6 +9,7 @@ import { Toaster } from '../components/Toaster';
 import { Status } from '../components/ui';
 import { usePageFade } from '../lib/fade';
 import { forgetFormerFollows } from '../lib/formerFollows';
+import { forgetHeldPictures } from '../lib/heldPictures';
 import { useT } from '../lib/i18n';
 
 interface Props {
@@ -26,7 +27,10 @@ export default function GuestLayout({ title, variant = 'entry', children }: Prop
     const { name, user } = usePage().props;
     // Signing out leaves a guest page: private lists kept in the browser go there.
     useEffect(() => {
-        if (!user) forgetFormerFollows();
+        if (!user) {
+            forgetFormerFollows();
+            forgetHeldPictures();
+        }
     }, [user]);
     // Beside the sign-in card the brand stays; elsewhere the whole page under the bar changes.
     const entryCard = useRef<HTMLDivElement>(null);

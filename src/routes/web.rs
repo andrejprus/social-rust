@@ -11,8 +11,8 @@ use crate::http::handlers::{
     friend_requests, friend_settings, friends, handle, introductions, name, navigation_preferences, onboarding, pages,
     passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions,
     post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach,
-    profile, reaction_settings, reactions, recovery, starter_sets, thread_follows, thread_settings, two_factor,
-    verification,
+    profile, promotions, reaction_settings, reactions, recovery, starter_sets, thread_follows, thread_settings,
+    two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -410,6 +410,18 @@ fn discussing(route: &mut Router) {
     route
         .get("/comments/{id}/branch", comments::branch)
         .middleware(Throttle::per_minute(120).bucket("thread-branch"));
+    route
+        .put("/comments/{id}/hidden", comments::hide)
+        .middleware(Throttle::per_minute(60).bucket("comment-hide"));
+    route
+        .delete("/comments/{id}/hidden", comments::unhide)
+        .middleware(Throttle::per_minute(60).bucket("comment-hide"));
+    route
+        .post("/comments/{id}/promotion-requests", promotions::store)
+        .middleware(Throttle::per_minute(10).bucket("promotion-ask"));
+    route
+        .patch("/promotion-requests/{id}", promotions::update)
+        .middleware(Throttle::per_minute(30).bucket("promotion-answer"));
     route
         .put("/threads/{root}/state", comments::fold)
         .middleware(Throttle::per_minute(120).bucket("thread-state"));

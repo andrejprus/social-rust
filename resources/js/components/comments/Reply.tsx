@@ -66,6 +66,8 @@ export function Reply({
     onSource,
     onJump,
     onUnlink,
+    hidden,
+    onUnhide,
     children,
 }: {
     reply: ReplyView;
@@ -82,6 +84,9 @@ export function Reply({
     onJump: (id: number) => void;
     /** For the post author: takes a link between two branches off. */
     onUnlink?: (other: number) => void;
+    /** The reader put it out of their sight. */
+    hidden: boolean;
+    onUnhide: () => void;
     /** The text, or the form that changes it. */
     children?: ReactNode;
 }) {
@@ -102,6 +107,26 @@ export function Reply({
                     <AppIcon name="hide" />
                     {t('comments.gone')}
                 </span>
+            </article>
+        );
+    }
+
+    if (hidden) {
+        return (
+            <article
+                id={anchorOf(reply.id)}
+                ref={seen}
+                tabIndex={-1}
+                className="reply reply-gone muted"
+                aria-label={t('comments.hidden')}
+            >
+                <span className="label-icon">
+                    <AppIcon name="hide" />
+                    {t('comments.hidden')}
+                </span>
+                <Button type="button" variant="link" icon="reveal" onClick={onUnhide}>
+                    {t('comments.unhide')}
+                </Button>
             </article>
         );
     }

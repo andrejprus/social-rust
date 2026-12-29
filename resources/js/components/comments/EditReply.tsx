@@ -9,7 +9,7 @@ import type { ReplyView } from './types';
 /** Changing the words of one's own reply, with why if it is worth saying. */
 export function EditReply({ reply, onClose, onDone }: { reply: ReplyView; onClose: () => void; onDone: () => void }) {
     const t = useT();
-    const [body, setBody] = useState(reply.body);
+    const [body, setBody] = useState(reply.source ?? reply.body);
     const [note, setNote] = useState(reply.note ?? '');
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);

@@ -3,11 +3,12 @@
 use std::collections::HashMap;
 
 use laravel::db::{self, col};
+use laravel::lang;
 use laravel::model::{create, update};
 use laravel::storage;
 use laravel::time::Timestamp;
 
-use super::{Access, Closed, MAX_BODY, MAX_HANDLES, curation, find, handles_in, quote};
+use super::{Access, Closed, MAX_BODY, MAX_HANDLES, curation, find, handles_in, hidden_handles, quote, unmasked};
 use crate::domain::feed::sync;
 use crate::domain::posts::{audience, mentions};
 use crate::domain::privacy::policy;
@@ -65,6 +66,11 @@ pub enum Refused {
 
 fn now() -> Timestamp {
     laravel::now().timestamp()
+}
+
+/// A form sends a line break as two characters where the writer's counter saw one.
+fn unix_lines(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
 fn length(text: &str) -> Result<(), Refused> {
@@ -134,7 +140,7 @@ async fn earlier(access: &Access, draft: &Draft, body: &str) -> laravel::Result<
 
 /// Stores a reply and returns its number. Sending the same one again returns the same number.
 pub async fn create(access: &Access, draft: Draft) -> laravel::Result<Result<u64, Refused>> {
-    let body = draft.body.trim().to_owned();
+    let body = unix_lines(draft.body.trim());
     if let Some(known) = earlier(access, &draft, &body).await? {
         return Ok(known);
     }
@@ -162,17 +168,24 @@ pub async fn create(access: &Access, draft: Draft) -> laravel::Result<Result<u64
     };
     let quoted = match &draft.quote {
         Some(picked) => {
-            let source = match picked.source {
+            let wanted = unix_lines(&picked.text);
+            let taken = match picked.source {
                 // Words read by fewer are not carried to more.
                 Some(id) => match access.shown(id).await? {
                     Some(source) if source.visibility == EVERY_READER || visibility == POST_AUTHOR_ONLY => {
-                        Some(source.body)
+                        // Picked from what the writer was shown, kept as the source has it.
+                        let hidden = hidden_handles(access, &[source.body.as_str()]).await?;
+                        let someone = lang::get!("posts.mention_someone");
+                        unmasked(&source.body, &hidden, &someone, &wanted)
+                            .and_then(|words| quote::take(&source.body, &words, picked.short))
                     }
                     _ => None,
                 },
-                None => Some(mentions::words(&access.post, access.viewer).await?),
+                None => {
+                    let words = mentions::words(&access.post, access.viewer).await?;
+                    quote::take(&words, &wanted, picked.short)
+                }
             };
-            let taken = source.and_then(|source| quote::take(&source, &picked.text, picked.short));
             match taken {
                 Some(text) => Some((picked.source.and_then(|id| i64::try_from(id).ok()), text)),
                 None => return Ok(Err(Refused::Quote)),
@@ -259,7 +272,7 @@ pub async fn edit(
     note: &str,
     version: i64,
 ) -> laravel::Result<Result<(), Refused>> {
-    let body = body.trim().to_owned();
+    let body = unix_lines(body.trim());
     let note: String = note.trim().chars().take(MAX_NOTE).collect();
     let note = (!note.is_empty()).then_some(note);
     if body.is_empty() && comment.image_path.is_none() {
@@ -271,6 +284,10 @@ pub async fn edit(
     // The same change sent twice is one change.
     if comment.body == body && comment.correction_note == note {
         return Ok(Ok(()));
+    }
+    // Whoever may no longer reply may no longer rewrite either; taking back stays open.
+    if let Some(closed) = access.closed(comment.root_id).await? {
+        return Ok(Err(Refused::Closed(closed)));
     }
     if comment.body_version != version {
         return Ok(Err(Refused::Stale));

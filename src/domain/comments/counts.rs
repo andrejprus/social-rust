@@ -28,7 +28,8 @@ async fn readable(viewer: u64, posts: &[Post]) -> laravel::Result<Vec<Comment>> 
             let own = authors.get(&row.post_id) == Some(&viewer);
             own || row.visibility == EVERY_READER || row.private_to_id == Some(viewer)
         })
-        .filter(|row| row.author_id.is_some_and(|author| !blocked.contains(&author)))
+        // A reply without a name stays through a block, or its going would name its writer.
+        .filter(|row| row.anonymous || row.author_id.is_some_and(|author| !blocked.contains(&author)))
         .collect();
     let open: Vec<u64> = User::query()
         .filter(User::id.is_in(found.iter().filter_map(|row| row.author_id).collect::<Vec<_>>()))

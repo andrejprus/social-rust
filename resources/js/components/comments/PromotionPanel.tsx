@@ -22,7 +22,8 @@ export function PromotionPanel({ promotion, onAnswered }: { promotion: Promotion
                 only: ['thread'],
                 onSuccess: onAnswered,
                 onError: (errors) => {
-                    toast(errors.accept ? 'comments.branch_changed' : 'comments.state_failed', 'error');
+                    const why = errors.comment ? 'comments.branch_too_long' : 'comments.state_failed';
+                    toast(errors.accept ? 'comments.branch_changed' : why, 'error');
                     onAnswered();
                 },
                 onFinish: () => setSending(null),

@@ -78,7 +78,8 @@ impl Reader {
         col("comments.post_id").is_in(Self::posts().filter(self.readable()))
             & col("comments.deleted_at").is_null()
             & col("comments.author_id").is_in(written)
-            & col("comments.author_id").is_not_in(self.blocked.iter().copied().collect::<Vec<_>>())
+            & (col("comments.author_id").is_not_in(self.blocked.iter().copied().collect::<Vec<_>>())
+                | col("comments.anonymous").eq(true))
             & (col("comments.visibility").eq(EVERY_READER)
                 | col("comments.private_to_id").eq(self.viewer)
                 | col("comments.post_id").is_in(mine))
@@ -127,7 +128,9 @@ impl Reader {
             .await?
             .into_iter()
             .collect();
+        // Only replies this reader is shown: a reaction to another would tell of it.
         let targets: HashMap<u64, Comment> = Comment::query()
+            .filter(self.shown())
             .filter(Comment::id.is_in(reacted.iter().map(|row| row.target_id).collect::<Vec<_>>()))
             .get()
             .await?

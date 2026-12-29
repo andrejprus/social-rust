@@ -1,6 +1,7 @@
-import { router, useRemember } from '@inertiajs/react';
+import { router, usePage, useRemember } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
+import { heldPicture, holdPicture } from '../../lib/heldPictures';
 import { useT } from '../../lib/i18n';
 import { BACKGROUND } from '../../lib/poll';
 import { getJson } from '../../lib/send';
@@ -94,7 +95,12 @@ export function Composer({
 }) {
     const t = useT();
     const [draft, setDraft] = useRemember<Draft>(empty, draftKey(post, parent?.id ?? null));
-    const [picture, setPicture] = useState<File | null>(null);
+    const pictureKey = `${usePage().props.user?.id ?? 0}:${draftKey(post, parent?.id ?? null)}`;
+    const [picture, setChosen] = useState<File | null>(() => heldPicture(pictureKey));
+    const setPicture = (next: File | null) => {
+        holdPicture(pictureKey, next);
+        setChosen(next);
+    };
     const [preview, setPreview] = useState<string>();
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
@@ -108,6 +114,9 @@ export function Composer({
     const selected = useRef('');
     const length = Array.from(draft.body).length;
     const typing = draft.body.trim() !== '';
+    // Anything put into the form is worth coming back to.
+    const begun =
+        typing || picture !== null || draft.quote !== null || draft.handles.trim() !== '' || draft.alt.trim() !== '';
     const change = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }));
     /** Empties the form. Written down at once: the form is about to close. */
     const clear = () => {
@@ -390,7 +399,7 @@ export function Composer({
                     <Button icon="send" busy={busy}>
                         {t('comments.publish')}
                     </Button>
-                    <Button type="button" variant="secondary" icon="collapse" onClick={() => onCollapse(typing)}>
+                    <Button type="button" variant="secondary" icon="collapse" onClick={() => onCollapse(begun)}>
                         {t('comments.collapse_draft')}
                     </Button>
                     <Button

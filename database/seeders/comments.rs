@@ -9,7 +9,8 @@ use crate::domain::comments::follows::{self, Wanted};
 use crate::domain::comments::promotion;
 use crate::domain::comments::write::{self, Draft, Picked};
 use crate::domain::comments::{self, Access, Closed, curation, quote, reads};
-use crate::models::{Comment, CommentMark, CommentSetting, Post, PromotionRequest, User};
+use crate::models::{Comment, CommentHide, CommentMark, CommentSetting, Post, PromotionRequest, ThreadState, User};
+use laravel::db::col;
 use laravel::model::update;
 use laravel::time::ToSpan;
 
@@ -276,6 +277,75 @@ async fn ask_to_promote(access: &Access, said: &[u64]) -> laravel::Result<()> {
     Ok(())
 }
 
+/// A note written and then worded anew, so that a replaced mark exists.
+async fn reword(access: &Access, said: &[u64]) -> laravel::Result<()> {
+    let replaced = CommentMark::query()
+        .filter(CommentMark::post_id.eq(access.post.id))
+        .filter(col("comment_marks.replaced_at").is_not_null())
+        .exists()
+        .await?;
+    let Some(pictured) = said.last().copied().filter(|_| !replaced) else {
+        return Ok(());
+    };
+    let reply = Comment::find_or_fail(pictured).await?;
+    for note in ["A picture of the route.", "A picture added for context."] {
+        if curation::annotate(access, &reply, note).await?.is_err() {
+            return Err(laravel::abort_with(422, "A demo note was refused."));
+        }
+    }
+
+    Ok(())
+}
+
+/// Every writer of the quoting branch agrees, and the draft it becomes is made.
+async fn promote(access: &Access, said: &[u64]) -> laravel::Result<()> {
+    let [_, _, _, _, _, root, ..] = *said else {
+        return Ok(());
+    };
+    let held = || {
+        PromotionRequest::query()
+            .filter(PromotionRequest::root_id.eq(root))
+            .get()
+    };
+    if !held().await?.is_empty() {
+        return Ok(());
+    }
+    let refused = |_| laravel::abort_with(422, "A demo request for consent was refused.");
+    promotion::ask(access, root).await?.map_err(refused)?;
+    for request in held().await?.into_iter() {
+        if request.status == promotion::PENDING {
+            promotion::answer(request.participant_id, request.id, true)
+                .await?
+                .map_err(refused)?;
+        }
+    }
+
+    Ok(())
+}
+
+/// The author puts one reply out of sight and keeps the answers inside one branch folded.
+async fn tidy(access: &Access, said: &[u64]) -> laravel::Result<()> {
+    let [opening, _, follow_up, agreed, ..] = *said else {
+        return Ok(());
+    };
+    if CommentHide::first_where(CommentHide::user_id.eq(access.viewer))
+        .await?
+        .is_none()
+    {
+        reads::hide(access.viewer, agreed, true).await?;
+    }
+    let kept = ThreadState::query()
+        .filter(ThreadState::user_id.eq(access.viewer))
+        .filter(ThreadState::root_id.eq(opening))
+        .first()
+        .await?;
+    if kept.is_none_or(|state| state.folded.is_none()) {
+        reads::set_folded(access, opening, &[follow_up]).await?;
+    }
+
+    Ok(())
+}
+
 /// The post the account published under this key.
 async fn demo_post(author: u64, client: &str) -> laravel::Result<Option<Post>> {
     Post::query()
@@ -354,6 +424,14 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         }
         if let Some(root) = said.first() {
             reads::set_view(&access, *root, "open").await?;
+        }
+        reword(&access, &said).await?;
+        // One discussion shows a branch already made into a draft, and one a tidied reading.
+        if index == 0 {
+            promote(&access, &said).await?;
+        }
+        if index == 1 {
+            tidy(&access, &said).await?;
         }
     }
 

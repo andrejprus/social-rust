@@ -1,11 +1,19 @@
 # Changelog
 
-**Current version 03.82**
+**Current version 03.87**
 
 ## 2026-12-30
 
+### Reactions
+
+- **03.87** · Fixed: the reaction you gave before several were allowed stays when you add another
+
 ### Comments
 
+- **03.86** · A private reply can no longer be taken as the answer to a question everyone can read, and a closed discussion takes no edits
+- **03.85** · Fixed: line breaks count once, editing and quoting keep the names you cannot see, long branches unfold to the end, folded replies stay folded, a quoted line of the post is marked, J and K work anywhere on the page and an unfinished reply keeps its picture
+- **03.84** · Fixed: asking the writers of a branch whether it may become a post now works, and a branch too long for one post says so
+- **03.83** · A reply without your name stays visible through a block, so blocking cannot reveal who wrote it, and any reply of somebody else can be hidden
 - **03.82** · The summary of new replies shows only when you come back to a discussion
 - **03.81** · Opening and closing times of a discussion keep their own time zones
 - **03.80** · Consent to make a post from a branch is asked again when the branch changes, one refusal ends the question, and the author no longer sees how many answers are missing

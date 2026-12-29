@@ -25,6 +25,8 @@ pub enum Refused {
     Note,
     /// The two replies cannot be linked.
     Link,
+    /// Read by fewer than the question it would answer.
+    Private,
 }
 
 pub type Outcome = laravel::Result<Result<(), Refused>>;
@@ -155,6 +157,10 @@ pub async fn solve(access: &Access, comment: &Comment) -> Outcome {
     }
     if !asks(access, &root) {
         return Ok(Err(Refused::Forbidden));
+    }
+    // Others would be told the question is answered without being shown the answer.
+    if comment.visibility != root.visibility {
+        return Ok(Err(Refused::Private));
     }
     let done = db::transaction(async |_| {
         let held = solutions(access, root.id).await?;

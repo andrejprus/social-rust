@@ -21,7 +21,7 @@ pub use circle::{
     Circle, CircleAction, CircleChange, CircleColor, CircleFactory, CircleMember, CircleMemberFactory, CircleSymbol,
 };
 pub use comment::{
-    Comment, CommentAddressee, CommentFactory, CommentLink, CommentMark, CommentRead, CommentSetting,
+    Comment, CommentAddressee, CommentFactory, CommentHide, CommentLink, CommentMark, CommentRead, CommentSetting,
     CommentSettingFactory, EVERY_READER, MENTION, MarkKind, POST_AUTHOR_ONLY, PromotionRequest, REPLY_TO, ThreadFollow,
     ThreadState,
 };

@@ -40,6 +40,7 @@ fn answer(outcome: Result<(), Refused>) -> laravel::Result<Redirect> {
         Err(Refused::NotAQuestion) => Err(invalid("comment", lang::get!("comments.not_a_question"))),
         Err(Refused::Note) => Err(invalid("note", lang::get!("comments.bad_note"))),
         Err(Refused::Link) => Err(invalid("to", lang::get!("comments.bad_link"))),
+        Err(Refused::Private) => Err(invalid("comment", lang::get!("comments.private_solution"))),
     }
 }
 

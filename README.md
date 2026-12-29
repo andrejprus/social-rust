@@ -99,7 +99,7 @@ A post can ask a poll: one answer, several (with a limit), a ranking or a rating
 Signed-in members reply to a post and to each other. A reply follows the post: it is read by whoever reads the post, and written by those the author let comment.
 
 - A reply can be private: only the post author and the person who started that branch read it.
-- Between two people with a block, neither sees the other's replies. A removed or hidden reply that has replies under it stays as an empty place.
+- Between two people with a block, neither sees the other's signed replies. A reply written without a name stays for both, so that blocking somebody cannot show who wrote it; any reply of somebody else can be hidden one by one. A removed or hidden reply that has replies under it stays as an empty place.
 - `/comments/{id}` is the permanent address of a reply.
 - A discussion or one branch can be followed, a branch muted so it stays folded and stops counting as unread, and a follow can end once its question is solved.
 - The post author can ask to make a separate post from a branch; a draft is created only after everybody who wrote in it agrees, and private replies are never included.
@@ -107,7 +107,7 @@ Signed-in members reply to a post and to each other. A reply follows the post: i
 - A reply to the post can ask a question; its asker or the post author marks a solution, which keeps earlier ones, and can reopen it. The author pins one of their own replies, links related branches and adds editorial notes; writers can add reasoning to their own answers.
 - The post author decides when replies open and close, what is said on closing, whether only people named in the post may reply, one branch that stays open, and whether readers may give several reactions.
 - Deleting a reply removes its words, picture and quotes of it; the replies under it stay. Deleting an account does the same for all of its replies.
-- The discussion is shown under the post on its page: branches joined by lines, the one spoken in last first, with further branches and longer ones opened on request. Branches can be folded (remembered with the account), shown one at a time, or narrowed to a conversation between two people. J and K move between branches unless single-key shortcuts are off.
+- The discussion is shown under the post on its page: branches joined by lines, the one spoken in last first, with further branches and longer ones opened on request. Branches and the replies inside them can be folded (remembered with the account), shown one at a time, or narrowed to a conversation between two people. J and K move between branches unless single-key shortcuts are off.
 - The reply form keeps what was typed, takes a picture (also pasted) and a quoted line of the post or of a reply, names others by handle, and can post without your name or for the post author only. It warns of replies that arrived while you were writing.
 - New and edited replies are marked apart, counted inside folded branches, and can be walked one by one or marked read for a whole branch.
 - Feed cards say how many replies a post has. The feed can be ordered by friends' new replies or by what is being discussed now; private and anonymous replies never count as a friend's, and the explanation of a place says that replies raised it without naming anyone.
@@ -172,12 +172,20 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.82**
+**Current version 03.87**
 
 ### 2026-12-30
 
+#### Reactions
+
+- **03.87** · Fixed: the reaction you gave before several were allowed stays when you add another
+
 #### Comments
 
+- **03.86** · A private reply can no longer be taken as the answer to a question everyone can read, and a closed discussion takes no edits
+- **03.85** · Fixed: line breaks count once, editing and quoting keep the names you cannot see, long branches unfold to the end, folded replies stay folded, a quoted line of the post is marked, J and K work anywhere on the page and an unfinished reply keeps its picture
+- **03.84** · Fixed: asking the writers of a branch whether it may become a post now works, and a branch too long for one post says so
+- **03.83** · A reply without your name stays visible through a block, so blocking cannot reveal who wrote it, and any reply of somebody else can be hidden
 - **03.82** · The summary of new replies shows only when you come back to a discussion
 - **03.81** · Opening and closing times of a discussion keep their own time zones
 - **03.80** · Consent to make a post from a branch is asked again when the branch changes, one refusal ends the question, and the author no longer sees how many answers are missing

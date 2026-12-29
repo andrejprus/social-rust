@@ -2,17 +2,19 @@
 
 use std::collections::{HashMap, HashSet};
 
-use laravel::model::row;
+use laravel::model::{create, row};
 
 use super::follows;
 use super::thread::{listing, unread};
 use super::{Access, private_rule};
-use crate::models::{Comment, CommentRead, ThreadState};
+use crate::models::{Comment, CommentHide, CommentRead, ThreadState};
 
 /// The most replies reported read in one request.
 pub const MOST_AT_ONCE: usize = 100;
 /// How a reader may leave a branch.
 pub const VIEWS: [&str; 3] = ["auto", "open", "closed"];
+/// The most folded replies remembered for one branch.
+pub const MOST_FOLDED: usize = 200;
 
 async fn record(viewer: u64, rows: &[&Comment]) -> laravel::Result<()> {
     if rows.is_empty() {
@@ -106,19 +108,71 @@ pub async fn mark_branch(access: &Access, root: u64) -> laravel::Result<()> {
     record(access.viewer, &found).await
 }
 
-/// Whether there is such a branch for this reader, and keeps how they left it.
-pub async fn set_view(access: &Access, root: u64, view: &str) -> laravel::Result<bool> {
+/// Whether there is a branch starting at `root` for this reader.
+async fn branch_known(access: &Access, root: u64) -> laravel::Result<bool> {
     let found = Comment::query()
         .filter(Comment::id.eq(root) & Comment::post_id.eq(access.post.id))
         .filter(private_rule(access.viewer, access.post.author_id))
         .first()
         .await?;
-    if found.is_none_or(|comment| comment.parent_id.is_some()) {
+
+    Ok(found.is_some_and(|comment| comment.parent_id.is_none()))
+}
+
+/// Keeps how the reader left a branch. `false` where there is no such branch for them.
+pub async fn set_view(access: &Access, root: u64, view: &str) -> laravel::Result<bool> {
+    if !branch_known(access, root).await? {
         return Ok(false);
     }
     keep_state(access.viewer, root, Some(view), None).await?;
 
     Ok(true)
+}
+
+/// Keeps which replies inside a branch the reader folded; only replies of that branch count.
+pub async fn set_folded(access: &Access, root: u64, ids: &[u64]) -> laravel::Result<bool> {
+    if !branch_known(access, root).await? {
+        return Ok(false);
+    }
+    let ids: Vec<u64> = ids.iter().copied().take(MOST_FOLDED).collect();
+    let kept: Vec<u64> = Comment::query()
+        .filter(Comment::root_id.eq(root))
+        .filter(Comment::id.is_in(ids))
+        .order_by(Comment::id)
+        .get()
+        .await?
+        .iter()
+        .map(|comment| comment.id)
+        .filter(|id| *id != root)
+        .collect();
+    keep_state(access.viewer, root, None, None).await?;
+    ThreadState::query()
+        .filter(ThreadState::user_id.eq(access.viewer))
+        .filter(ThreadState::root_id.eq(root))
+        .update()
+        .folded(Some(serde_json::to_string(&kept)?))
+        .await?;
+
+    Ok(true)
+}
+
+/// Puts a reply out of the reader's own sight, or brings it back.
+pub async fn hide(viewer: u64, comment: u64, hidden: bool) -> laravel::Result<()> {
+    let own = CommentHide::user_id.eq(viewer) & CommentHide::comment_id.eq(comment);
+    if hidden {
+        CommentHide::first_or_create(
+            own,
+            create!(CommentHide {
+                user_id: viewer,
+                comment_id: comment,
+            }),
+        )
+        .await?;
+    } else {
+        CommentHide::query().filter(own).delete().await?;
+    }
+
+    Ok(())
 }
 
 /// The next new or edited reply after the one the reader is at, in reading order, starting
