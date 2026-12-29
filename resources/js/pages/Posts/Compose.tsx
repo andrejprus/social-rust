@@ -14,12 +14,15 @@ import {
     forSave,
     freshKey,
     mapPictures,
+    mediaOf,
     picturesOf,
+    pollsOf,
     plainText,
     type SentBlock,
 } from '../../components/posts/blocks';
 import { BlockEditor } from '../../components/posts/editor/BlockEditor';
 import type { BlockRules } from '../../components/posts/editor/palette';
+import { PollEditor } from '../../components/posts/PollEditor';
 import { PostArticle } from '../../components/posts/PostArticle';
 import { paragraphs } from '../../components/posts/text';
 import {
@@ -73,11 +76,38 @@ export interface ComposeProps {
     blockRules?: BlockRules;
 }
 
+/** A picture uploaded for an answer of a poll, which is no block of its own. */
+const forAnswer = (picture: PictureBlock) => picture.key.startsWith('opt_');
+
+/** Puts the pictures uploaded for answers where they belong. */
+const answered = (blocks: PostBlock[], pictures: PictureBlock[]): PostBlock[] =>
+    blocks.map((block) =>
+        block.type === 'poll'
+            ? {
+                  ...block,
+                  options: block.options.map((option) => {
+                      const found = pictures.find((picture) => picture.key === `opt_${option.key}`);
+
+                      return found
+                          ? {
+                                ...option,
+                                media: found.media,
+                                url: found.url,
+                                width: found.width,
+                                height: found.height,
+                            }
+                          : option;
+                  }),
+              }
+            : block,
+    );
+
 /** The blocks of the draft, then pictures uploaded and not yet named by a saved block. */
 function blocksOfDraft(draft: Draft): PostBlock[] {
-    const named = new Set(picturesOf(draft.blocks).map((picture) => picture.media));
+    const named = new Set(mediaOf(draft.blocks));
+    const loose = draft.pictures.filter((picture) => !named.has(picture.media) && !forAnswer(picture));
 
-    return [...draft.blocks, ...draft.pictures.filter((picture) => !named.has(picture.media))];
+    return [...draft.blocks, ...loose];
 }
 
 /** Text shared from elsewhere, a block to a paragraph. */
@@ -185,12 +215,15 @@ export default function Compose({
     const failed = useRef<string | null>(null);
 
     // Pictures that arrived with an upload join those on screen; removed ones do not return.
-    const seen = useRef(new Set(pictures.map((picture) => picture.media)));
+    const seen = useRef(new Set(mediaOf(blocks)));
     useEffect(() => {
         const fresh = (draft?.pictures ?? []).filter((picture) => !seen.current.has(picture.media));
         if (fresh.length === 0) return;
         for (const picture of fresh) seen.current.add(picture.media);
-        setBlocks((current) => [...current, ...fresh]);
+        setBlocks((current) => [
+            ...answered(current, fresh.filter(forAnswer)),
+            ...fresh.filter((picture) => !forAnswer(picture)),
+        ]);
         setFingerprint(null);
     }, [draft?.pictures]);
 
@@ -312,7 +345,7 @@ export default function Compose({
 
     const writing = useRef(autosave);
     writing.current = autosave;
-    const worth = stored !== null || blocksLength(blocks) > 0 || pictures.length > 0;
+    const worth = stored !== null || blocksLength(blocks) > 0 || mediaOf(blocks).length > 0;
     const paused = !dirty || !worth || conflict !== null || action.running !== null || question !== null;
     useEffect(() => {
         if (paused || saving === 'saving' || failed.current === snapshot) return;
@@ -368,7 +401,7 @@ export default function Compose({
     const reason =
         over > 0
             ? t('posts.reason_long', { count: over })
-            : length === 0 && pictures.length === 0
+            : length === 0 && mediaOf(blocks).length === 0
               ? t('posts.reason_empty')
               : null;
     const back = from ?? '/feed';
@@ -452,8 +485,9 @@ export default function Compose({
         setQuestion({ kind: 'preview' });
     };
 
-    const upload = async (picture: File | null) => {
-        setFile(picture);
+    /** Takes a picture for the post, or for one answer of a poll. */
+    const upload = async (picture: File | null, answer?: string) => {
+        if (!answer) setFile(picture);
         if (!picture) return;
         setSending(0);
         // A save still on its way does not know this picture and would take it off again.
@@ -463,7 +497,7 @@ export default function Compose({
             {
                 client_id: composer,
                 post: post.current?.id,
-                key: `img-${Date.now().toString(36)}`,
+                key: answer ? `opt_${answer}` : `img-${Date.now().toString(36)}`,
                 image: picture,
                 from,
             },
@@ -498,12 +532,7 @@ export default function Compose({
 
     /** A picture taken out or moved changes what the preview showed. */
     const edit = (next: PostBlock[]) => {
-        const media = (of: PostBlock[]) =>
-            String(
-                picturesOf(of)
-                    .map((picture) => picture.media)
-                    .sort((a, b) => a - b),
-            );
+        const media = (of: PostBlock[]) => String(mediaOf(of).sort((a, b) => a - b));
         if (media(next) !== media(blocks)) setFingerprint(null);
         setBlocks(next);
     };
@@ -616,7 +645,7 @@ export default function Compose({
                             frequent={blockUses}
                             rules={blockRules}
                             onPicture={
-                                pictures.length < maxImages
+                                mediaOf(blocks).length < maxImages
                                     ? () => picker.current?.querySelector('input')?.click()
                                     : undefined
                             }
@@ -696,7 +725,27 @@ export default function Compose({
                             ))}
                         </ul>
                     )}
-                    {pictures.length < maxImages && (
+                    {pollsOf(blocks).length > 0 && (
+                        <div className="form-stack" inert={conflict !== null}>
+                            {pollsOf(blocks).map((poll, index) => (
+                                <PollEditor
+                                    key={poll.key}
+                                    poll={poll}
+                                    number={index + 1}
+                                    onChange={(next) =>
+                                        edit(blocks.map((block) => (block.key === poll.key ? next : block)))
+                                    }
+                                    onRemove={() => edit(blocks.filter((block) => block.key !== poll.key))}
+                                    onPicture={
+                                        mediaOf(blocks).length < maxImages
+                                            ? (option, picture) => void upload(picture, option)
+                                            : undefined
+                                    }
+                                />
+                            ))}
+                        </div>
+                    )}
+                    {mediaOf(blocks).length < maxImages && (
                         <div ref={picker} inert={conflict !== null}>
                             <FilePicker
                                 label={t('posts.add_picture')}
@@ -704,7 +753,7 @@ export default function Compose({
                                 accept="image/jpeg,image/png,image/webp"
                                 maxBytes={8 * 1024 * 1024}
                                 value={file}
-                                onChange={upload}
+                                onChange={(picture) => void upload(picture)}
                                 error={errors.image}
                             />
                         </div>
@@ -846,7 +895,7 @@ export default function Compose({
                     friends={people}
                     post={stored?.id}
                     shownPost={shownPost}
-                    media={pictures.map((picture) => picture.media)}
+                    media={mediaOf(blocks)}
                     onFingerprint={setFingerprint}
                     onDone={() => setDetails(false)}
                 />

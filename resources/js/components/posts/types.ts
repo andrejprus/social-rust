@@ -93,6 +93,68 @@ export interface Column {
     blocks: PostBlock[];
 }
 
+export type PollMode = 'single' | 'multiple' | 'ranked' | 'scale';
+
+export interface PollChoice {
+    key: string;
+    label: string;
+    media?: number | null;
+    alt?: string;
+    url?: string;
+    width?: number;
+    height?: number;
+}
+
+export interface PollAnswer {
+    option: string;
+    rank: number | null;
+    value: number | null;
+}
+
+export interface PollLine {
+    option: string;
+    votes: number;
+    percent: number;
+    score: number;
+    firsts: number;
+    averageTenths: number | null;
+    leading: boolean;
+    tied: boolean;
+}
+
+/** A poll as one reader sees it; numbers held back are not sent at all. */
+export interface PollState {
+    closesAt: string | null;
+    closed: boolean;
+    canVote: boolean;
+    canAdd: boolean;
+    mine: { abstain: boolean; answers: PollAnswer[] } | null;
+    hidden: boolean;
+    results: {
+        voters: number;
+        abstained: number;
+        lines: PollLine[];
+        quorum: { needed: number; taken: number; reached: boolean } | null;
+    } | null;
+}
+
+export interface PollBlock {
+    type: 'poll';
+    key: string;
+    question: string;
+    hint?: string | null;
+    mode: PollMode;
+    max_choices?: number | null;
+    scale_min?: number;
+    scale_max?: number;
+    options: PollChoice[];
+    closes_in_hours?: number | null;
+    allow_additions?: boolean;
+    hide_until_closed?: boolean;
+    quorum?: number | null;
+    state?: PollState;
+}
+
 export type PostBlock =
     | { type: 'paragraph'; key: string; text: string; marks?: Mark[]; align?: 'center' | null }
     | { type: 'heading'; key: string; level: 2 | 3; text: string; marks?: Mark[] }
@@ -102,7 +164,8 @@ export type PostBlock =
     | { type: 'divider'; key: string }
     | { type: 'card'; key: string; text: string; marks?: Mark[] }
     | { type: 'columns'; key: string; ratio: Ratio; mobile_order: number[]; columns: Column[] }
-    | PictureBlock;
+    | PictureBlock
+    | PollBlock;
 
 export type BlockKind = PostBlock['type'];
 

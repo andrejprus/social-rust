@@ -20,7 +20,7 @@ export interface DraftRow {
     id: string;
     excerpt: string;
     stage: PostStage;
-    format: 'text' | 'image' | 'mixed';
+    format: 'text' | 'image' | 'mixed' | 'poll';
     readiness: number;
     purpose: string | null;
     updatedAt: string;

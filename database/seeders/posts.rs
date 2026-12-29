@@ -15,11 +15,14 @@ use sha2::{Digest, Sha256};
 use crate::domain::media;
 use crate::domain::onboarding;
 use crate::domain::posts::audience::{self, Choice};
-use crate::domain::posts::content::{self, Block, Column, Item, ListStyle, Mark, MarkKind, Ratio};
+use crate::domain::posts::content::{
+    self, Block, Column, Item, ListStyle, Mark, MarkKind, Poll, PollChoice, PollMode, Ratio,
+};
 use crate::domain::posts::drafts;
+use crate::domain::posts::polls::{self, Answer, Cast};
 use crate::models::{
     Audience, BulkStatus, Circle, EditKind, ExceptionRule, MediaAsset, MediaStatus, MentionStatus, Post,
-    PostAttachment, PostAudienceChange, PostAudienceList, PostAudienceMember, PostBlockUsage, PostMention,
+    PostAttachment, PostAudienceChange, PostAudienceList, PostAudienceMember, PostBlockUsage, PostMention, PostPoll,
     PostRevision, PostShareLink, PostStage, PostTopic, PrivacyBulkChange, RevisionKind, User,
 };
 
@@ -724,6 +727,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
 
         life(author, number, &topics, age).await?;
         mentioning(author, &ids, index, &topics, age).await?;
+        polling(author, &ids, index, &topics, age).await?;
 
         // A temporary link on every other open post; its token is known to nobody.
         if number % 2 == 1 {
@@ -985,6 +989,135 @@ async fn mentioning(author: u64, ids: &[u64], index: usize, topics: &[String], a
             }),
         )
         .await?;
+    }
+
+    Ok(())
+}
+
+/// The question, its hint and its answers, for each way of voting in turn.
+const POLLS: [(PollMode, &str, &str, [&str; 3]); 5] = [
+    (
+        PollMode::Single,
+        "Which evening suits the next meet-up?",
+        "Pick the one you can really make.",
+        ["Tuesday", "Thursday", "Saturday"],
+    ),
+    (
+        PollMode::Multiple,
+        "What should the reading list cover?",
+        "Up to two subjects.",
+        ["Local history", "Gardening", "Maps and walking"],
+    ),
+    (
+        PollMode::Ranked,
+        "Which route first?",
+        "Your favourite in first place.",
+        ["The ridge loop", "Along the river", "The old quarry"],
+    ),
+    (
+        PollMode::Scale,
+        "How was the workshop?",
+        "1 is poor, 5 is excellent.",
+        ["The pace", "The materials", "The room"],
+    ),
+    (
+        PollMode::Single,
+        "Tea or coffee for the break?",
+        "The kettle needs to know.",
+        ["Tea", "Coffee", "Water is fine"],
+    ),
+];
+
+/// A poll by each account that the three after it vote on, one of them without choosing.
+/// Some are over, one still hides its numbers.
+async fn polling(author: u64, ids: &[u64], index: usize, topics: &[String], age: i64) -> laravel::Result<()> {
+    let (mode, question, hint, answers) = POLLS[index % POLLS.len()];
+    let key = "vote";
+    let blocks = [Block::Poll {
+        key: key.to_owned(),
+        poll: Box::new(Poll {
+            question: question.to_owned(),
+            hint: Some(hint.to_owned()),
+            mode,
+            max_choices: matches!(mode, PollMode::Multiple).then_some(2),
+            scale_min: i64::from(mode == PollMode::Scale),
+            scale_max: if mode == PollMode::Scale { 5 } else { 0 },
+            options: (1..)
+                .zip(answers)
+                .map(|(number, label)| PollChoice {
+                    key: format!("a{number}"),
+                    label: label.to_owned(),
+                    media: None,
+                    alt: String::new(),
+                    file: None,
+                })
+                .collect(),
+            closes_in_hours: Some(24 * 30),
+            allow_additions: mode == PollMode::Single,
+            hide_until_closed: mode == PollMode::Ranked,
+            quorum: Some(3),
+            state: None,
+        }),
+    }];
+    let choice = Choice {
+        audience: Audience::Members,
+        comment: Audience::Friends,
+        ..Choice::default()
+    };
+    let asked = post(
+        author,
+        &format!("demo-post-{}-10", index + 1),
+        PostStage::Published,
+        &choice,
+        &blocks,
+        topics,
+        age + 3,
+    )
+    .await?;
+    polls::sync(&asked, &blocks).await?;
+    let Some(mut row) = PostPoll::first_where(PostPoll::post_id.eq(asked.id) & PostPoll::block_key.eq(key)).await?
+    else {
+        return Ok(());
+    };
+    // Open while the ballots are cast, whenever the seeder runs.
+    let open_until = days_from_now(30);
+    update!(row {
+        closes_at: Some(open_until)
+    })
+    .await?;
+    for turn in 1..=3 {
+        let voter = ids[(index + turn) % ids.len()];
+        let chosen = |option: usize, rank: Option<i64>, value: Option<i64>| Answer {
+            option: format!("a{}", option % 3 + 1),
+            rank,
+            value,
+        };
+        let answers = match mode {
+            _ if turn == 3 => Vec::new(),
+            PollMode::Single => vec![chosen(turn, None, None)],
+            PollMode::Multiple => vec![chosen(turn, None, None), chosen(turn + 1, None, None)],
+            PollMode::Ranked => vec![
+                chosen(turn, Some(1), None),
+                chosen(turn + 1, Some(2), None),
+                chosen(turn + 2, Some(3), None),
+            ],
+            PollMode::Scale => (0..3)
+                .map(|option| chosen(option, None, Some(((turn + option) % 5 + 1) as i64)))
+                .collect(),
+        };
+        let cast = Cast {
+            abstain: turn == 3,
+            answers,
+        };
+        polls::vote(&asked, key, voter, cast).await?;
+    }
+    if mode == PollMode::Single {
+        polls::add_option(&asked, key, ids[(index + 1) % ids.len()], "Sunday morning").await?;
+    }
+    // Every other one is over by now.
+    if index % 2 == 1 && mode != PollMode::Ranked {
+        let ended = days_ago(1);
+        update!(row { closes_at: Some(ended) }).await?;
     }
 
     Ok(())

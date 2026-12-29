@@ -771,6 +771,93 @@
         }
     }
 
+    /* Polls: in a post, in the editor's preview of them and in the card that sets them up. */
+    .post-poll {
+        @apply space-y-2 rounded-card border border-line p-3;
+    }
+
+    .editor-poll ul {
+        @apply list-disc pl-5;
+    }
+
+    .poll-editor {
+        @apply space-y-4 rounded-card border border-line p-3;
+    }
+
+    .poll-options li {
+        @apply flex min-h-8 flex-wrap items-center gap-2 wrap-anywhere;
+    }
+
+    .poll-picture {
+        @apply h-16 w-16 shrink-0 rounded-control object-cover;
+    }
+
+    .table-scroll {
+        @apply overflow-x-auto;
+    }
+
+    .poll-results {
+        @apply w-full text-sm;
+
+        caption {
+            @apply pb-1 text-left text-muted;
+        }
+
+        th,
+        td {
+            @apply border-t border-line px-2 py-2 text-left align-top wrap-anywhere;
+        }
+
+        td {
+            @apply text-right tabular-nums;
+        }
+
+        th:not(:first-child) {
+            @apply text-right;
+        }
+
+        tbody th {
+            @apply w-full font-normal;
+
+            .status {
+                @apply ml-2;
+            }
+
+            .progress {
+                @apply mt-1 block;
+            }
+        }
+    }
+
+    /* A list put in order by hand. */
+    .sortable {
+        @apply space-y-2;
+    }
+
+    .sortable-item {
+        @apply flex flex-col gap-2 rounded-control border border-line p-2 sm:flex-row sm:items-start;
+
+        &.dragged {
+            @apply opacity-60;
+        }
+
+        &.drop-here {
+            @apply border-accent bg-accent-soft;
+        }
+    }
+
+    .sortable-controls {
+        @apply flex gap-1 sm:flex-col;
+    }
+
+    .sortable-grip {
+        @apply cursor-grab touch-none;
+    }
+
+    .sortable-body {
+        @apply min-w-0 flex-1;
+    }
+
     .mention-notes {
         @apply space-y-1 text-sm;
 

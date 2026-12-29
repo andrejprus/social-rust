@@ -440,6 +440,12 @@ fn without_lost(blocks: Vec<Block>, there: &[u64]) -> Vec<Block> {
         .into_iter()
         .filter_map(|mut block| match &mut block {
             Block::Image { media, .. } => there.contains(media).then_some(block),
+            Block::Poll { poll, .. } => {
+                for option in &mut poll.options {
+                    option.media = option.media.filter(|media| there.contains(media));
+                }
+                Some(block)
+            }
             Block::Columns { columns, .. } => {
                 for column in columns {
                     column.blocks = without_lost(std::mem::take(&mut column.blocks), there);

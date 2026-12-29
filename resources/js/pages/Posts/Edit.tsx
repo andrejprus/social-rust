@@ -4,7 +4,8 @@ import { useRef, useState } from 'react';
 import { AppIcon } from '../../components/AppIcon';
 import { Checkbox, RadioGroup, Switch } from '../../components/Choice';
 import { Form } from '../../components/Form';
-import { blocksLength, forSave, mapPictures, picturesOf } from '../../components/posts/blocks';
+import { blocksLength, forSave, mapPictures, picturesOf, pollsOf } from '../../components/posts/blocks';
+import { PollEditor } from '../../components/posts/PollEditor';
 import { BlockEditor } from '../../components/posts/editor/BlockEditor';
 import type { BlockRules } from '../../components/posts/editor/palette';
 import type { PictureBlock, PostBlock, PostView } from '../../components/posts/types';
@@ -151,6 +152,17 @@ export default function Edit({
                             ))}
                         </ul>
                     )}
+                    {pollsOf(blocks).map((poll, index) => (
+                        <PollEditor
+                            key={poll.key}
+                            poll={poll}
+                            number={index + 1}
+                            onChange={(next) =>
+                                setBlocks(blocks.map((block) => (block.key === poll.key ? next : block)))
+                            }
+                            onRemove={() => setBlocks(blocks.filter((block) => block.key !== poll.key))}
+                        />
+                    ))}
                     <Select
                         label={t('posts.language')}
                         icon="everyone"

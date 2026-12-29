@@ -81,6 +81,7 @@ pub async fn update(
         Corrected::Content(error) => Err(content_error(error)),
         Corrected::Media => Err(invalid("blocks", lang::get!("posts.picture_unusable"))),
         Corrected::UnknownTopic => Err(invalid("topics", lang::get!("follow.unknown_topic"))),
+        Corrected::Voted => Err(invalid("blocks", lang::get!("poll.locked"))),
     }
 }
 

@@ -4,7 +4,8 @@ import { Fragment, type Node, type ResolvedPos } from 'prosemirror-model';
 import { Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state';
 
 import { visibleLength } from '../text';
-import type { ListStyle } from '../types';
+import { emptyPoll } from '../poll';
+import type { ListStyle, PollBlock } from '../types';
 import { children } from './convert';
 import { schema } from './schema';
 
@@ -352,6 +353,13 @@ export function removeBlocks(state: EditorState, first: number, last: number): T
 export function fresh(node: Node): Node | null {
     if (node.type.name === 'image') return null;
     if (node.isText) return node;
+    // The answers of a copied poll come without their pictures, for the same reason.
+    if (node.type.name === 'poll') {
+        const poll = node.attrs.poll as Omit<PollBlock, 'type' | 'key'>;
+        const options = poll.options.map(({ key, label }) => ({ key, label }));
+
+        return node.type.create({ key: '', poll: { ...poll, options } });
+    }
     const inside = children(node)
         .map(fresh)
         .filter((child): child is Node => child !== null);
@@ -412,11 +420,12 @@ export function insertBlock(state: EditorState, block: Node, where?: 'above' | '
     return tr.scrollIntoView();
 }
 
-export type Insertable = Target | 'divider' | 'columns';
+export type Insertable = Target | 'divider' | 'columns' | 'poll';
 
 /** A new, empty block of one kind. */
 export function emptyBlock(kind: Insertable): Node {
     if (kind === 'divider') return schema.node('divider');
+    if (kind === 'poll') return schema.node('poll', { poll: emptyPoll() });
     if (kind === 'columns') {
         const column = () => schema.node('column', null, [schema.node('card')]);
 

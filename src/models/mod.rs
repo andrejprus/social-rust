@@ -6,6 +6,7 @@ mod login;
 mod media;
 mod navigation;
 mod password_reset;
+mod poll;
 mod post;
 mod privacy;
 mod profile;
@@ -25,6 +26,7 @@ pub use login::{LoginDevice, SecurityNotice};
 pub use media::{MEDIA_DISK, MediaAsset, MediaAssetFactory, MediaStatus};
 pub use navigation::{NavigationPreference, NavigationPreferenceFactory};
 pub use password_reset::{PasswordReset, PasswordResetFactory, RecoveryRequest, RecoveryRequestFactory};
+pub use poll::{PollAnswer, PollBallot, PollOption, PostPoll};
 pub use post::{
     EditKind, ExceptionRule, MentionStatus, Post, PostAttachment, PostAudienceChange, PostAudienceList,
     PostAudienceMember, PostBlockUsage, PostFactory, PostFormat, PostMention, PostRevision, PostShareLink, PostStage,

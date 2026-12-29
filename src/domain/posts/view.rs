@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 
 use super::content::{Block, PictureFile};
-use super::{mentions, revisions};
+use super::{mentions, polls, revisions};
 use crate::domain::friends::PersonSummary;
 use crate::domain::privacy::profile::{may_see_card, may_see_card_as_told};
 use crate::domain::profiles;
@@ -113,6 +113,15 @@ fn placed(blocks: Vec<Block>, files: &mut HashMap<u64, PictureFile>) -> Vec<Bloc
         .filter_map(|mut block| {
             match &mut block {
                 Block::Image { media, file, .. } => *file = Some(files.remove(media)?),
+                Block::Poll { poll, .. } => {
+                    for option in &mut poll.options {
+                        // An answer stays when its picture is gone.
+                        option.file = option.media.and_then(|media| files.remove(&media));
+                        if option.file.is_none() {
+                            option.media = None;
+                        }
+                    }
+                }
                 Block::Columns { columns, .. } => {
                     for column in columns {
                         column.blocks = placed(std::mem::take(&mut column.blocks), files);
@@ -148,6 +157,14 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
     let found = pictures(post, share).await?;
     let blocks = shown(revisions::blocks_of(post).await?, found);
     let blocks = mentions::project(post, viewer, told, blocks).await?;
+    // Shared links, previews of another reader's view and visitors only read.
+    let may_act = match viewer {
+        Some(viewer) if !told && share.is_none() => User::find(viewer)
+            .await?
+            .is_some_and(|user| user.email_verified_at.is_some()),
+        _ => false,
+    };
+    let blocks = polls::present(post, viewer, may_act, blocks).await?;
     let topics = PostTopic::query()
         .filter(PostTopic::post_id.eq(post.id))
         .order_by(PostTopic::topic)

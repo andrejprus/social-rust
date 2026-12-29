@@ -66,7 +66,7 @@ fn matching(author: u64, filters: &Filters) -> Condition {
         (
             "posts.format",
             &filters.format,
-            ["text", "image", "mixed"].contains(&filters.format.as_str()),
+            ["text", "image", "mixed", "poll"].contains(&filters.format.as_str()),
         ),
         (
             "posts.stage",

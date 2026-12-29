@@ -21,6 +21,16 @@ pub const MAX_SOURCE: usize = 200;
 /// Only a text up to this many characters can be centred.
 pub const MAX_CENTERED: usize = 200;
 pub const MAX_DEPTH: u8 = 3;
+pub const MAX_QUESTION: usize = 200;
+pub const MAX_HINT: usize = 200;
+pub const MAX_OPTION: usize = 100;
+pub const MAX_OPTIONS: usize = 20;
+/// The widest scale offered: every step is a button of its own.
+pub const MAX_SCALE_STEPS: i64 = 10;
+const MAX_SCALE: i64 = 100;
+const MAX_QUORUM: u32 = 100_000;
+/// A poll is open for a year at most.
+pub const MAX_POLL_HOURS: u32 = 24 * 366;
 const MAX_HREF: usize = 2000;
 const MAX_KEY: usize = 32;
 
@@ -39,7 +49,7 @@ pub const CODE_LANGUAGES: [&str; 10] = [
 ];
 
 /// Which blocks a post itself may hold, and which a column may.
-pub const ROOT_BLOCKS: [&str; 9] = [
+pub const ROOT_BLOCKS: [&str; 10] = [
     "paragraph",
     "heading",
     "quote",
@@ -49,6 +59,7 @@ pub const ROOT_BLOCKS: [&str; 9] = [
     "card",
     "columns",
     "image",
+    "poll",
 ];
 pub const COLUMN_BLOCKS: [&str; 6] = ["paragraph", "heading", "quote", "list", "card", "image"];
 
@@ -152,6 +163,69 @@ fn first() -> u32 {
     1
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PollMode {
+    #[default]
+    Single,
+    Multiple,
+    Ranked,
+    /// Every option is rated from the lowest to the highest step.
+    Scale,
+}
+
+/// One answer on offer. Its key stays when its words or its place change.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PollChoice {
+    pub key: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<u64>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub alt: String,
+    #[serde(flatten)]
+    pub file: Option<PictureFile>,
+}
+
+/// A question with answers to choose from. The votes are kept apart, in their own tables.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Poll {
+    #[serde(default)]
+    pub question: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
+    #[serde(default)]
+    pub mode: PollMode,
+    /// The most answers one person picks or ranks; all of them where none is named.
+    #[serde(default)]
+    pub max_choices: Option<u32>,
+    #[serde(default)]
+    pub scale_min: i64,
+    #[serde(default)]
+    pub scale_max: i64,
+    #[serde(default)]
+    pub options: Vec<PollChoice>,
+    /// How long after publication votes are taken; without end where none is named.
+    #[serde(default)]
+    pub closes_in_hours: Option<u32>,
+    #[serde(default)]
+    pub allow_additions: bool,
+    #[serde(default)]
+    pub hide_until_closed: bool,
+    /// How many people have to take part for the result to count.
+    #[serde(default)]
+    pub quorum: Option<u32>,
+    /// The votes as one reader may see them, filled in when a post is shown.
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub state: Option<Box<super::polls::State>>,
+}
+
+/// Wordings that differ only in letter case or spacing are one answer.
+pub fn normalized(label: &str) -> String {
+    label.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Block {
@@ -229,6 +303,11 @@ pub enum Block {
         #[serde(flatten)]
         file: Option<PictureFile>,
     },
+    Poll {
+        key: String,
+        #[serde(flatten)]
+        poll: Box<Poll>,
+    },
 }
 
 impl Block {
@@ -242,7 +321,8 @@ impl Block {
             | Self::Divider { key }
             | Self::Card { key, .. }
             | Self::Columns { key, .. }
-            | Self::Image { key, .. } => key,
+            | Self::Image { key, .. }
+            | Self::Poll { key, .. } => key,
         }
     }
 
@@ -257,6 +337,7 @@ impl Block {
             Self::Card { .. } => "card",
             Self::Columns { .. } => "columns",
             Self::Image { .. } => "image",
+            Self::Poll { .. } => "poll",
         }
     }
 
@@ -272,6 +353,12 @@ impl Block {
             }
             Self::List { items, .. } => items.iter().map(|item| item.text.as_str()).collect(),
             Self::Divider { .. } | Self::Columns { .. } | Self::Image { .. } => Vec::new(),
+            Self::Poll { poll, .. } => [Some(poll.question.as_str()), poll.hint.as_deref()]
+                .into_iter()
+                .flatten()
+                .chain(poll.options.iter().map(|option| option.label.as_str()))
+                .filter(|text| !text.is_empty())
+                .collect(),
         }
     }
 }
@@ -342,9 +429,27 @@ pub enum ContentError {
     TooLong(usize),
     TooManyBlocks,
     TooManyImages,
+    /// A poll that cannot take votes yet.
+    Poll(PollFault),
     /// An unknown or misplaced block, a repeated or malformed key, a link that is not to the
     /// web or to an address for mail, or an overlong description.
     Invalid,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PollFault {
+    /// No question.
+    Question,
+    /// An answer without words.
+    Label,
+    /// Too few different answers.
+    Options,
+    /// More or fewer answers allowed per person than make sense.
+    Most,
+    /// A scale without two to ten steps.
+    Scale,
+    /// Results hidden until an end that never comes.
+    Hidden,
 }
 
 /// The characters a reader sees: one for a letter with its accents or one emoji.
@@ -398,6 +503,32 @@ fn trimmed(text: &str, marks: Vec<Mark>) -> (String, Vec<Mark>) {
 
 fn line(text: Option<String>) -> Option<String> {
     text.map(|text| text.trim().to_owned()).filter(|text| !text.is_empty())
+}
+
+/// A poll as it is stored: trimmed, without empty answers and without settings that its kind
+/// of voting does not use. One that holds nothing is dropped.
+fn tidy_poll(key: String, mut poll: Box<Poll>) -> Option<Block> {
+    poll.question = poll.question.trim().to_owned();
+    poll.hint = line(poll.hint.take());
+    poll.options.retain_mut(|option| {
+        option.label = option.label.trim().to_owned();
+        option.alt = if option.media.is_some() {
+            option.alt.trim().to_owned()
+        } else {
+            String::new()
+        };
+        option.file = None;
+        !option.label.is_empty() || option.media.is_some()
+    });
+    if !matches!(poll.mode, PollMode::Multiple | PollMode::Ranked) {
+        poll.max_choices = None;
+    }
+    if poll.mode != PollMode::Scale {
+        poll.scale_min = 0;
+        poll.scale_max = 0;
+    }
+    poll.state = None;
+    (!poll.question.is_empty() || !poll.options.is_empty()).then_some(Block::Poll { key, poll })
 }
 
 /// One block as it is stored; an empty one is dropped, and columns that are left with less
@@ -498,6 +629,7 @@ fn tidy(block: Block, cover: bool) -> Vec<Block> {
             })
         }
         Block::Divider { key } => Some(Block::Divider { key }),
+        Block::Poll { key, poll } => tidy_poll(key, poll),
         Block::Card { key, text, marks } => {
             let (text, marks) = trimmed(&text, marks);
             (!text.is_empty()).then_some(Block::Card { key, text, marks })
@@ -626,14 +758,18 @@ pub fn length(blocks: &[Block]) -> usize {
 pub fn media_of(blocks: &[Block]) -> Vec<u64> {
     walk(blocks)
         .into_iter()
-        .filter_map(|block| match block {
-            Block::Image { media, .. } => Some(*media),
-            _ => None,
+        .flat_map(|block| match block {
+            Block::Image { media, .. } => vec![*media],
+            Block::Poll { poll, .. } => poll.options.iter().filter_map(|option| option.media).collect(),
+            _ => Vec::new(),
         })
         .collect()
 }
 
 pub fn format(blocks: &[Block]) -> PostFormat {
+    if blocks.iter().any(|block| matches!(block, Block::Poll { .. })) {
+        return PostFormat::Poll;
+    }
     let images = !media_of(blocks).is_empty();
     let words = walk(blocks).into_iter().any(|block| !block.texts().is_empty());
 
@@ -705,11 +841,76 @@ fn well_formed(block: &Block) -> bool {
                     .iter()
                     .all(|column| column.blocks.iter().all(|inner| COLUMN_BLOCKS.contains(&inner.kind())))
         }
+        Block::Poll { poll, .. } => poll_well_formed(poll),
         Block::Image { alt, caption, .. } => {
             visible_length(alt) <= MAX_ALT
                 && caption
                     .as_deref()
                     .is_none_or(|caption| visible_length(caption) <= MAX_CAPTION)
+        }
+    }
+}
+
+fn named(key: &str) -> bool {
+    !key.is_empty() && key.len() <= MAX_KEY && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+fn poll_well_formed(poll: &Poll) -> bool {
+    let mut keys = HashSet::new();
+
+    visible_length(&poll.question) <= MAX_QUESTION
+        && poll.hint.as_deref().is_none_or(|hint| visible_length(hint) <= MAX_HINT)
+        && poll.options.len() <= MAX_OPTIONS
+        && poll.options.iter().all(|option| {
+            named(&option.key)
+                && keys.insert(option.key.as_str())
+                && visible_length(&option.label) <= MAX_OPTION
+                && visible_length(&option.alt) <= MAX_ALT
+        })
+        && poll
+            .max_choices
+            .is_none_or(|max| (1..=MAX_OPTIONS as u32).contains(&max))
+        && (poll.mode != PollMode::Scale
+            || (0..=MAX_SCALE).contains(&poll.scale_min) && (0..=MAX_SCALE).contains(&poll.scale_max))
+        && poll
+            .closes_in_hours
+            .is_none_or(|hours| (1..=MAX_POLL_HOURS).contains(&hours))
+        && poll.quorum.is_none_or(|quorum| (1..=MAX_QUORUM).contains(&quorum))
+}
+
+/// What keeps a poll from going out, if anything.
+fn unready(poll: &Poll) -> Option<PollFault> {
+    if poll.question.is_empty() {
+        return Some(PollFault::Question);
+    }
+    if poll.options.iter().any(|option| option.label.is_empty()) {
+        return Some(PollFault::Label);
+    }
+    // One thing may be rated; a choice needs two.
+    let fewest = if poll.mode == PollMode::Scale { 1 } else { 2 };
+    let different: HashSet<String> = poll.options.iter().map(|option| normalized(&option.label)).collect();
+    if different.len() < fewest {
+        return Some(PollFault::Options);
+    }
+    if poll
+        .max_choices
+        .is_some_and(|max| max < 2 || max as usize > different.len())
+    {
+        return Some(PollFault::Most);
+    }
+    if poll.mode == PollMode::Scale && !(1..MAX_SCALE_STEPS).contains(&(poll.scale_max - poll.scale_min)) {
+        return Some(PollFault::Scale);
+    }
+
+    (poll.hide_until_closed && poll.closes_in_hours.is_none()).then_some(PollFault::Hidden)
+}
+
+/// Before votes are taken, answers worded alike become the first of them.
+pub fn merge_duplicates(blocks: &mut [Block]) {
+    for block in blocks {
+        if let Block::Poll { poll, .. } = block {
+            let mut seen = HashSet::new();
+            poll.options.retain(|option| seen.insert(normalized(&option.label)));
         }
     }
 }
@@ -723,10 +924,7 @@ pub fn check(blocks: &[Block], max_chars: usize, max_images: usize) -> Result<()
     let mut keys = HashSet::new();
     for block in all {
         let key = block.key();
-        let named = !key.is_empty()
-            && key.len() <= MAX_KEY
-            && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-        if !named || !keys.insert(key) || !well_formed(block) {
+        if !named(key) || !keys.insert(key) || !well_formed(block) {
             return Err(ContentError::Invalid);
         }
     }
@@ -751,6 +949,11 @@ pub fn check_publishable(blocks: &[Block], max_chars: usize, max_images: usize) 
     if length(blocks) == 0 && media_of(blocks).is_empty() {
         return Err(ContentError::Empty);
     }
+    check(blocks, max_chars, max_images)?;
+    let fault = blocks.iter().find_map(|block| match block {
+        Block::Poll { poll, .. } => unready(poll),
+        _ => None,
+    });
 
-    check(blocks, max_chars, max_images)
+    fault.map_or(Ok(()), |fault| Err(ContentError::Poll(fault)))
 }

@@ -1,30 +1,15 @@
 # Changelog
 
-**Current version 02.65**
+**Current version 02.69**
 
 ## 2026-12-29
 
-### Privacy
-
-- **02.65** · Choose who can mention you and whether public mentions wait for your consent
-- **02.25** · Narrow who reads many older posts at once
-- **02.24** · Set where new posts start and who may pass them on
-- **02.06** · Open your friend list and follower lists to chosen circles
-- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
-- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
-- **01.56** · Screen readers hear each active filter with its chosen value
-- **01.55** · The person check never shows an answer for a handle you have since changed
-- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
-- **01.53** · Check what a chosen person sees of your profile, and why
-- **01.52** · Exclude particular people from a part of your profile
-- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
-- **01.50** · Accounts under a temporary block are no longer shown to others
-- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
-- **01.48** · The profile form shows how many people each part reaches
-- **01.47** · Profile photos are shown only to people who may see your profile card
-
 ### Posts
 
+- **02.69** · Reorder poll answers by dragging, with the keyboard or with buttons
+- **02.68** · Poll results as an accessible table with the share base, ties and the quorum, optionally hidden until voting closes
+- **02.67** · Vote, change or withdraw your vote until voting closes, abstain, and add answers where the author allows it
+- **02.66** · Add polls to posts: one answer, several, ranking or a rating scale, with pictures, a closing time and a quorum
 - **02.64** · A list of mentions waiting for you, posts that mention you and your own requests
 - **02.63** · Accept, decline or remove a mention of yourself without the post being deleted
 - **02.62** · A mention links only with the person's permission and shows as plain text otherwise, without saying why to others
@@ -66,6 +51,25 @@
 - **02.20** · Take a publication back for a short while after posting
 - **02.19** · Choose who reads each post, with exclusions, chosen circles and a preview of the readers
 - **02.18** · Write posts with text and pictures, save drafts and continue the last one
+
+### Privacy
+
+- **02.65** · Choose who can mention you and whether public mentions wait for your consent
+- **02.25** · Narrow who reads many older posts at once
+- **02.24** · Set where new posts start and who may pass them on
+- **02.06** · Open your friend list and follower lists to chosen circles
+- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
+- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
+- **01.56** · Screen readers hear each active filter with its chosen value
+- **01.55** · The person check never shows an answer for a handle you have since changed
+- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
+- **01.53** · Check what a chosen person sees of your profile, and why
+- **01.52** · Exclude particular people from a part of your profile
+- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
+- **01.50** · Accounts under a temporary block are no longer shown to others
+- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
+- **01.48** · The profile form shows how many people each part reaches
+- **01.47** · Profile photos are shown only to people who may see your profile card
 
 ### Following
 

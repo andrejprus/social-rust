@@ -206,6 +206,23 @@ const nodes: Record<string, NodeSpec> = {
             ['figcaption', { class: 'muted' }, node.attrs.caption as string],
         ],
     },
+    // Edited in its own card under the text; here it shows what it asks.
+    poll: {
+        group: 'block',
+        atom: true,
+        selectable: true,
+        attrs: { ...key, poll: { default: null } },
+        toDOM: (node) => {
+            const poll = node.attrs.poll as { question?: string; options?: { label: string }[] } | null;
+
+            return [
+                'div',
+                { class: 'post-poll editor-poll' },
+                ['p', { class: 'font-semibold' }, poll?.question || '?'],
+                ['ul', ...(poll?.options ?? []).map((option): DOMOutputSpec => ['li', option.label || '-'])],
+            ];
+        },
+    },
     text: { group: 'inline' },
 };
 

@@ -12,6 +12,7 @@ use serde::Serialize;
 use super::audience::{self, Reach};
 use super::content::{self, Block, ContentError, PictureFile};
 use super::mentions;
+use super::polls;
 use super::revisions::{self, About};
 use super::share;
 use super::view::{self, View, ViewBlock};
@@ -55,6 +56,8 @@ pub enum Corrected {
     /// A picture that is not on the post already.
     Media,
     UnknownTopic,
+    /// Somebody voted on a poll the correction would change.
+    Voted,
 }
 
 /// Corrects a published post. Its address, date and readers stay as they are.
@@ -71,9 +74,13 @@ pub async fn edit(author: u64, public_id: &str, correction: Correction) -> larav
         }
         let config = laravel::config();
         let limits = config.section::<PostsConfig>();
-        let blocks = content::normalize(correction.blocks.clone());
+        let mut blocks = content::normalize(correction.blocks.clone());
         if let Err(error) = content::check_publishable(&blocks, limits.max_chars, limits.max_images) {
             return Ok(Corrected::Content(error));
+        }
+        content::merge_duplicates(&mut blocks);
+        if polls::locked(post.id, &revisions::blocks_of(&post).await?, &blocks).await? {
+            return Ok(Corrected::Voted);
         }
         let attached: Vec<u64> = PostAttachment::query()
             .filter(PostAttachment::post_id.eq(post.id))
@@ -140,6 +147,7 @@ pub async fn edit(author: u64, public_id: &str, correction: Correction) -> larav
             edit_note: note,
         })
         .await?;
+        polls::sync(&post, &blocks).await?;
         let added = mentions::sync(&post, &blocks).await?;
         // A publication that can still be taken back tells everybody when that time is over.
         if post.announce_at.is_none_or(|until| until <= now()) {

@@ -16,7 +16,7 @@ use crate::domain::friends::{PersonSummary, list as friend_list};
 use crate::domain::login::internal_path;
 use crate::domain::posts::audience::{self, Choice, ChoiceError, Reach};
 use crate::domain::posts::blocks;
-use crate::domain::posts::content::{self, Block, ContentError};
+use crate::domain::posts::content::{self, Block, ContentError, PollFault};
 use crate::domain::posts::list::{self, Filters};
 use crate::domain::posts::share::{self, Opened};
 use crate::domain::posts::write::{self, Saved, Submission, Target, Undone, Uploaded};
@@ -226,6 +226,12 @@ pub(super) fn content_error(error: ContentError) -> laravel::Error {
         ContentError::TooManyBlocks => lang::get!("posts.too_many_blocks", max = content::MAX_BLOCKS),
         ContentError::TooManyImages => lang::get!("posts.too_many_images", max = limits.max_images),
         ContentError::Invalid => lang::get!("posts.invalid_content"),
+        ContentError::Poll(PollFault::Question) => lang::get!("poll.needs_question"),
+        ContentError::Poll(PollFault::Label) => lang::get!("poll.needs_label"),
+        ContentError::Poll(PollFault::Options) => lang::get!("poll.needs_options"),
+        ContentError::Poll(PollFault::Most) => lang::get!("poll.bad_max"),
+        ContentError::Poll(PollFault::Scale) => lang::get!("poll.bad_scale"),
+        ContentError::Poll(PollFault::Hidden) => lang::get!("poll.hidden_needs_end"),
     };
 
     invalid("blocks", message)

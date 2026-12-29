@@ -8,8 +8,8 @@ use crate::http::middleware::{require_friends_module, require_onboarded};
 use crate::http::handlers::{
     account, auth, avatar, blocks, circles, confirmation, follows, friend_requests, friend_settings, friends, handle,
     introductions, name, navigation_preferences, onboarding, pages, passwords, post_audience, post_drafts, post_life,
-    post_mentions, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery,
-    starter_sets, two_factor, verification,
+    post_mentions, post_polls, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach,
+    profile, recovery, starter_sets, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -240,6 +240,7 @@ fn writing_posts(route: &mut Router) {
     route.group(drafting_posts);
     route.group(published_posts);
     route.group(mentioning);
+    route.group(voting);
     route.delete("/posts/{post}/publication", posts::unpublish);
     route.get("/posts/{post}/audience", post_audience::show);
     route
@@ -293,6 +294,19 @@ fn mentioning(route: &mut Router) {
     route
         .delete("/posts/{post}/mentions/{key}/consent", post_mentions::destroy)
         .middleware(Throttle::per_minute(30).bucket("mention-answer"));
+}
+
+/// Votes on the polls of posts, and answers put forward by voters.
+fn voting(route: &mut Router) {
+    route
+        .put("/posts/{post}/polls/{poll}/ballot", post_polls::update)
+        .middleware(Throttle::per_minute(30).bucket("poll-ballot"));
+    route
+        .delete("/posts/{post}/polls/{poll}/ballot", post_polls::destroy)
+        .middleware(Throttle::per_minute(30).bucket("poll-ballot"));
+    route
+        .post("/posts/{post}/polls/{poll}/options", post_polls::store)
+        .middleware(Throttle::per_minute(10).bucket("poll-option"));
 }
 
 /// What an author does with a post once it is out, and with deleted ones.

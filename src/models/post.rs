@@ -52,6 +52,7 @@ pub enum PostFormat {
     Text,
     Image,
     Mixed,
+    Poll,
 }
 
 /// Why a revision was stored.

@@ -9,6 +9,7 @@ use super::blocks;
 use super::content::{self, Block, ContentError};
 use super::jobs::AnnouncePost;
 use super::mentions;
+use super::polls;
 use super::revisions::{self, About};
 use super::{LANGUAGES, advance, drafts, list, owned};
 use crate::config::posts::PostsConfig;
@@ -91,15 +92,21 @@ pub(crate) async fn pictures_usable(author: u64, blocks: &[Block]) -> laravel::R
 /// keeps its file: a checkpoint may still name it, and it goes with the draft or account.
 pub(crate) async fn attach(post: u64, blocks: &[Block]) -> laravel::Result<()> {
     let mut kept = Vec::new();
-    let pictures = content::walk(blocks).into_iter().filter_map(|block| match block {
+    let none = None;
+    let pictures = content::walk(blocks).into_iter().flat_map(|block| match block {
         Block::Image {
             key,
             media,
             alt,
             caption,
             ..
-        } => Some((key, *media, alt, caption)),
-        _ => None,
+        } => vec![(key, *media, alt, caption)],
+        Block::Poll { poll, .. } => poll
+            .options
+            .iter()
+            .filter_map(|option| Some((&option.key, option.media?, &option.alt, &none)))
+            .collect(),
+        _ => Vec::new(),
     });
     for (position, (key, media, alt, caption)) in (0_i64..).zip(pictures) {
         kept.push(media);
@@ -229,7 +236,7 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
 
     let config = laravel::config();
     let limits = config.section::<PostsConfig>();
-    let blocks = content::normalize(submission.blocks.clone());
+    let mut blocks = content::normalize(submission.blocks.clone());
     let checked = if submission.publish {
         content::check_publishable(&blocks, limits.max_chars, limits.max_images)
     } else {
@@ -240,6 +247,9 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
     }
     if !pictures_usable(author, &blocks).await? {
         return Ok(Saved::Media);
+    }
+    if submission.publish {
+        content::merge_duplicates(&mut blocks);
     }
     let mut topics = submission.topics.clone();
     topics.sort();
@@ -335,6 +345,7 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
         })
         .await?;
         drafts::shelve_others(&post).await?;
+        polls::sync(&post, &blocks).await?;
         AnnouncePost {
             post_id: post.id,
             published_at: published,
@@ -389,6 +400,8 @@ pub async fn undo(author: u64, public_id: &str) -> laravel::Result<Undone> {
             edit_note: None::<String>,
         })
         .await?;
+        // Votes cast in the meantime go with the publication they answered.
+        polls::withdraw(post.id).await?;
         // Nothing of what was taken back may turn up in the history of a later publication.
         let out = PostRevision::query()
             .filter(PostRevision::post_id.eq(post.id))

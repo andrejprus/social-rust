@@ -10,6 +10,7 @@ publish = false
 name = "app"
 
 [dependencies]
+hmac = "0.13"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 inertia = { package = "inertia-laravel-rust", version = "0.1" }
 laravel-rust = { version = "0.7", features = ["database-sqlite"] }

@@ -10,6 +10,7 @@ pub mod life;
 pub mod list;
 pub mod mentions;
 pub mod merge;
+pub mod polls;
 pub mod preview;
 pub mod revisions;
 pub mod share;

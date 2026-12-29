@@ -20,7 +20,7 @@ export interface PostRow {
     id: string;
     excerpt: string;
     stage: PostStage;
-    format: 'text' | 'image' | 'mixed';
+    format: 'text' | 'image' | 'mixed' | 'poll';
     audience: PostAudience;
     publishedAt: string | null;
     updatedAt: string;
@@ -80,6 +80,7 @@ export default function PostsIndex({
                 { value: 'text', label: t('posts.format_text'), icon: 'posts' },
                 { value: 'image', label: t('posts.format_image'), icon: 'photo' },
                 { value: 'mixed', label: t('posts.format_mixed'), icon: 'album' },
+                { value: 'poll', label: t('posts.format_poll'), icon: 'polls' },
             ],
         },
         {

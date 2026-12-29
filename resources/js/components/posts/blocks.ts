@@ -3,7 +3,7 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 
 import { visibleLength } from './text';
-import type { BlockKind, Mark, PictureBlock, PostBlock } from './types';
+import type { BlockKind, Mark, PictureBlock, PollBlock, PostBlock } from './types';
 
 export const codeLanguages = [
     'plaintext',
@@ -39,6 +39,8 @@ export function textsOf(block: PostBlock): string[] {
             return block.source ? [block.text, block.source] : [block.text];
         case 'list':
             return block.items.map((item) => item.text);
+        case 'poll':
+            return [block.question, block.hint ?? '', ...block.options.map((option) => option.label)].filter(Boolean);
         default:
             return [];
     }
@@ -60,8 +62,19 @@ export const blocksLength = (blocks: PostBlock[]) =>
 export const picturesOf = (blocks: PostBlock[]) =>
     walk(blocks).filter((block): block is PictureBlock => block.type === 'image');
 
+export const pollsOf = (blocks: PostBlock[]) => blocks.filter((block): block is PollBlock => block.type === 'poll');
+
+/** Every picture file the blocks name, those of poll answers included. */
+export const mediaOf = (blocks: PostBlock[]) =>
+    walk(blocks).flatMap((block) => {
+        if (block.type === 'image') return [block.media];
+        if (block.type === 'poll') return block.options.flatMap((option) => (option.media ? [option.media] : []));
+
+        return [];
+    });
+
 /** Something to publish: words or a picture; a divider alone is not. */
-export const hasContent = (blocks: PostBlock[]) => blocksLength(blocks) > 0 || picturesOf(blocks).length > 0;
+export const hasContent = (blocks: PostBlock[]) => blocksLength(blocks) > 0 || mediaOf(blocks).length > 0;
 
 export const plainText = (blocks: PostBlock[]) =>
     walk(blocks)
@@ -76,6 +89,19 @@ export function forSave(blocks: PostBlock[]): SentBlock[] {
     return blocks.map((block): SentBlock => {
         if (block.type === 'columns') {
             return { ...block, columns: block.columns.map((column) => ({ blocks: forSave(column.blocks) })) };
+        }
+        if (block.type === 'poll') {
+            const { state: _state, options, ...poll } = block;
+
+            return {
+                ...poll,
+                options: options.map(({ key, label, media, alt }) => ({
+                    key,
+                    label,
+                    media: media ?? null,
+                    alt: alt ?? '',
+                })),
+            } as unknown as SentBlock;
         }
         if (block.type !== 'image') return { ...block } as unknown as SentBlock;
         const { key, media, alt, caption, full_width } = block;
@@ -131,4 +157,5 @@ export const blockIcons = {
     card: 'card',
     columns: 'columns',
     image: 'photo',
+    poll: 'polls',
 } as const satisfies Record<BlockKind, string>;

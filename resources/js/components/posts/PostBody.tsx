@@ -6,6 +6,7 @@ import { Checkbox } from '../Choice';
 import { Button } from '../ui';
 import { segments } from './blocks';
 import { highlight, lines } from './highlight';
+import { PollCard } from './PollCard';
 import type { Item, ListStyle, Mark, PostBlock } from './types';
 
 /**
@@ -148,7 +149,7 @@ function Code({ language, numbered, text }: { language: string; numbered: boolea
 const orders = ['sm:order-1', 'sm:order-2', 'sm:order-3'];
 const ratios = { even: 'post-columns-even', first_wide: 'post-columns-first', last_wide: 'post-columns-last' };
 
-function Block({ block, level }: { block: PostBlock; level: number }) {
+function Block({ block, level, post }: { block: PostBlock; level: number; post?: string }) {
     switch (block.type) {
         case 'paragraph':
             return (
@@ -209,6 +210,8 @@ function Block({ block, level }: { block: PostBlock; level: number }) {
                 </div>
             );
         }
+        case 'poll':
+            return <PollCard block={block} post={post} />;
         case 'image':
             return (
                 <figure className={block.full_width ? 'post-cover' : undefined}>
@@ -227,11 +230,22 @@ function Block({ block, level }: { block: PostBlock; level: number }) {
 }
 
 /** The blocks of a post as its readers see them. */
-export function PostBody({ blocks, language, level = 1 }: { blocks: PostBlock[]; language?: string; level?: 1 | 3 }) {
+export function PostBody({
+    blocks,
+    language,
+    level = 1,
+    post,
+}: {
+    blocks: PostBlock[];
+    language?: string;
+    level?: 1 | 3;
+    /** The post shown, where its polls take votes. */
+    post?: string;
+}) {
     return (
         <div className="post-body" lang={language}>
             {blocks.map((block) => (
-                <Block key={block.key} block={block} level={level} />
+                <Block key={block.key} block={block} level={level} post={post} />
             ))}
         </div>
     );

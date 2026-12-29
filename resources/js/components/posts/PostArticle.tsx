@@ -52,7 +52,7 @@ export function PostArticle({
                     )}
                 </div>
             </header>
-            <PostBody blocks={post.blocks} language={post.language} level={level} />
+            <PostBody blocks={post.blocks} language={post.language} level={level} post={post.id} />
             {post.editedAt && post.editNote && (
                 <p className="muted break-words">{t('posts.edit_note_shown', { note: post.editNote })}</p>
             )}

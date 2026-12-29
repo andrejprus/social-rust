@@ -3,7 +3,7 @@
 import { Fragment, type Node } from 'prosemirror-model';
 
 import { segments } from '../blocks';
-import type { Item, Mark, MarkKind, PostBlock } from '../types';
+import type { Item, Mark, MarkKind, PollBlock, PostBlock } from '../types';
 import { schema } from './schema';
 
 export function inline(text: string, marks: Mark[] = []): Node[] {
@@ -87,6 +87,11 @@ export function toNode(block: PostBlock): Node {
             );
         case 'divider':
             return schema.node('divider', { key: block.key });
+        case 'poll': {
+            const { type: _type, key, state: _state, ...poll } = block;
+
+            return schema.node('poll', { key, poll });
+        }
         case 'columns':
             return schema.node(
                 'columns',
@@ -165,6 +170,8 @@ export function toBlock(node: Node): PostBlock {
             };
         case 'divider':
             return { type: 'divider', key };
+        case 'poll':
+            return { type: 'poll', key, ...(node.attrs.poll as Omit<PollBlock, 'type' | 'key'>) };
         case 'columns': {
             const columns: { blocks: PostBlock[] }[] = [];
             node.forEach((column) => columns.push({ blocks: children(column).map(toBlock) }));

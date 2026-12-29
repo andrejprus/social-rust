@@ -120,6 +120,8 @@ export const dataRoutes = [
     '/posts/mentions/suggest',
     '/posts/mentions/check',
     '/posts/{post}/mentions/{key}/consent',
+    '/posts/{post}/polls/{poll}/ballot',
+    '/posts/{post}/polls/{poll}/options',
     '/posts/audience/preview',
     '/posts/{post}/media/{attachment}',
     '/posts/{post}/history/{number}/media/{asset}',

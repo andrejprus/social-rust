@@ -2,6 +2,7 @@
 
 import type { IconName } from '../../AppIcon';
 import { freshKey } from '../blocks';
+import { emptyPoll } from '../poll';
 import type { BlockKind, PostBlock } from '../types';
 import type { Insertable } from './commands';
 
@@ -26,6 +27,7 @@ export const kinds: Kind[] = [
     { id: 'card', type: 'card', icon: 'card' },
     { id: 'columns', type: 'columns', icon: 'columns' },
     { id: 'image', type: 'image', icon: 'photo' },
+    { id: 'poll', type: 'poll', icon: 'polls' },
 ];
 
 export interface BlockRules {
@@ -35,7 +37,7 @@ export interface BlockRules {
 
 /** The server names the same in `content`; a test keeps them alike. */
 export const defaultRules: BlockRules = {
-    root: ['paragraph', 'heading', 'quote', 'list', 'code', 'divider', 'card', 'columns', 'image'],
+    root: ['paragraph', 'heading', 'quote', 'list', 'code', 'divider', 'card', 'columns', 'image', 'poll'],
     column: ['paragraph', 'heading', 'quote', 'list', 'card', 'image'],
 };
 
@@ -102,5 +104,13 @@ export function sample(kind: Choosable, words: (key: string) => string): PostBlo
             };
         case 'image':
             return null;
+        case 'poll':
+            return {
+                type: 'poll',
+                key,
+                ...emptyPoll(),
+                question: words('question'),
+                options: lines.map((line) => ({ key: freshKey(), label: line })),
+            };
     }
 }
