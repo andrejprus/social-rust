@@ -1,10 +1,10 @@
-//! Profiles: the onboarding questionnaire, handles, and who may see what.
+//! Profiles: handles and who may see what.
 
 use laravel::db;
 use laravel::model::{create, update};
 use serde::Serialize;
 
-use crate::models::{AVATAR_PATH, AccountStatus, Audience, HandleHistory, Profile, ProfileDraft, User};
+use crate::models::{AVATAR_PATH, Audience, HandleHistory, Profile, User};
 
 const RESERVED_HANDLES: [&str; 12] = [
     "admin",
@@ -47,109 +47,12 @@ pub async fn find(user: u64) -> laravel::Result<Option<Profile>> {
     Profile::first_where(Profile::user_id.eq(user)).await
 }
 
-/// The questionnaire of `user`, started on first use.
-pub async fn draft(user: u64) -> laravel::Result<ProfileDraft> {
-    if let Some(draft) = ProfileDraft::first_where(ProfileDraft::user_id.eq(user)).await? {
-        return Ok(draft);
-    }
-    create!(ProfileDraft {
-        user_id: user,
-        version: 1,
-        card_audience: Audience::Members,
-        bio_audience: Audience::Members,
-        birth_date_audience: Audience::OnlyMe,
-        gender_audience: Audience::OnlyMe,
-    })
-    .await
-}
-
-pub enum Step {
-    About { handle: String, bio: Option<String> },
-    Privacy(Audiences),
-}
-
 #[derive(Clone, Copy)]
 pub struct Audiences {
     pub card: Audience,
     pub bio: Audience,
     pub birth_date: Audience,
     pub gender: Audience,
-}
-
-/// Saves one step unless the draft changed since `version` was read.
-pub async fn save_step(user: u64, version: i64, step: Step) -> laravel::Result<bool> {
-    let draft = draft(user).await?;
-    let update = ProfileDraft::query()
-        .filter(ProfileDraft::id.eq(draft.id))
-        .filter(ProfileDraft::version.eq(version))
-        .update()
-        .version(version + 1);
-    let changed = match step {
-        Step::About { handle, bio } => update.handle(Some(handle)).bio(bio).await?,
-        Step::Privacy(audiences) => {
-            update
-                .card_audience(audiences.card)
-                .bio_audience(audiences.bio)
-                .birth_date_audience(audiences.birth_date)
-                .gender_audience(audiences.gender)
-                .await?
-        }
-    };
-
-    Ok(changed == 1)
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum Finish {
-    Done,
-    /// The handle is missing or was taken meanwhile.
-    NeedsHandle,
-}
-
-/// Turns the draft into the profile. Safe to repeat.
-pub async fn finish(mut user: User) -> laravel::Result<Finish> {
-    if find(user.id).await?.is_some() {
-        return Ok(Finish::Done);
-    }
-    let draft = draft(user.id).await?;
-    let Some(handle) = draft.handle.clone().filter(|handle| handle_is_well_formed(handle)) else {
-        return Ok(Finish::NeedsHandle);
-    };
-    if !handle_is_free(&handle, user.id).await? {
-        return Ok(Finish::NeedsHandle);
-    }
-
-    let created = db::transaction(async |_| {
-        create!(Profile {
-            user_id: user.id,
-            handle: &handle,
-            bio: draft.bio.clone(),
-            card_audience: draft.card_audience,
-            bio_audience: draft.bio_audience,
-            birth_date_audience: draft.birth_date_audience,
-            gender_audience: draft.gender_audience,
-        })
-        .await?;
-        ProfileDraft::query()
-            .filter(ProfileDraft::id.eq(draft.id))
-            .delete()
-            .await?;
-        update!(user {
-            status: AccountStatus::Active
-        })
-        .await
-    })
-    .await;
-
-    match created {
-        Ok(()) => Ok(Finish::Done),
-        // A repeated or competing request got there first.
-        Err(error) if db::is_unique_violation(&error) => Ok(match find(user.id).await? {
-            Some(_) => Finish::Done,
-            None => Finish::NeedsHandle,
-        }),
-        Err(error) => Err(error),
-    }
 }
 
 /// Changes the owner's profile, remembering the previous handle so nobody else can take it.
@@ -225,21 +128,39 @@ pub struct PublicCard {
 }
 
 pub fn public_card(user: &User, profile: &Profile, viewer: Viewer) -> Option<PublicCard> {
-    if !may_see(viewer, profile.card_audience) {
+    let audiences = Audiences {
+        card: profile.card_audience,
+        bio: profile.bio_audience,
+        birth_date: profile.birth_date_audience,
+        gender: profile.gender_audience,
+    };
+
+    card_of(user, &profile.handle, profile.bio.as_deref(), audiences, viewer)
+}
+
+/// The same rules for a profile that is not stored yet.
+pub fn card_of(
+    user: &User,
+    handle: &str,
+    bio: Option<&str>,
+    audiences: Audiences,
+    viewer: Viewer,
+) -> Option<PublicCard> {
+    if !may_see(viewer, audiences.card) {
         return None;
     }
     let visible = |audience| may_see(viewer, audience);
 
     Some(PublicCard {
         name: user.name.clone(),
-        handle: profile.handle.clone(),
+        handle: handle.to_owned(),
         avatar_url: avatar_url(user),
-        bio: profile.bio.clone().filter(|_| visible(profile.bio_audience)),
+        bio: bio.filter(|_| visible(audiences.bio)).map(str::to_owned),
         birth_date: user
             .birth_date
-            .filter(|_| visible(profile.birth_date_audience))
+            .filter(|_| visible(audiences.birth_date))
             .map(|date| date.to_string()),
-        gender: user.gender.clone().filter(|_| visible(profile.gender_audience)),
+        gender: user.gender.clone().filter(|_| visible(audiences.gender)),
     })
 }
 

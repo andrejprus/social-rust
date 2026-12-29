@@ -38,6 +38,34 @@ pub struct ProfileDraft {
     pub bio_audience: Audience,
     pub birth_date_audience: Audience,
     pub gender_audience: Audience,
+    /// Where the person is; `None` is the first step.
+    pub step: Option<Step>,
+    /// `None` keeps the name given at registration.
+    pub first_name: Option<String>,
+    pub last_name: Option<String>,
+    pub privacy_reviewed_at: Option<Timestamp>,
+    pub completed_at: Option<Timestamp>,
+    pub interests_chosen_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// The steps of the questionnaire, in order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Step {
+    #[default]
+    Basics,
+    About,
+    Privacy,
+    Summary,
+}
+
+#[model]
+pub struct UserInterest {
+    pub id: u64,
+    pub user_id: u64,
+    pub interest: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

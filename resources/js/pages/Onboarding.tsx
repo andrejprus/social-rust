@@ -1,137 +1,501 @@
-import { router, useForm } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { router, usePage } from '@inertiajs/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { AudienceSelect } from '../components/AudienceSelect';
-import { Button, Field } from '../components/ui';
+import { ProfileDetails } from '../components/ProfileDetails';
+import { Button, ErrorText, Field } from '../components/ui';
 import GuestLayout from '../layouts/GuestLayout';
-import { useT } from '../lib/i18n';
-import type { Audience } from '../types';
+import { useT, type Key } from '../lib/i18n';
+import type { Audience, PublicCard } from '../types';
+
+const steps = ['basics', 'about', 'privacy', 'summary'] as const;
+type Step = (typeof steps)[number];
+
+interface Fields {
+    first_name: string;
+    last_name: string;
+    handle: string;
+    bio: string;
+    card_audience: Audience;
+    bio_audience: Audience;
+    birth_date_audience: Audience;
+    gender_audience: Audience;
+}
+
+const stepFields: Record<Step, (keyof Fields)[]> = {
+    basics: ['first_name', 'last_name', 'handle'],
+    about: ['bio'],
+    privacy: ['card_audience', 'bio_audience', 'birth_date_audience', 'gender_audience'],
+    summary: [],
+};
+const audienceLabels: [keyof Fields, Key][] = [
+    ['card_audience', 'audience.card'],
+    ['bio_audience', 'field.bio'],
+    ['birth_date_audience', 'field.birth_date'],
+    ['gender_audience', 'field.gender'],
+];
 
 interface Draft {
     version: number;
-    handle: string | null;
-    bio: string | null;
-    cardAudience: Audience;
-    bioAudience: Audience;
-    birthDateAudience: Audience;
-    genderAudience: Audience;
+    step: Step;
+    savedAt: string;
+    requiredDone: number;
+    requiredTotal: number;
+    fields: Fields;
 }
 
-export default function Onboarding({ draft }: { draft: Draft }) {
+interface Questionnaire {
+    draft: Draft;
+    registration: { email: string; birthDate: string | null; gender: string | null };
+    preview: { guest: PublicCard | null; member: PublicCard | null };
+}
+
+type Movement = { autosave: true } | { to?: Step };
+type Request = { step: Step; movement: Movement; skip?: boolean };
+
+const focusField = (name: string) =>
+    requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>(`[data-field="${name}"] :is(input, select, textarea, button)`)?.focus(),
+    );
+
+const focusFirstError = (errors: Record<string, string>) => {
+    const first = [...steps.flatMap((step) => stepFields[step]), 'confirmed', 'interests'].find((name) => errors[name]);
+    if (first) focusField(first);
+};
+
+export default function Onboarding(props: Partial<Questionnaire> & { interests?: string[] }) {
     const t = useT();
-    const [processing, setProcessing] = useState(false);
-    const stored = {
-        about: { handle: draft.handle ?? '', bio: draft.bio ?? '' },
-        privacy: {
-            card_audience: draft.cardAudience,
-            bio_audience: draft.bioAudience,
-            birth_date_audience: draft.birthDateAudience,
-            gender_audience: draft.genderAudience,
-        },
-    };
-    const about = useForm<typeof stored.about & { version?: number }>(stored.about);
-    const privacy = useForm<typeof stored.privacy & { version?: number }>(stored.privacy);
-    const stale = about.errors.version ?? privacy.errors.version;
-    // After a change made elsewhere, show what is stored instead of the outdated input.
-    useEffect(() => {
-        if (stale) {
-            about.setData(stored.about);
-            privacy.setData(stored.privacy);
-        }
-    }, [stale, draft.version]);
-    const options = { preserveScroll: true, preserveState: true };
-    // The version the page was built from travels with every change.
-    const versioned = <T extends object>(data: T) => ({ ...data, version: draft.version });
 
     return (
         <GuestLayout title={t('onboarding.title')}>
-            <h1 className="text-xl font-bold">{t('onboarding.title')}</h1>
-            {stale && (
-                <p role="alert" className="error">
-                    {stale}
-                </p>
+            {props.interests ? (
+                <Interests offered={props.interests} />
+            ) : (
+                <ProfileQuestions {...(props as Questionnaire)} />
             )}
-            <form
-                noValidate
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    about.transform(versioned);
-                    about.patch('/onboarding/about', options);
-                }}
-                className="form-stack"
-            >
-                <h2 className="title-card">{t('onboarding.about')}</h2>
-                <Field
-                    label={t('field.handle')}
-                    name="handle"
-                    autoComplete="nickname"
-                    autoCapitalize="none"
-                    value={about.data.handle}
-                    onChange={(event) => about.setData('handle', event.target.value)}
-                    error={about.errors.handle}
-                />
-                <p className="muted">{t('validation_rule.handle_format')}</p>
-                <Field
-                    label={t('field.bio')}
-                    name="bio"
-                    value={about.data.bio}
-                    onChange={(event) => about.setData('bio', event.target.value)}
-                    error={about.errors.bio}
-                />
-                <Button disabled={about.processing} className="w-full">
-                    {t('onboarding.save_about')}
-                </Button>
-            </form>
-            <hr className="divider" />
-            <form
-                noValidate
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    privacy.transform(versioned);
-                    privacy.patch('/onboarding/privacy', options);
-                }}
-                className="form-stack"
-            >
-                <h2 className="title-card">{t('onboarding.privacy')}</h2>
-                {(
-                    [
-                        ['card_audience', 'audience.card'],
-                        ['bio_audience', 'field.bio'],
-                        ['birth_date_audience', 'field.birth_date'],
-                        ['gender_audience', 'field.gender'],
-                    ] as const
-                ).map(([name, label]) => (
-                    <AudienceSelect
-                        key={name}
-                        name={name}
-                        label={t(label)}
-                        value={privacy.data[name]}
-                        onChange={(value) => privacy.setData(name, value)}
-                    />
-                ))}
-                <Button disabled={privacy.processing} variant="secondary" className="w-full">
-                    {t('onboarding.save_privacy')}
-                </Button>
-            </form>
-            <hr className="divider" />
-            <Button
-                type="button"
-                variant="success"
-                className="w-full"
-                disabled={processing || !draft.handle}
-                onClick={() =>
-                    router.post(
-                        '/onboarding/finish',
-                        {},
-                        { onStart: () => setProcessing(true), onFinish: () => setProcessing(false) },
-                    )
-                }
-            >
-                {t('onboarding.finish')}
-            </Button>
             <button type="button" onClick={() => router.post('/logout')} className="link">
                 {t('auth.logout')}
             </button>
         </GuestLayout>
+    );
+}
+
+function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
+    const t = useT();
+    const { errors, locale } = usePage().props;
+    const [edits, setEdits] = useState<Partial<Fields>>({});
+    const [busy, setBusy] = useState(false);
+    const [queued, setQueued] = useState<Request | null>(null);
+    const [conflict, setConflict] = useState<Request | null>(null);
+    const [confirmed, setConfirmed] = useState(false);
+    const [example, setExample] = useState(false);
+    const [savedAt, setSavedAt] = useState('');
+    const focusNext = useRef<string | null>(null);
+    const heading = useRef<HTMLHeadingElement>(null);
+    const shownStep = useRef(draft.step);
+    const values: Fields = { ...draft.fields, ...edits };
+    const step = draft.step;
+    const position = steps.indexOf(step);
+    // The server trims text, so spaces typed at the ends are not a change.
+    const pending = (Object.keys(edits) as (keyof Fields)[]).some((name) => edits[name]?.trim() !== draft.fields[name]);
+
+    const set = <K extends keyof Fields>(name: K, value: Fields[K]) =>
+        setEdits((current) => ({ ...current, [name]: value }));
+
+    // One request at a time, each carrying the version the previous one produced.
+    const send = ({ step: of, movement, skip }: Request) => {
+        // Skipping leaves the stored values as they are.
+        const from = skip ? draft.fields : values;
+        const sent = Object.fromEntries(stepFields[of].map((name) => [name, from[name]]));
+        setBusy(true);
+        router.patch(
+            `/onboarding/${of}`,
+            { ...sent, ...movement, version: draft.version },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                showProgress: !('autosave' in movement),
+                onSuccess: () => {
+                    setConflict(null);
+                    // What was typed while the request ran stays unsent.
+                    setEdits((current) => {
+                        const rest = { ...current };
+                        for (const name of stepFields[of]) {
+                            const value = rest[name];
+                            if (value === sent[name] && value === value?.trim()) delete rest[name];
+                        }
+                        return rest;
+                    });
+                },
+                onError: (problems) => {
+                    setQueued(null);
+                    if (problems.version) setConflict({ step: of, movement, skip });
+                    else focusFirstError(problems);
+                },
+                onFinish: () => setBusy(false),
+            },
+        );
+    };
+    const request = (next: Request) => {
+        if (!busy) send(next);
+        else if (!('autosave' in next.movement)) setQueued(next);
+    };
+
+    useEffect(() => {
+        if (!busy && queued) {
+            setQueued(null);
+            send(queued);
+        }
+    }, [busy, queued]);
+
+    useEffect(() => {
+        if (!pending || busy || conflict) return;
+        const timer = setTimeout(() => send({ step, movement: { autosave: true } }), 1200);
+        return () => clearTimeout(timer);
+    }, [edits, busy]);
+
+    useEffect(() => {
+        if (shownStep.current === step) return;
+        shownStep.current = step;
+        if (focusNext.current) focusField(focusNext.current);
+        else heading.current?.focus();
+        focusNext.current = null;
+    }, [step]);
+
+    // A confirmation belongs to the version it was given for.
+    useEffect(() => setConfirmed(false), [draft.version]);
+
+    // Formatted after mounting: only the browser knows the time zone.
+    useEffect(() => {
+        setSavedAt(
+            new Intl.DateTimeFormat(locale.replace('_', '-'), { dateStyle: 'medium', timeStyle: 'medium' }).format(
+                new Date(draft.savedAt),
+            ),
+        );
+    }, [draft.savedAt, locale]);
+
+    const go = (to?: Step) => request({ step, movement: { to } });
+    const edit = (to: Step, field: string) => {
+        focusNext.current = field;
+        go(to);
+    };
+    const finish = () => {
+        setBusy(true);
+        router.post(
+            '/onboarding/finish',
+            { version: draft.version, confirmed },
+            {
+                preserveScroll: true,
+                onError: focusFirstError,
+                onFinish: () => setBusy(false),
+            },
+        );
+    };
+    const required = (key: Key) => t('onboarding.required_label', { label: t(key) });
+    const text = (name: 'first_name' | 'last_name' | 'handle' | 'bio') => ({
+        name,
+        value: values[name],
+        error: errors[name],
+    });
+    const exampleCard: PublicCard = {
+        name: t('onboarding.example_name'),
+        handle: t('onboarding.example_handle'),
+        avatarUrl: null,
+        bio: t('onboarding.example_bio'),
+        birthDate: null,
+        gender: null,
+    };
+
+    const rows: { field: string; to: Step; label: string; value: string }[] = [
+        {
+            field: 'first_name',
+            to: 'basics',
+            label: t('onboarding.name'),
+            value: `${values.first_name} ${values.last_name}`,
+        },
+        { field: 'handle', to: 'basics', label: t('field.handle'), value: `/u/${values.handle}` },
+        { field: 'bio', to: 'about', label: t('field.bio'), value: values.bio || t('onboarding.empty_value') },
+        ...audienceLabels.map(([name, label]) => ({
+            field: name,
+            to: 'privacy' as const,
+            label: `${t('onboarding.step_privacy')}: ${t(label)}`,
+            value: t(`audience.${values[name] as Audience}`),
+        })),
+    ];
+
+    return (
+        <>
+            <h1 className="text-xl font-bold">{t('onboarding.title')}</h1>
+            <h2 ref={heading} tabIndex={-1} className="title-card">
+                {t('onboarding.step_position', {
+                    current: position + 1,
+                    total: steps.length,
+                    name: t(`onboarding.step_${step}`),
+                })}
+            </h2>
+            <p className="muted">
+                {t('onboarding.required_progress', { done: draft.requiredDone, total: draft.requiredTotal })}
+            </p>
+            <p className="muted" role="status">
+                {busy ? t('onboarding.saving') : savedAt && t('onboarding.saved_at', { time: savedAt })}
+            </p>
+            {conflict && (
+                <div className="form-stack" role="alert">
+                    <p className="field-error">{t('onboarding.stale')}</p>
+                    <div className="form-pair">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => {
+                                setEdits({});
+                                setConflict(null);
+                            }}
+                        >
+                            {t('onboarding.use_saved')}
+                        </Button>
+                        <Button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                                setConflict(null);
+                                send(conflict);
+                            }}
+                        >
+                            {t('onboarding.keep_mine')}
+                        </Button>
+                    </div>
+                </div>
+            )}
+            <ErrorText>{errors.step}</ErrorText>
+            {step === 'summary' && <ErrorText>{errors.version}</ErrorText>}
+            <form
+                noValidate
+                className="form-stack"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    if (step === 'summary') finish();
+                    else go();
+                }}
+            >
+                {step === 'basics' && (
+                    <>
+                        <p className="muted">{t('onboarding.required_note')}</p>
+                        <p className="muted">{t('onboarding.purpose_name')}</p>
+                        {(['first_name', 'last_name'] as const).map((name) => (
+                            <div key={name} data-field={name}>
+                                <Field
+                                    {...text(name)}
+                                    label={required(`field.${name}`)}
+                                    autoComplete={name === 'first_name' ? 'given-name' : 'family-name'}
+                                    aria-required
+                                    maxLength={100}
+                                    onChange={(event) => set(name, event.target.value)}
+                                />
+                            </div>
+                        ))}
+                        <div data-field="handle">
+                            <Field
+                                {...text('handle')}
+                                label={required('field.handle')}
+                                autoComplete="nickname"
+                                autoCapitalize="none"
+                                aria-required
+                                maxLength={30}
+                                onChange={(event) => set('handle', event.target.value.toLowerCase())}
+                            />
+                        </div>
+                        <p className="muted">
+                            {t('onboarding.purpose_handle')} {t('validation_rule.handle_format')}
+                        </p>
+                        {values.handle && (
+                            <p className="muted break-all">{t('onboarding.address', { handle: values.handle })}</p>
+                        )}
+                    </>
+                )}
+                {step === 'about' && (
+                    <>
+                        <div data-field="bio">
+                            <Field
+                                {...text('bio')}
+                                label={t('field.bio')}
+                                maxLength={500}
+                                onChange={(event) => set('bio', event.target.value)}
+                            />
+                        </div>
+                        <p className="muted">{t('onboarding.purpose_bio')}</p>
+                    </>
+                )}
+                {step === 'privacy' && (
+                    <>
+                        <p className="muted">{t('onboarding.purpose_privacy')}</p>
+                        {audienceLabels.map(([name, label]) => (
+                            <div key={name} data-field={name}>
+                                <AudienceSelect
+                                    name={name}
+                                    label={required(label)}
+                                    value={values[name] as Audience}
+                                    onChange={(value) => set(name, value)}
+                                />
+                            </div>
+                        ))}
+                    </>
+                )}
+                {step === 'summary' && (
+                    <>
+                        <dl className="form-stack">
+                            {rows.map((row) => (
+                                <div key={row.field} data-field={row.field} className="flex items-center gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        <dt className="muted">{row.label}</dt>
+                                        <dd className="break-words">{row.value}</dd>
+                                        <ErrorText>{errors[row.field]}</ErrorText>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        aria-label={t('onboarding.edit_item', { item: row.label })}
+                                        onClick={() => edit(row.to, row.field)}
+                                    >
+                                        {t('onboarding.edit')}
+                                    </Button>
+                                </div>
+                            ))}
+                        </dl>
+                        <p className="muted break-words">
+                            {[
+                                registration.email,
+                                registration.birthDate,
+                                registration.gender && t(`gender.${registration.gender}` as Key),
+                            ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            <br />
+                            {t('onboarding.from_registration')}
+                        </p>
+                        <Preview title={t('onboarding.preview_guest')} card={preview.guest} />
+                        <Preview title={t('onboarding.preview_member')} card={preview.member} />
+                        <div data-field="confirmed">
+                            <label className="check">
+                                <input
+                                    type="checkbox"
+                                    name="confirmed"
+                                    checked={confirmed}
+                                    onChange={(event) => setConfirmed(event.target.checked)}
+                                />
+                                {required('onboarding.confirm_public')}
+                            </label>
+                            <ErrorText>{errors.confirmed}</ErrorText>
+                        </div>
+                    </>
+                )}
+                <Button disabled={busy} variant={step === 'summary' ? 'success' : 'primary'} className="w-full">
+                    {t(step === 'summary' ? 'onboarding.finish' : 'onboarding.next')}
+                </Button>
+                {step === 'about' && (
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        className="w-full"
+                        onClick={() => {
+                            setEdits({});
+                            request({ step, movement: { to: 'privacy' }, skip: true });
+                        }}
+                    >
+                        {t('onboarding.skip')}
+                    </Button>
+                )}
+                {position > 0 && (
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        className="w-full"
+                        onClick={() => go(steps[position - 1])}
+                    >
+                        {t('onboarding.back')}
+                    </Button>
+                )}
+                {pending && (
+                    <Button type="button" variant="secondary" className="w-full" onClick={() => setEdits({})}>
+                        {t('onboarding.discard')}
+                    </Button>
+                )}
+            </form>
+            <button type="button" className="link" aria-expanded={example} onClick={() => setExample(!example)}>
+                {t(example ? 'onboarding.hide_example' : 'onboarding.show_example')}
+            </button>
+            {example && <Preview title={t('onboarding.show_example')} card={exampleCard} />}
+        </>
+    );
+}
+
+function Preview({ title, card }: { title: string; card: PublicCard | null }) {
+    const t = useT();
+    let body: ReactNode = <p className="muted">{t('onboarding.preview_hidden')}</p>;
+    if (card) {
+        body = (
+            <>
+                <p className="break-words font-semibold">{card.name}</p>
+                <p className="muted break-all">/u/{card.handle}</p>
+                <ProfileDetails card={card} />
+            </>
+        );
+    }
+
+    return (
+        <section aria-label={title}>
+            <h3 className="title-card">{title}</h3>
+            {body}
+        </section>
+    );
+}
+
+function Interests({ offered }: { offered: string[] }) {
+    const t = useT();
+    const { errors } = usePage().props;
+    const [chosen, setChosen] = useState<string[]>([]);
+    const [busy, setBusy] = useState(false);
+    const save = (interests: string[]) =>
+        router.patch(
+            '/onboarding/interests',
+            { interests },
+            { onStart: () => setBusy(true), onFinish: () => setBusy(false), onError: focusFirstError },
+        );
+
+    return (
+        <form
+            noValidate
+            className="form-stack"
+            onSubmit={(event) => {
+                event.preventDefault();
+                save(chosen);
+            }}
+        >
+            <h1 className="text-xl font-bold">{t('onboarding.interests_title')}</h1>
+            <p className="muted">{t('onboarding.purpose_interests')}</p>
+            <fieldset data-field="interests" className="grid grid-cols-2 gap-x-3">
+                <legend className="sr-only">{t('onboarding.interests_title')}</legend>
+                {offered.map((key) => (
+                    <label key={key} className="check">
+                        <input
+                            type="checkbox"
+                            name="interests"
+                            value={key}
+                            checked={chosen.includes(key)}
+                            onChange={(event) =>
+                                setChosen(event.target.checked ? [...chosen, key] : chosen.filter((it) => it !== key))
+                            }
+                        />
+                        {t(`interest.${key}` as Key)}
+                    </label>
+                ))}
+            </fieldset>
+            <ErrorText>{errors.interests}</ErrorText>
+            <Button disabled={busy} className="w-full">
+                {t('onboarding.interests_save')}
+            </Button>
+            <Button type="button" variant="secondary" disabled={busy} className="w-full" onClick={() => save([])}>
+                {t('onboarding.skip')}
+            </Button>
+        </form>
     );
 }
