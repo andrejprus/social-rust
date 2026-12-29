@@ -27,6 +27,9 @@ export function crumbsOf(url: string, navigation: Navigation): Crumb[] {
         return member && own ? [home, { href: '/posts', label: 'posts.yours' }] : [home];
     }
 
+    // One set, and the comparison of two, hang under the list of sets.
+    if (path.startsWith('/feed/sets/')) return [home, { href: '/feed/sets', label: 'feedsets.title' }];
+
     // Screens below the friend list hang under it.
     if (path.startsWith('/friends/')) return [home, { href: '/friends', label: 'nav.friends' }];
     if (/^\/(circles|following|starter-sets)(\/|$)/.test(path)) {

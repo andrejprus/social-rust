@@ -368,7 +368,9 @@ export default function Feed({
                         {set.name}
                         {set.id !== open?.id && (setCounts?.[set.id] ?? 0) > 0 && (
                             <>
-                                <span aria-hidden="true" className="feed-dot" />
+                                <span aria-hidden="true" className="count">
+                                    {setCounts![set.id]}
+                                </span>
                                 <span className="sr-only">
                                     {t('feedsets.new_count', { count: setCounts![set.id] })}
                                 </span>
@@ -540,16 +542,23 @@ export default function Feed({
                         <EmptyState
                             icon={emptyIcons[posts.empty ?? 'quiet']}
                             title={t(`feed.empty_${posts.empty ?? 'quiet'}_title`)}
-                            text={t(`feed.empty_${posts.empty ?? 'quiet'}_text`)}
+                            text={t(
+                                open && posts.empty === 'no_sources'
+                                    ? 'feedsets.sources_none'
+                                    : `feed.empty_${posts.empty ?? 'quiet'}_text`,
+                            )}
                         >
                             {posts.empty === 'filtered' && narrowed ? (
                                 <Button type="button" variant="secondary" icon="clear" onClick={() => apply({})}>
                                     {t('filter.reset')}
                                 </Button>
                             ) : (
-                                <Link href="/feed/sources" className={`${buttonClass('secondary')} mt-4`}>
+                                <Link
+                                    href={open ? `/feed/sets/${open.id}` : '/feed/sources'}
+                                    className={`${buttonClass('secondary')} mt-4`}
+                                >
                                     <AppIcon name="rss" />
-                                    {t('feed.sources')}
+                                    {t(open ? 'feedsets.manage' : 'feed.sources')}
                                 </Link>
                             )}
                         </EmptyState>

@@ -66,7 +66,7 @@ Repeats are read once. Posts of the last 30 days that carry the same link (compa
 
 In the list by newest, with no narrowing by source, format, period or language, three or more posts that came out between midnight and six in the reader's time zone fold into one night summary, and three or more of one author in a day into one summary of that day. A summary says how many posts it holds and how many had a large correction (small ones are not told of), and opens from the first post on, hour by hour, moving the reader to it. Posts already shown one by one are never folded later, the reader's own are left alone, and both summaries can be switched off in Settings, Feed.
 
-`/feed/sets` holds feeds a member puts together from authors, topics and other sets, with conditions on topic, author, language, format and link (every condition of one group, or any group) and a period that moves with the day. A set can be tried on one post, opened by a digit key, shown as a tab of the home screen or made the one it opens on, hidden until a date, ordered, duplicated and deleted, and tells how many posts arrived since it was last opened. Its composition can be shared by link: sources marked to be left out, conditions that name a person and sets inside it are not passed on; whoever takes a copy can apply later changes, with or without the new conditions. Two sets can be compared by what only one of them has, the authors they share, how far back they reach and how many posts each day brought. Covers come from a built-in selection, and a set draws from people and topics only.
+`/feed/sets` holds feeds a member puts together from authors, topics and other sets, with conditions on topic, author, language, format and link (every condition of one group, or any group) and a period that moves with the day. A set can be tried on one post, opened by a digit key, shown as a tab of the home screen or made the one it opens on, hidden until a date, ordered, duplicated and deleted, and tells how many posts arrived since it was last opened. Its composition can be shared by link: sources marked to be left out, conditions that name a person and sets inside it are not passed on; whoever takes a copy can apply later changes, with or without the new conditions. Two sets can be compared by what only one of them has, the authors they share, how far back they reach and how many posts each day brought. Covers come from a built-in selection, and the sources of a set are people, topics and other sets.
 
 ## Privacy
 
@@ -146,12 +146,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.50**
+**Current version 03.51**
 
 ### 2026-12-29
 
 #### Feed
 
+- **03.51** · An open set shows its number of new posts on the home tabs, explains why it is empty and leads to its sources, and leaving a source out of sharing shows only once saved.
 - **03.50** · Compare two sets by what only one has, shared authors, reach and posts per day.
 - **03.49** · Share a set's composition by link without your private sources, take a copy and apply the original's later changes.
 - **03.48** · A set can have a key, a tab on the home screen, be the one it opens on, stay hidden until a date, and be ordered, duplicated or deleted.

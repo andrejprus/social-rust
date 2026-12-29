@@ -8,6 +8,7 @@ import { AppIcon } from '../AppIcon';
 import { Checkbox, Switch } from '../Choice';
 import { Form } from '../Form';
 import { IconButton } from '../IconButton';
+import { Spinner } from '../Loading';
 import { Select, type Option } from '../Select';
 import { Button, ErrorText } from '../ui';
 import { fieldIcons, sourceIcons, valueName, type Named } from './sets';
@@ -64,24 +65,21 @@ export function SetSources({
                                 aria-label={t('feedsets.private_named', { name })}
                                 checked={source.private}
                                 disabled={action.running === source.id}
-                                onChange={(event) => {
-                                    const kept = event.target.checked;
-                                    router
-                                        .optimistic<{ sources: Named[] }>((props) => ({
-                                            sources: props.sources.map((one) =>
-                                                one.id === source.id ? { ...one, private: kept } : one,
-                                            ),
-                                        }))
-                                        .put(
-                                            `/feed/sets/${set}/sources/${source.id}`,
-                                            { private: kept },
-                                            action.track(source.id, quiet),
-                                        );
-                                }}
+                                aria-busy={action.running === source.id}
+                                // What a link gives away is shown as left out only once the server has it.
+                                onChange={(event) =>
+                                    router.put(
+                                        `/feed/sets/${set}/sources/${source.id}`,
+                                        { private: event.target.checked },
+                                        action.track(source.id, quiet),
+                                    )
+                                }
                             />
+                            {action.running === source.id && <Spinner />}
                             <IconButton
                                 icon="delete"
                                 label={t('feedsets.remove_named', { name })}
+                                busy={action.running === source.id}
                                 disabled={action.running === source.id}
                                 onClick={() =>
                                     router.delete(
@@ -215,6 +213,7 @@ export function SetCriteria({
                                         <IconButton
                                             icon="delete"
                                             label={t('feedsets.remove_named', { name })}
+                                            busy={action.running === row.id}
                                             disabled={action.running === row.id}
                                             onClick={() =>
                                                 router.delete(

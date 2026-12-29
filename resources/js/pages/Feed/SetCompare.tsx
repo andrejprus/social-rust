@@ -57,13 +57,17 @@ function SideCard({ side }: { side: Side }) {
             </p>
             {side.oldest && (
                 <p className="muted">
-                    {t('feedsets.compare_oldest')} <When text="feed.oldest" at={side.oldest} />
+                    <When text="feedsets.compare_oldest" at={side.oldest} />
                 </p>
             )}
             {side.empty && (
                 <p className="status status-warn">
                     <AppIcon name="error" />
-                    {t(`feed.empty_${side.empty}_text` as Key)}
+                    {t(
+                        side.empty === 'no_sources'
+                            ? 'feedsets.sources_none'
+                            : (`feed.empty_${side.empty}_text` as Key),
+                    )}
                 </p>
             )}
             <h3 className="font-semibold">{t('feedsets.compare_only', { name: side.name })}</h3>

@@ -2587,7 +2587,7 @@
     "feedsets.compare_unique": ":count only here",
     "feedsets.compare_only": "Only in :name",
     "feedsets.compare_only_none": "Nothing is only here.",
-    "feedsets.compare_oldest": "Reaches back to",
+    "feedsets.compare_oldest": "Reaches back to :date",
     "feedsets.compare_days": "Posts by day",
     "feedsets.compare_day": "Day",
     "feedsets.compare_capped": "So many posts that only the latest days are compared.",

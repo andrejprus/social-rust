@@ -407,7 +407,7 @@ pub async fn show(
         _ => None,
     };
     // Whoever has nothing to read yet is offered somewhere to start.
-    let starting = !scope.has_sources(Tab::All).await?;
+    let starting = filters.set.is_empty() && !scope.has_sources(Tab::All).await?;
     let arrangement = Arrangement {
         previous_visit: visit.previous,
     };
