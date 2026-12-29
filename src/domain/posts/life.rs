@@ -23,8 +23,8 @@ use crate::domain::privacy::{self, decide};
 use crate::domain::{accounts, media, onboarding};
 use crate::events::{CoauthoredPostWithdrawn, PostChanged, PostWithdrawn};
 use crate::models::{
-    EditKind, MediaAsset, Post, PostAttachment, PostAudienceChange, PostRevision, PostStage, PostTopic, RevisionKind,
-    User,
+    EditKind, MediaAsset, Post, PostAttachment, PostAudienceChange, PostLinkCard, PostRevision, PostStage, PostTopic,
+    RevisionKind, User,
 };
 
 pub const MAX_NOTE: usize = 300;
@@ -149,6 +149,7 @@ pub async fn edit(author: u64, public_id: &str, correction: Correction) -> larav
         })
         .await?;
         polls::sync(&post, &blocks).await?;
+        super::cards::sync(&post, &blocks).await?;
         let added = mentions::sync(&post, &blocks).await?;
         // A publication that can still be taken back tells everybody when that time is over.
         if post.announce_at.is_none_or(|until| until <= now()) {
@@ -670,9 +671,24 @@ async fn erase(post: Post) -> laravel::Result<Vec<String>> {
     {
         pictures.extend(content::media_of(&revisions::parse(revision)));
     }
+    let cover = PostLinkCard::first_where(PostLinkCard::post_id.eq(post.id))
+        .await?
+        .and_then(|row| row.cover_path.clone());
     post.delete().await?;
 
-    revisions::release(author, pictures).await
+    let mut files = revisions::release(author, pictures).await?;
+    // A branch of the post may show the same cover.
+    if let Some(path) = cover {
+        let used = PostLinkCard::query()
+            .filter(col("post_link_cards.cover_path").eq(path.as_str()))
+            .exists()
+            .await?;
+        if !used {
+            files.push(path);
+        }
+    }
+
+    Ok(files)
 }
 
 /// Ends a deleted post at its author's request. `false` if there is none.

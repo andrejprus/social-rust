@@ -9,6 +9,7 @@ use crate::domain::email_verification;
 use crate::domain::handles;
 use crate::domain::media;
 use crate::domain::passwords::{self, NewPassword, POLICY};
+use crate::domain::posts::cards;
 use crate::domain::registration::normalize_email;
 use crate::http::handlers::profile::delete_avatar_file;
 use crate::models::User;
@@ -103,7 +104,8 @@ pub async fn destroy(
     let id = user.id;
     let avatar = user.avatar.clone();
     // Read before the rows go with the account.
-    let pictures = media::files_of(id).await?;
+    let mut pictures = media::files_of(id).await?;
+    pictures.extend(cards::covers_of(id).await?);
 
     auth.logout().await?;
     // The handle stays reserved after the account is gone.

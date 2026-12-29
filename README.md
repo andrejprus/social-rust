@@ -66,6 +66,8 @@ A post can be signed together: the author asks friends (at most `POST_MAX_COAUTH
 
 An author can set when a post stops being shown. They are told `POST_EXPIRY_WARNING_HOURS` (24) before, may keep it up, and may point readers to a newer post of theirs, which is offered only to somebody who could read the old one. An ended post is closed to everyone but its author at every address.
 
+A post that names a web address can show a card for it: the domain is named apart from any caption, the author picks the address, writes a title and description, adds a cover with a description, chooses its size and place or switches it off, and may remove tracking tags from the links. A link whose words name another site says where it really goes. Asking pages to describe themselves is off unless `LINK_PREVIEWS_ENABLED=true`; then only public addresses on ports 80 and 443 are asked, every redirect is checked again, reading stops at 512 KB and five seconds, nothing of the reader or author is sent, and icons and pictures are written anew and served by this application.
+
 Typing `@` and a name in the composer offers people, friends first, with their photo and handle. A name becomes a link only for somebody who lets the author mention them (friends by default; members or nobody under Settings, Privacy) and with whom no block stands; otherwise it stays plain text, and the composer says so before publishing. Erasing a letter of the name removes the link. Nobody is told of a mention in a draft, and nobody twice within a day for one post. A mention in a post open to everyone waits for the person's consent unless they switch that off. The mentioned person accepts, declines or later removes their own mention under `/posts/mentions` or below the post; the post itself stays. A reader with a block against a mentioned person sees "someone" in place of the name. Pages and several authors per post are not built, so only people can be mentioned.
 
 A post can ask a poll: one answer, several (with a limit), a ranking or a rating on a scale, with an optional hint, pictures per answer, a closing time after publication, a quorum and results hidden until the end. Answers are reordered by dragging, with the arrow keys or with buttons, and answers worded alike are merged when the post is published. Voters confirm their vote, can change or withdraw it until voting closes, may abstain and, where the author lets them, add an answer. Only verified members who can read the post vote. A ballot is stored under a signature the application makes from the poll and the voter, not under their name. Results are a table with the number of people they are shares of, ties and the quorum; while they are hidden no numbers reach the browser. Once somebody has voted, corrections can no longer change the question, its answers or its rules.
@@ -122,12 +124,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.82**
+**Current version 02.85**
 
 ### 2026-12-29
 
 #### Posts
 
+- **02.85** · Filter your posts by those with a link card
+- **02.84** · Remove tracking tags from links before publishing, and see where a link goes when its words name another site
+- **02.83** · Show a card for a web address in a post, with your own title, cover, size and place
 - **02.82** · Set when a post stops being shown, get a warning before and point readers to a newer post
 - **02.81** · Ask friends to sign a post with you; it waits for their approval of the text as it is and names them underneath
 - **02.80** · Late, held or failed publications are shown to their author instead of going out silently

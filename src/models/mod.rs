@@ -2,6 +2,7 @@ mod block;
 mod circle;
 mod follow;
 mod friendship;
+mod link_card;
 mod login;
 mod media;
 mod navigation;
@@ -22,6 +23,7 @@ pub use friendship::{
     FriendshipSource, Introduction, IntroductionFactory, IntroductionStatus, RelationshipPref, RelationshipPrefFactory,
     RequestStatus, WhoCanRequest,
 };
+pub use link_card::{LinkCard, LinkCardFactory, LinkStatus, PostLinkCard};
 pub use login::{LoginDevice, SecurityNotice};
 pub use media::{MEDIA_DISK, MediaAsset, MediaAssetFactory, MediaStatus};
 pub use navigation::{NavigationPreference, NavigationPreferenceFactory};

@@ -3,12 +3,15 @@
 pub mod audience;
 pub mod blocks;
 pub mod bulk;
+pub mod cards;
 pub mod coauthors;
 pub mod content;
 pub mod drafts;
 pub mod expiry;
+pub mod fetch;
 pub mod jobs;
 pub mod life;
+pub mod links;
 pub mod list;
 pub mod mentions;
 pub mod merge;

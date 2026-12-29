@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 
+import { misleading } from './links';
 import { useT, type Key } from '../../lib/i18n';
 import { AppIcon } from '../AppIcon';
 import { Checkbox } from '../Choice';
@@ -33,6 +34,18 @@ function Mention({ mark, children }: { mark: Mark; children: ReactNode }) {
 }
 
 /** A text with its formatting. */
+/** Says where a link really goes when its words name another place. */
+function Elsewhere({ host }: { host: string }) {
+    const t = useT();
+
+    return (
+        <span className="status status-warn">
+            <AppIcon name="error" />
+            {t('link_card.goes_to', { host })}
+        </span>
+    );
+}
+
 function Marked({ text, marks }: { text: string; marks?: Mark[] }) {
     return segments(text, marks).map((segment) => {
         let node: ReactNode = segment.text;
@@ -52,7 +65,19 @@ function Marked({ text, marks }: { text: string; marks?: Mark[] }) {
             }
         }
 
-        return <span key={segment.start}>{node}</span>;
+        // Said once, after the last piece of the link.
+        const link = segment.marks.find((mark) => mark.type === 'link');
+        const host =
+            link?.href && segment.start + segment.text.length === link.to
+                ? misleading(text.slice(link.from, link.to), link.href)
+                : null;
+
+        return (
+            <span key={segment.start}>
+                {node}
+                {host && <Elsewhere host={host} />}
+            </span>
+        );
     });
 }
 

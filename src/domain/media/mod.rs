@@ -144,6 +144,11 @@ pub async fn files_of(owner: u64) -> laravel::Result<Vec<String>> {
         .collect())
 }
 
+/// A stored file that is not a picture of a post, for a handler that has let the reader in.
+pub fn path(path: &str) -> laravel::Result<FileResponse> {
+    storage::disk(MEDIA_DISK)?.response(path)
+}
+
 /// The file itself, for a handler that has already decided the reader may see it.
 pub fn file(asset: &MediaAsset) -> laravel::Result<FileResponse> {
     storage::disk(MEDIA_DISK)?.response(&asset.path)

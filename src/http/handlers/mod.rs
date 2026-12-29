@@ -20,6 +20,7 @@ pub mod post_coauthors;
 pub mod post_drafts;
 pub mod post_expiry;
 pub mod post_life;
+pub mod post_link_cards;
 pub mod post_mentions;
 pub mod post_polls;
 pub mod post_schedule;

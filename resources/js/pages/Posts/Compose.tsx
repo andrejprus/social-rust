@@ -25,6 +25,9 @@ import { BlockEditor } from '../../components/posts/editor/BlockEditor';
 import type { PictureSpot } from '../../components/posts/editor/commands';
 import type { BlockRules } from '../../components/posts/editor/palette';
 import { PollEditor } from '../../components/posts/PollEditor';
+import { CardDialog } from '../../components/posts/CardDialog';
+import type { CardView } from '../../components/posts/LinkCard';
+import { hasAddress, withoutTracking } from '../../components/posts/links';
 import { PostArticle } from '../../components/posts/PostArticle';
 import { ScheduleDialog } from '../../components/posts/ScheduleDialog';
 import { scheduleProblem } from '../../components/posts/problems';
@@ -57,6 +60,7 @@ export interface Draft {
     topics: string[];
     /** Why it did not go out at its scheduled time. */
     scheduleProblem?: string | null;
+    linkCard?: CardView | null;
 }
 
 export interface ComposeProps {
@@ -140,6 +144,7 @@ type Question =
     | { kind: 'delete' }
     | { kind: 'preview' }
     | { kind: 'schedule'; id: string; version: number }
+    | { kind: 'card'; id: string }
     | { kind: 'leave'; to: string };
 
 export default function Compose({
@@ -437,6 +442,7 @@ export default function Compose({
         editNote: null,
         historyPublic: false,
         coauthors: [],
+        linkCard: draft?.linkCard ?? null,
     };
 
     const change = (next: Choice) => {
@@ -511,6 +517,15 @@ export default function Compose({
         if (unsaved.current || !post.current) await writing.current();
         const at = post.current;
         if (failed.current === null && at) setQuestion({ kind: 'schedule', ...at });
+    };
+
+    /** Stores what is on screen, so that the card can find its address there. */
+    const dress = async () => {
+        setQuestion(null);
+        await running.current;
+        if (unsaved.current || !post.current) await writing.current();
+        const at = post.current;
+        if (failed.current === null && at) setQuestion({ kind: 'card', id: at.id });
     };
 
     /** Takes a picture for the post, or for one answer of a poll. */
@@ -694,6 +709,29 @@ export default function Compose({
                             inputRef={area}
                         />
                     </div>
+                    {hasAddress(blocks) && (
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                icon="link"
+                                disabled={conflict !== null}
+                                onClick={() => void dress()}
+                            >
+                                {t('link_card.open')}
+                            </Button>
+                            {withoutTracking(blocks) !== blocks && (
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    icon="clear"
+                                    onClick={() => edit(withoutTracking(blocks))}
+                                >
+                                    {t('link_card.strip')}
+                                </Button>
+                            )}
+                        </div>
+                    )}
                     <p id={`${id}-count`} className={over > 0 ? 'field-error' : 'muted'}>
                         {t('posts.characters', { count: length, max: maxChars })}
                     </p>
@@ -992,6 +1030,7 @@ export default function Compose({
                     </Button>
                 </div>
             </Dialog>
+            {question?.kind === 'card' && <CardDialog open post={question.id} onClose={() => setQuestion(null)} />}
             {question?.kind === 'schedule' && (
                 <ScheduleDialog open post={question.id} version={question.version} onClose={() => setQuestion(null)} />
             )}

@@ -22,10 +22,11 @@ use crate::domain::posts::content::{
 use crate::domain::posts::drafts;
 use crate::domain::posts::polls::{self, Answer, Cast};
 use crate::models::{
-    Audience, BulkStatus, Circle, CoauthorStatus, EditKind, ExceptionRule, MediaAsset, MediaStatus, MentionStatus,
-    PollOption, Post, PostAttachment, PostAudienceChange, PostAudienceList, PostAudienceMember, PostBlockUsage,
-    PostCoauthor, PostMention, PostPoll, PostPublishRun, PostQueuePause, PostRevision, PostShareLink, PostStage,
-    PostTopic, PrivacyBulkChange, RevisionKind, RunStatus, User,
+    Audience, BulkStatus, Circle, CoauthorStatus, EditKind, ExceptionRule, LinkCard, LinkStatus, MediaAsset,
+    MediaStatus, MentionStatus, PollOption, Post, PostAttachment, PostAudienceChange, PostAudienceList,
+    PostAudienceMember, PostBlockUsage, PostCoauthor, PostLinkCard, PostMention, PostPoll, PostPublishRun,
+    PostQueuePause, PostRevision, PostShareLink, PostStage, PostTopic, PrivacyBulkChange, RevisionKind, RunStatus,
+    User,
 };
 
 use super::{Demo, ensure_not_production};
@@ -732,6 +733,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         polling(author, &ids, index, &topics, age).await?;
         waiting(author, index, &topics).await?;
         signed(author, &shown).await?;
+        carded(author, number, &topics, age).await?;
         ending(author, number, &shown, &topics, age).await?;
 
         // A temporary link on every other open post; its token is known to nobody.
@@ -1042,6 +1044,62 @@ async fn ending(author: u64, number: usize, shown: &Post, topics: &[String], age
         })
         .await?;
     }
+
+    Ok(())
+}
+
+/// A post with a card written by hand: seeding asks no site anything.
+async fn carded(author: u64, number: usize, topics: &[String], age: i64) -> laravel::Result<()> {
+    let address = format!("https://example.com/newsletter/{number}");
+    let choice = Choice {
+        audience: Audience::Members,
+        ..Choice::default()
+    };
+    let text = format!("Our neighbourhood letter for this month is here: {address}");
+    let shown = post(
+        author,
+        &format!("demo-post-{number}-14"),
+        PostStage::Published,
+        &choice,
+        &[paragraph("letter", &text)],
+        topics,
+        age + 1,
+    )
+    .await?;
+    let url_key = audience::hex(&Sha256::digest(address.as_bytes()));
+    let card = LinkCard::first_or_create(
+        LinkCard::url_key.eq(url_key.clone()),
+        create!(LinkCard {
+            url_key: url_key,
+            url: address.clone(),
+            domain: "example.com",
+            final_url: Some(address.clone()),
+            title: Some(format!("Neighbourhood letter, issue {number}")),
+            description: Some("Dates, small news and who lends what this month.".to_owned()),
+            publisher: Some("Example Street".to_owned()),
+            lang: Some("en".to_owned()),
+            status: LinkStatus::Manual,
+        }),
+    )
+    .await?;
+    PostLinkCard::first_or_create(
+        PostLinkCard::post_id.eq(shown.id),
+        create!(PostLinkCard {
+            post_id: shown.id,
+            link_card_id: card.id,
+            title: Some("This month's letter".to_owned()),
+            description: Some("Read it before Saturday.".to_owned()),
+            enabled: true,
+            variant: if number.is_multiple_of(2) { "narrow" } else { "wide" },
+            position: "below",
+        }),
+    )
+    .await?;
+    let mut shown = shown;
+    update!(shown {
+        canonical_url: Some(address)
+    })
+    .await?;
 
     Ok(())
 }

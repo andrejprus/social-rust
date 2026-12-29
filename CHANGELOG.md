@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 02.82**
+**Current version 02.85**
 
 ## 2026-12-29
 
 ### Posts
 
+- **02.85** · Filter your posts by those with a link card
+- **02.84** · Remove tracking tags from links before publishing, and see where a link goes when its words name another site
+- **02.83** · Show a card for a web address in a post, with your own title, cover, size and place
 - **02.82** · Set when a post stops being shown, get a warning before and point readers to a newer post
 - **02.81** · Ask friends to sign a post with you; it waits for their approval of the text as it is and names them underneath
 - **02.80** · Late, held or failed publications are shown to their author instead of going out silently

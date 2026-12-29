@@ -5,6 +5,7 @@ use laravel::time::ToSpan;
 use super::EmailVerification;
 use crate::domain::handles;
 use crate::domain::media;
+use crate::domain::posts::cards;
 use crate::http::handlers::profile::delete_avatar_file;
 use crate::models::User;
 
@@ -24,7 +25,8 @@ pub async fn purge_unverified(days: i64) -> laravel::Result<u64> {
         let Some(user) = User::find(record.user_id).await? else {
             continue;
         };
-        let pictures = media::files_of(user.id).await?;
+        let mut pictures = media::files_of(user.id).await?;
+        pictures.extend(cards::covers_of(user.id).await?);
         let removed = db::transaction(async |_| {
             // Checked again here in case the address was confirmed meanwhile. An address
             // changed since the selection means it was confirmed once.

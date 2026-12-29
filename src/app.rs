@@ -49,6 +49,7 @@ pub fn configure() -> ApplicationBuilder {
                 skip_after_hours: env.get("POST_SKIP_AFTER_HOURS").unwrap_or(24),
                 max_coauthors: env.get("POST_MAX_COAUTHORS").unwrap_or(5),
                 expiry_warning_hours: env.get("POST_EXPIRY_WARNING_HOURS").unwrap_or(24),
+                link_previews: env.get("LINK_PREVIEWS_ENABLED").unwrap_or(false),
             });
             config.set(HandleConfig {
                 cooldown_days: env.get("HANDLE_COOLDOWN_DAYS").unwrap_or(30),

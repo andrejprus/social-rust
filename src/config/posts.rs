@@ -18,4 +18,6 @@ pub struct PostsConfig {
     pub max_coauthors: u64,
     /// How long before a post ends its author is told.
     pub expiry_warning_hours: i64,
+    /// Whether pages are asked to describe the addresses posts name. Off unless switched on.
+    pub link_previews: bool,
 }

@@ -1,3 +1,4 @@
+import type { CardView } from './LinkCard';
 import type { PersonSummary } from '../../types';
 import type { IconName } from '../AppIcon';
 
@@ -185,4 +186,5 @@ export interface PostView {
     historyPublic: boolean;
     /** Those who sign it with the author. */
     coauthors: PersonSummary[];
+    linkCard: CardView | null;
 }

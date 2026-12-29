@@ -5,6 +5,8 @@ import { AppIcon } from '../../components/AppIcon';
 import { Checkbox, RadioGroup, Switch } from '../../components/Choice';
 import { Form } from '../../components/Form';
 import { blocksLength, forSave, mapPictures, picturesOf, pollsOf } from '../../components/posts/blocks';
+import { CardDialog } from '../../components/posts/CardDialog';
+import { hasAddress, withoutTracking } from '../../components/posts/links';
 import { PollEditor } from '../../components/posts/PollEditor';
 import { BlockEditor } from '../../components/posts/editor/BlockEditor';
 import type { BlockRules } from '../../components/posts/editor/palette';
@@ -43,6 +45,7 @@ export default function Edit({
     const [version] = useState(current);
     const area = useRef<HTMLElement>(null);
     const [blocks, setBlocks] = useState(post.blocks);
+    const [dressing, setDressing] = useState(false);
     const pictures = picturesOf(blocks);
     const [language, setLanguage] = useState(post.language);
     const [chosen, setChosen] = useState(post.topics);
@@ -92,6 +95,23 @@ export default function Edit({
                         rules={blockRules}
                         inputRef={area}
                     />
+                    {(hasAddress(blocks) || post.linkCard) && (
+                        <div className="flex flex-wrap gap-2">
+                            <Button type="button" variant="secondary" icon="link" onClick={() => setDressing(true)}>
+                                {t('link_card.open')}
+                            </Button>
+                            {withoutTracking(blocks) !== blocks && (
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    icon="clear"
+                                    onClick={() => setBlocks(withoutTracking(blocks))}
+                                >
+                                    {t('link_card.strip')}
+                                </Button>
+                            )}
+                        </div>
+                    )}
                     <p className={length > maxChars ? 'field-error' : 'muted'}>
                         {t('posts.characters', { count: length, max: maxChars })}
                     </p>
@@ -227,6 +247,7 @@ export default function Edit({
                         </Link>
                     </div>
                 </Form>
+                <CardDialog open={dressing} post={post.id} onClose={() => setDressing(false)} />
             </section>
         </AppLayout>
     );

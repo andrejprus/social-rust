@@ -57,6 +57,12 @@ fn matching(author: u64, filters: &Filters) -> Condition {
     if filters.stage.is_empty() {
         wanted &= col("posts.stage").ne("archived") & col("posts.stage").ne("trashed");
     }
+    // A card is not a kind of block: a post of any format can carry one.
+    let mut blocks_format = filters.format.clone();
+    if filters.format == "link" {
+        wanted &= col("posts.canonical_url").is_not_null();
+        blocks_format.clear();
+    }
     for (column, value, known) in [
         (
             "posts.audience",
@@ -65,7 +71,7 @@ fn matching(author: u64, filters: &Filters) -> Condition {
         ),
         (
             "posts.format",
-            &filters.format,
+            &blocks_format,
             ["text", "image", "mixed", "poll"].contains(&filters.format.as_str()),
         ),
         (

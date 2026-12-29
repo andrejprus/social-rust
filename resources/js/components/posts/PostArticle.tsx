@@ -5,6 +5,7 @@ import { useT, type Key } from '../../lib/i18n';
 import { AppIcon } from '../AppIcon';
 import { Avatar } from '../ui';
 import { When } from '../When';
+import { LinkCard } from './LinkCard';
 import { MentionFooter } from './MentionFooter';
 import { PostBody } from './PostBody';
 import type { PostView } from './types';
@@ -65,7 +66,9 @@ export function PostArticle({
                     )}
                 </div>
             </header>
+            {post.linkCard?.position === 'above' && <LinkCard card={post.linkCard} />}
             <PostBody blocks={post.blocks} language={post.language} level={level} post={post.id} />
+            {post.linkCard?.position === 'below' && <LinkCard card={post.linkCard} />}
             {post.editedAt && post.editNote && (
                 <p className="muted break-words">{t('posts.edit_note_shown', { note: post.editNote })}</p>
             )}

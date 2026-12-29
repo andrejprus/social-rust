@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 
 use super::content::{Block, PictureFile};
-use super::{coauthors, mentions, polls, revisions};
+use super::{cards, coauthors, mentions, polls, revisions};
 use crate::domain::friends::PersonSummary;
 use crate::domain::privacy::profile::{may_see_card, may_see_card_as_told};
 use crate::domain::profiles;
@@ -31,6 +31,7 @@ pub struct View {
     pub history_public: bool,
     /// Those who sign it with the author.
     pub coauthors: Vec<PersonSummary>,
+    pub link_card: Option<cards::CardView>,
 }
 
 /// The author as the post signs itself: publishing under one's name shows the name, while the
@@ -157,7 +158,9 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
         return Ok(None);
     };
     let found = pictures(post, share).await?;
-    let blocks = shown(revisions::blocks_of(post).await?, found);
+    let stored = revisions::blocks_of(post).await?;
+    let link_card = cards::view(post, &stored, share).await?;
+    let blocks = shown(stored, found);
     let blocks = mentions::project(post, viewer, told, blocks).await?;
     // Shared links, previews of another reader's view and visitors only read.
     let may_act = match viewer {
@@ -189,5 +192,6 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
         edit_note: post.edit_note.clone(),
         history_public: post.history_public,
         coauthors: coauthors::credited(post, viewer).await?,
+        link_card,
     }))
 }

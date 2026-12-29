@@ -8,8 +8,9 @@ use crate::http::middleware::{require_friends_module, require_onboarded};
 use crate::http::handlers::{
     account, auth, avatar, blocks, circles, confirmation, follows, friend_requests, friend_settings, friends, handle,
     introductions, name, navigation_preferences, onboarding, pages, passwords, post_audience, post_coauthors,
-    post_drafts, post_expiry, post_life, post_mentions, post_polls, post_schedule, posts, privacy, privacy_check,
-    privacy_exceptions, privacy_posts, privacy_reach, profile, recovery, starter_sets, two_factor, verification,
+    post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls, post_schedule, posts, privacy,
+    privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery, starter_sets, two_factor,
+    verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -210,6 +211,7 @@ fn reading_posts(route: &mut Router) {
     route.get("/posts/{post}", posts::show);
     route.get("/posts/{post}/embed", posts::embed);
     route.get("/posts/{post}/media/{attachment}", posts::picture);
+    route.get("/posts/{post}/link-card/{kind}", post_link_cards::picture);
     route.get("/posts/{post}/history", post_life::history);
     route.get(
         "/posts/{post}/history/{number}/media/{asset}",
@@ -239,6 +241,7 @@ fn writing_posts(route: &mut Router) {
         .middleware(Throttle::per_minute(60).bucket("post-save"));
     // The fixed addresses come before those that start with a post's own.
     route.group(scheduling_posts);
+    route.group(link_cards);
     route.group(drafting_posts);
     route.group(published_posts);
     route.group(mentioning);
@@ -281,6 +284,22 @@ fn scheduling_posts(route: &mut Router) {
     route.delete("/posts/{post}/approval", post_coauthors::decline);
     route.put("/posts/{post}/expiry", post_expiry::update);
     route.delete("/posts/{post}/expiry", post_expiry::destroy);
+}
+
+/// The card of one of a post's addresses.
+fn link_cards(route: &mut Router) {
+    route.get("/posts/{post}/link-card", post_link_cards::edit);
+    route
+        .put("/posts/{post}/link-card", post_link_cards::update)
+        .middleware(Throttle::per_minute(30).bucket("link-card"));
+    route.delete("/posts/{post}/link-card", post_link_cards::destroy);
+    route
+        .post("/posts/{post}/link-card/cover", post_link_cards::store_cover)
+        .middleware(Throttle::per_minute(20).bucket("link-card"));
+    route.delete("/posts/{post}/link-card/cover", post_link_cards::destroy_cover);
+    route
+        .post("/posts/{post}/link-card/refresh", post_link_cards::refresh)
+        .middleware(Throttle::per_minute(5).bucket("link-card-refresh"));
 }
 
 /// Unfinished posts: saving as one writes, putting aside, kept points and branches.

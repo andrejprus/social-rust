@@ -223,6 +223,8 @@ pub async fn fork(author: u64, public_id: &str, purpose: &str) -> laravel::Resul
         audience::store(&mut branch, &choice).await?;
         write::label(branch.id, &topics).await?;
         set_content(&mut branch, &blocks).await?;
+        super::cards::copy(source.id, branch.id).await?;
+        super::cards::sync(&branch, &blocks).await?;
 
         Ok(Forked::Done(branch.public_id.clone()))
     })

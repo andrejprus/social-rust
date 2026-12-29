@@ -127,6 +127,8 @@ export const dataRoutes = [
     '/posts/audience/preview',
     '/posts/schedule/check',
     '/posts/{post}/media/{attachment}',
+    '/posts/{post}/link-card',
+    '/posts/{post}/link-card/{kind}',
     '/posts/{post}/history/{number}/media/{asset}',
     '/settings/privacy/bulk',
 ];

@@ -367,6 +367,7 @@ async fn draft_value(post: &Post) -> laravel::Result<Value> {
         "topics": view.topics,
         // Why it did not go out at its time.
         "scheduleProblem": post.schedule_problem,
+        "linkCard": view.link_card,
     }))
 }
 

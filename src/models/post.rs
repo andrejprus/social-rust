@@ -177,6 +177,8 @@ pub struct Post {
     /// When the end was told to whatever keeps the post.
     pub expired_at: Option<Timestamp>,
     pub replacement_post_id: Option<u64>,
+    /// The address its link card shows.
+    pub canonical_url: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

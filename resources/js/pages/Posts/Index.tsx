@@ -82,6 +82,7 @@ export default function PostsIndex({
                 { value: 'image', label: t('posts.format_image'), icon: 'photo' },
                 { value: 'mixed', label: t('posts.format_mixed'), icon: 'album' },
                 { value: 'poll', label: t('posts.format_poll'), icon: 'polls' },
+                { value: 'link', label: t('posts.format_link'), icon: 'link' },
             ],
         },
         {
