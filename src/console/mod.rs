@@ -1,3 +1,4 @@
+mod expire_friend_requests;
 mod inspire;
 mod purge_unverified;
 mod recovery;
@@ -8,4 +9,5 @@ use laravel::schedule::{self, Schedule};
 fn schedule(schedule: &mut Schedule) {
     schedule.command("inspire").hourly();
     schedule.command("accounts:purge-unverified").daily();
+    schedule.command("friends:expire-requests").daily();
 }

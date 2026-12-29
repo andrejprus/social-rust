@@ -49,6 +49,7 @@ impl Audience {
 pub enum OfferedAudience {
     Everyone,
     Members,
+    Friends,
     OnlyMe,
 }
 
@@ -58,6 +59,7 @@ impl OfferedAudience {
         match Audience::parse(stored) {
             Some(Audience::Everyone) => Self::Everyone,
             Some(Audience::Members) => Self::Members,
+            Some(Audience::Friends) => Self::Friends,
             _ => Self::OnlyMe,
         }
     }
@@ -68,6 +70,7 @@ impl From<OfferedAudience> for Audience {
         match offered {
             OfferedAudience::Everyone => Self::Everyone,
             OfferedAudience::Members => Self::Members,
+            OfferedAudience::Friends => Self::Friends,
             OfferedAudience::OnlyMe => Self::OnlyMe,
         }
     }

@@ -1,8 +1,13 @@
 # Changelog
 
-**Current version 01.85**
+**Current version 01.87**
 
 ## 2026-12-29
+
+### Friends
+
+- **01.87** · Demo accounts have friendships, friend requests in every state and private notes
+- **01.86** · Any part of your profile can be shown to friends only, with a preview of what friends see
 
 ### Design
 

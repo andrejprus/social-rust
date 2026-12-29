@@ -2,6 +2,7 @@ pub mod blocking;
 mod cors;
 mod database;
 mod filesystems;
+pub mod friends;
 pub mod handles;
 pub mod navigation;
 pub mod onboarding;

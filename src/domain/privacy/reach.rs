@@ -6,8 +6,30 @@ use laravel::db::col;
 
 use super::profile::{ProfilePart, ProfileRules};
 use super::{Relation, Rule, decide};
-use crate::domain::{accounts, blocking};
+use crate::domain::{accounts, blocking, friends};
 use crate::models::{Audience, User};
+
+/// Whom the owner counts as what.
+#[derive(Clone, Debug, Default)]
+pub struct Known {
+    pub friends: BTreeSet<u64>,
+    pub close: BTreeSet<u64>,
+}
+
+impl Known {
+    pub async fn of(owner: u64) -> laravel::Result<Self> {
+        let friends = User::query()
+            .filter(friends::ids_condition("users.id", owner))
+            .get()
+            .await?
+            .iter()
+            .map(|user| user.id)
+            .collect();
+        let close = friends::close_ids(owner).await?.into_iter().collect();
+
+        Ok(Self { friends, close })
+    }
+}
 
 /// A set of signed-in people, kept as who is left out or who is let in.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,22 +44,25 @@ impl Crowd {
     }
 
     /// The members `rule` lets in, apart from the owner.
-    pub fn of(rule: &Rule) -> Self {
-        // Friends and groups arrive with their modules: until then they hold nobody.
-        if rule.limited || rule.group_id.is_some() {
+    pub fn of(rule: &Rule, known: &Known) -> Self {
+        // Groups arrive with their module: until then they hold nobody.
+        if rule.group_id.is_some() {
             return Self::nobody();
         }
         let denied: BTreeSet<u64> = rule.deny_members.iter().copied().collect();
-        match rule.audience {
-            Some(Audience::Everyone | Audience::Members) => Self::AllBut(denied),
-            Some(Audience::Custom) => Self::Only(
-                rule.allow_members
-                    .iter()
-                    .copied()
-                    .filter(|member| !denied.contains(member))
-                    .collect(),
-            ),
-            Some(Audience::Friends | Audience::Close | Audience::OnlyMe) | None => Self::nobody(),
+        let only = |people: &BTreeSet<u64>| Self::Only(people - &denied);
+        let crowd = match rule.audience {
+            Some(Audience::Everyone | Audience::Members) => Self::AllBut(denied.clone()),
+            Some(Audience::Friends) => only(&known.friends),
+            Some(Audience::Close) => only(&known.close),
+            Some(Audience::Custom) => only(&rule.allow_members.iter().copied().collect()),
+            Some(Audience::OnlyMe) | None => Self::nobody(),
+        };
+        // Limited mode leaves the friends of whoever the audience lets in.
+        if rule.limited {
+            crowd.and(Self::Only(known.friends.clone()))
+        } else {
+            crowd
         }
     }
 
@@ -88,10 +113,10 @@ impl Crowd {
     }
 }
 
-fn members_of(rules: &ProfileRules, part: ProfilePart) -> Crowd {
+fn members_of(rules: &ProfileRules, part: ProfilePart, known: &Known) -> Crowd {
     rules
         .chain(part)
-        .map(Crowd::of)
+        .map(|rule| Crowd::of(rule, known))
         .fold(Crowd::AllBut(BTreeSet::new()), Crowd::and)
 }
 
@@ -110,7 +135,7 @@ pub struct Reach {
 
 pub async fn reach(owner: u64, rules: &ProfileRules, part: ProfilePart) -> laravel::Result<Reach> {
     Ok(Reach {
-        members: members_of(rules, part).count(owner).await?,
+        members: members_of(rules, part, &Known::of(owner).await?).count(owner).await?,
         signed_out: reaches_guests(rules, part),
     })
 }
@@ -141,8 +166,9 @@ pub async fn widening(
 ) -> laravel::Result<Widening> {
     let mut widening = Widening::default();
     let mut gained = Crowd::nobody();
+    let known = Known::of(owner).await?;
     for part in ProfilePart::ALL {
-        let added = members_of(after, part).minus(members_of(before, part));
+        let added = members_of(after, part, &known).minus(members_of(before, part, &known));
         let signed_out = reaches_guests(after, part) && !reaches_guests(before, part);
         if signed_out || added.count(owner).await? > 0 {
             widening.parts.push(part);
@@ -152,7 +178,7 @@ pub async fn widening(
     }
     // They go with the card, to whoever may see it once limited mode is off.
     if has_spellings && before.is_limited() && !after.is_limited() {
-        let added = members_of(after, ProfilePart::Card);
+        let added = members_of(after, ProfilePart::Card, &known);
         let signed_out = reaches_guests(after, ProfilePart::Card);
         widening.spellings = signed_out || added.count(owner).await? > 0;
         widening.signed_out |= signed_out;

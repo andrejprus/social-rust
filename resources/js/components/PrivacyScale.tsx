@@ -4,7 +4,7 @@ import { AppIcon } from './AppIcon';
 import { audienceIcons } from './AudienceSelect';
 
 /** From the most closed choice to the most open one. */
-export const privacyScale: Audience[] = ['only_me', 'members', 'everyone'];
+export const privacyScale: Audience[] = ['only_me', 'friends', 'members', 'everyone'];
 
 /**
  * What the audience signs mean. The number of filled steps repeats the order, so it can be
@@ -24,7 +24,10 @@ export function PrivacyScale() {
                             <strong>{t(`audience.${audience}`)}</strong>
                             <span className="muted block">{t(`privacy.scale_${audience}`)}</span>
                         </span>
-                        <span role="img" aria-label={t('privacy.scale_level', { level: level + 1, total: 3 })}>
+                        <span
+                            role="img"
+                            aria-label={t('privacy.scale_level', { level: level + 1, total: privacyScale.length })}
+                        >
                             <span aria-hidden="true" className="scale-steps">
                                 {privacyScale.map((step, index) => (
                                     <span key={step} data-filled={index <= level || undefined} />

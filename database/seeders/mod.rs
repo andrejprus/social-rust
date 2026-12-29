@@ -5,12 +5,14 @@
 //! It refuses to run in production, where a known password must never exist.
 
 mod blocking;
+mod friends;
 mod navigation;
 mod onboarding;
 mod password_reset;
 mod privacy;
 
 pub use blocking::blocking_states;
+pub use friends::friend_states;
 pub use onboarding::questionnaire_states;
 pub use password_reset::password_reset_states;
 pub use privacy::privacy_states;
@@ -106,6 +108,7 @@ pub async fn database() -> laravel::Result<()> {
     }
     // A second pass: these name another demo account, which must exist by now.
     db::transaction(async |_| privacy::demo(&DEMOS).await).await?;
+    db::transaction(async |_| friends::demo(&DEMOS).await).await?;
     blocking::demo(&DEMOS).await?;
 
     Ok(())

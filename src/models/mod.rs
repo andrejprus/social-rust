@@ -1,4 +1,5 @@
 mod block;
+mod friendship;
 mod login;
 mod navigation;
 mod password_reset;
@@ -7,6 +8,10 @@ mod profile;
 mod user;
 
 pub use block::{BlockMode, UserBlock, UserBlockFactory};
+pub use friendship::{
+    FriendRequest, FriendRequestFactory, FriendSettings, FriendSettingsFactory, Friendship, FriendshipFactory,
+    FriendshipSource, RelationshipPref, RelationshipPrefFactory, RequestStatus, WhoCanRequest,
+};
 pub use login::{LoginDevice, SecurityNotice};
 pub use navigation::{NavigationPreference, NavigationPreferenceFactory};
 pub use password_reset::{PasswordReset, PasswordResetFactory, RecoveryRequest, RecoveryRequestFactory};

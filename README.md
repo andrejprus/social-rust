@@ -32,6 +32,10 @@ Reset links have the form `/reset-password/{public id}#token=...&email=...`, so 
 
 A new account confirms its address from the link in the email before it can go on. `npm run dev` also runs the queue worker, which sends these messages, and the scheduler, which once a day runs `accounts:purge-unverified` to delete registrations left unconfirmed for `UNVERIFIED_ACCOUNT_DAYS` days (7 by default). Links are built from `APP_URL`, so it must be the public address. In production run `queue:work` and `schedule:work` (or `schedule:run` from cron).
 
+## Friends
+
+One row per pair records a friendship, and one row per pair records a request, which whoever asks next writes over; `src/domain/friends` holds the rules. A request lapses after `FRIEND_REQUEST_EXPIRY_DAYS` (90), a declined person waits `FRIEND_REQUEST_COOLDOWN_DAYS` (30) before asking again, at most `FRIEND_REQUEST_PENDING_LIMIT` (100) may wait at once and more than `FRIEND_REQUEST_BURST_PER_HOUR` (20) attempts in an hour are refused and recorded as mass sending. A decline is never told: the sender gets the same neutral answer as for a pause, a closed setting or a block. `friends:expire-requests` runs daily to tidy lapsed requests. Parts of a profile can be shown to friends only, and ending a friendship closes them at once. No email is sent about friendships.
+
 ## Privacy
 
 One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
@@ -40,7 +44,7 @@ Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the pr
 
 ## Blocking
 
-A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and the query form of the rule leaves them out. The counts of who sees a part of a profile leave out those the owner blocked, but not those who blocked the owner, so that no number tells of a block. The other person is never told. Whether a block still runs is decided by the clock at read time. When a block ends, a pause of `BLOCK_REQUEST_PAUSE_DAYS` days (7 by default) is recorded; it will hold back requests between the two once requests exist. The demo accounts `user9` and `user7` block `user10` and `user8`.
+A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and the query form of the rule leaves them out. The counts of who sees a part of a profile leave out those the owner blocked, but not those who blocked the owner, so that no number tells of a block. The other person is never told. Whether a block still runs is decided by the clock at read time. When a block ends, a pause of `BLOCK_REQUEST_PAUSE_DAYS` days (7 by default) is recorded; until it is over neither of the two can send the other a friend request. The demo accounts `user9` and `user7` block `user10` and `user8`.
 
 Somebody is blocked from their profile, or by handle under Settings, Blocked people (`/settings/blocks`), which also works for a profile one cannot open. The form says what will happen and takes a term (without end, a day, a week or 30 days) and a private note. The list filters by term and start date, adds time to a temporary block without ever lifting it, and unblocks only after asking. At the address of a blocked person the blocker sees the name as it was and a way to unblock. Somebody without an account still sees whatever is open to everyone, and a blocked person could register a second account.
 
@@ -90,9 +94,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.85**
+**Current version 01.87**
 
 ### 2026-12-29
+
+#### Friends
+
+- **01.87** · Demo accounts have friendships, friend requests in every state and private notes
+- **01.86** · Any part of your profile can be shown to friends only, with a preview of what friends see
 
 #### Design
 

@@ -54,7 +54,7 @@ interface Draft {
 interface Questionnaire {
     draft: Draft;
     registration: { email: string; birthDate: string | null; gender: string | null };
-    preview: { guest: PublicCard | null; member: PublicCard | null };
+    preview: { guest: PublicCard | null; member: PublicCard | null; friend: PublicCard | null };
 }
 
 type Movement = { autosave: true } | { to?: Step };
@@ -409,6 +409,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                         </p>
                         <Preview title={t('onboarding.preview_guest')} card={preview.guest} />
                         <Preview title={t('onboarding.preview_member')} card={preview.member} />
+                        <Preview title={t('onboarding.preview_friend')} card={preview.friend} />
                         <div data-field="confirmed">
                             <Checkbox
                                 label={required('onboarding.confirm_public')}

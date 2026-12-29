@@ -4,6 +4,7 @@ use laravel::time::ToSpan;
 use laravel::{Application, inertia, model};
 
 use crate::config::blocking::BlockingConfig;
+use crate::config::friends::FriendsConfig;
 use crate::config::handles::HandleConfig;
 use crate::config::navigation::NavigationConfig;
 use crate::config::onboarding::OnboardingConfig;
@@ -28,6 +29,13 @@ pub fn configure() -> ApplicationBuilder {
             config.mail.add_mailer("smtp", MailerConfig::custom("smtp"));
             config.set(BlockingConfig {
                 request_pause_days: env.get("BLOCK_REQUEST_PAUSE_DAYS").unwrap_or(7),
+            });
+            config.set(FriendsConfig {
+                request_expiry_days: env.get("FRIEND_REQUEST_EXPIRY_DAYS").unwrap_or(90),
+                cooldown_days: env.get("FRIEND_REQUEST_COOLDOWN_DAYS").unwrap_or(30),
+                pending_limit: env.get("FRIEND_REQUEST_PENDING_LIMIT").unwrap_or(100),
+                burst_per_hour: env.get("FRIEND_REQUEST_BURST_PER_HOUR").unwrap_or(20),
+                introduction_days: env.get("INTRODUCTION_EXPIRY_DAYS").unwrap_or(30),
             });
             config.set(HandleConfig {
                 cooldown_days: env.get("HANDLE_COOLDOWN_DAYS").unwrap_or(30),

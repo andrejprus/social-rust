@@ -4,7 +4,7 @@
 
 use laravel::db::{self, Condition, col};
 
-use crate::domain::{accounts, blocking};
+use crate::domain::{accounts, blocking, friends};
 use crate::models::Audience;
 
 /// What each row's owner counts the viewer as. The modules that know pass their own
@@ -27,6 +27,27 @@ impl Default for Memberships {
             close: nothing(),
             listed: nothing(),
             denied: nothing(),
+        }
+    }
+}
+
+/// The owners, in `column`, who pinned `viewer` as a close friend.
+fn pinned_by(column: &str, viewer: u64) -> Condition {
+    col(column).is_in(
+        db::table("relationship_prefs")
+            .select(["owner_id"])
+            .filter(col("relationship_prefs.other_id").eq(viewer) & col("relationship_prefs.pinned").eq(true)),
+    )
+}
+
+impl Memberships {
+    /// What the owners in `column` count this viewer as. Lists and exclusions are added by
+    /// the module whose items are asked about.
+    pub fn of(column: &str, viewer: u64) -> Self {
+        Self {
+            friend: friends::ids_condition(column, viewer),
+            close: friends::ids_condition(column, viewer) & pinned_by(column, viewer),
+            ..Self::default()
         }
     }
 }
@@ -88,8 +109,11 @@ pub fn readable_profiles(viewer: Option<u64>) -> Condition {
         return visible_owner("profiles.user_id") & card(Audience::Everyone) & !db::exists(entries().filter(keeps_out));
     };
     let mine = || entries().filter(col("audience_member_entries.member_id").eq(viewer));
+    let is = Memberships::of("profiles.user_id", viewer);
     let others = (card(Audience::Everyone)
         | card(Audience::Members)
+        | (card(Audience::Friends) & is.friend)
+        | (card(Audience::Close) & is.close)
         | (card(Audience::Custom) & db::exists(mine().filter(allows))))
         & !db::exists(mine().filter(keeps_out));
 

@@ -17,7 +17,7 @@ export interface User {
     joinedAt: string;
 }
 
-export type Audience = 'everyone' | 'members' | 'only_me';
+export type Audience = 'everyone' | 'members' | 'friends' | 'only_me';
 
 export type BlockMode = 'block' | 'quiet';
 

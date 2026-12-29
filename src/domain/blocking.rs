@@ -8,12 +8,11 @@ use laravel::db::{self, Condition, col};
 use laravel::model::{create, update};
 use laravel::pagination::Paginator;
 use laravel::prelude::*;
-use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
 use crate::config::blocking::BlockingConfig;
-use crate::domain::{accounts, profiles};
+use crate::domain::{accounts, friends, profiles, utc_day};
 use crate::models::{BlockMode, Profile, User, UserBlock};
 
 /// A quiet restriction changes nothing until some list leaves quieted people out, so it is
@@ -114,6 +113,13 @@ fn blocker_ids(blocked: u64) -> db::Builder {
     db::table("user_blocks")
         .select(["blocker_id"])
         .filter(col("user_blocks.blocked_id").eq(blocked) & running(BlockMode::Block))
+}
+
+/// The ids `owner` asked to be shown less of, as a subquery.
+pub fn quieted_ids(owner: u64) -> db::Builder {
+    db::table("user_blocks")
+        .select(["blocked_id"])
+        .filter(col("user_blocks.blocker_id").eq(owner) & running(BlockMode::Quiet))
 }
 
 /// Everybody `viewer` must not come across, as two subqueries: those they block and those who
@@ -335,9 +341,9 @@ async fn save(actor: u64, person: Candidate, new: NewBlock) -> laravel::Result<O
 
 /// Ends what joins the two, in both directions: follows, pending requests (cancelled, not
 /// refused), friendship and circle places. Each module adds its own removal here, and it runs
-/// inside the block's transaction. None of those modules exists yet.
-async fn sever_ties(_one: u64, _other: u64) -> laravel::Result<()> {
-    Ok(())
+/// inside the block's transaction.
+async fn sever_ties(one: u64, other: u64) -> laravel::Result<()> {
+    friends::sever(one, other).await
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -440,13 +446,6 @@ pub struct Filters {
     pub to: String,
 }
 
-/// The start of a day in UTC, `days` later.
-fn day(date: &str, days: i64) -> Option<Timestamp> {
-    let date: Date = date.parse().ok()?;
-
-    Some(date.checked_add(days.days()).ok()?.in_tz("UTC").ok()?.timestamp())
-}
-
 fn matching(owner: u64, filters: &Filters) -> Condition {
     let nothing = || db::any(std::iter::empty::<Condition>());
     let mut wanted = col("user_blocks.blocker_id").eq(owner) & active();
@@ -463,13 +462,13 @@ fn matching(owner: u64, filters: &Filters) -> Condition {
         _ => wanted & nothing(),
     };
     if !filters.from.is_empty() {
-        wanted = match day(&filters.from, 0) {
+        wanted = match utc_day(&filters.from, 0) {
             Some(start) => wanted & col("user_blocks.started_at").ge(start),
             None => wanted & nothing(),
         };
     }
     if !filters.to.is_empty() {
-        wanted = match day(&filters.to, 1) {
+        wanted = match utc_day(&filters.to, 1) {
             Some(end) => wanted & col("user_blocks.started_at").lt(end),
             None => wanted & nothing(),
         };

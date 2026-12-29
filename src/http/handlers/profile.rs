@@ -82,6 +82,7 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
             "previews" => serde_json::json!({
                 "everyone": preview(Relation::guest()),
                 "members": preview(Relation::any_member()),
+                "friends": preview(Relation::any_friend()),
                 "only_me": preview(Relation::between(user.id, Some(user.id))),
             }),
         },

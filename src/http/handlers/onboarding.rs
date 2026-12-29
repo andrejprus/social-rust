@@ -52,6 +52,7 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<R
             "preview" => serde_json::json!({
                 "guest": onboarding::preview(&user, &draft, &Relation::guest()),
                 "member": onboarding::preview(&user, &draft, &Relation::any_member()),
+                "friend": onboarding::preview(&user, &draft, &Relation::any_friend()),
             }),
         },
     )

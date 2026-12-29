@@ -3,9 +3,14 @@ import type { Audience } from '../types';
 import type { IconName } from './AppIcon';
 import { Select } from './Select';
 
-export const audiences: Audience[] = ['everyone', 'members', 'only_me'];
+export const audiences: Audience[] = ['everyone', 'members', 'friends', 'only_me'];
 
-export const audienceIcons: Record<Audience, IconName> = { everyone: 'everyone', members: 'groups', only_me: 'lock' };
+export const audienceIcons: Record<Audience, IconName> = {
+    everyone: 'everyone',
+    members: 'groups',
+    friends: 'friends',
+    only_me: 'lock',
+};
 
 export function AudienceSelect({
     label,
