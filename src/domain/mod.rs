@@ -3,6 +3,7 @@
 pub mod accounts;
 pub mod blocking;
 pub mod circles;
+pub mod comments;
 pub mod email_verification;
 pub mod feed;
 pub mod follows;

@@ -405,7 +405,7 @@ fn days_from_now(days: i64) -> Timestamp {
 }
 
 /// A sky, a sun and a band of ground or water, in colours that differ from post to post.
-fn picture(number: usize) -> laravel::Result<Vec<u8>> {
+pub(super) fn picture(number: usize) -> laravel::Result<Vec<u8>> {
     const SKIES: [[u8; 3]; 5] = [
         [250, 190, 150],
         [170, 205, 235],

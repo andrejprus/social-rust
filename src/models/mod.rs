@@ -1,5 +1,6 @@
 mod block;
 mod circle;
+mod comment;
 mod feed;
 mod follow;
 mod friendship;
@@ -17,6 +18,10 @@ mod user;
 pub use block::{BlockMode, UserBlock, UserBlockFactory};
 pub use circle::{
     Circle, CircleAction, CircleChange, CircleColor, CircleFactory, CircleMember, CircleMemberFactory, CircleSymbol,
+};
+pub use comment::{
+    Comment, CommentAddressee, CommentFactory, CommentRead, EVERY_READER, MENTION, POST_AUTHOR_ONLY, REPLY_TO,
+    ThreadState,
 };
 pub use feed::{
     FeedChange, FeedChangeFactory, FeedChoice, FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedRuleFactory,

@@ -3,6 +3,7 @@ pub mod auth;
 pub mod avatar;
 pub mod blocks;
 pub mod circles;
+pub mod comments;
 pub mod confirmation;
 pub mod feed;
 pub mod feed_choices;

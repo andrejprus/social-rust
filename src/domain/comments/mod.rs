@@ -1,0 +1,283 @@
+//! Replies under posts. Who may see a reply is decided here once, for the thread, its counts,
+//! links to it, pictures, quotes and whatever the feed makes of them: the post must be
+//! readable, a private branch is for the post author and its starter alone, and between two
+//! people with a block neither is shown to the other. A reply that may not be shown but has
+//! replies under it stays as an empty place, without saying why.
+
+pub mod counts;
+pub mod quote;
+pub mod reads;
+pub mod thread;
+pub mod tree;
+pub mod write;
+
+use std::collections::{HashMap, HashSet};
+
+use laravel::db::{Condition, col};
+
+use crate::domain::posts::{self, audience, expiry};
+use crate::domain::privacy::{self, policy};
+use crate::domain::{accounts, blocking};
+use crate::models::{Audience, Comment, EVERY_READER, Post, PostStage, User};
+
+/// The longest reply, in characters.
+pub const MAX_BODY: usize = 4000;
+/// People named besides the one answered.
+pub const MAX_HANDLES: usize = 10;
+
+/// Why no reply is taken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Closed {
+    /// The post is not out, or its time is over.
+    Post,
+    /// Its author chose who may comment, and the reader is not among them.
+    Audience,
+}
+
+impl Closed {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Post => "post",
+            Self::Audience => "audience",
+        }
+    }
+}
+
+/// One reader at one post's replies, asked anew for every request.
+#[derive(Debug)]
+pub struct Access {
+    pub viewer: u64,
+    pub post: Post,
+    /// Those with a block between them and the reader, in either direction.
+    pub blocked: HashSet<u64>,
+}
+
+async fn blocked_with(viewer: u64) -> laravel::Result<HashSet<u64>> {
+    let (mine, theirs) = blocking::hidden_from(viewer);
+
+    Ok(User::query()
+        .filter(col("users.id").is_in(mine) | col("users.id").is_in(theirs))
+        .get()
+        .await?
+        .iter()
+        .map(|user| user.id)
+        .collect())
+}
+
+/// `None` unless the reader may read the post now.
+pub async fn access_to(viewer: u64, post: Post) -> laravel::Result<Option<Access>> {
+    let out = matches!(post.stage, PostStage::Published | PostStage::Archived);
+    if !out || !audience::can_read(&post, Some(viewer)).await? {
+        return Ok(None);
+    }
+
+    Ok(Some(Access {
+        viewer,
+        blocked: blocked_with(viewer).await?,
+        post,
+    }))
+}
+
+pub async fn access(viewer: u64, public_id: &str) -> laravel::Result<Option<Access>> {
+    match posts::find(public_id).await? {
+        Some(post) => access_to(viewer, post).await,
+        None => Ok(None),
+    }
+}
+
+impl Access {
+    /// The rows of `comments` under this post that are the reader's to know of.
+    pub fn private_rule(&self) -> Condition {
+        private_rule(self.viewer, self.post.author_id)
+    }
+
+    /// Every reply of the post the reader is to know of, the oldest first.
+    pub async fn rows(&self) -> laravel::Result<Vec<Comment>> {
+        Ok(Comment::query()
+            .filter(Comment::post_id.eq(self.post.id))
+            .filter(self.private_rule())
+            .order_by(Comment::id)
+            .get()
+            .await?
+            .into_iter()
+            .collect())
+    }
+
+    /// The same as a tree takes them, with who may be shown.
+    pub async fn tree_rows(&self, rows: &[Comment]) -> laravel::Result<Vec<tree::Row>> {
+        let authors: Vec<u64> = rows.iter().filter_map(|row| row.author_id).collect();
+        let visible: HashSet<u64> = User::query()
+            .filter(User::id.is_in(authors))
+            .filter(accounts::visible())
+            .get()
+            .await?
+            .iter()
+            .map(|user| user.id)
+            .collect();
+
+        Ok(rows
+            .iter()
+            .map(|row| tree::Row {
+                id: row.id,
+                parent: row.parent_id,
+                author: row.author_id,
+                shown: row.deleted_at.is_none()
+                    && row
+                        .author_id
+                        .is_some_and(|author| visible.contains(&author) && !self.blocked.contains(&author)),
+                at: row.created_at,
+            })
+            .collect())
+    }
+
+    /// The reply with this number, if the reader is shown its words.
+    pub async fn shown(&self, id: u64) -> laravel::Result<Option<Comment>> {
+        let found = Comment::query()
+            .filter(Comment::id.eq(id) & Comment::post_id.eq(self.post.id))
+            .filter(self.private_rule())
+            .first()
+            .await?;
+        let Some(comment) = found.filter(|comment| comment.deleted_at.is_none()) else {
+            return Ok(None);
+        };
+        let Some(author) = comment.author_id.filter(|author| !self.blocked.contains(author)) else {
+            return Ok(None);
+        };
+        let open = User::find(author)
+            .await?
+            .is_some_and(|user| accounts::is_visible(&user));
+
+        Ok(open.then_some(comment))
+    }
+
+    /// Whether the reader may reply now: the right to read and the right to comment, on a
+    /// post that is out.
+    pub async fn closed(&self) -> laravel::Result<Option<Closed>> {
+        if self.post.stage != PostStage::Published || expiry::ended(&self.post) {
+            return Ok(Some(Closed::Post));
+        }
+        if self.viewer == self.post.author_id {
+            return Ok(None);
+        }
+        let view = audience::rule(&self.post).await?;
+        let mut comment = view.clone();
+        comment.audience = Audience::parse(&self.post.comment_audience);
+        let relation = privacy::relation(self.post.author_id, Some(self.viewer)).await?;
+        let allowed = policy::may_comment(&view, &comment, &relation).allowed;
+
+        Ok((!allowed).then_some(Closed::Audience))
+    }
+}
+
+pub(super) fn private_rule(viewer: u64, post_author: u64) -> Condition {
+    if viewer == post_author {
+        col("comments.id").is_not_null()
+    } else {
+        col("comments.visibility").eq(EVERY_READER) | col("comments.private_to_id").eq(viewer)
+    }
+}
+
+/// The comment with this number and the reader's way to it, if they are shown it.
+pub async fn find(viewer: u64, id: u64) -> laravel::Result<Option<(Access, Comment)>> {
+    let Some(row) = Comment::find(id).await? else {
+        return Ok(None);
+    };
+    let Some(post) = Post::find(row.post_id).await? else {
+        return Ok(None);
+    };
+    let Some(access) = access_to(viewer, post).await? else {
+        return Ok(None);
+    };
+    let found = access.shown(id).await?;
+
+    Ok(found.map(|comment| (access, comment)))
+}
+
+/// A row the reader is to know of, whether or not its words are shown: a branch starts and
+/// folds at empty places too.
+pub async fn reach(viewer: u64, id: u64) -> laravel::Result<Option<(Access, Comment)>> {
+    let Some(row) = Comment::find(id).await? else {
+        return Ok(None);
+    };
+    if row.visibility != EVERY_READER && row.private_to_id != Some(viewer) {
+        let author = Post::find(row.post_id).await?.map(|post| post.author_id);
+        if author != Some(viewer) {
+            return Ok(None);
+        }
+    }
+    let Some(post) = Post::find(row.post_id).await? else {
+        return Ok(None);
+    };
+
+    Ok(access_to(viewer, post).await?.map(|access| (access, row)))
+}
+
+/// The handles written in a text with `@`, in order and without repeats.
+pub fn handles_in(text: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for (_, name) in tokens(text) {
+        let key = name.to_ascii_lowercase();
+        if !found.contains(&key) {
+            found.push(key);
+        }
+    }
+
+    found
+}
+
+/// Where each `@name` of a text stands, with the name. An address of email is none.
+fn tokens(text: &str) -> Vec<(usize, &str)> {
+    let mut found = Vec::new();
+    let mut before = None;
+    for (at, character) in text.char_indices() {
+        if character == '@' && !before.is_some_and(|c: char| c.is_alphanumeric() || c == '_') {
+            let rest = &text[at + 1..];
+            let end = rest
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .unwrap_or(rest.len());
+            if end > 0 {
+                found.push((at, &rest[..end]));
+            }
+        }
+        before = Some(character);
+    }
+
+    found
+}
+
+/// The text with the names of `hidden` handles taken out.
+pub fn without_handles(text: &str, hidden: &HashSet<String>, stand_in: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut from = 0;
+    for (at, name) in tokens(text) {
+        if hidden.contains(&name.to_ascii_lowercase()) {
+            out.push_str(&text[from..at]);
+            out.push_str(stand_in);
+            from = at + 1 + name.len();
+        }
+    }
+    out.push_str(&text[from..]);
+
+    out
+}
+
+/// The handles among `texts` that name somebody with a block between them and the reader.
+pub(crate) async fn hidden_handles(access: &Access, texts: &[&str]) -> laravel::Result<HashSet<String>> {
+    if access.blocked.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let named: HashSet<String> = texts.iter().flat_map(|text| handles_in(text)).collect();
+    let profiles: HashMap<u64, String> = crate::models::Profile::query()
+        .filter(crate::models::Profile::handle.is_in(named.into_iter().collect::<Vec<_>>()))
+        .get()
+        .await?
+        .iter()
+        .map(|profile| (profile.user_id, profile.handle.clone()))
+        .collect();
+
+    Ok(profiles
+        .into_iter()
+        .filter(|(user, _)| access.blocked.contains(user))
+        .map(|(_, handle)| handle)
+        .collect())
+}

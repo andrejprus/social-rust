@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, invalid};
 use laravel::{db, lang};
 
+use crate::domain::comments;
 use crate::domain::email_verification;
 use crate::domain::handles;
 use crate::domain::media;
@@ -109,11 +110,16 @@ pub async fn destroy(
 
     auth.logout().await?;
     // The handle stays reserved after the account is gone.
-    laravel::db::transaction(async |_| {
+    let replies = laravel::db::transaction(async |_| {
         handles::retire(id).await?;
-        user.delete().await
+        // Their replies keep their places and lose their words.
+        let files = comments::write::retire_author(id).await?;
+        user.clone().delete().await?;
+
+        Ok(files)
     })
     .await?;
+    pictures.extend(replies);
     laravel::db::query!("DELETE FROM sessions WHERE user_id = {id}")
         .delete()
         .await?;

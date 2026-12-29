@@ -3,7 +3,7 @@
 use laravel::auth::Auth;
 use laravel::db::col;
 use laravel::http::{Request, UploadedFile};
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page, Prop, props};
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::session::Session;
@@ -11,7 +11,9 @@ use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
+use super::comments::ThreadQuery;
 use crate::config::posts::PostsConfig;
+use crate::domain::comments;
 use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::friends::{PersonSummary, list as friend_list};
 use crate::domain::login::internal_path;
@@ -610,7 +612,12 @@ async fn signing(post: &Post, viewer: Option<u64>) -> laravel::Result<Option<Val
     })))
 }
 
-async fn reading(post: &Post, viewer: Option<u64>, token: Option<&str>) -> laravel::Result<Page> {
+async fn reading(
+    post: &Post,
+    viewer: Option<u64>,
+    token: Option<&str>,
+    thread: Option<(Prop, Prop)>,
+) -> laravel::Result<Page> {
     let Some(view) = view::view(post, viewer, token).await? else {
         laravel::abort!(404);
     };
@@ -627,7 +634,8 @@ async fn reading(post: &Post, viewer: Option<u64>, token: Option<&str>) -> larav
         None
     };
 
-    Ok(inertia::render(
+    let discussed = thread.is_some();
+    let page = inertia::render(
         "Posts/Show",
         props! {
             "post" => view,
@@ -643,8 +651,14 @@ async fn reading(post: &Post, viewer: Option<u64>, token: Option<&str>) -> larav
             "pins" => if own { life::pinned(post.author_id).await? } else { Vec::new() },
             "maxPins" => laravel::config().section::<PostsConfig>().max_pins,
             "serverTime" => laravel::now().timestamp(),
+            "discussed" => discussed,
         },
-    ))
+    );
+
+    Ok(match thread {
+        Some((meta, roots)) => page.with("thread", meta).with("roots", roots),
+        None => page,
+    })
 }
 
 fn unavailable(reason: Option<&str>, replacement: Option<String>) -> Response {
@@ -672,7 +686,12 @@ pub(super) async fn missing(post: &Post, viewer: Option<u64>) -> laravel::Result
 }
 
 /// The permanent address. A post one may not read answers as one that does not exist.
-pub async fn show(auth: Auth<User>, Params(id): Params<String>) -> laravel::Result<Response> {
+pub async fn show(
+    auth: Auth<User>,
+    session: Session,
+    Params(id): Params<String>,
+    Query(query): Query<ThreadQuery>,
+) -> laravel::Result<Response> {
     let viewer = auth.user().await?.map(|user| user.id);
     let Some(post) = posts::find(&id).await? else {
         laravel::abort!(404);
@@ -681,7 +700,15 @@ pub async fn show(auth: Auth<User>, Params(id): Params<String>) -> laravel::Resu
     if !audience::can_read(&post, viewer).await? && !coauthors::can_preview(&post, viewer).await? {
         return missing(&post, viewer).await;
     }
-    let page = reading(&post, viewer, None).await?;
+    // Replies are for signed-in readers of the post, not for one asked to sign it first.
+    let thread = match viewer {
+        Some(viewer) if comments::access_to(viewer, post.clone()).await?.is_some() => {
+            let written = session.get::<u64>(super::comments::WRITTEN);
+            Some(super::comments::props(viewer, &post, &query, written))
+        }
+        _ => None,
+    };
+    let page = reading(&post, viewer, None, thread).await?;
 
     guarded(&post, page, false).await
 }
@@ -695,7 +722,7 @@ pub async fn shared(auth: Auth<User>, Params(token): Params<String>) -> laravel:
         Opened::Gone => return Ok(unavailable(None, None)),
         Opened::Unknown => laravel::abort!(404),
     };
-    let page = reading(&post, viewer, Some(&token)).await?;
+    let page = reading(&post, viewer, Some(&token), None).await?;
 
     guarded(&post, page, true).await
 }

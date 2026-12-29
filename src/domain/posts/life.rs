@@ -20,7 +20,7 @@ use super::view::{self, View, ViewBlock};
 use super::{LANGUAGES, advance, list::excerpt, owned, owned_or_deleted, write};
 use crate::config::posts::PostsConfig;
 use crate::domain::privacy::{self, decide};
-use crate::domain::{accounts, media, onboarding};
+use crate::domain::{accounts, comments, media, onboarding};
 use crate::events::{CoauthoredPostWithdrawn, PostChanged, PostWithdrawn};
 use crate::models::{
     EditKind, MediaAsset, Post, PostAttachment, PostAudienceChange, PostLinkCard, PostRevision, PostStage, PostTopic,
@@ -678,9 +678,11 @@ async fn erase(post: Post) -> laravel::Result<Vec<String>> {
     let cover = PostLinkCard::first_where(PostLinkCard::post_id.eq(post.id))
         .await?
         .and_then(|row| row.cover_path.clone());
+    let replies = comments::write::pictures_under(post.id).await?;
     post.delete().await?;
 
     let mut files = revisions::release(author, pictures).await?;
+    files.extend(replies);
     // A branch of the post may show the same cover.
     if let Some(path) = cover {
         let used = PostLinkCard::query()

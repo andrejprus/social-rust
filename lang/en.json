@@ -2605,5 +2605,16 @@
     "flash.set_shared": "The link is ready.",
     "flash.set_unshared": "The link no longer works.",
     "flash.set_updated": "Changes applied.",
-    "flash.set_current": "There is nothing new to take over."
+    "flash.set_current": "There is nothing new to take over.",
+    "comments.empty": "Write something, or add a picture.",
+    "comments.too_long": "This is :count characters over the limit of :max.",
+    "comments.closed_post": "This post no longer takes replies.",
+    "comments.closed_audience": "The author chose who may reply, and that does not include you.",
+    "comments.parent_gone": "The reply you are answering is no longer available.",
+    "comments.quote_missing": "Those words are no longer there to be quoted.",
+    "comments.bad_image": "This picture could not be read. Use a JPEG, PNG or WebP file.",
+    "comments.repeated": "This reply was already sent. Your new text is kept here; send it again as a new reply.",
+    "comments.stale": "This reply was changed in the meantime. Reload it before saving again.",
+    "comments.unknown_view": "That is not a way to show a branch.",
+    "comments.deleted": "Your reply was deleted."
 }

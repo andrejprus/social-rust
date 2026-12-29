@@ -94,6 +94,15 @@ Typing `@` and a name in the composer offers people, friends first, with their p
 
 A post can ask a poll: one answer, several (with a limit), a ranking or a rating on a scale, with an optional hint, pictures per answer, a closing time after publication, a quorum and results hidden until the end. Answers are reordered by dragging, with the arrow keys or with buttons, and answers worded alike are merged when the post is published. Voters confirm their vote, can change or withdraw it until voting closes, may abstain and, where the author lets them, add an answer. Only verified members who can read the post vote. A ballot is stored under a signature the application makes from the poll and the voter, not under their name. Results are a table with the number of people they are shares of, ties and the quorum; while they are hidden no numbers reach the browser. Once somebody has voted, corrections can no longer change the question, its answers or its rules.
 
+## Replies
+
+Signed-in members reply to a post and to each other. A reply follows the post: it is read by whoever reads the post, and written by those the author let comment.
+
+- A reply can be private: only the post author and the person who started that branch read it.
+- Between two people with a block, neither sees the other's replies. A removed or hidden reply that has replies under it stays as an empty place.
+- `/comments/{id}` is the permanent address of a reply.
+- Deleting a reply removes its words, picture and quotes of it; the replies under it stay. Deleting an account does the same for all of its replies.
+
 ## Blocking
 
 A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and the query form of the rule leaves them out. The counts of who sees a part of a profile leave out those the owner blocked, but not those who blocked the owner, so that no number tells of a block. The other person is never told. Whether a block still runs is decided by the clock at read time. When a block ends, a pause of `BLOCK_REQUEST_PAUSE_DAYS` days (7 by default) is recorded; until it is over neither of the two can send the other a friend request. The demo accounts `user9` and `user7` block `user10` and `user8`, and `user6` quiets `user5`. A quiet restriction cuts nothing and tells nobody: the restricted person's friend requests and introductions are simply not shown to whoever set it.
@@ -146,9 +155,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.56**
+**Current version 03.58**
 
 ### 2026-12-29
+
+#### Comments
+
+- **03.58** · Every reply has a permanent link, edits are marked with an optional correction note, and demo posts come with ready discussions
+- **03.57** · Replies under posts are stored with their place in a discussion: who may read and write them follows the post, a reply can be private to the post author, and deleting one keeps the replies under it
 
 #### Feed
 

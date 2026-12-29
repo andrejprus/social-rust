@@ -1,8 +1,13 @@
 # Changelog
 
-**Current version 03.56**
+**Current version 03.58**
 
 ## 2026-12-29
+
+### Comments
+
+- **03.58** · Every reply has a permanent link, edits are marked with an optional correction note, and demo posts come with ready discussions
+- **03.57** · Replies under posts are stored with their place in a discussion: who may read and write them follows the post, a reply can be private to the post author, and deleting one keeps the replies under it
 
 ### Feed
 

@@ -3,6 +3,7 @@ use laravel::prelude::*;
 use laravel::time::ToSpan;
 
 use super::EmailVerification;
+use crate::domain::comments;
 use crate::domain::handles;
 use crate::domain::media;
 use crate::domain::posts::cards;
@@ -40,6 +41,7 @@ pub async fn purge_unverified(days: i64) -> laravel::Result<u64> {
                 return Ok(false);
             }
             handles::retire(user.id).await?;
+            comments::write::retire_author(user.id).await?;
 
             Ok(account().delete().await? == 1)
         })

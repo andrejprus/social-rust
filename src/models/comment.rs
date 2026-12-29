@@ -1,0 +1,117 @@
+use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::time::{Timestamp, ToSpan};
+
+use crate::models::{Post, User};
+
+/// Readable by whoever reads the post.
+pub const EVERY_READER: &str = "thread";
+/// Readable by the post author and the one who started the private branch.
+pub const POST_AUTHOR_ONLY: &str = "post_author";
+
+/// The one the reply answers.
+pub const REPLY_TO: &str = "reply_to";
+/// Somebody else named by the writer.
+pub const MENTION: &str = "mention";
+
+/// A reply under a post. A deleted one keeps its row and loses its words.
+#[model]
+pub struct Comment {
+    pub id: u64,
+    pub post_id: u64,
+    #[belongs_to]
+    pub post: BelongsTo<Post>,
+    pub parent_id: Option<u64>,
+    /// Filled in the same transaction that creates the row.
+    pub root_id: Option<u64>,
+    #[default]
+    pub depth: i64,
+    pub author_id: Option<u64>,
+    /// Empty once the account is gone.
+    #[belongs_to]
+    pub author: BelongsTo<Option<User>>,
+    pub client_token: String,
+    pub body: String,
+    #[default]
+    pub body_version: i64,
+    pub visibility: String,
+    pub private_to_id: Option<u64>,
+    #[default]
+    pub anonymous: bool,
+    pub edited_at: Option<Timestamp>,
+    pub deleted_at: Option<Timestamp>,
+    pub correction_note: Option<String>,
+    pub quote_source_id: Option<i64>,
+    pub quote_text: Option<String>,
+    pub image_path: Option<String>,
+    pub image_width: Option<i64>,
+    pub image_height: Option<i64>,
+    pub image_alt: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct CommentAddressee {
+    pub id: u64,
+    pub comment_id: u64,
+    pub user_id: u64,
+    pub kind: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct CommentRead {
+    pub id: u64,
+    pub user_id: u64,
+    pub comment_id: u64,
+    pub seen_version: i64,
+    pub seen_at: Timestamp,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+pub struct ThreadState {
+    pub id: u64,
+    pub user_id: u64,
+    pub root_id: u64,
+    pub view: String,
+    pub position_comment_id: i64,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(Comment)]
+pub struct CommentFactory;
+
+/// A first reply to a public post, read by everyone who reads the post. It has no `root_id`
+/// until it is set; `at_root` does that.
+impl CommentFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Comment> {
+        create!(Comment {
+            post: Post::factory().public(),
+            author: User::factory(),
+            client_token: laravel::str::random(24),
+            body: fake.sentence(),
+            visibility: EVERY_READER.to_owned(),
+        })
+    }
+
+    pub fn deleted(self) -> Self {
+        self.state(|comment, _| comment.body(String::new()).deleted_at(Some(laravel::now().timestamp())))
+    }
+
+    pub fn edited(self) -> Self {
+        self.state(|comment, _| {
+            comment
+                .body_version(2)
+                .edited_at(Some(laravel::now().timestamp() - 1.hours()))
+                .correction_note(Some("Fixed the date.".to_owned()))
+        })
+    }
+
+    pub fn anonymous(self) -> Self {
+        self.state(|comment, _| comment.anonymous(true))
+    }
+}

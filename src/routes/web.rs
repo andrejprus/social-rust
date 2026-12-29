@@ -6,12 +6,12 @@ use laravel::prelude::*;
 use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, circles, confirmation, feed, feed_choices, feed_reads, feed_rules, feed_set_parts,
-    feed_set_sharing, feed_sets, feed_settings, feed_sources, follows, friend_requests, friend_settings, friends,
-    handle, introductions, name, navigation_preferences, onboarding, pages, passwords, post_audience, post_coauthors,
-    post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls, post_schedule, posts, privacy,
-    privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery, starter_sets, two_factor,
-    verification,
+    account, auth, avatar, blocks, circles, comments, confirmation, feed, feed_choices, feed_reads, feed_rules,
+    feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources, follows, friend_requests,
+    friend_settings, friends, handle, introductions, name, navigation_preferences, onboarding, pages, passwords,
+    post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
+    post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery,
+    starter_sets, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -160,6 +160,7 @@ fn members(route: &mut Router) {
         .post("/settings/handle-disputes", handle::store_dispute)
         .middleware(Throttle::per_hour(5).bucket("handle-dispute"));
     route.group(writing_posts);
+    route.group(discussing);
     route.group(privacy_settings);
     route.group(blocking_settings);
     route.middleware(require_friends_module).group(friend_pages);
@@ -379,6 +380,38 @@ fn sections(route: &mut Router) {
 }
 
 /// Posts as anybody may read them; each handler asks the post's own audience.
+fn discussing(route: &mut Router) {
+    route
+        .post("/posts/{post}/comments", comments::store)
+        .middleware(Throttle::per_minute(20).bucket("comment-write"));
+    route
+        .get("/posts/{post}/thread-status", comments::status)
+        .middleware(Throttle::per_minute(120).bucket("thread-status"));
+    route
+        .get("/posts/{post}/next-unread", comments::next_unread)
+        .middleware(Throttle::per_minute(120).bucket("thread-next"));
+    route
+        .put("/posts/{post}/comment-reads", comments::read)
+        .middleware(Throttle::per_minute(120).bucket("comment-reads"));
+    route.get("/comments/{id}", comments::show);
+    route
+        .patch("/comments/{id}", comments::update)
+        .middleware(Throttle::per_minute(30).bucket("comment-change"));
+    route
+        .delete("/comments/{id}", comments::destroy)
+        .middleware(Throttle::per_minute(30).bucket("comment-change"));
+    route.get("/comments/{id}/image", comments::picture);
+    route
+        .get("/comments/{id}/branch", comments::branch)
+        .middleware(Throttle::per_minute(120).bucket("thread-branch"));
+    route
+        .put("/threads/{root}/state", comments::fold)
+        .middleware(Throttle::per_minute(120).bucket("thread-state"));
+    route
+        .put("/threads/{root}/read", comments::read_branch)
+        .middleware(Throttle::per_minute(60).bucket("thread-read"));
+}
+
 fn reading_posts(route: &mut Router) {
     route
         .get("/posts/shared/{token}", posts::shared)
