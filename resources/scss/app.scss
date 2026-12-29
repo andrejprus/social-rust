@@ -1885,11 +1885,11 @@
 
     /* Deep branches stop moving right: on a phone first, on wide screens later. */
     .replies-narrow {
-        @apply max-sm:ml-0 max-sm:border-l max-sm:pl-2;
+        @apply max-sm:ml-0 max-sm:border-l-0 max-sm:pl-0;
     }
 
     .replies-flat {
-        @apply ml-0 border-l pl-2 sm:ml-0;
+        @apply ml-0 border-l-0 pl-0 sm:ml-0;
     }
 
     .reply-actions,

@@ -1,6 +1,8 @@
+import { Link } from '@inertiajs/react';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import { useT } from '../../lib/i18n';
+import { halfSeen } from '../../lib/seen';
 import { AppIcon } from '../AppIcon';
 import { Menu, type MenuItem } from '../Menu';
 import { Avatar, Button } from '../ui';
@@ -20,15 +22,19 @@ function useSeenReply(id: number, unread: boolean, onSeen: (id: number) => void)
         let timer: ReturnType<typeof setTimeout> | undefined;
         const observer = new IntersectionObserver(
             ([entry]) => {
-                clearTimeout(timer);
-                if (!entry?.isIntersecting || document.hidden) return;
+                if (!entry || !halfSeen(entry) || document.hidden) {
+                    clearTimeout(timer);
+                    timer = undefined;
 
-                timer = setTimeout(() => {
+                    return;
+                }
+                timer ??= setTimeout(() => {
                     onSeen(id);
                     observer.disconnect();
                 }, SEEN_AFTER);
             },
-            { threshold: 0.6 },
+            // Steps fine enough to notice when a reply taller than the screen fills half of it.
+            { threshold: Array.from({ length: 21 }, (_, step) => step / 20) },
         );
         observer.observe(element.current);
 
@@ -91,9 +97,9 @@ export function Reply({
                 <Avatar user={reply.author ?? { name: '', avatarUrl: null }} className="reply-avatar" />
                 <h3 id={heading} className="font-semibold break-words">
                     {reply.author?.handle ? (
-                        <a href={`/u/${reply.author.handle}`} className="link">
+                        <Link href={`/u/${reply.author.handle}`} className="link">
                             {name}
-                        </a>
+                        </Link>
                     ) : (
                         name
                     )}
@@ -133,9 +139,9 @@ export function Reply({
                     {reply.to.map((handle, index) => (
                         <span key={handle}>
                             {index > 0 && ', '}
-                            <a href={`/u/${handle}`} className="link">
+                            <Link href={`/u/${handle}`} className="link">
                                 @{handle}
-                            </a>
+                            </Link>
                         </span>
                     ))}
                 </p>

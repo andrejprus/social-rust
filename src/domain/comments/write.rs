@@ -251,7 +251,7 @@ pub async fn create(access: &Access, draft: Draft) -> laravel::Result<Result<u64
 /// Changes the words of the writer's own reply. `version` is the one they were editing.
 pub async fn edit(
     access: &Access,
-    mut comment: Comment,
+    comment: Comment,
     body: &str,
     note: &str,
     version: i64,
@@ -286,13 +286,20 @@ pub async fn edit(
     }
 
     db::transaction(async |_| {
-        update!(comment {
-            body: body.clone(),
-            body_version: version + 1,
-            edited_at: Some(now()),
-            correction_note: note.clone(),
-        })
-        .await?;
+        // Only the version that was edited is replaced, so of two changes at once one is told.
+        let changed = Comment::query()
+            .filter(Comment::id.eq(comment.id))
+            .filter(Comment::body_version.eq(version))
+            .filter(col("comments.deleted_at").is_null())
+            .update()
+            .body(body.clone())
+            .body_version(version + 1)
+            .edited_at(Some(now()))
+            .correction_note(note.clone())
+            .await?;
+        if changed == 0 {
+            return Ok(Err(Refused::Stale));
+        }
         CommentAddressee::query()
             .filter(CommentAddressee::comment_id.eq(comment.id))
             .filter(col("comment_addressees.kind").eq(MENTION))
@@ -303,11 +310,9 @@ pub async fn edit(
             address(comment.id, *user, MENTION).await?;
         }
 
-        Ok(())
+        Ok(Ok(()))
     })
-    .await?;
-
-    Ok(Ok(()))
+    .await
 }
 
 /// Empties a row for good and returns the picture it had. What quoted it loses the words too.

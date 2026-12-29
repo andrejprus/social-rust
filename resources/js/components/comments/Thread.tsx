@@ -2,6 +2,7 @@ import { InfiniteScroll, router, usePage, useRemember, WhenVisible } from '@iner
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { useT } from '../../lib/i18n';
+import { useLatched } from '../../lib/loading';
 import { BACKGROUND } from '../../lib/poll';
 import { getJson, sendJson } from '../../lib/send';
 import { toast } from '../../lib/toast';
@@ -144,13 +145,30 @@ function Branches({
     const [deleting, setDeleting] = useState(false);
     const [looking, setLooking] = useState(false);
     const [refused, setRefused] = useState(false);
+    const [asking, setAsking] = useState(false);
+    const waiting = useLatched(asking);
     const { rescuedProps } = usePage();
     const current = useRef<number | null>(null);
     const container = useRef<HTMLDivElement>(null);
     const pickedUp = useCallback(() => setPicked(null), []);
 
-    // A fresh list from the server replaces what was fetched beside it.
-    useEffect(() => setExtra({}), [branches]);
+    // A fresh thread from the server replaces what was fetched or noted beside it. A further page
+    // of branches leaves the thread as it was.
+    useEffect(() => {
+        setExtra({});
+        setMarked([]);
+    }, [meta]);
+
+    /** Asks for the thread again, in the order it is being read. */
+    const reload = useCallback(
+        (data: Record<string, string> = {}, options: object = {}) =>
+            refresh(
+                address,
+                { order: meta.order, ...data },
+                { onStart: () => setAsking(true), onFinish: () => setAsking(false), ...options },
+            ),
+        [address, meta.order],
+    );
 
     /** Brings a reply into view: unfolded if it is here, asked for by its address if not. */
     const jump = useCallback(
@@ -171,7 +189,7 @@ function Branches({
             const above: Record<number, boolean> = {};
             for (let at = nodes.get(id)?.parentId; at; at = nodes.get(at)?.parentId) above[at] = false;
             if (!nodes.has(id)) {
-                refresh(address, { focus: String(id) }, { preserveScroll: false });
+                reload({ focus: String(id) }, { preserveScroll: false });
 
                 return;
             }
@@ -179,18 +197,20 @@ function Branches({
             setAlone(null);
             requestAnimationFrame(show);
         },
-        [address, branches, setFolds],
+        [branches, reload, setFolds],
     );
 
     // The reply an address names, or the one just written, is brought into view once.
     const shown = meta.written ?? meta.focus;
     const brought = useRef<number | null>(null);
     useEffect(() => {
-        if (!shown || brought.current === shown) return;
+        // One just written is waited for: its branch comes with the next answer.
+        const here = branches.some((held) => held.nodes.some((node) => node.id === shown));
+        if (!shown || brought.current === shown || waiting || !here) return;
 
         brought.current = shown;
         jump(shown);
-    }, [shown, jump]);
+    }, [shown, branches, waiting, jump]);
 
     const open = (parent: number, quote: Picked | null = null) => {
         setTarget({ parent });
@@ -286,8 +306,11 @@ function Branches({
     const branch = (held: Branch) => {
         const known = new Map<number, ReplyView>();
         for (const node of held.nodes) known.set(node.id, node);
-        for (const nodes of held.nodes.flatMap((node) => (extra[node.id] ? [extra[node.id]!] : []))) {
-            for (const node of nodes) known.set(node.id, node);
+        // What is added is visited too, so a reply opened inside an opened one is found.
+        for (const id of known.keys()) {
+            for (const node of extra[id] ?? []) {
+                if (!known.has(node.id)) known.set(node.id, node);
+            }
         }
         const children = new Map<number, ReplyView[]>();
         const tops: ReplyView[] = [];
@@ -343,7 +366,7 @@ function Branches({
                 items.push({
                     label: t('comments.conversation'),
                     icon: 'messages',
-                    onSelect: () => refresh(address, { between: `${node.id}.${node.replyingTo!.id}` }),
+                    onSelect: () => reload({ between: `${node.id}.${node.replyingTo!.id}` }),
                 });
             }
             if (under.length > 0 || node.replies > 0) {
@@ -391,7 +414,14 @@ function Branches({
                         }}
                     >
                         {editing === node.id ? (
-                            <EditReply reply={node} onClose={() => setEditing(null)} />
+                            <EditReply
+                                reply={node}
+                                onClose={() => setEditing(null)}
+                                onDone={() => {
+                                    setEditing(null);
+                                    reload({ written: String(node.id) });
+                                }}
+                            />
                         ) : (
                             <p data-reply-body className="whitespace-pre-wrap break-words">
                                 {node.body}
@@ -405,9 +435,12 @@ function Branches({
                             meta={meta}
                             picked={picked}
                             onPick={pickedUp}
-                            onDone={() => collapse(node.id, false)}
+                            onDone={(written) => {
+                                collapse(node.id, false);
+                                reload(written ? { written: String(written) } : {});
+                            }}
                             onCollapse={(kept) => collapse(node.id, kept)}
-                            onShowNew={() => refresh(address)}
+                            onShowNew={() => reload()}
                             autoFocus
                         />
                     ) : (
@@ -513,7 +546,7 @@ function Branches({
                             label: t(label),
                             icon,
                             current: meta.order === value ? 'true' : undefined,
-                            onSelect: () => refresh(address, { order: value }),
+                            onSelect: () => reload({ order: value }),
                         }))}
                     />
                     {meta.authorFirst !== null && (
@@ -561,7 +594,7 @@ function Branches({
                                     })
                                   : t('comments.linked_shown')}
                         </span>
-                        <Button type="button" variant="link" icon="list" onClick={() => refresh(address)}>
+                        <Button type="button" variant="link" icon="list" onClick={() => reload()}>
                             {t('comments.show_all')}
                         </Button>
                     </div>
@@ -588,52 +621,58 @@ function Branches({
                     meta={meta}
                     picked={picked}
                     onPick={pickedUp}
-                    onDone={() => {
+                    onDone={(written) => {
                         collapse(0, false);
-                        // A branch linked to would hide the new one.
-                        if (narrowed) refresh(address);
+                        reload(written ? { written: String(written) } : {});
                     }}
                     onCollapse={(kept) => collapse(0, kept)}
-                    onShowNew={() => refresh(address)}
+                    onShowNew={() => reload()}
                     autoFocus
                 />
             )}
             {branches.length === 0 && !meta.missing && <p className="card-body muted">{t('comments.none')}</p>}
-            <InfiniteScroll
-                data="roots"
-                manual
-                preserveUrl
-                params={{
-                    onStart: () => setRefused(false),
-                    onHttpException: () => setRefused(true),
-                    onNetworkError: () => setRefused(true),
-                }}
-                next={({ fetch, hasMore, loading }) =>
-                    hasMore && (
-                        <div className="form-stack">
-                            {broken && !loading && (
-                                <p role="alert" className="field-error">
-                                    <AppIcon name="error" />
-                                    <span>{t('comments.load_failed')}</span>
-                                </p>
-                            )}
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                icon={broken ? 'refresh' : 'expand'}
-                                busy={loading}
-                                className="w-full"
-                                onClick={fetch}
-                            >
-                                {t(broken ? 'state.retry' : 'comments.more_branches')}
-                            </Button>
-                            {loading && <Skeleton shape="thread" />}
-                        </div>
-                    )
-                }
-            >
-                <ul className="stack">{list.map(branch)}</ul>
-            </InfiniteScroll>
+            {waiting && (
+                <div className="card-body">
+                    <Skeleton shape="thread" />
+                </div>
+            )}
+            <div className="stack" hidden={waiting} aria-busy={asking || undefined}>
+                <InfiniteScroll
+                    data="roots"
+                    manual
+                    preserveUrl
+                    params={{
+                        onStart: () => setRefused(false),
+                        onHttpException: () => setRefused(true),
+                        onNetworkError: () => setRefused(true),
+                    }}
+                    next={({ fetch, hasMore, loading }) =>
+                        hasMore && (
+                            <div className="form-stack">
+                                {broken && !loading && (
+                                    <p role="alert" className="field-error">
+                                        <AppIcon name="error" />
+                                        <span>{t('comments.load_failed')}</span>
+                                    </p>
+                                )}
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    icon={broken ? 'refresh' : 'expand'}
+                                    busy={loading}
+                                    className="w-full"
+                                    onClick={fetch}
+                                >
+                                    {t(broken ? 'state.retry' : 'comments.more_branches')}
+                                </Button>
+                                {loading && <Skeleton shape="thread" />}
+                            </div>
+                        )
+                    }
+                >
+                    <ul className="stack">{list.map(branch)}</ul>
+                </InfiniteScroll>
+            </div>
             <ConfirmDialog
                 open={doomed !== null}
                 title={t('comments.delete_title')}
@@ -647,9 +686,11 @@ function Branches({
                     router.delete(`/comments/${doomed}`, {
                         preserveScroll: true,
                         preserveState: true,
-                        only: PROPS,
-                        reset: ['roots'],
-                        onSuccess: () => setDoomed(null),
+                        only: ['thread'],
+                        onSuccess: () => {
+                            setDoomed(null);
+                            reload();
+                        },
                         onError: () => toast('comments.state_failed', 'error'),
                         onFinish: () => setDeleting(false),
                     });

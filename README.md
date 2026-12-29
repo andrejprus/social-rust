@@ -159,12 +159,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.63**
+**Current version 03.65**
 
 ### 2026-12-29
 
 #### Comments
 
+- **03.65** · Fixed: deep branches stop moving right, long replies are marked read, and opened replies stay open when more branches are loaded
+- **03.64** · Fixed: a sent or discarded reply no longer comes back in the form, a refused one stays in place, and your chosen order is kept while you move around the discussion
 - **03.63** · A reply can be moved to answer the post instead, branches can be stepped through with buttons, and a failed load of further branches can be tried again
 - **03.61** · New and edited replies are marked, with a jump to the next unread one and marking a whole branch read
 - **03.60** · Write replies with a picture, a quoted line, named people, without your name or for the post author only; what you type is kept and long replies can be trimmed

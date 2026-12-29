@@ -26,6 +26,8 @@ pub struct ThreadQuery {
     focus: Option<u64>,
     /// Two replies whose writers are to be shown talking.
     between: Option<String>,
+    /// A reply just stored, to be on the page with its branch.
+    written: Option<u64>,
 }
 
 impl ThreadQuery {
@@ -34,7 +36,7 @@ impl ThreadQuery {
             newest_first: self.order.as_deref() == Some("newest_first"),
             cursor: self.cursor.as_deref().and_then(Cursor::decode),
             focus: self.focus,
-            highlight,
+            highlight: highlight.or(self.written),
             between: self.between.as_deref().and_then(|pair| {
                 let (one, other) = pair.split_once('.')?;
                 Some((one.parse().ok()?, other.parse().ok()?))
@@ -44,7 +46,7 @@ impl ThreadQuery {
 
     /// An address that names a reply is to show it at once.
     fn named(&self) -> bool {
-        self.focus.is_some() || self.between.is_some() || self.cursor.is_some()
+        self.focus.is_some() || self.between.is_some() || self.cursor.is_some() || self.written.is_some()
     }
 }
 

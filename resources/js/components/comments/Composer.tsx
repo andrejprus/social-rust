@@ -9,7 +9,7 @@ import { Dialog } from '../Dialog';
 import { FilePicker } from '../FilePicker';
 import { Form } from '../Form';
 import { Button, ErrorText, Field, TextArea } from '../ui';
-import type { Picked, ReplyView, ThreadMeta } from './types';
+import type { Picked, ReplyView, ThreadMeta, ThreadProps } from './types';
 
 /** How often a writer is told of replies that arrived meanwhile. */
 const CHECK_EVERY = 20_000;
@@ -76,7 +76,7 @@ export function Composer({
     /** Words chosen on the page since the form was opened. */
     picked: Picked | null;
     onPick: () => void;
-    onDone: () => void;
+    onDone: (written: number | null) => void;
     /** `kept` tells whether something typed stays behind. */
     onCollapse: (kept: boolean) => void;
     onShowNew: () => void;
@@ -91,13 +91,25 @@ export function Composer({
     // Moved to answer the post itself, with the words typed so far.
     const [loose, setLoose] = useState(false);
     const answered = loose ? null : parent;
-    const [since] = useState(meta.latest);
+    // Replies up to this one are on the page already.
+    const since = useRef(meta.latest);
     const [arrived, setArrived] = useState(0);
     const [choosing, setChoosing] = useState<string[] | null>(null);
     const selected = useRef('');
     const length = Array.from(draft.body).length;
     const typing = draft.body.trim() !== '';
     const change = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }));
+    /** Empties the form. Written down at once: the form is about to close. */
+    const clear = () => {
+        router.remember(empty, draftKey(post, parent?.id ?? null));
+        setDraft(empty);
+        setPicture(null);
+    };
+
+    useEffect(() => {
+        since.current = meta.latest;
+        setArrived(0);
+    }, [meta.latest]);
 
     useEffect(() => {
         if (!picked) return;
@@ -116,7 +128,7 @@ export function Composer({
     }, [picture]);
 
     const status = () => {
-        const query = new URLSearchParams({ after: String(since) });
+        const query = new URLSearchParams({ after: String(since.current) });
         if (answered) query.set('parent', String(answered.id));
 
         return getJson<Status>(`/posts/${post}/thread-status?${query}`, BACKGROUND);
@@ -182,12 +194,12 @@ export function Composer({
                 forceFormData: true,
                 preserveScroll: true,
                 preserveState: true,
-                only: ['thread', 'roots'],
-                reset: ['roots'],
-                onSuccess: () => {
-                    setDraft(empty);
-                    setPicture(null);
-                    onDone();
+                // Not the branches: a refusal would cut them to the first page and close this
+                // form. They are asked for once the reply is stored.
+                only: ['thread'],
+                onSuccess: (page) => {
+                    clear();
+                    onDone((page.props as ThreadProps).thread?.written ?? null);
                 },
                 onError: (failed) => {
                     setErrors(failed);
@@ -367,8 +379,7 @@ export function Composer({
                         variant="link"
                         icon="delete"
                         onClick={() => {
-                            setDraft(empty);
-                            setPicture(null);
+                            clear();
                             onCollapse(false);
                         }}
                     >

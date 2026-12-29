@@ -7,7 +7,7 @@ import { Button, ErrorText, Field, TextArea } from '../ui';
 import type { ReplyView } from './types';
 
 /** Changing the words of one's own reply, with why if it is worth saying. */
-export function EditReply({ reply, onClose }: { reply: ReplyView; onClose: () => void }) {
+export function EditReply({ reply, onClose, onDone }: { reply: ReplyView; onClose: () => void; onDone: () => void }) {
     const t = useT();
     const [body, setBody] = useState(reply.body);
     const [note, setNote] = useState(reply.note ?? '');
@@ -28,9 +28,9 @@ export function EditReply({ reply, onClose }: { reply: ReplyView; onClose: () =>
                         {
                             preserveScroll: true,
                             preserveState: true,
-                            only: ['thread', 'roots'],
-                            reset: ['roots'],
-                            onSuccess: onClose,
+                            // As when writing: a refusal must leave the form where it is.
+                            only: ['thread'],
+                            onSuccess: onDone,
                             onError: setErrors,
                             onFinish: () => setBusy(false),
                         },
