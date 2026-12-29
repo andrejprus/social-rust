@@ -1,0 +1,263 @@
+//! Signing in: who is meant, how often it may be tried, and what follows.
+
+use std::net::IpAddr;
+
+use laravel::auth::Auth;
+use laravel::cookie::Cookie;
+use laravel::hash::Password;
+use laravel::model::{create, update};
+use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
+use laravel::time::{Timestamp, ToSpan};
+use laravel::{db, lang, mail};
+
+use crate::domain::profiles;
+use crate::domain::registration::normalize_email;
+use crate::http::handlers::verification;
+use crate::mail::new_device::NewDeviceEmail;
+use crate::models::{LoginDevice, Profile, SecurityNotice, User};
+
+/// Attempts on one account, from anywhere, within `WINDOW_MINUTES`.
+pub const ACCOUNT_LIMIT: u32 = 10;
+/// Attempts from one network, on any accounts, within `WINDOW_MINUTES`.
+pub const SOURCE_LIMIT: u32 = 50;
+const WINDOW_MINUTES: i32 = 15;
+
+pub const DEVICE_COOKIE: &str = "device";
+const DEVICE_LENGTH: usize = 40;
+
+/// Where `Authenticate` keeps the page a guest asked for.
+const INTENDED: &str = "url.intended";
+
+/// Pages that make no sense right after signing in.
+const GUEST_PAGES: [&str; 6] = [
+    "/login",
+    "/logout",
+    "/register",
+    "/forgot-password",
+    "/reset-password",
+    "/two-factor-challenge",
+];
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Identifier<'a> {
+    Email(&'a str),
+    Handle(&'a str),
+}
+
+/// An address has an `@` inside; a handle has none, though it may be typed as `@name`.
+pub fn identify(input: &str) -> Identifier<'_> {
+    let bare = input.strip_prefix('@').unwrap_or(input);
+    if bare.contains('@') {
+        Identifier::Email(input)
+    } else {
+        Identifier::Handle(bare)
+    }
+}
+
+async fn find(identifier: &Identifier<'_>) -> laravel::Result<Option<User>> {
+    match *identifier {
+        Identifier::Email(email) => User::first_where(User::email.eq(email)).await,
+        Identifier::Handle(handle) => match Profile::first_where(Profile::handle.eq(handle)).await? {
+            Some(profile) => User::find(profile.user_id).await,
+            None => Ok(None),
+        },
+    }
+}
+
+#[derive(Debug)]
+pub enum Refusal {
+    Credentials,
+    Throttled { seconds: u64 },
+    Frozen { until: Timestamp },
+}
+
+impl Refusal {
+    pub fn message(&self) -> String {
+        match self {
+            Self::Credentials => lang::get!("These credentials do not match our records."),
+            Self::Throttled { seconds } => lang::get!("auth.throttled", seconds = seconds),
+            Self::Frozen { until } => frozen_message(*until),
+        }
+    }
+}
+
+pub fn frozen_message(until: Timestamp) -> String {
+    lang::get!("auth.frozen", until = until.strftime("%Y-%m-%d %H:%M UTC"))
+}
+
+/// The network a request comes from: an IPv4 address or an IPv6 `/64`.
+fn network(ip: IpAddr) -> String {
+    match ip.to_canonical() {
+        IpAddr::V4(ip) => ip.to_string(),
+        IpAddr::V6(ip) => {
+            let [a, b, c, d, ..] = ip.segments();
+            format!("{a:x}:{b:x}:{c:x}:{d:x}::/64")
+        }
+    }
+}
+
+/// Counts one attempt, or says how long to wait.
+async fn count(key: &str, max: u32) -> laravel::Result<Option<u64>> {
+    let limit = Limit::per(max, WINDOW_MINUTES.minutes());
+
+    Ok(rate_limit::attempt(key, limit)
+        .await?
+        .err()
+        .map(|refused| refused.retry_after().as_secs().max(1)))
+}
+
+/// Checks the credentials without signing anyone in. A freeze is only mentioned to someone who
+/// knows the password.
+pub async fn check(
+    auth: &Auth<User>,
+    input: &str,
+    password: &Password,
+    source: IpAddr,
+) -> laravel::Result<Result<User, Refusal>> {
+    if let Some(seconds) = count(&format!("login-source:{}", network(source)), SOURCE_LIMIT).await? {
+        return Ok(Err(Refusal::Throttled { seconds }));
+    }
+
+    // Handles ignore case; in an address only the domain does.
+    let name = match identify(input) {
+        Identifier::Email(email) => normalize_email(email),
+        Identifier::Handle(handle) => handle.to_lowercase(),
+    };
+    let account = find(&identify(&name)).await?;
+    // Email and handle of one account share the counter; unknown names are counted alike.
+    let key = match &account {
+        Some(user) => format!("login-account:{}", user.id),
+        None => format!("login-unknown:{name}"),
+    };
+    if let Some(seconds) = count(&key, ACCOUNT_LIMIT).await? {
+        return Ok(Err(Refusal::Throttled { seconds }));
+    }
+
+    // An unknown name is still checked, so that it takes as long as a wrong password.
+    let login = account.as_ref().map_or(name.as_str(), |user| user.email.as_str());
+    let Some(user) = auth.validate(login, password).await? else {
+        return Ok(Err(Refusal::Credentials));
+    };
+    rate_limit::clear(&key).await?;
+
+    Ok(match user.frozen_until.filter(|_| user.is_frozen()) {
+        Some(until) => Err(Refusal::Frozen { until }),
+        None => Ok(user),
+    })
+}
+
+/// Makes the next remembered sign-in issue a new token, which ends the previous one.
+pub async fn retire_remember_token(user: &mut User) -> laravel::Result<()> {
+    update!(user { remember_token: None }).await
+}
+
+pub async fn record_sign_in(user: &User) -> laravel::Result<()> {
+    let mut user = user.clone();
+    update!(user {
+        last_login_at: Some(laravel::now().timestamp())
+    })
+    .await
+}
+
+/// Remembers the browser, and tells the owner the first time it is seen.
+/// Returns the value the browser has to keep.
+pub async fn record_device(user: &User, known: Option<String>, user_agent: Option<&str>) -> laravel::Result<String> {
+    let device = known
+        .filter(|id| id.len() == DEVICE_LENGTH && id.bytes().all(|b| b.is_ascii_alphanumeric()))
+        .unwrap_or_else(|| laravel::str::random(DEVICE_LENGTH));
+    let seen = LoginDevice::query()
+        .filter(LoginDevice::user_id.eq(user.id))
+        .filter(LoginDevice::device.eq(&device))
+        .first()
+        .await?;
+    if seen.is_some() {
+        return Ok(device);
+    }
+
+    let user_agent = user_agent.map(|agent| agent.chars().take(200).collect::<String>());
+    let stored = db::transaction(async |_| {
+        create!(LoginDevice {
+            user_id: user.id,
+            device: &device,
+            user_agent: user_agent.clone(),
+        })
+        .await?;
+        create!(SecurityNotice {
+            user_id: user.id,
+            kind: "new_device",
+            user_agent: user_agent.clone(),
+        })
+        .await?;
+        mail::to(user)
+            .queue(NewDeviceEmail::new(laravel::now().timestamp(), user_agent.as_deref()))
+            .await?;
+
+        Ok(())
+    })
+    .await;
+
+    match stored {
+        // A simultaneous sign-in from the same browser got there first.
+        Err(error) if !db::is_unique_violation(&error) => Err(error),
+        _ => Ok(device),
+    }
+}
+
+/// The path of `url` if it points into this application, never at another site.
+pub fn internal_path(url: &str, origin: &str) -> Option<String> {
+    let path = if url.starts_with('/') {
+        url
+    } else {
+        url.strip_prefix(origin)?
+    };
+    let internal =
+        path.starts_with('/') && !path.starts_with("//") && !path.contains('\\') && !path.chars().any(char::is_control);
+    let page = path.split(['?', '#']).next().unwrap_or_default();
+    let guest_page = GUEST_PAGES
+        .iter()
+        .any(|guest| page == *guest || page.strip_prefix(guest).is_some_and(|rest| rest.starts_with('/')));
+
+    (internal && !guest_page).then(|| path.to_owned())
+}
+
+/// Where to go after signing in: the first unfinished step, else the page asked for, else the feed.
+pub async fn destination(user: &User, request: &Request) -> laravel::Result<Redirect> {
+    let session = request.session()?;
+    let intended = session
+        .pull::<String>(INTENDED)
+        .and_then(|url| internal_path(&url, &request.origin()));
+
+    let step = if user.email_verified_at.is_none() {
+        // The link that completes the step is what they came for.
+        if let Some(link) = intended.as_deref().filter(|path| path.starts_with("/verify-email/")) {
+            return Ok(Redirect::to(link));
+        }
+        Some(redirect!(verification::notice))
+    } else if profiles::find(user.id).await?.is_none() {
+        Some(Redirect::to("/onboarding"))
+    } else {
+        None
+    };
+
+    Ok(match (step, intended) {
+        (Some(step), intended) => {
+            if let Some(path) = intended {
+                session.put(INTENDED, path);
+            }
+            step
+        }
+        (None, Some(path)) => Redirect::to(path),
+        (None, None) => Redirect::to("/feed"),
+    })
+}
+
+/// Everything that follows a completed sign-in, with or without a second factor.
+pub async fn complete(user: &User, request: &Request) -> laravel::Result<Redirect> {
+    record_sign_in(user).await?;
+    let device = record_device(user, request.cookie(DEVICE_COOKIE), request.header("user-agent")).await?;
+
+    Ok(destination(user, request)
+        .await?
+        .with_cookie(Cookie::new(DEVICE_COOKIE, device).forever()))
+}

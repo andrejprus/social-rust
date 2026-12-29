@@ -5,7 +5,8 @@ use laravel::lang;
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::{auth, pages};
+use crate::domain::login as sign_in;
+use crate::http::handlers::auth;
 use crate::models::User;
 
 #[laravel::input]
@@ -31,10 +32,11 @@ pub async fn show_challenge(two_factor: TwoFactor<User>) -> laravel::Result<Resp
     Ok(inertia::render("Auth/TwoFactorChallenge", props! {}).into_response())
 }
 
-pub async fn challenge(two_factor: TwoFactor<User>, form: Valid<Challenge>) -> laravel::Result<Redirect> {
-    two_factor.challenge(&form.code).await?;
+pub async fn challenge(two_factor: TwoFactor<User>, request: Request) -> laravel::Result<Redirect> {
+    let form: Challenge = request.validate().await?;
+    let user = two_factor.challenge(&form.code).await?;
 
-    Ok(Redirect::intended(pages::feed, ()))
+    sign_in::complete(&user, &request).await
 }
 
 pub async fn show(user: Authenticated<User>, two_factor: TwoFactor<User>) -> laravel::Result<Page> {

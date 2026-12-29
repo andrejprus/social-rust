@@ -4,8 +4,8 @@ use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::Enum;
-use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
 pub const AVATAR_DISK: &str = "avatars";
@@ -38,6 +38,9 @@ pub struct User {
     pub remember_token: Option<RememberToken>,
     pub status: AccountStatus,
     pub newsletter: bool,
+    pub last_login_at: Option<Timestamp>,
+    /// A temporary block; deleting an account removes it instead.
+    pub frozen_until: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -45,6 +48,11 @@ pub struct User {
 impl User {
     pub fn full_name(first_name: &str, last_name: &str) -> String {
         format!("{first_name} {last_name}")
+    }
+
+    pub fn is_frozen(&self) -> bool {
+        self.frozen_until
+            .is_some_and(|until| until > laravel::now().timestamp())
     }
 }
 
@@ -69,6 +77,10 @@ impl UserFactory {
             status: AccountStatus::Active,
             newsletter: false,
         })
+    }
+
+    pub fn frozen(self) -> Self {
+        self.state(|user, _| user.frozen_until(Some(laravel::now().timestamp() + 1.hours())))
     }
 
     pub fn unverified(self) -> Self {

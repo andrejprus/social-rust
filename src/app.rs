@@ -1,9 +1,10 @@
 use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
+use laravel::time::ToSpan;
 use laravel::{Application, inertia, model};
 
 use crate::config::ssr::SsrConfig;
-use crate::http::middleware::HandleInertiaRequests;
+use crate::http::middleware::{HandleInertiaRequests, guard_sessions};
 use crate::mail::smtp::{SmtpConfig, SmtpTransport};
 use crate::models::User;
 use crate::routes;
@@ -32,7 +33,7 @@ pub fn configure() -> ApplicationBuilder {
             });
         })
         .with_auth(|auth, _| {
-            auth.session::<model::Users<User>>();
+            auth.session::<model::Users<User>>().remember_for(30.days());
         })
         .with_routing(|routing, _| {
             routing
@@ -46,6 +47,7 @@ pub fn configure() -> ApplicationBuilder {
             middleware.trust_proxies(["127.0.0.1", "::1"]);
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests));
+                web.append(guard_sessions);
             });
         })
 }
