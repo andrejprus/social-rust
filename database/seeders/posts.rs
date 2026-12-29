@@ -21,7 +21,7 @@ use crate::domain::posts::content::{
 use crate::domain::posts::drafts;
 use crate::domain::posts::polls::{self, Answer, Cast};
 use crate::models::{
-    Audience, BulkStatus, Circle, EditKind, ExceptionRule, MediaAsset, MediaStatus, MentionStatus, Post,
+    Audience, BulkStatus, Circle, EditKind, ExceptionRule, MediaAsset, MediaStatus, MentionStatus, PollOption, Post,
     PostAttachment, PostAudienceChange, PostAudienceList, PostAudienceMember, PostBlockUsage, PostMention, PostPoll,
     PostRevision, PostShareLink, PostStage, PostTopic, PrivacyBulkChange, RevisionKind, User,
 };
@@ -1075,6 +1075,9 @@ async fn polling(author: u64, ids: &[u64], index: usize, topics: &[String], age:
     )
     .await?;
     polls::sync(&asked, &blocks).await?;
+    if index == 0 {
+        illustrate(&asked, key, "a1", "A sky and water for the first evening").await?;
+    }
     let Some(mut row) = PostPoll::first_where(PostPoll::post_id.eq(asked.id) & PostPoll::block_key.eq(key)).await?
     else {
         return Ok(());
@@ -1118,6 +1121,57 @@ async fn polling(author: u64, ids: &[u64], index: usize, topics: &[String], age:
     if index % 2 == 1 && mode != PollMode::Ranked {
         let ended = days_ago(1);
         update!(row { closes_at: Some(ended) }).await?;
+    }
+
+    Ok(())
+}
+
+/// Gives one answer a picture, once. It is added beside the answers, which stay as they are
+/// voted on.
+async fn illustrate(post: &Post, block: &str, answer: &str, alt: &str) -> laravel::Result<()> {
+    if PostAttachment::query()
+        .filter(PostAttachment::post_id.eq(post.id))
+        .exists()
+        .await?
+    {
+        return Ok(());
+    }
+    let Some(asset) = media::store(post.author_id, picture(7)?).await? else {
+        return Ok(());
+    };
+    create!(PostAttachment {
+        post_id: post.id,
+        media_asset_id: asset.id,
+        block_key: answer,
+        position: 0_i64,
+        alt: alt,
+        caption: Some("Made for this demo".to_owned()),
+    })
+    .await?;
+    if let Some(mut revision) = PostRevision::first_where(PostRevision::post_id.eq(post.id)).await? {
+        let mut blocks: Vec<Block> = serde_json::from_str(&revision.blocks)?;
+        for stored in &mut blocks {
+            if let Block::Poll { poll, .. } = stored {
+                for option in poll.options.iter_mut().filter(|option| option.key == answer) {
+                    option.media = Some(asset.id);
+                    option.alt = alt.to_owned();
+                }
+            }
+        }
+        let json = serde_json::to_string(&blocks)?;
+        update!(revision { blocks: json }).await?;
+    }
+    let Some(row) = PostPoll::first_where(PostPoll::post_id.eq(post.id) & PostPoll::block_key.eq(block)).await? else {
+        return Ok(());
+    };
+    if let Some(mut option) =
+        PollOption::first_where(PollOption::poll_id.eq(row.id) & PollOption::option_key.eq(answer)).await?
+    {
+        update!(option {
+            media_asset_id: Some(asset.id),
+            image_alt: Some(alt.to_owned()),
+        })
+        .await?;
     }
 
     Ok(())

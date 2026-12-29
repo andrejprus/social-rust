@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 02.70**
+**Current version 02.72**
 
 ## 2026-12-29
 
 ### Posts
 
+- **02.72** · Pictures of poll answers stay visible in the editor after two versions of a draft are settled
+- **02.71** · Looking at a post through a reader's eyes no longer shows how that reader voted
 - **02.70** · Keep a poll's quorum within what can be saved
 - **02.69** · Reorder poll answers by dragging, with the keyboard or with buttons
 - **02.68** · Poll results as an accessible table with the share base, ties and the quorum, optionally hidden until voting closes

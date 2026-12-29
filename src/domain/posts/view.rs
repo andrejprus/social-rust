@@ -164,7 +164,8 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
             .is_some_and(|user| user.email_verified_at.is_some()),
         _ => false,
     };
-    let blocks = polls::present(post, viewer, may_act, blocks).await?;
+    // An author looking through a reader's eyes is never shown that reader's ballot.
+    let blocks = polls::present(post, viewer.filter(|_| !told), may_act, blocks).await?;
     let topics = PostTopic::query()
         .filter(PostTopic::post_id.eq(post.id))
         .order_by(PostTopic::topic)

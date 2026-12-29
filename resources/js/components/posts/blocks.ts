@@ -121,6 +121,28 @@ export function mapPictures(blocks: PostBlock[], change: (picture: PictureBlock)
                 },
             ];
         }
+        // The picture of an answer is changed like any other; taking it out leaves the answer.
+        if (block.type === 'poll') {
+            const options = block.options.map((option) => {
+                if (!option.media) return option;
+                const next = change({
+                    type: 'image',
+                    key: option.key,
+                    media: option.media,
+                    alt: option.alt ?? '',
+                    caption: null,
+                    url: option.url ?? '',
+                    width: option.width ?? 0,
+                    height: option.height ?? 0,
+                });
+
+                return next
+                    ? { ...option, url: next.url, width: next.width, height: next.height }
+                    : { ...option, media: null, url: undefined };
+            });
+
+            return [{ ...block, options }];
+        }
         if (block.type !== 'image') return [block];
         const next = change(block);
 
