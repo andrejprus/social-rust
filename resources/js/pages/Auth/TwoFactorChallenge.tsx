@@ -10,8 +10,8 @@ export default function TwoFactorChallenge() {
     const form = useForm({ code: '' });
 
     return (
-        <GuestLayout title={t('two_factor.challenge_title')}>
-            <h1 className="text-xl font-bold">{t('two_factor.challenge_title')}</h1>
+        <GuestLayout title={t('two_factor.challenge_title')} variant="focused">
+            <h1 className="title-page">{t('two_factor.challenge_title')}</h1>
             <p className="muted">{t('two_factor.challenge_text')}</p>
             <form
                 noValidate

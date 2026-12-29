@@ -10,7 +10,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
 
     return (
         <GuestLayout title={t('password.reset_title')}>
-            <h1 className="text-xl font-bold">{t('password.reset_title')}</h1>
+            <h1 className="title-page">{t('password.reset_title')}</h1>
             <form
                 noValidate
                 onSubmit={(event) => {

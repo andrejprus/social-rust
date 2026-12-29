@@ -24,7 +24,7 @@ export default function Register({ minimumAge }: { minimumAge: number }) {
 
     return (
         <GuestLayout title={t('auth.create_account')}>
-            <h1 className="text-xl font-bold">{t('auth.create_account')}</h1>
+            <h1 className="title-page">{t('auth.create_account')}</h1>
             <form
                 noValidate
                 onSubmit={(event) => {
@@ -124,7 +124,7 @@ export default function Register({ minimumAge }: { minimumAge: number }) {
                     checked={form.data.newsletter}
                     onChange={(event) => form.setData('newsletter', event.target.checked)}
                 />
-                <Button icon="user-plus" variant="success" disabled={form.processing} className="w-full">
+                <Button icon="user-plus" disabled={form.processing} className="w-full">
                     {t('auth.register')}
                 </Button>
             </form>

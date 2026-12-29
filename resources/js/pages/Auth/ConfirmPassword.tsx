@@ -10,8 +10,8 @@ export default function ConfirmPassword() {
     const form = useForm({ password: '' });
 
     return (
-        <GuestLayout title={t('confirm.title')}>
-            <h1 className="text-xl font-bold">{t('confirm.title')}</h1>
+        <GuestLayout title={t('confirm.title')} variant="focused">
+            <h1 className="title-page">{t('confirm.title')}</h1>
             <p className="muted">{t('confirm.text')}</p>
             <form
                 noValidate

@@ -11,7 +11,7 @@ export default function ForgotPassword() {
 
     return (
         <GuestLayout title={t('password.forgot_title')}>
-            <h1 className="text-xl font-bold">{t('password.forgot_title')}</h1>
+            <h1 className="title-page">{t('password.forgot_title')}</h1>
             <p className="muted">{t('password.forgot_text')}</p>
             <form
                 noValidate

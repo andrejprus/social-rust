@@ -10,7 +10,7 @@ export default function ResetLinkExpired() {
 
     return (
         <GuestLayout title={t('password.expired_title')}>
-            <h1 className="text-xl font-bold">{t('password.expired_title')}</h1>
+            <h1 className="title-page">{t('password.expired_title')}</h1>
             <p className="muted">{t('password.expired_text')}</p>
             <Link href="/forgot-password" className={`${buttonClass()} w-full`}>
                 <AppIcon name="send" />

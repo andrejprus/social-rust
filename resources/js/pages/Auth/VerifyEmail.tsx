@@ -11,8 +11,8 @@ export default function VerifyEmail() {
     const form = useForm({});
 
     return (
-        <GuestLayout title={t('verify.title')}>
-            <h1 className="text-xl font-bold">{t('verify.title')}</h1>
+        <GuestLayout title={t('verify.title')} variant="focused">
+            <h1 className="title-page">{t('verify.title')}</h1>
             <p className="muted break-words">{t('verify.text', { email: user.email })}</p>
             <form
                 noValidate
