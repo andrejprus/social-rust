@@ -210,6 +210,16 @@ export function RuleForm({
                         label: author.name,
                         icon: 'user' as const,
                     })),
+                    // Spared earlier and not followed any more.
+                    ...(rule?.exceptAuthor && !authors.some((author) => author.id === rule.exceptAuthor)
+                        ? [
+                              {
+                                  value: String(rule.exceptAuthor),
+                                  label: t('feed.rule_except_gone'),
+                                  icon: 'lock' as const,
+                              },
+                          ]
+                        : []),
                 ]}
                 onChange={(value) => form.setData('except_author', value === '' ? null : Number(value))}
                 error={form.errors.except_author}

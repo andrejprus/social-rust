@@ -57,7 +57,6 @@ struct Skipped {
 
 async fn rows(reader: u64, stored: &[FeedRule]) -> laravel::Result<Vec<Row>> {
     let today = rules::today(reader).await?;
-    let except: Vec<u64> = stored.iter().filter_map(|rule| rule.except_author_id).collect();
     // An author who closed their card since is left unnamed.
     let names = rules::known_authors(reader).await?;
 
@@ -72,9 +71,7 @@ async fn rows(reader: u64, stored: &[FeedRule]) -> laravel::Result<Vec<Row>> {
             case_sensitive: rule.case_sensitive,
             whole_word: rule.whole_word,
             include_quotes: rule.include_quotes,
-            except_author: rule
-                .except_author_id
-                .filter(|id| except.contains(id) && names.iter().any(|person| person.id == *id)),
+            except_author: rule.except_author_id,
             except_name: rule
                 .except_author_id
                 .and_then(|id| names.iter().find(|person| person.id == id))

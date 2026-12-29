@@ -82,15 +82,21 @@ export function FeedTune({
     // After a change made elsewhere on this screen the form shows what is saved now.
     const reread = { preserveScroll: true, preserveState: false };
 
-    const look = (compare: boolean) => {
+    const look = (compare: boolean, weights = form.data) => {
         setTried({ state: 'loading', compare });
         const url = compare ? '/settings/feed/weights/compare' : '/settings/feed/weights/preview';
-        sendJson<{ first: Sample[]; second?: Sample[] }>('POST', url, compare ? {} : form.data)
+        sendJson<{ first: Sample[]; second?: Sample[] }>('POST', url, compare ? {} : weights)
             .then(({ status, data: answer }) => {
                 if (status !== 200 || !answer) return setTried({ state: 'failed', compare });
                 setTried({ state: 'done', compare, ...answer });
             })
             .catch(() => setTried({ state: 'failed', compare }));
+    };
+    // Samples on show follow every change of the weights.
+    const set = <Name extends keyof ReturnType<typeof data>>(name: Name, value: ReturnType<typeof data>[Name]) => {
+        const next = { ...form.data, [name]: value };
+        form.setData(next);
+        if (tried && tried.state !== 'loading' && !tried.compare) look(false, next);
     };
     const choice = (
         name: keyof ReturnType<typeof data>,
@@ -109,7 +115,7 @@ export function FeedTune({
                 label: t(`${named}_${value}` as Key),
                 icon,
             }))}
-            onChange={(value) => form.setData(name, Number(value))}
+            onChange={(value) => set(name, Number(value))}
             error={form.errors[name]}
         />
     );
@@ -131,14 +137,14 @@ export function FeedTune({
                 icon="user-plus"
                 name="new_authors"
                 checked={form.data.new_authors}
-                onChange={(event) => form.setData('new_authors', event.target.checked)}
+                onChange={(event) => set('new_authors', event.target.checked)}
             />
             <Switch
                 label={t('feed.weight_rare_sources')}
                 icon="rss"
                 name="rare_sources"
                 checked={form.data.rare_sources}
-                onChange={(event) => form.setData('rare_sources', event.target.checked)}
+                onChange={(event) => set('rare_sources', event.target.checked)}
             />
             <div className="flex flex-wrap gap-2">
                 <Button icon="save" busy={form.processing}>

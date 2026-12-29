@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 03.27**
+**Current version 03.29**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.29** · Adding a hiding rule a second time now takes its new options, and editing a rule keeps the author it spares
+- **03.28** · Priority samples follow each change of the weights
 - **03.27** · Ask any post why it is where it is, see which posts are not from your subscriptions and keep positions for the visit
 - **03.26** · Favourites first now keeps the share of favourites on every page
 - **03.25** · Try priorities on samples, compare two profiles, undo the last change or return to neutral

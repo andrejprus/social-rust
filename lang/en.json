@@ -698,6 +698,7 @@
     "feed.tune_proposed": "With these priorities",
     "feed.tune_second": "Second profile",
     "feed.tune_by_time": "Place :position by time",
+    "feed.rule_except_gone": "An author you no longer follow",
     "date.marked": ":date, marked",
     "settings.feed": "Feed",
     "flash.topic_followed": "You follow this topic now.",

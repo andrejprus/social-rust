@@ -351,7 +351,7 @@ pub struct Skip {
 /// first. Every such post is looked at: one left out here would show.
 pub async fn sift(rules: &[Rule], within: impl Fn() -> Condition) -> laravel::Result<[Vec<Skip>; 4]> {
     let mut found: [Vec<Skip>; 4] = Default::default();
-    if rules.is_empty() {
+    if rules.iter().all(|rule| rule.keep) {
         return Ok(found);
     }
     let mut below = None;
@@ -468,7 +468,8 @@ fn terms(value: &str) -> Option<String> {
     (!found.is_empty() && found.len() <= MAX_TERMS).then(|| found.join("\n"))
 }
 
-async fn check(reader: u64, draft: Draft) -> laravel::Result<Result<Checked, Refused>> {
+/// `spared` is the author the rule already leaves alone, who stays allowed.
+async fn check(reader: u64, draft: Draft, spared: Option<u64>) -> laravel::Result<Result<Checked, Refused>> {
     let kind = draft.kind.as_str();
     if !KINDS.contains(&kind) {
         return Ok(Err(Refused::Kind));
@@ -495,7 +496,9 @@ async fn check(reader: u64, draft: Draft) -> laravel::Result<Result<Checked, Ref
     let Some(value) = value else {
         return Ok(Err(Refused::Value));
     };
-    if let Some(author) = draft.except_author {
+    if let Some(author) = draft.except_author
+        && spared != Some(author)
+    {
         // Somebody the reader has to do with: anybody else is the same as no account.
         if !known_authors(reader).await?.iter().any(|person| person.id == author) {
             return Ok(Err(Refused::Author));
@@ -553,14 +556,35 @@ fn matching(reader: u64, checked: &Checked) -> Condition {
         & col("feed_rules.action").eq(checked.action.clone())
 }
 
-/// Adds a rule below the others. The same rule sent again changes nothing.
+async fn write(row: &mut FeedRule, checked: &Checked) -> laravel::Result<()> {
+    update!(row {
+        kind: checked.kind.clone(),
+        value: checked.value.clone(),
+        action: checked.action.clone(),
+        field: checked.field.clone(),
+        case_sensitive: checked.case_sensitive,
+        whole_word: checked.whole_word,
+        include_quotes: checked.include_quotes,
+        except_author_id: checked.except_author,
+        active_until: checked.until,
+        paused_tabs: checked.paused_tabs.clone(),
+        enabled: checked.enabled,
+    })
+    .await?;
+
+    Ok(())
+}
+
+/// Adds a rule below the others. The same words for the same thing are one rule: sent again,
+/// it takes the new options and keeps its place.
 pub async fn add(reader: u64, draft: Draft) -> laravel::Result<Result<(), Refused>> {
-    let checked = match check(reader, draft).await? {
+    let checked = match check(reader, draft, None).await? {
         Ok(checked) => checked,
         Err(refused) => return Ok(Err(refused)),
     };
     let done = db::transaction(async |_| {
-        if FeedRule::first_where(matching(reader, &checked)).await?.is_some() {
+        if let Some(mut same) = FeedRule::first_where(matching(reader, &checked)).await? {
+            write(&mut same, &checked).await?;
             return Ok(Ok(()));
         }
         let rules = stored(reader).await?;
@@ -588,6 +612,7 @@ pub async fn add(reader: u64, draft: Draft) -> laravel::Result<Result<(), Refuse
     })
     .await;
     match done {
+        // The same button pressed twice at once.
         Err(error) if db::is_unique_violation(&error) => Ok(Ok(())),
         other => other,
     }
@@ -595,10 +620,10 @@ pub async fn add(reader: u64, draft: Draft) -> laravel::Result<Result<(), Refuse
 
 /// Changes one rule. `None` where the reader has no such rule.
 pub async fn change(reader: u64, id: u64, draft: Draft) -> laravel::Result<Option<Result<(), Refused>>> {
-    if own(reader, id).await?.is_none() {
+    let Some(held) = own(reader, id).await? else {
         return Ok(None);
-    }
-    let checked = match check(reader, draft).await? {
+    };
+    let checked = match check(reader, draft, held.except_author_id).await? {
         Ok(checked) => checked,
         Err(refused) => return Ok(Some(Err(refused))),
     };
@@ -612,20 +637,7 @@ pub async fn change(reader: u64, id: u64, draft: Draft) -> laravel::Result<Optio
         {
             same.delete().await?;
         }
-        update!(row {
-            kind: checked.kind.clone(),
-            value: checked.value.clone(),
-            action: checked.action.clone(),
-            field: checked.field.clone(),
-            case_sensitive: checked.case_sensitive,
-            whole_word: checked.whole_word,
-            include_quotes: checked.include_quotes,
-            except_author_id: checked.except_author,
-            active_until: checked.until,
-            paused_tabs: checked.paused_tabs.clone(),
-            enabled: checked.enabled,
-        })
-        .await?;
+        write(&mut row, &checked).await?;
 
         Ok(Some(Ok(())))
     })
@@ -837,7 +849,15 @@ pub struct Trial {
 /// Tries a rule on the newest posts the reader's feed holds without any rule. Nothing is
 /// saved.
 pub async fn try_out(reader: u64, draft: Draft) -> laravel::Result<Result<Trial, Refused>> {
-    let rule = match check(reader, draft).await? {
+    // A rule being changed may spare somebody no longer followed.
+    let spared = match draft.except_author {
+        Some(author) => stored(reader)
+            .await?
+            .iter()
+            .find_map(|rule| rule.except_author_id.filter(|id| *id == author)),
+        None => None,
+    };
+    let rule = match check(reader, draft, spared).await? {
         Ok(checked) => checked.rule(),
         Err(refused) => return Ok(Err(refused)),
     };
