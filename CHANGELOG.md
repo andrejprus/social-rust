@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 03.41**
+**Current version 03.42**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.42** · Turning a hiding rule on or off and reordering rules now shows at once, and is put back if the server refuses.
 - **03.41** · Folded and withdrawn posts are no longer marked read in passing, and summaries and stacks stay steady when posts are withdrawn or choices change
 - **03.40** · Night posts and several posts of one author in a day fold into a summary that opens from the first, hour by hour
 - **03.39** · Prefer a version, keep a post apart, show all copies from someone or hide one copy, and undo any of it in feed settings

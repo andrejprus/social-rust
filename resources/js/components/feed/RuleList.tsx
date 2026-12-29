@@ -32,11 +32,10 @@ export function RuleList({ rules, onEdit }: { rules: Rule[]; onEdit: (rule: Rule
                 nameOf={(rule) => ruleName(rule, t)}
                 disabled={action.running === 'order'}
                 onReorder={(next) =>
-                    router.put(
-                        '/feed/rules/order',
-                        { rules: next.map((rule) => rule.id) },
-                        action.track('order', quiet),
-                    )
+                    // Shown at once; a refusal puts the order back.
+                    router
+                        .optimistic<{ rules: Rule[] }>(() => ({ rules: next }))
+                        .put('/feed/rules/order', { rules: next.map((rule) => rule.id) }, action.track('order', quiet))
                 }
             >
                 {(rule, index) => (
@@ -80,17 +79,24 @@ export function RuleList({ rules, onEdit }: { rules: Rule[]; onEdit: (rule: Rule
                                 aria-label={t('feed.rule_enabled_named', { name: ruleName(rule, t) })}
                                 checked={rule.enabled}
                                 disabled={action.running === rule.id}
-                                onChange={(event) =>
-                                    router.put(
-                                        `/feed/rules/${rule.id}`,
-                                        {
-                                            ...ruleData(rule),
-                                            until: rule.ended ? '' : (rule.until ?? ''),
-                                            enabled: event.target.checked,
-                                        },
-                                        action.track(rule.id, quiet),
-                                    )
-                                }
+                                onChange={(event) => {
+                                    const enabled = event.target.checked;
+                                    router
+                                        .optimistic<{ rules: Rule[] }>((props) => ({
+                                            rules: props.rules.map((one) =>
+                                                one.id === rule.id ? { ...one, enabled } : one,
+                                            ),
+                                        }))
+                                        .put(
+                                            `/feed/rules/${rule.id}`,
+                                            {
+                                                ...ruleData(rule),
+                                                until: rule.ended ? '' : (rule.until ?? ''),
+                                                enabled,
+                                            },
+                                            action.track(rule.id, quiet),
+                                        );
+                                }}
                             />
                             <IconButton
                                 icon="edit"
