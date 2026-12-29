@@ -4,6 +4,7 @@ use laravel::time::ToSpan;
 use laravel::{Application, inertia, model};
 
 use crate::config::handles::HandleConfig;
+use crate::config::navigation::NavigationConfig;
 use crate::config::onboarding::OnboardingConfig;
 use crate::config::ssr::SsrConfig;
 use crate::config::verification::VerificationConfig;
@@ -30,6 +31,7 @@ pub fn configure() -> ApplicationBuilder {
                 redirect_days: env.get("HANDLE_REDIRECT_DAYS").unwrap_or(30),
             });
             config.set(OnboardingConfig::new(env.get("ONBOARDING_INTERESTS")));
+            config.set(NavigationConfig::new(env.get::<String>("DISABLED_MODULES").as_deref()));
             config.set(VerificationConfig {
                 purge_after_days: env.get("UNVERIFIED_ACCOUNT_DAYS").unwrap_or(7),
             });

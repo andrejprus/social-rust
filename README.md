@@ -38,6 +38,10 @@ One access rule decides who sees what: it lives in `src/domain/privacy`, both as
 
 Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the profile, with filters. There the owner excludes particular people, checks what a chosen person sees and why, and turns on limited mode, which keeps everyone who is not a friend to the name, handle and photo. Every change that would show more to anybody is confirmed with the numbers first.
 
+## Portal shell
+
+The server builds the navigation for each visitor (`src/domain/navigation.rs`), so a page never receives an address its visitor may not open: a guest gets the public pages, an unfinished account the way to finish, a member the tabs, the Create menu and every section. Set `DISABLED_MODULES` (comma-separated module keys) to leave modules out of the menus and answer their addresses with "not found". Sections that are not built yet, and search, have screens that say so. Help, About, Contact, Report a problem, Community rules and Cookies are placeholder texts to be replaced before the public launch. `/home`, `/friends`, `/settings` and `/profile` redirect to their present addresses.
+
 ## Icons
 
 Every icon comes from one typed registry, `resources/js/components/AppIcon.tsx`, grouped by purpose (actions, signs, data, statuses, places), in three sizes with one line thickness; directional signs turn with a right-to-left layout. Each screen has its icon in `resources/js/lib/routes.ts`. `npm run build` runs `tools/icons.mjs` first and stops on an unknown key or a route without an icon. Outside production, `/design/icons` shows the catalogue.
@@ -76,12 +80,18 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.60**
+**Current version 01.66**
 
 ### 2026-12-29
 
 #### Design
 
+- **01.66** · Old addresses such as /home and /friends lead to their new ones
+- **01.65** · New public pages: About, Help, Contact, Report a problem, Community rules and Cookies
+- **01.64** · Sections that are not built yet have screens that say what cannot be done and offer what can
+- **01.63** · Guest screens share one bar with home, log in, create account and theme
+- **01.62** · A footer on every screen with sections, account, help and rules links, a compact one on single-task screens
+- **01.61** · A new header with search, a Create menu, a list of every section, message and notification panels, open tasks, help for the current screen and a network status sign
 - **01.60** · Arrows for going and chevrons for opening are told apart and follow right-to-left layouts
 - **01.59** · Privacy shows a scale of audiences with a legend, a lock marks what only you see, and the filter button counts active conditions
 - **01.58** · Status signs have their own shape and words, and the current page is marked by a bar as well as colour

@@ -10,7 +10,7 @@ export default function Home() {
     const user = usePage().props.user!;
 
     return (
-        <AppLayout title={t('nav.home')}>
+        <AppLayout title={t('nav.home')} endless>
             <section className="card-body flex items-center gap-3">
                 <Avatar user={user} />
                 <div className="min-w-0">

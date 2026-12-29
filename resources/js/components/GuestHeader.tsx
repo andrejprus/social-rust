@@ -1,0 +1,58 @@
+import { Link, usePage } from '@inertiajs/react';
+
+import { useT } from '../lib/i18n';
+import { currentOf } from '../lib/nav';
+import { toggleTheme } from '../lib/theme';
+import { AppIcon } from './AppIcon';
+import { IconButton } from './IconButton';
+import { Logo } from './icons';
+import { OfflineBar } from './NetworkStatus';
+import { buttonClass } from './ui';
+
+/** The bar of every screen outside the application: home, signing in, joining and the theme. */
+export function GuestHeader() {
+    const t = useT();
+    const { url, props } = usePage();
+    const { name, user } = props;
+
+    return (
+        <header className="guest-bar">
+            <div className="guest-bar-row">
+                <Link href="/" aria-label={`${name}: ${t('nav.home')}`} className="guest-home">
+                    <Logo />
+                    <span className="max-sm:hidden">{name}</span>
+                </Link>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    {!user && (
+                        <>
+                            <Link
+                                href="/login"
+                                aria-current={currentOf(url, '/login')}
+                                className={`${buttonClass('secondary')} guest-action`}
+                            >
+                                <AppIcon name="login" />
+                                {t('auth.login')}
+                            </Link>
+                            <Link
+                                href="/register"
+                                aria-current={currentOf(url, '/register')}
+                                className={`${buttonClass()} guest-action`}
+                            >
+                                <AppIcon name="user-plus" />
+                                {t('auth.create_account')}
+                            </Link>
+                        </>
+                    )}
+                    <IconButton
+                        icon="theme"
+                        label={t('theme.toggle')}
+                        align="end"
+                        className="btn-round"
+                        onClick={toggleTheme}
+                    />
+                </div>
+            </div>
+            <OfflineBar />
+        </header>
+    );
+}

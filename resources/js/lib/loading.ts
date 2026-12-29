@@ -40,7 +40,10 @@ export type Shape = 'form' | 'list' | 'profile';
 /** The layout of the page at `path`, for the placeholder shown while it loads. */
 export function shapeOf(path: string): Shape {
     if (/^\/(u|profiles)\//.test(path)) return 'profile';
-    if (/^\/(feed|people|messages|groups|videos|marketplace|notifications|saved)$/.test(path)) return 'list';
+    if (/^\/(settings|confirm-password|email|onboarding|login|register|forgot-password|reset-password)/.test(path)) {
+        return 'form';
+    }
+    if (/^\/[a-z-]+$/.test(path)) return 'list';
 
     return 'form';
 }

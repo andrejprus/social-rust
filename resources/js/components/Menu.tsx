@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, ty
 import { useDismiss } from '../lib/control';
 import { AppIcon, type IconName } from './AppIcon';
 import { ThemeIcon } from './icons';
+import { Tooltip } from './Tooltip';
 
 export interface MenuItem {
     label: string;
@@ -12,6 +13,8 @@ export interface MenuItem {
     href?: string;
     onSelect?: () => void;
     className?: string;
+    /** `aria-current` of a link. */
+    current?: 'page' | 'true';
 }
 
 /** A button that opens a list of links and actions. */
@@ -21,12 +24,16 @@ export function Menu({
     trigger,
     triggerClass,
     items,
+    className = '',
+    panelClass = '',
 }: {
     label: string;
     icon: IconName;
     trigger?: ReactNode;
     triggerClass: string;
     items: MenuItem[];
+    className?: string;
+    panelClass?: string;
 }) {
     const id = useId();
     const root = useRef<HTMLDivElement>(null);
@@ -80,21 +87,23 @@ export function Menu({
     };
 
     return (
-        <div className="relative" ref={root} onKeyDown={onKeyDown}>
-            <button
-                ref={button}
-                type="button"
-                className={triggerClass}
-                aria-haspopup="menu"
-                aria-expanded={open !== false}
-                aria-controls={id}
-                onClick={() => setOpen(open ? false : 'first')}
-            >
-                <span className="sr-only">{label}</span>
-                <span aria-hidden="true">{trigger}</span>
-                <AppIcon name={icon} className="menu-icon" />
-            </button>
-            <div ref={list} id={id} role="menu" aria-label={label} className="popover" hidden={!open}>
+        <div className={`relative ${className}`} ref={root} onKeyDown={onKeyDown}>
+            <Tooltip text={label} align="end">
+                <button
+                    ref={button}
+                    type="button"
+                    className={triggerClass}
+                    aria-haspopup="menu"
+                    aria-expanded={open !== false}
+                    aria-controls={id}
+                    onClick={() => setOpen(open ? false : 'first')}
+                >
+                    <span className="sr-only">{label}</span>
+                    <span aria-hidden="true">{trigger}</span>
+                    <AppIcon name={icon} className="menu-icon" />
+                </button>
+            </Tooltip>
+            <div ref={list} id={id} role="menu" aria-label={label} className={`popover ${panelClass}`} hidden={!open}>
                 {items.map((item) => {
                     const content = (
                         <>
@@ -109,7 +118,7 @@ export function Menu({
                     };
 
                     return item.href ? (
-                        <Link key={item.label} href={item.href} onClick={close} {...shared}>
+                        <Link key={item.label} href={item.href} aria-current={item.current} onClick={close} {...shared}>
                             {content}
                         </Link>
                     ) : (

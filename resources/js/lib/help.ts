@@ -1,0 +1,37 @@
+import type { IconName } from '../components/AppIcon';
+import { pathOf } from './nav';
+
+/** The help topics of the screens that exist, in the order of the help page. */
+export const helpTopics = {
+    navigation: 'sections',
+    feed: 'home',
+    search: 'search',
+    profile: 'user',
+    names: 'at',
+    privacy: 'lock',
+    security: 'key',
+    two_factor: 'shield',
+    delete_account: 'delete',
+    sign_in: 'login',
+} satisfies Record<string, IconName>;
+
+export type HelpTopic = keyof typeof helpTopics;
+
+const screens: [RegExp, HelpTopic][] = [
+    [/^\/feed$/, 'feed'],
+    [/^\/search$/, 'search'],
+    [/^\/settings\/profile$|^\/(u|profiles)\//, 'profile'],
+    [/^\/settings\/name$/, 'names'],
+    [/^\/settings\/privacy$/, 'privacy'],
+    [/^\/settings\/security$/, 'security'],
+    [/^\/settings\/two-factor$/, 'two_factor'],
+    [/^\/settings\/delete-account$/, 'delete_account'],
+    [/^\/(login|register|forgot-password|reset-password|email)(\/|$)/, 'sign_in'],
+];
+
+/** The topic about the screen at `url`; finding one's way for every screen without its own. */
+export function helpTopicOf(url: string): HelpTopic {
+    const path = pathOf(url);
+
+    return screens.find(([pattern]) => pattern.test(path))?.[1] ?? 'navigation';
+}

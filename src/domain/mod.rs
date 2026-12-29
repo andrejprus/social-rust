@@ -5,6 +5,7 @@ pub mod email_verification;
 pub mod handles;
 pub mod login;
 pub mod names;
+pub mod navigation;
 pub mod onboarding;
 pub mod password_reset;
 pub mod passwords;

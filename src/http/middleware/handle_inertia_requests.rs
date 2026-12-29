@@ -3,7 +3,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
 use crate::config::ssr::SsrConfig;
-use crate::domain::profiles;
+use crate::domain::{navigation, profiles};
 use crate::models::User;
 use crate::translations;
 
@@ -15,16 +15,19 @@ impl inertia::Middleware for HandleInertiaRequests {
         let config = laravel::config();
         let locale = config.app.locale.to_string();
         let fallback = config.app.fallback_locale.to_string();
+        let account = match &user {
+            Some(user) => Some(profiles::account(user).await?),
+            None => None,
+        };
 
         Ok(props! {
             name => config.app.name.clone(),
             translations => translations::messages(&locale, &fallback)?,
             direction => translations::direction(&locale),
             locale => locale,
-            user => match &user {
-                Some(user) => Some(profiles::account(user).await?),
-                None => None,
-            },
+            navigation => navigation::build(account.as_ref()).await?,
+            user => account,
+            year => laravel::now().year(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
         })
     }

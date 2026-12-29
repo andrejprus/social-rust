@@ -1,5 +1,7 @@
 import '@inertiajs/core';
 
+import type { IconName } from './components/AppIcon';
+
 export interface User {
     id: number;
     firstName: string;
@@ -37,6 +39,26 @@ export interface PublicCard {
     gender: 'female' | 'male' | 'custom' | null;
 }
 
+/** One thing that can be opened; its words are `nav.<key>`. */
+export interface NavItem {
+    key: string;
+    path: string;
+    icon: IconName;
+}
+
+/** What the server says this visitor may open. */
+export interface Navigation {
+    tabs: NavItem[];
+    service: NavItem[];
+    modules: NavItem[];
+    create: NavItem[];
+    account: NavItem[];
+    /** Who the member acts as; organisations are not built, so it is oneself. */
+    context: NavItem | null;
+    tasks: NavItem[];
+    footer: { sections: NavItem[]; account: NavItem[]; help: NavItem[]; rules: NavItem[] };
+}
+
 declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
@@ -45,6 +67,8 @@ declare module '@inertiajs/core' {
             direction: 'ltr' | 'rtl';
             translations: Record<string, unknown>;
             user: User | null;
+            navigation: Navigation;
+            year: number;
             status: string | null;
         };
     }

@@ -1,8 +1,8 @@
 import { AppIcon } from './AppIcon';
 
-export function Logo({ large = false }: { large?: boolean }) {
+export function Logo() {
     return (
-        <span className={large ? 'logo logo-large' : 'logo'}>
+        <span className="logo">
             <AppIcon name="brand" />
         </span>
     );

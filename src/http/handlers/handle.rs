@@ -112,6 +112,11 @@ pub async fn permalink(auth: Auth<User>, Params(id): Params<u64>) -> laravel::Re
     visible_address(profile, visitor).await
 }
 
+/// The old address of one's own card.
+pub async fn own(Authenticated(user): Authenticated<User>) -> Redirect {
+    Redirect::to(format!("/profiles/{}", user.id))
+}
+
 /// An old `/u/` address, forwarded only if its owner asked for that.
 pub async fn former_address(handle: &str, visitor: Option<u64>) -> laravel::Result<Redirect> {
     let Some(profile) = handles::redirect_target(handle).await? else {

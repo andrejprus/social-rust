@@ -173,8 +173,29 @@
         @apply p-4 sm:p-5;
     }
 
+    /* A floating panel under its button; on phones a sheet at the bottom of the screen. */
     .popover {
-        @apply absolute right-0 z-30 mt-2 max-h-[75vh] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-card border border-line bg-surface p-2 shadow-xl;
+        @apply fixed inset-x-0 bottom-0 z-30 max-h-[80vh] overflow-y-auto rounded-t-card border border-line bg-surface p-2 text-ink shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:bottom-auto sm:mt-2 sm:max-h-[75vh] sm:w-72 sm:max-w-[calc(100vw-1.5rem)] sm:rounded-card;
+        padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+
+    @media (width >= 40rem) {
+        .popover-start {
+            right: auto;
+            left: 0;
+        }
+
+        .popover-grid:not([hidden]) {
+            @apply grid w-xl grid-cols-2 content-start gap-x-1;
+        }
+
+        .popover-form {
+            @apply w-96;
+        }
+    }
+
+    .panel {
+        @apply space-y-3 p-2;
     }
 
     .divider {
@@ -621,10 +642,6 @@
         @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-accent text-xl text-white;
     }
 
-    .logo-large {
-        @apply h-14 w-14 text-2xl;
-    }
-
     .avatar {
         @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft object-cover text-sm font-bold text-accent-ink;
     }
@@ -642,9 +659,17 @@
     }
 
     /* Guest screens: entry (log in, sign up), focused (one interruption) and document (reading). */
-    .guest {
-        @apply mx-auto grid min-h-screen w-full max-w-5xl content-center items-center gap-6 px-4 py-16 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-12;
+    .guest-shell {
+        @apply flex min-h-screen flex-col;
         min-height: 100dvh;
+
+        > main {
+            @apply flex-1;
+        }
+    }
+
+    .guest {
+        @apply mx-auto grid w-full max-w-5xl content-center items-center gap-4 px-4 py-6 sm:gap-6 sm:py-12 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-12;
     }
 
     .guest-brand {
@@ -652,7 +677,7 @@
     }
 
     .guest-wordmark {
-        @apply flex items-center gap-3 text-4xl font-extrabold tracking-tight text-accent-ink lg:text-6xl;
+        @apply text-4xl font-extrabold tracking-tight text-accent-ink lg:text-6xl;
     }
 
     .guest-tagline {
@@ -668,17 +693,17 @@
         @apply grid-cols-1;
     }
 
-    .guest-corner {
-        @apply absolute top-3 right-3;
-    }
-
     .guest-bar {
         @apply border-b border-line bg-surface;
         padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     }
 
     .guest-bar-row {
-        @apply mx-auto flex min-h-14 max-w-5xl items-center justify-between gap-2 px-3 py-1.5;
+        @apply mx-auto flex min-h-14 max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-1.5;
+    }
+
+    .guest-action {
+        @apply px-3 aria-[current]:font-bold aria-[current]:underline sm:px-4;
     }
 
     .guest-home {
@@ -687,6 +712,53 @@
 
     .guest-page {
         @apply mx-auto w-full max-w-2xl px-4 py-8 sm:py-12;
+    }
+
+    .help-topic {
+        @apply scroll-mt-20 border-t border-line pt-4;
+    }
+
+    /* The footer of every screen. */
+    .site-footer {
+        @apply mx-auto w-full max-w-7xl border-t border-line px-4 py-6;
+        padding-left: max(1rem, env(safe-area-inset-left));
+        padding-right: max(1rem, env(safe-area-inset-right));
+    }
+
+    .footer-columns {
+        @apply grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-4;
+    }
+
+    .footer-title {
+        @apply mb-1 text-sm font-semibold;
+    }
+
+    .footer-link {
+        @apply flex min-h-11 items-center gap-2 rounded-control text-sm text-muted hover:text-ink hover:underline aria-[current=page]:font-bold aria-[current=page]:text-ink;
+    }
+
+    .footer-base {
+        @apply mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4;
+    }
+
+    .site-footer-compact {
+        @apply flex flex-col items-center gap-2 py-4 text-center;
+    }
+
+    .footer-row {
+        @apply flex flex-wrap justify-center gap-x-4;
+    }
+
+    .rail-footer {
+        @apply mt-6 items-start px-2 text-left;
+
+        .footer-row {
+            @apply justify-start;
+        }
+    }
+
+    .sections-grid {
+        @apply grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2;
     }
 
     .document {
@@ -709,34 +781,17 @@
     }
 
     .topbar-grid {
-        @apply grid h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)_minmax(0,1fr)];
+        @apply grid h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 px-3 lg:grid-cols-[minmax(max-content,1fr)_minmax(0,36rem)_minmax(max-content,1fr)] lg:gap-x-2;
     }
 
-    .search {
-        @apply w-full max-w-60;
+    /* Opens the search form: a round button, on very wide screens shaped like a field. */
+    .search-trigger {
+        @apply flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-sunken text-muted hover:bg-line xl:w-56 xl:justify-start xl:px-4;
+    }
 
-        .search-box {
-            @apply relative w-full;
-        }
-
-        .app-icon {
-            @apply pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted;
-        }
-
-        input {
-            @apply h-11 w-full cursor-not-allowed rounded-full bg-sunken pr-2 pl-10 text-base;
-
-            &::-webkit-search-cancel-button {
-                appearance: none;
-            }
-        }
-
-        // Too narrow for the whole word: the magnifier says it, and the field keeps its name.
-        @media (max-width: 359px) {
-            input::placeholder {
-                color: transparent;
-            }
-        }
+    /* Our own cross clears a search field. */
+    .input[type='search']::-webkit-search-cancel-button {
+        appearance: none;
     }
 
     .tab-nav {
@@ -745,7 +800,7 @@
     }
 
     .tab {
-        @apply flex min-h-14 min-w-0 flex-auto flex-col items-center justify-center gap-0.5 border-t-3 border-transparent px-0.5 text-muted hover:bg-sunken aria-[current=page]:border-accent aria-[current=page]:text-accent-ink lg:h-full lg:min-h-0 lg:flex-1 lg:border-t-0 lg:border-b-3;
+        @apply flex min-h-14 min-w-0 flex-auto flex-col items-center justify-center gap-0.5 border-t-3 border-transparent px-0.5 text-muted hover:bg-sunken aria-[current]:border-accent aria-[current]:font-bold aria-[current]:text-accent-ink lg:h-full lg:min-h-0 lg:flex-1 lg:border-t-0 lg:border-b-3;
     }
 
     .tab-label {
@@ -760,6 +815,31 @@
         body:has(.tab-nav) .toaster {
             bottom: 4.25rem;
         }
+    }
+
+    /* A sign with a number beside it. */
+    .counted {
+        @apply relative;
+
+        .count {
+            @apply absolute -top-0.5 -right-0.5;
+        }
+    }
+
+    .menu-count {
+        @apply absolute -top-0.5 -right-0.5;
+    }
+
+    .tooltip-anchor:has([aria-expanded='true']) > .tooltip {
+        @apply hidden!;
+    }
+
+    .network {
+        @apply flex h-11 w-8 items-center justify-center;
+    }
+
+    .offline-bar {
+        @apply flex items-center justify-center gap-2 bg-danger-soft px-3 py-1 text-center text-sm font-medium text-danger;
     }
 
     .menu-avatar {

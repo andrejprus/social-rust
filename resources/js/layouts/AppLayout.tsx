@@ -1,117 +1,37 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { useRef, type ReactNode } from 'react';
 
-import { AppIcon, type IconName } from '../components/AppIcon';
-import { Logo } from '../components/icons';
+import { AppHeader } from '../components/AppHeader';
+import { AppIcon } from '../components/AppIcon';
 import { PageBody } from '../components/Loading';
-import { Menu } from '../components/Menu';
+import { CompactFooter, SiteFooter } from '../components/SiteFooter';
 import { Toaster } from '../components/Toaster';
-import { Tooltip } from '../components/Tooltip';
 import { Avatar, Status } from '../components/ui';
 import { usePageFade } from '../lib/fade';
 import { useT, type Key } from '../lib/i18n';
-import { toggleTheme } from '../lib/theme';
-
-type NavItem = { href: string; icon: IconName; label: Key };
-
-const tabs: NavItem[] = [
-    { href: '/feed', icon: 'home', label: 'nav.home' },
-    { href: '/people', icon: 'friends', label: 'nav.people' },
-    { href: '/videos', icon: 'videos', label: 'nav.videos' },
-    { href: '/marketplace', icon: 'market', label: 'nav.marketplace' },
-    { href: '/groups', icon: 'groups', label: 'nav.groups' },
-];
-
-// The other destinations are in the labelled tabs.
-const shortcuts: NavItem[] = [
-    { href: '/messages', icon: 'messages', label: 'nav.messages' },
-    { href: '/saved', icon: 'saved', label: 'nav.saved' },
-];
+import { currentOf } from '../lib/nav';
 
 interface Props {
     title: string;
     children: ReactNode;
     /** Pages such as settings and the profile take the whole width. */
     sidebars?: boolean;
+    /** A list that keeps loading: its footer links live beside it, not under it. */
+    endless?: boolean;
 }
 
-export default function AppLayout({ title, children, sidebars = true }: Props) {
+export default function AppLayout({ title, children, sidebars = true, endless = false }: Props) {
     const t = useT();
     const { url, props } = usePage();
     const user = props.user!;
-    const current = (href: string) => url.split('?')[0] === href;
+    const { service, context } = props.navigation;
     const main = useRef<HTMLElement>(null);
     usePageFade(main);
 
     return (
         <>
             <Head title={title} />
-
-            <header className="topbar">
-                <div className="topbar-grid">
-                    <div className="flex h-14 min-w-0 items-center gap-2">
-                        <Link href="/feed" aria-label={t('nav.home')} className="rounded-xl">
-                            <Logo />
-                        </Link>
-                        <Tooltip text={t('search.unavailable')} align="start" className="search">
-                            <span className="search-box">
-                                <AppIcon name="search" />
-                                <input
-                                    type="search"
-                                    readOnly
-                                    aria-disabled="true"
-                                    aria-label={t('search.unavailable')}
-                                    placeholder={t('search.placeholder')}
-                                />
-                            </span>
-                        </Tooltip>
-                    </div>
-
-                    <nav aria-label={t('nav.main')} className="tab-nav">
-                        {tabs.map((tab) => (
-                            <Link
-                                key={tab.href}
-                                href={tab.href}
-                                aria-current={current(tab.href) ? 'page' : undefined}
-                                className="tab"
-                            >
-                                <AppIcon name={tab.icon} />
-                                <span className="tab-label">{t(tab.label)}</span>
-                            </Link>
-                        ))}
-                    </nav>
-
-                    <div className="flex items-center justify-end gap-2">
-                        <Tooltip text={t('nav.messages')} align="end">
-                            <Link href="/messages" aria-label={t('nav.messages')} className="btn-round">
-                                <AppIcon name="messages" />
-                            </Link>
-                        </Tooltip>
-                        <Tooltip text={t('nav.notifications')} align="end">
-                            <Link href="/notifications" aria-label={t('nav.notifications')} className="btn-round">
-                                <AppIcon name="notifications" />
-                            </Link>
-                        </Tooltip>
-                        <Menu
-                            label={t('nav.account_menu')}
-                            triggerClass="menu-avatar"
-                            icon="expand"
-                            trigger={<Avatar user={user} />}
-                            items={[
-                                {
-                                    label: user.name,
-                                    href: user.handle ? `/profiles/${user.id}` : '/onboarding',
-                                    icon: 'user',
-                                },
-                                { label: t('nav.saved'), href: '/saved', icon: 'saved', className: 'lg:hidden' },
-                                { label: t('nav.settings'), href: '/settings/profile', icon: 'settings' },
-                                { label: t('theme.toggle'), onSelect: toggleTheme, icon: 'theme' },
-                                { label: t('auth.logout'), onSelect: () => router.post('/logout'), icon: 'logout' },
-                            ]}
-                        />
-                    </div>
-                </div>
-            </header>
+            <AppHeader endless={endless} />
 
             <div className="shell">
                 {sidebars && (
@@ -120,15 +40,21 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                             <Avatar user={user} className="avatar-small" />
                             <span className="truncate">{user.name}</span>
                         </Link>
-                        {shortcuts.map((item) => (
+                        {context && (
+                            <Link href={context.path} className="nav-row">
+                                <AppIcon name={context.icon} className="nav-icon" />
+                                <span className="truncate">{t('context.acting_as')}</span>
+                            </Link>
+                        )}
+                        {service.map((item) => (
                             <Link
-                                key={item.href}
-                                href={item.href}
-                                aria-current={current(item.href) ? 'page' : undefined}
+                                key={item.key}
+                                href={item.path}
+                                aria-current={currentOf(url, item.path)}
                                 className="nav-row"
                             >
                                 <AppIcon name={item.icon} className="nav-icon" />
-                                {t(item.label)}
+                                {t(`nav.${item.key}` as Key)}
                             </Link>
                         ))}
                     </aside>
@@ -146,9 +72,12 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                             {t('contacts.title')}
                         </h2>
                         <p className="muted mt-1 px-2">{t('contacts.empty')}</p>
+                        {endless && <CompactFooter className="rail-footer" />}
                     </aside>
                 )}
             </div>
+            {/* An endless list is never scrolled past; the rail and the account menu carry its links. */}
+            {!endless && <SiteFooter />}
             <Toaster />
         </>
     );
