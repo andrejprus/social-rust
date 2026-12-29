@@ -7,6 +7,72 @@
 /* The theme follows the class on <html>, so the user can switch it. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Semantic colors. Components use these names only; the values change with the theme.
+ * Text pairs meet 4.5:1, control borders and the focus ring 3:1.
+ */
+:root {
+    --canvas: #f2f3f5;
+    --surface: #ffffff;
+    --sunken: #eceef1;
+    --ink: #16181d;
+    --muted: #555b66;
+    --line: #dfe2e7;
+    --control: #7d8491;
+    --accent: #b23a0f;
+    --accent-hover: #942f0b;
+    --accent-soft: #fdeee7;
+    --accent-ink: #8c2c09;
+    --danger: #b3261e;
+    --danger-fill: #b3261e;
+    --danger-hover: #921c16;
+    --danger-soft: #fdeceb;
+    --ok: #12643b;
+    --ok-soft: #e3f4ea;
+}
+
+:root.dark {
+    --canvas: #111215;
+    --surface: #1b1d21;
+    --sunken: #26292f;
+    --ink: #eceef1;
+    --muted: #a9afba;
+    --line: #30343b;
+    --control: #6f7785;
+    --accent: #b9400f;
+    --accent-hover: #a0370c;
+    --accent-soft: #3a2017;
+    --accent-ink: #ffab85;
+    --danger: #ff9a90;
+    --danger-fill: #b3261e;
+    --danger-hover: #921c16;
+    --danger-soft: #3b1a18;
+    --ok: #7fd6a4;
+    --ok-soft: #122f21;
+}
+
+@theme inline {
+    --color-canvas: var(--canvas);
+    --color-surface: var(--surface);
+    --color-sunken: var(--sunken);
+    --color-ink: var(--ink);
+    --color-muted: var(--muted);
+    --color-line: var(--line);
+    --color-control: var(--control);
+    --color-accent: var(--accent);
+    --color-accent-hover: var(--accent-hover);
+    --color-accent-soft: var(--accent-soft);
+    --color-accent-ink: var(--accent-ink);
+    --color-danger: var(--danger);
+    --color-danger-fill: var(--danger-fill);
+    --color-danger-hover: var(--danger-hover);
+    --color-danger-soft: var(--danger-soft);
+    --color-ok: var(--ok);
+    --color-ok-soft: var(--ok-soft);
+    --radius-control: 0.625rem;
+    --radius-card: 1rem;
+}
+
 @layer base {
     html {
         color-scheme: light;
@@ -20,11 +86,27 @@
 
     * {
         scrollbar-width: thin;
-        scrollbar-color: var(--color-zinc-400) transparent;
+        scrollbar-color: var(--control) transparent;
     }
 
-    html.dark * {
-        scrollbar-color: var(--color-zinc-600) transparent;
+    html {
+        scroll-padding-block: 5rem;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+
+    ::selection {
+        background: var(--accent);
+        color: #fff;
+    }
+
+    h1,
+    h2,
+    h3 {
+        text-wrap: balance;
     }
 
     textarea {
@@ -52,7 +134,8 @@
     }
 
     body {
-        @apply bg-zinc-100 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+        @apply bg-canvas text-ink antialiased;
+        caret-color: var(--accent);
         padding-bottom: env(safe-area-inset-bottom);
     }
 
@@ -67,7 +150,7 @@
 
     /* Page loading indicator: the app switches `is-loading` on <html>. */
     html.is-loading::before {
-        @apply fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-orange-600;
+        @apply fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-accent;
         content: '';
     }
 }
@@ -78,45 +161,45 @@
     .card-body,
     .guest-card,
     .empty {
-        @apply rounded-xl bg-white shadow-sm ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/10;
+        @apply rounded-card border border-line bg-surface;
     }
 
     .card-body {
-        @apply p-4;
+        @apply p-4 sm:p-5;
     }
 
     .popover {
-        @apply absolute right-0 z-30 mt-2 max-h-[75vh] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl bg-white p-2 shadow-xl ring-1 ring-black/10 dark:bg-zinc-900 dark:ring-white/10;
+        @apply absolute right-0 z-30 mt-2 max-h-[75vh] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-card border border-line bg-surface p-2 shadow-xl;
     }
 
     .divider {
-        @apply my-2 border-black/10 dark:border-white/10;
+        @apply my-2 border-line;
     }
 
     /* Text */
     .title-page {
-        @apply text-2xl font-bold;
+        @apply text-2xl leading-tight font-bold;
     }
 
     .title-card {
-        @apply mb-3 font-semibold;
+        @apply mb-3 text-lg font-semibold;
     }
 
     .muted {
-        @apply text-sm text-zinc-600 dark:text-zinc-400;
+        @apply text-sm text-muted;
     }
 
     .link {
-        @apply inline-flex min-h-11 items-center gap-2 text-sm font-medium text-orange-700 hover:underline dark:text-orange-400;
+        @apply inline-flex min-h-11 items-center gap-2 text-[0.9375rem] font-medium text-accent-ink underline-offset-4 hover:underline;
     }
 
     .alert-success {
-        @apply flex items-center gap-2 rounded-lg bg-emerald-100 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200;
+        @apply flex items-center gap-2 rounded-control bg-ok-soft px-3 py-2 text-sm text-ok;
     }
 
     /* Forms */
     .form-stack {
-        @apply space-y-3;
+        @apply space-y-4;
     }
 
     .form-pair {
@@ -124,31 +207,31 @@
     }
 
     .label {
-        @apply mb-1 block text-sm font-medium;
+        @apply mb-1.5 block text-[0.9375rem] font-semibold;
     }
 
     .input {
-        @apply min-h-11 w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 outline-none focus:border-orange-600 focus:ring-2 focus:ring-orange-600/30 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100;
+        @apply min-h-11 w-full min-w-0 rounded-control border border-control bg-surface px-3 text-base text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/40;
     }
 
     .field-error {
-        @apply mt-1 flex items-start gap-1 text-sm text-red-700 dark:text-red-400;
+        @apply mt-1.5 flex items-start gap-1.5 text-sm text-danger;
     }
 
     /* A field with its leading icon and trailing buttons; the frame is drawn around all of them. */
     .control {
-        @apply flex min-h-11 items-center rounded-lg border border-zinc-300 bg-white text-zinc-900 focus-within:border-orange-600 focus-within:ring-2 focus-within:ring-orange-600/30 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100;
+        @apply flex min-h-11 items-center rounded-control border border-control bg-surface text-ink focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/40;
 
         &:has([aria-invalid='true']) {
-            @apply border-red-600 dark:border-red-500;
+            @apply border-danger;
         }
 
         .input {
-            @apply flex-1 border-0 bg-transparent focus:ring-0;
+            @apply flex-1 border-0 bg-transparent focus:ring-0 focus-visible:outline-0;
         }
 
         .control-icon {
-            @apply ml-3 text-zinc-500 dark:text-zinc-400;
+            @apply ml-3 text-muted;
 
             + .input {
                 @apply pl-2;
@@ -169,11 +252,11 @@
     }
 
     .control-button {
-        @apply flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-600 hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-orange-600 disabled:cursor-default disabled:opacity-40 dark:text-zinc-300 dark:hover:bg-white/10;
+        @apply flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted hover:bg-sunken hover:text-ink disabled:cursor-default disabled:opacity-40;
     }
 
     .check {
-        @apply flex min-h-11 cursor-pointer items-center gap-2 text-sm;
+        @apply flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.9375rem];
     }
 
     /* Checkbox, radio and switch: the native control stays, its look is ours. */
@@ -183,7 +266,7 @@
         @apply relative inline-flex shrink-0 items-center justify-center;
 
         input {
-            @apply h-5 w-5 cursor-pointer appearance-none rounded border border-zinc-400 bg-white checked:border-orange-700 checked:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-50 aria-[invalid=true]:border-red-600 dark:border-zinc-500 dark:bg-zinc-800 dark:checked:bg-orange-700;
+            @apply h-5 w-5 cursor-pointer appearance-none rounded border border-control bg-surface checked:border-accent checked:bg-accent disabled:opacity-50 aria-[invalid=true]:border-danger;
         }
     }
 
@@ -196,12 +279,12 @@
     }
 
     .radio input {
-        @apply rounded-full checked:border-6 checked:bg-white dark:checked:bg-white;
+        @apply rounded-full checked:border-6 checked:bg-white;
     }
 
     .switch {
         input {
-            @apply h-6 w-10 rounded-full bg-zinc-300 dark:bg-zinc-600;
+            @apply h-6 w-10 rounded-full bg-control checked:bg-accent;
 
             &::before {
                 @apply block h-5 w-5 rounded-full bg-white shadow transition-transform;
@@ -225,7 +308,7 @@
     }
 
     .popup {
-        @apply fixed inset-x-0 bottom-0 z-40 max-h-[80vh] overflow-y-auto rounded-t-2xl bg-white p-1.5 text-zinc-900 shadow-2xl ring-1 ring-black/15 sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-0 sm:mt-1 sm:w-max sm:min-w-full sm:rounded-xl sm:p-2 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/15;
+        @apply fixed inset-x-0 bottom-0 z-40 max-h-[80vh] overflow-y-auto rounded-t-card border border-line bg-surface p-1.5 text-ink shadow-2xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-0 sm:mt-1 sm:w-max sm:min-w-full sm:rounded-card sm:p-2;
         padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
     }
 
@@ -235,10 +318,10 @@
     }
 
     .option {
-        @apply flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm;
+        @apply flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-3 text-[0.9375rem];
 
         &.is-active {
-            @apply bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-100;
+            @apply bg-accent-soft text-accent-ink;
         }
     }
 
@@ -256,7 +339,7 @@
     }
 
     .calendar-title {
-        @apply flex min-h-11 cursor-pointer items-center gap-1 rounded-lg px-2 text-sm font-semibold hover:bg-black/5 aria-pressed:bg-black/5 dark:hover:bg-white/10 dark:aria-pressed:bg-white/10;
+        @apply flex min-h-11 cursor-pointer items-center gap-1 rounded-control px-2 text-sm font-semibold hover:bg-sunken aria-pressed:bg-sunken;
     }
 
     .days {
@@ -272,20 +355,20 @@
     }
 
     .weekday {
-        @apply py-1 text-center text-xs font-semibold text-zinc-600 dark:text-zinc-400;
+        @apply py-1 text-center text-xs font-semibold text-muted;
     }
 
     .cell {
-        @apply flex min-h-11 cursor-pointer items-center justify-center rounded-lg text-sm hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-orange-600 aria-[current=date]:font-bold aria-[current=date]:underline aria-pressed:bg-orange-700 aria-pressed:text-white disabled:cursor-default disabled:opacity-35 dark:hover:bg-white/10;
+        @apply flex min-h-11 cursor-pointer items-center justify-center rounded-control text-sm hover:bg-sunken aria-[current=date]:font-bold aria-[current=date]:underline aria-pressed:bg-accent aria-pressed:text-white disabled:cursor-default disabled:opacity-35;
     }
 
     /* Dialog */
     .dialog {
-        @apply m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-black/50 dark:bg-zinc-900 dark:text-zinc-100;
+        @apply m-auto w-[min(28rem,calc(100vw-2rem))] rounded-card border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/60;
     }
 
     .dialog-body {
-        @apply space-y-4 p-4;
+        @apply space-y-4 p-5;
     }
 
     /* Tooltip */
@@ -294,7 +377,7 @@
     }
 
     .tooltip {
-        @apply pointer-events-none absolute top-full z-40 mt-1 hidden w-max max-w-56 rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900;
+        @apply pointer-events-none absolute top-full z-40 mt-1 hidden w-max max-w-56 rounded-control bg-ink px-2 py-1 text-xs font-medium text-surface shadow-lg;
     }
 
     .tooltip-center {
@@ -328,15 +411,15 @@
     }
 
     .toast {
-        @apply pointer-events-auto flex w-full max-w-sm flex-wrap items-center gap-2 rounded-xl py-1 pr-1 pl-3 text-sm shadow-xl ring-1 ring-black/10;
+        @apply pointer-events-auto flex w-full max-w-sm flex-wrap items-center gap-2 rounded-card border border-line py-1 pr-1 pl-3 text-sm shadow-xl;
     }
 
     .toast-success {
-        @apply bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100;
+        @apply bg-ok-soft text-ok;
     }
 
     .toast-error {
-        @apply bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100;
+        @apply bg-danger-soft text-danger;
     }
 
     /* Icons */
@@ -345,7 +428,7 @@
     }
 
     .state-icon {
-        @apply mx-auto mb-2 block text-3xl text-zinc-500 dark:text-zinc-400;
+        @apply mx-auto mb-3 block text-3xl text-muted;
     }
 
     .app-icon-loading {
@@ -354,40 +437,40 @@
 
     /* Buttons */
     .btn {
-        @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold cursor-pointer transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-60;
+        @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 text-[0.9375rem] font-semibold cursor-pointer transition-colors disabled:cursor-default disabled:opacity-60;
     }
 
     .btn-primary {
-        @apply bg-orange-700 text-white hover:bg-orange-800;
+        @apply bg-accent text-white hover:bg-accent-hover active:bg-accent-hover;
     }
 
     .btn-success {
-        @apply bg-emerald-700 text-white hover:bg-emerald-800;
+        @apply bg-accent text-white hover:bg-accent-hover active:bg-accent-hover;
     }
 
     .btn-secondary {
-        @apply bg-zinc-200 text-zinc-900 hover:bg-zinc-300 dark:bg-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-600;
+        @apply border border-control bg-surface text-ink hover:bg-sunken active:bg-sunken;
     }
 
     .btn-danger {
-        @apply bg-red-700 text-white hover:bg-red-800;
+        @apply bg-danger-fill text-white hover:bg-danger-hover;
     }
 
     .btn-round {
-        @apply flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-zinc-200 text-lg hover:bg-zinc-300 dark:bg-zinc-800 dark:hover:bg-zinc-700;
+        @apply flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-sunken text-lg hover:bg-line;
     }
 
     /* Identity */
     .logo {
-        @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-700 text-xl text-white;
+        @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-accent text-xl text-white;
     }
 
     .logo-large {
-        @apply h-14 w-14 text-2xl lg:h-16 lg:w-16 lg:text-3xl;
+        @apply h-14 w-14 text-2xl;
     }
 
     .avatar {
-        @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-200 object-cover text-sm font-bold text-orange-900;
+        @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft object-cover text-sm font-bold text-accent-ink;
     }
 
     .avatar-small {
@@ -399,31 +482,69 @@
     }
 
     .avatar-profile {
-        @apply -mt-16 h-32 w-32 text-4xl ring-4 ring-white dark:ring-zinc-900;
+        @apply -mt-16 h-32 w-32 text-4xl ring-4 ring-surface;
     }
 
-    /* Guest screens */
+    /* Guest screens: entry (log in, sign up), focused (one interruption) and document (reading). */
     .guest {
-        @apply mx-auto grid min-h-screen max-w-5xl content-center items-center gap-8 px-4 py-16 lg:grid-cols-[minmax(0,1fr)_26rem];
+        @apply mx-auto grid min-h-screen w-full max-w-5xl content-center items-center gap-6 px-4 py-16 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-12;
         min-height: 100dvh;
     }
 
+    .guest-brand {
+        @apply flex flex-col items-center gap-3 text-center lg:items-start lg:text-left;
+    }
+
+    .guest-wordmark {
+        @apply flex items-center gap-3 text-4xl font-extrabold tracking-tight text-accent-ink lg:text-6xl;
+    }
+
+    .guest-tagline {
+        @apply max-w-sm text-base text-muted lg:max-w-md lg:text-2xl lg:leading-snug;
+    }
+
     .guest-card {
-        @apply w-full max-w-md justify-self-center space-y-4 p-5;
+        @apply w-full max-w-md min-w-0 justify-self-center space-y-4 p-5 sm:p-6;
+    }
+
+    /* A select beside another field is too narrow for its value inside the card. */
+    .guest-card .form-pair:has([role='combobox']) {
+        @apply grid-cols-1;
     }
 
     .guest-corner {
         @apply absolute top-3 right-3;
     }
 
+    .guest-bar {
+        @apply border-b border-line bg-surface;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    }
+
+    .guest-bar-row {
+        @apply mx-auto flex min-h-14 max-w-5xl items-center justify-between gap-2 px-3 py-1.5;
+    }
+
+    .guest-home {
+        @apply flex min-h-11 min-w-11 items-center gap-2 rounded-control font-bold text-accent-ink;
+    }
+
+    .guest-page {
+        @apply mx-auto w-full max-w-2xl px-4 py-8 sm:py-12;
+    }
+
+    .guest-focused {
+        @apply max-w-md;
+    }
+
     /* Application shell */
     .topbar {
-        @apply sticky top-0 z-20 border-b border-black/10 bg-white dark:border-white/10 dark:bg-zinc-900;
+        @apply sticky top-0 z-20 border-b border-line bg-surface;
         padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     }
 
     .topbar-grid {
-        @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 lg:h-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)_minmax(0,1fr)];
+        @apply grid h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)_minmax(0,1fr)];
     }
 
     .search {
@@ -434,11 +555,11 @@
         }
 
         .app-icon {
-            @apply pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500;
+            @apply pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted;
         }
 
         input {
-            @apply h-11 w-full cursor-not-allowed rounded-full bg-zinc-100 pr-2 pl-10 text-base dark:bg-zinc-800;
+            @apply h-11 w-full cursor-not-allowed rounded-full bg-sunken pr-2 pl-10 text-base;
 
             &::-webkit-search-cancel-button {
                 appearance: none;
@@ -447,15 +568,30 @@
     }
 
     .tab-nav {
-        @apply order-last col-span-2 grid grid-cols-5 lg:order-none lg:col-span-1 lg:h-full;
-    }
-
-    .tab-slot {
-        @apply grid;
+        @apply fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface lg:static lg:h-full lg:border-t-0;
+        padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     }
 
     .tab {
-        @apply flex min-h-12 items-center justify-center border-b-3 border-transparent text-xl text-zinc-500 hover:bg-black/5 aria-[current=page]:border-orange-700 aria-[current=page]:text-orange-700 lg:h-full dark:text-zinc-400 dark:hover:bg-white/10 dark:aria-[current=page]:text-orange-500;
+        @apply flex min-h-14 min-w-0 flex-auto flex-col items-center justify-center gap-0.5 border-t-3 border-transparent px-0.5 text-muted hover:bg-sunken aria-[current=page]:border-accent aria-[current=page]:text-accent-ink lg:h-full lg:min-h-0 lg:flex-1 lg:border-t-0 lg:border-b-3;
+
+        .app-icon {
+            @apply text-xl;
+        }
+    }
+
+    .tab-label {
+        @apply max-w-full truncate text-xs font-medium;
+    }
+
+    @media (width < 64rem) {
+        body:has(.tab-nav) {
+            padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+        }
+
+        body:has(.tab-nav) .toaster {
+            bottom: 4.25rem;
+        }
     }
 
     .menu-avatar {
@@ -463,13 +599,13 @@
     }
 
     .shell {
-        @apply mx-auto flex max-w-7xl justify-center gap-6 px-3 py-4;
+        @apply mx-auto flex max-w-7xl justify-center gap-6 px-3 py-4 lg:py-6;
         padding-left: max(0.75rem, env(safe-area-inset-left));
         padding-right: max(0.75rem, env(safe-area-inset-right));
     }
 
     .sidebar {
-        @apply sticky top-[4.5rem] hidden w-64 shrink-0 self-start;
+        @apply sticky top-20 hidden w-64 shrink-0 self-start;
     }
 
     .feed {
@@ -481,11 +617,19 @@
     }
 
     .nav-row {
-        @apply flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-2 text-left text-sm font-medium hover:bg-black/5 aria-[current=page]:bg-black/5 dark:hover:bg-white/10 dark:aria-[current=page]:bg-white/10;
+        @apply flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-control px-2 text-left text-[0.9375rem] font-medium hover:bg-sunken aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-ink;
     }
 
     .nav-icon {
-        @apply text-xl text-orange-700 dark:text-orange-500;
+        @apply text-xl text-muted;
+    }
+
+    .nav-row[aria-current='page'] .nav-icon {
+        @apply text-accent-ink;
+    }
+
+    .rail-title {
+        @apply flex items-center gap-2 px-2 font-semibold text-muted;
     }
 
     /* Settings */
@@ -494,24 +638,24 @@
     }
 
     .settings-nav {
-        @apply flex flex-wrap gap-1 md:flex-col;
+        @apply grid grid-cols-2 gap-1 md:flex md:flex-col;
     }
 
     .settings-link {
-        @apply flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-black/5 aria-[current=page]:bg-orange-100 aria-[current=page]:text-orange-900 dark:hover:bg-white/10 dark:aria-[current=page]:bg-orange-950 dark:aria-[current=page]:text-orange-200;
+        @apply flex min-h-11 items-center gap-2 rounded-control px-3 py-1 text-[0.9375rem] leading-tight font-medium hover:bg-sunken aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-ink;
     }
 
     .qr {
-        @apply h-48 w-48 rounded-lg bg-white p-2;
+        @apply h-48 w-48 rounded-control bg-white p-2;
     }
 
     .codes {
-        @apply grid gap-1 break-all rounded-lg bg-zinc-100 p-3 font-mono text-sm sm:grid-cols-2 dark:bg-zinc-800;
+        @apply grid gap-1 break-all rounded-control bg-sunken p-3 font-mono text-sm sm:grid-cols-2;
     }
 
     /* Profile */
     .cover {
-        @apply h-36 bg-linear-to-r from-orange-700 via-orange-500 to-amber-300 sm:h-56;
+        @apply h-32 bg-accent-soft sm:h-48;
     }
 
     .profile-head {
@@ -523,7 +667,7 @@
     }
 
     .tabs-tab {
-        @apply flex min-h-12 shrink-0 cursor-pointer items-center gap-2 border-b-3 border-transparent px-4 text-sm font-semibold text-zinc-600 aria-selected:border-orange-700 aria-selected:text-orange-700 dark:text-zinc-400 dark:aria-selected:text-orange-400;
+        @apply flex min-h-12 shrink-0 cursor-pointer items-center gap-2 border-b-3 border-transparent px-4 text-[0.9375rem] font-semibold text-muted -outline-offset-4 hover:bg-sunken aria-selected:border-accent aria-selected:text-accent-ink max-sm:flex-auto max-sm:flex-col max-sm:justify-center max-sm:gap-0.5 max-sm:px-2 max-sm:text-xs;
     }
 
     .detail {
@@ -532,7 +676,7 @@
 
     /* Full-page messages */
     .empty {
-        @apply px-4 py-10 text-center;
+        @apply px-4 py-12 text-center;
     }
 
     .error-page {
