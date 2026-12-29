@@ -4,7 +4,7 @@ use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
-use crate::models::User;
+use crate::models::{FollowPolicy, User};
 
 /// How two people came to be friends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -123,6 +123,14 @@ pub struct FriendSettings {
     /// Friends may pass the address of the profile on.
     #[default]
     pub contact_sharing: bool,
+    #[default]
+    pub follow_policy: FollowPolicy,
+    /// Friends follow at once, whatever the policy.
+    #[default]
+    pub friends_may_follow: bool,
+    /// Others may send invitations to follow them in bulk.
+    #[default]
+    pub follow_invites: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

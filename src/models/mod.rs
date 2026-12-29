@@ -1,5 +1,6 @@
 mod block;
 mod circle;
+mod follow;
 mod friendship;
 mod login;
 mod navigation;
@@ -12,6 +13,7 @@ pub use block::{BlockMode, UserBlock, UserBlockFactory};
 pub use circle::{
     Circle, CircleAction, CircleChange, CircleColor, CircleFactory, CircleMember, CircleMemberFactory, CircleSymbol,
 };
+pub use follow::{Follow, FollowFactory, FollowPolicy, FollowStatus, StarterSet, StarterSetAuthor, StarterSetFactory};
 pub use friendship::{
     FriendRequest, FriendRequestFactory, FriendSettings, FriendSettingsFactory, Friendship, FriendshipFactory,
     FriendshipSource, Introduction, IntroductionFactory, IntroductionStatus, RelationshipPref, RelationshipPrefFactory,

@@ -29,7 +29,12 @@ interface Friend {
         hideAnniversary: boolean;
     };
     shareable: boolean;
-    removal: { lose: ProfilePart[]; theyLose: ProfilePart[] };
+    removal: {
+        lose: ProfilePart[];
+        theyLose: ProfilePart[];
+        circles: string[];
+        follow: 'none' | 'can_keep' | 'ends';
+    };
 }
 
 export default function FriendShow({ friend, today }: { friend: Friend; today: string }) {
@@ -37,6 +42,7 @@ export default function FriendShow({ friend, today }: { friend: Friend; today: s
     const id = useId();
     const action = useAction();
     const [removing, setRemoving] = useState(false);
+    const [keepFollow, setKeepFollow] = useState(true);
     const { row, kept, removal } = friend;
     const person = row.person;
     const parts = (list: ProfilePart[]) => list.map((part) => t(profileParts[part].label)).join(', ');
@@ -48,6 +54,10 @@ export default function FriendShow({ friend, today }: { friend: Friend; today: s
         ...(removal.theyLose.length > 0
             ? [['lock', t('friends.remove_they_lose', { parts: parts(removal.theyLose) })] as [IconName, string]]
             : []),
+        ...(removal.circles.length > 0
+            ? [['circles', t('friends.remove_circles', { circles: removal.circles.join(', ') })] as [IconName, string]]
+            : []),
+        ...(removal.follow === 'ends' ? [['rss', t('friends.remove_follow_ends')] as [IconName, string]] : []),
         ['pin', t('friends.remove_private')],
         ['about', t('friends.remove_silent')],
     ];
@@ -116,6 +126,14 @@ export default function FriendShow({ friend, today }: { friend: Friend; today: s
                             </li>
                         ))}
                     </ul>
+                    {removal.follow === 'can_keep' && (
+                        <Checkbox
+                            label={t('friends.keep_follow')}
+                            icon="rss"
+                            checked={keepFollow}
+                            onChange={(event) => setKeepFollow(event.target.checked)}
+                        />
+                    )}
                     <div className="flex flex-wrap justify-end gap-2">
                         <Button
                             type="button"
@@ -131,7 +149,12 @@ export default function FriendShow({ friend, today }: { friend: Friend; today: s
                             variant="danger"
                             icon="unfriend"
                             busy={action.running === 'remove'}
-                            onClick={() => router.delete(`/friends/${person.id}`, action.track('remove'))}
+                            onClick={() =>
+                                router.delete(
+                                    `/friends/${person.id}`,
+                                    action.track('remove', { data: { keep_follow: keepFollow } }),
+                                )
+                            }
                         >
                             {t('friends.remove')}
                         </Button>

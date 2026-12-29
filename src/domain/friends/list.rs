@@ -10,8 +10,8 @@ use serde::Serialize;
 use super::{Page, PersonSummary, ids_condition, pref, pref_row, requests, shown_to, summaries};
 use crate::domain::privacy::profile::{ProfilePart, ProfileRules};
 use crate::domain::privacy::{self, Relation, policy};
-use crate::domain::{accounts, blocking, circles, day_start, friends, profiles};
-use crate::models::{FriendshipSource, RelationshipPref, User, UserInterest};
+use crate::domain::{accounts, blocking, circles, day_start, follows, friends, profiles};
+use crate::models::{FollowPolicy, FollowStatus, FriendshipSource, RelationshipPref, User, UserInterest};
 
 const PER_PAGE: u64 = 20;
 /// The most that are offered in a picker of friends.
@@ -248,6 +248,10 @@ pub struct Removal {
     /// Parts of the friend's profile the owner would no longer see.
     pub lose: Vec<&'static str>,
     /// Parts of the owner's profile the friend would no longer see.
+    /// The owner's circles the friend leaves.
+    pub circles: Vec<String>,
+    /// What becomes of the owner's follow of them.
+    pub follow: FollowAfter,
     pub they_lose: Vec<&'static str>,
 }
 
@@ -321,6 +325,12 @@ pub async fn friend(owner: u64, other: u64) -> laravel::Result<Option<Friend>> {
         kept,
         shareable: open_to_members && friends::settings::of(other).await?.contact_sharing,
         removal: Removal {
+            circles: circles::containing(owner, other)
+                .await?
+                .into_iter()
+                .map(|circle| circle.name)
+                .collect(),
+            follow: follow_after(owner, other).await?,
             lose: friends_only(other, owner).await?,
             they_lose: friends_only(owner, other).await?,
         },
@@ -377,11 +387,38 @@ pub async fn dismiss_reminder(owner: u64, other: u64) -> laravel::Result<bool> {
     Ok(true)
 }
 
+/// What happens to a follow when its friendship ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FollowAfter {
+    /// There is none.
+    None,
+    /// It can stay or go, as the owner likes.
+    CanKeep,
+    /// It only exists because of the friendship.
+    Ends,
+}
+
+async fn follow_after(owner: u64, other: u64) -> laravel::Result<FollowAfter> {
+    let Some(row) = follows::find(owner, other)
+        .await?
+        .filter(|row| row.status != FollowStatus::Declined)
+    else {
+        return Ok(FollowAfter::None);
+    };
+    let ends = row.by_friendship && friends::settings::of(other).await?.follow_policy != FollowPolicy::Open;
+
+    Ok(if ends { FollowAfter::Ends } else { FollowAfter::CanKeep })
+}
+
 /// Ends the friendship and stops each being suggested to the other.
-pub async fn unfriend(owner: u64, other: u64) -> laravel::Result<bool> {
+pub async fn unfriend(owner: u64, other: u64, keep_follow: bool) -> laravel::Result<bool> {
     db::transaction(async |_| {
         if !friends::end(owner, other).await? {
             return Ok(false);
+        }
+        if !keep_follow {
+            follows::unfollow(owner, &[other]).await?;
         }
         for (one, about) in [(owner, other), (other, owner)] {
             let mut row = pref_row(one, about).await?;

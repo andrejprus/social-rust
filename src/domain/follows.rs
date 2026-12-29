@@ -1,0 +1,606 @@
+//! Following: one person reads what another publishes. It is apart from friendship: neither
+//! starts nor ends the other. Who may follow is the author's choice, read again on every
+//! request, and lists leave out whoever is hidden or blocked before anything is counted.
+
+use laravel::db::{self, Condition, col};
+use laravel::model::{create, update};
+use laravel::pagination::Paginator;
+use laravel::time::civil::Date;
+use laravel::time::{Timestamp, ToSpan};
+use serde::Serialize;
+
+use crate::config::friends::FriendsConfig;
+use crate::domain::friends::{self, PersonSummary, requests};
+use crate::domain::privacy::{self, policy, profile, scope};
+use crate::domain::{accounts, blocking, day_start};
+use crate::models::{Follow, FollowPolicy, FollowStatus, User, UserInterest};
+
+const PER_PAGE: u64 = 20;
+/// The most that one action unfollows.
+pub const MAX_BATCH: usize = 500;
+
+/// How one may follow an author right now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Terms {
+    AtOnce { by_friendship: bool },
+    OnApproval,
+}
+
+/// `None` when following is not possible, for whatever reason: the reasons are never told
+/// apart.
+async fn terms(viewer: u64, author: u64) -> laravel::Result<Option<Terms>> {
+    if viewer == author || !blocking::request_allowed(viewer, author).await? {
+        return Ok(None);
+    }
+    let Some(user) = User::find(author).await? else {
+        return Ok(None);
+    };
+    if !profile::may_see_card(&user, Some(viewer)).await? {
+        return Ok(None);
+    }
+    let settings = friends::settings::of(author).await?;
+
+    Ok(match settings.follow_policy {
+        FollowPolicy::Open => Some(Terms::AtOnce { by_friendship: false }),
+        _ if settings.friends_may_follow && privacy::relation(author, Some(viewer)).await?.friend => {
+            Some(Terms::AtOnce { by_friendship: true })
+        }
+        FollowPolicy::Approval => Some(Terms::OnApproval),
+        FollowPolicy::Nobody => None,
+    })
+}
+
+pub async fn find(follower: u64, followed: u64) -> laravel::Result<Option<Follow>> {
+    Follow::query()
+        .filter(Follow::follower_id.eq(follower) & Follow::followed_id.eq(followed))
+        .first()
+        .await
+}
+
+/// What the button on a profile shows. A refusal is not told: the button stays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    None,
+    Pending,
+    Active,
+    Unavailable,
+}
+
+pub async fn state(viewer: u64, author: u64) -> laravel::Result<State> {
+    Ok(match find(viewer, author).await?.map(|row| row.status) {
+        Some(FollowStatus::Active) => State::Active,
+        Some(FollowStatus::Pending) => State::Pending,
+        _ if terms(viewer, author).await?.is_none() => State::Unavailable,
+        _ => State::None,
+    })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Followed {
+    Followed,
+    Requested,
+    Already,
+    Unavailable,
+}
+
+/// Follows an author, or asks to. Repeating it changes nothing.
+pub async fn follow(viewer: u64, author: u64) -> laravel::Result<Followed> {
+    let done = db::transaction(async |_| {
+        let existing = find(viewer, author).await?;
+        if existing.as_ref().is_some_and(|row| row.status == FollowStatus::Active) {
+            return Ok(Followed::Already);
+        }
+        let Some(terms) = terms(viewer, author).await? else {
+            return Ok(Followed::Unavailable);
+        };
+        let (status, by_friendship, started) = match terms {
+            Terms::AtOnce { by_friendship } => (FollowStatus::Active, by_friendship, Some(laravel::now().timestamp())),
+            Terms::OnApproval => (FollowStatus::Pending, false, None),
+        };
+        match existing {
+            Some(mut row) => {
+                if status == FollowStatus::Pending {
+                    if row.status == FollowStatus::Pending {
+                        return Ok(Followed::Requested);
+                    }
+                    if row
+                        .cooldown_until
+                        .is_some_and(|until| until > laravel::now().timestamp())
+                    {
+                        return Ok(Followed::Unavailable);
+                    }
+                }
+                update!(row {
+                    status: status,
+                    by_friendship: by_friendship,
+                    started_at: started,
+                    paused: false,
+                    paused_until: None::<Date>,
+                    cooldown_until: None::<Timestamp>,
+                })
+                .await?;
+            }
+            None => {
+                create!(Follow {
+                    follower_id: viewer,
+                    followed_id: author,
+                    status: status,
+                    by_friendship: by_friendship,
+                    started_at: started,
+                    topics: "[]",
+                })
+                .await?;
+            }
+        }
+
+        Ok(if status == FollowStatus::Active {
+            Followed::Followed
+        } else {
+            Followed::Requested
+        })
+    })
+    .await;
+
+    match done {
+        // The same button pressed twice at once.
+        Err(error) if db::is_unique_violation(&error) => Ok(Followed::Already),
+        other => other,
+    }
+}
+
+/// Stops following and withdraws waiting requests. A refusal stays on record, and the
+/// friendship is not touched.
+pub async fn unfollow(viewer: u64, authors: &[u64]) -> laravel::Result<u64> {
+    let authors: Vec<u64> = authors.iter().copied().take(MAX_BATCH).collect();
+    if authors.is_empty() {
+        return Ok(0);
+    }
+    let rows = Follow::query()
+        .filter(Follow::follower_id.eq(viewer) & Follow::followed_id.is_in(authors))
+        .filter(Follow::status.ne(FollowStatus::Declined))
+        .get()
+        .await?;
+    let mut gone = 0;
+    for row in rows.into_iter() {
+        row.delete().await?;
+        gone += 1;
+    }
+
+    Ok(gone)
+}
+
+/// A row of the author's own followers, by its id.
+async fn about_me(owner: u64, id: u64) -> laravel::Result<Option<Follow>> {
+    Follow::query()
+        .filter(Follow::id.eq(id) & Follow::followed_id.eq(owner))
+        .filter(Follow::status.ne(FollowStatus::Declined))
+        .first()
+        .await
+}
+
+pub async fn approve(owner: u64, id: u64) -> laravel::Result<bool> {
+    db::transaction(async |_| {
+        let Some(mut row) = about_me(owner, id).await? else {
+            return Ok(false);
+        };
+        if row.status == FollowStatus::Active {
+            return Ok(true);
+        }
+        if blocking::between(owner, row.follower_id).await? {
+            return Ok(false);
+        }
+        update!(row {
+            status: FollowStatus::Active,
+            started_at: Some(laravel::now().timestamp()),
+        })
+        .await?;
+
+        Ok(true)
+    })
+    .await
+}
+
+/// Refuses a request or removes a follower. A refused one waits before asking again; a
+/// removed one is not banned.
+pub async fn remove(owner: u64, id: u64) -> laravel::Result<bool> {
+    db::transaction(async |_| {
+        let Some(mut row) = about_me(owner, id).await? else {
+            return Ok(false);
+        };
+        if row.status == FollowStatus::Pending {
+            let days = laravel::config().section::<FriendsConfig>().cooldown_days;
+            let until = laravel::now().timestamp() + (i64::from(days) * 24).hours();
+            update!(row {
+                status: FollowStatus::Declined,
+                cooldown_until: Some(until),
+            })
+            .await?;
+        } else {
+            row.delete().await?;
+        }
+
+        Ok(true)
+    })
+    .await
+}
+
+async fn active(viewer: u64, author: u64) -> laravel::Result<Option<Follow>> {
+    Ok(find(viewer, author)
+        .await?
+        .filter(|row| row.status == FollowStatus::Active))
+}
+
+/// Pauses a follow, until a later day or until it is resumed.
+pub async fn pause(viewer: u64, author: u64, until: Option<Date>) -> laravel::Result<bool> {
+    let Some(mut row) = active(viewer, author).await? else {
+        return Ok(false);
+    };
+    update!(row {
+        paused: true,
+        paused_until: until,
+    })
+    .await?;
+
+    Ok(true)
+}
+
+pub async fn resume(viewer: u64, author: u64) -> laravel::Result<bool> {
+    let Some(mut row) = active(viewer, author).await? else {
+        return Ok(false);
+    };
+    update!(row {
+        paused: false,
+        paused_until: None::<Date>,
+    })
+    .await?;
+
+    Ok(true)
+}
+
+/// The interests of an author that a follower can narrow to.
+pub async fn topics_of(author: u64) -> laravel::Result<Vec<String>> {
+    Ok(UserInterest::query()
+        .filter(UserInterest::user_id.eq(author))
+        .order_by(UserInterest::interest)
+        .get()
+        .await?
+        .iter()
+        .map(|row| row.interest.clone())
+        .collect())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Preferred {
+    Done,
+    NotFollowing,
+    UnknownTopic,
+}
+
+/// What of an author the follower wants to see. The feed reads it when there is one.
+pub async fn prefer(
+    viewer: u64,
+    author: u64,
+    mut topics: Vec<String>,
+    hide_reposts: bool,
+    originals_only: bool,
+) -> laravel::Result<Preferred> {
+    let Some(mut row) = active(viewer, author).await? else {
+        return Ok(Preferred::NotFollowing);
+    };
+    topics.sort();
+    topics.dedup();
+    if !topics.is_empty() {
+        let readable = readable(viewer, author).await?;
+        let offered = if readable { topics_of(author).await? } else { Vec::new() };
+        if topics.iter().any(|topic| !offered.contains(topic)) {
+            return Ok(Preferred::UnknownTopic);
+        }
+    }
+    let topics = serde_json::to_string(&topics)?;
+    update!(row {
+        topics: topics,
+        hide_reposts: hide_reposts,
+        originals_only: originals_only,
+    })
+    .await?;
+
+    Ok(Preferred::Done)
+}
+
+async fn readable(viewer: u64, author: u64) -> laravel::Result<bool> {
+    match User::find(author).await? {
+        Some(user) => profile::may_see_card(&user, Some(viewer)).await,
+        None => Ok(false),
+    }
+}
+
+/// Whether others may send `owner` invitations to follow in bulk. Whatever sends such
+/// invitations asks this first.
+pub async fn may_invite(owner: u64) -> laravel::Result<bool> {
+    Ok(friends::settings::of(owner).await?.follow_invites)
+}
+
+fn paused_now() -> Condition {
+    col("follows.paused").eq(true)
+        & (col("follows.paused_until").is_null() | col("follows.paused_until").gt(requests::today()))
+}
+
+fn is_paused(row: &Follow) -> bool {
+    row.paused && row.paused_until.is_none_or(|until| until > requests::today())
+}
+
+/// Accounts `viewer` comes across at all.
+pub(crate) fn around(column: &str, viewer: u64) -> Condition {
+    let (blocked, blockers) = blocking::hidden_from(viewer);
+
+    col(column).is_in(db::table("users").select(["id"]).filter(accounts::visible()))
+        & !col(column).is_in(blocked)
+        & !col(column).is_in(blockers)
+}
+
+/// The authors whose publications reach `viewer`: followed, not paused and still open to them.
+pub async fn followed_ids(viewer: u64) -> laravel::Result<Vec<u64>> {
+    let open = db::table("profiles")
+        .select(["user_id"])
+        .filter(scope::readable_profiles(Some(viewer)));
+    let rows = Follow::query()
+        .filter(Follow::follower_id.eq(viewer) & Follow::status.eq(FollowStatus::Active))
+        .filter(!paused_now())
+        .filter(around("follows.followed_id", viewer))
+        .filter(col("follows.followed_id").is_in(open))
+        .get()
+        .await?;
+
+    Ok(rows.iter().map(|row| row.followed_id).collect())
+}
+
+/// Which side of the follows to list. A value nobody offers matches nothing.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Filters {
+    /// Empty for whom one follows, `followers`, `mutual` or `requests`.
+    pub kind: String,
+    /// `active`, `paused` or `pending`.
+    pub status: String,
+    pub from: String,
+    pub to: String,
+    pub zone: String,
+}
+
+impl Filters {
+    /// Whether the other person is the follower.
+    fn incoming(&self) -> bool {
+        matches!(self.kind.as_str(), "followers" | "requests")
+    }
+}
+
+/// The rows where the other side follows `owner` back.
+fn returned(owner: u64) -> db::Builder {
+    db::table("follows")
+        .select(["follower_id"])
+        .filter(col("follows.followed_id").eq(owner) & col("follows.status").eq("active"))
+}
+
+fn matching(owner: u64, filters: &Filters) -> Condition {
+    let nothing = || db::any(std::iter::empty::<Condition>());
+    let status = |status: &str| col("follows.status").eq(status);
+    let mine = || col("follows.follower_id").eq(owner);
+    let theirs = || col("follows.followed_id").eq(owner);
+    let (mut wanted, other) = match filters.kind.as_str() {
+        "" => (mine() & !status("declined"), "follows.followed_id"),
+        "mutual" => (
+            mine() & status("active") & col("follows.followed_id").is_in(returned(owner)),
+            "follows.followed_id",
+        ),
+        "followers" => (theirs() & status("active"), "follows.follower_id"),
+        "requests" => (
+            theirs() & status("pending") & !col("follows.follower_id").is_in(blocking::quieted_ids(owner)),
+            "follows.follower_id",
+        ),
+        _ => return nothing(),
+    };
+    wanted &= around(other, owner);
+    wanted &= match filters.status.as_str() {
+        "" => return dated(wanted, filters),
+        "active" => status("active") & !paused_now(),
+        "paused" => status("active") & paused_now(),
+        "pending" => status("pending"),
+        _ => nothing(),
+    };
+
+    dated(wanted, filters)
+}
+
+/// Narrowed to what last changed within the days given.
+fn dated(mut wanted: Condition, filters: &Filters) -> Condition {
+    let nothing = || db::any(std::iter::empty::<Condition>());
+    let bound = |date: &str, days: i64| (!date.is_empty()).then(|| day_start(date, days, &filters.zone));
+    match bound(&filters.from, 0) {
+        Some(Some(from)) => wanted &= col("follows.updated_at").ge(from),
+        Some(None) => wanted &= nothing(),
+        None => {}
+    }
+    match bound(&filters.to, 1) {
+        Some(Some(before)) => wanted &= col("follows.updated_at").lt(before),
+        Some(None) => wanted &= nothing(),
+        None => {}
+    }
+
+    wanted
+}
+
+pub async fn count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
+    Follow::query().filter(matching(owner, filters)).count().await
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Row {
+    pub id: u64,
+    pub user_id: u64,
+    /// Absent for an author whose profile is closed to the reader by now.
+    pub person: Option<PersonSummary>,
+    pub status: FollowStatus,
+    pub paused: bool,
+    pub paused_until: Option<Date>,
+    pub since: Option<Timestamp>,
+    /// Both follow each other.
+    pub mutual: bool,
+    pub hide_reposts: bool,
+    pub originals_only: bool,
+    pub topics: Vec<String>,
+    /// What can be chosen, for an active follow of an open profile.
+    pub offered: Vec<String>,
+}
+
+pub async fn list(owner: u64, filters: &Filters) -> laravel::Result<friends::Page<Row>> {
+    let rows: Paginator<Follow> = Follow::query()
+        .filter(matching(owner, filters))
+        .order_by(Follow::updated_at.desc())
+        .order_by(Follow::id.desc())
+        .paginate(PER_PAGE)
+        .await?
+        .with_query_string();
+    let (total, previous, next) = (rows.total(), rows.previous_page_url(), rows.next_page_url());
+    let incoming = filters.incoming();
+    let mut items = Vec::new();
+    for row in rows.into_items() {
+        let other = if incoming { row.follower_id } else { row.followed_id };
+        let back = find(
+            if incoming { owner } else { other },
+            if incoming { other } else { owner },
+        )
+        .await?
+        .is_some_and(|back| back.status == FollowStatus::Active);
+        // Whoever follows or asks is named in short whatever their card shows; an author is
+        // only while their card is open to the reader.
+        let open = incoming || readable(owner, other).await?;
+        let person = if open {
+            friends::summary(owner, other).await?
+        } else {
+            None
+        };
+        let own = !incoming && row.status == FollowStatus::Active;
+        let offered = if own && open {
+            topics_of(other).await?
+        } else {
+            Vec::new()
+        };
+        let topics: Vec<String> = serde_json::from_str(&row.topics).unwrap_or_default();
+        items.push(Row {
+            id: row.id,
+            user_id: other,
+            person,
+            status: row.status,
+            paused: !incoming && is_paused(&row),
+            paused_until: row.paused_until.filter(|_| !incoming && is_paused(&row)),
+            since: row.started_at,
+            mutual: back && row.status == FollowStatus::Active,
+            hide_reposts: own && row.hide_reposts,
+            originals_only: own && row.originals_only,
+            topics: if own {
+                topics.into_iter().filter(|topic| offered.contains(topic)).collect()
+            } else {
+                Vec::new()
+            },
+            offered,
+        });
+    }
+
+    Ok(friends::Page {
+        items,
+        total,
+        previous,
+        next,
+    })
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Listed {
+    pub person: PersonSummary,
+    /// The reader and this person follow each other.
+    pub mutual: bool,
+}
+
+/// Which list of a profile to show to others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Followers,
+    Following,
+}
+
+/// Somebody's followers or followed authors as `viewer` may see them; `None` when the owner
+/// does not share them.
+pub async fn shared_list(owner: u64, viewer: u64, side: Side) -> laravel::Result<Option<friends::Page<Listed>>> {
+    if !policy::may_see_follow_list(owner, Some(viewer)).await? {
+        return Ok(None);
+    }
+    let (mine, theirs) = match side {
+        Side::Followers => ("follows.follower_id", "follows.followed_id"),
+        Side::Following => ("follows.followed_id", "follows.follower_id"),
+    };
+    let rows: Paginator<Follow> = Follow::query()
+        .filter(col(theirs).eq(owner) & col("follows.status").eq("active"))
+        .filter(around(mine, viewer))
+        .filter(col(mine).eq(viewer) | friends::shown_to(mine, viewer))
+        .order_by(Follow::started_at.desc())
+        .order_by(Follow::id.desc())
+        .paginate(PER_PAGE)
+        .await?
+        .with_query_string();
+    let (total, previous, next) = (rows.total(), rows.previous_page_url(), rows.next_page_url());
+    let ids: Vec<u64> = rows
+        .into_items()
+        .iter()
+        .map(|row| match side {
+            Side::Followers => row.follower_id,
+            Side::Following => row.followed_id,
+        })
+        .collect();
+    let mut items = Vec::new();
+    for person in friends::summaries(viewer, &ids).await? {
+        let mutual = active(viewer, person.id).await?.is_some() && active(person.id, viewer).await?.is_some();
+        items.push(Listed { person, mutual });
+    }
+
+    Ok(Some(friends::Page {
+        items,
+        total,
+        previous,
+        next,
+    }))
+}
+
+/// Ends what began only because of a friendship: all of an author's, or one friend's. An
+/// author whom everybody may follow keeps them as ordinary ones.
+pub async fn drop_friendship_follows(author: u64, follower: Option<u64>) -> laravel::Result<()> {
+    let open = friends::settings::of(author).await?.follow_policy == FollowPolicy::Open;
+    let mut rows = Follow::query().filter(Follow::followed_id.eq(author) & Follow::by_friendship.eq(true));
+    if let Some(follower) = follower {
+        rows = rows.filter(Follow::follower_id.eq(follower));
+    }
+    for mut row in rows.get().await?.into_iter() {
+        if open {
+            update!(row { by_friendship: false }).await?;
+        } else {
+            row.delete().await?;
+        }
+    }
+
+    Ok(())
+}
+
+pub(crate) async fn on_friendship_ended(one: u64, other: u64) -> laravel::Result<()> {
+    drop_friendship_follows(one, Some(other)).await?;
+    drop_friendship_follows(other, Some(one)).await
+}
+
+/// A block ends following both ways. Lifting it brings nothing back.
+pub(crate) async fn sever(one: u64, other: u64) -> laravel::Result<()> {
+    unfollow(one, &[other]).await?;
+    unfollow(other, &[one]).await?;
+
+    Ok(())
+}

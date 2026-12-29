@@ -1,5 +1,5 @@
 import { Head, usePage } from '@inertiajs/react';
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { GuestHeader } from '../components/GuestHeader';
@@ -8,6 +8,7 @@ import { CompactFooter, SiteFooter } from '../components/SiteFooter';
 import { Toaster } from '../components/Toaster';
 import { Status } from '../components/ui';
 import { usePageFade } from '../lib/fade';
+import { forgetFormerFollows } from '../lib/formerFollows';
 import { useT } from '../lib/i18n';
 
 interface Props {
@@ -22,7 +23,11 @@ interface Props {
 
 export default function GuestLayout({ title, variant = 'entry', children }: Props) {
     const t = useT();
-    const { name } = usePage().props;
+    const { name, user } = usePage().props;
+    // Signing out leaves a guest page: private lists kept in the browser go there.
+    useEffect(() => {
+        if (!user) forgetFormerFollows();
+    }, [user]);
     // Beside the sign-in card the brand stays; elsewhere the whole page under the bar changes.
     const entryCard = useRef<HTMLDivElement>(null);
     const main = useRef<HTMLElement>(null);

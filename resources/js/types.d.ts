@@ -55,7 +55,12 @@ export interface Relationship {
     requestId: number | null;
     conditions: WhoCanRequest;
     mutual: number;
+    follow: FollowState;
 }
+
+export type FollowState = 'none' | 'pending' | 'active' | 'unavailable';
+
+export type FollowPolicy = 'open' | 'approval' | 'nobody';
 
 /** How many people other than the owner see something. */
 export interface Reach {

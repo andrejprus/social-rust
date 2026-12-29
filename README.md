@@ -42,6 +42,10 @@ One row per pair records a friendship, and one row per pair records a request, w
 
 `/circles` holds private lists of friends: a name, a color, a symbol, batches of members, moves between circles, the friends in none, a comparison, new circles made from two, a membership history and undo of the last change. Only the owner ever learns of a circle. A restricted circle limits its members to what is open to everyone or to all members; a circle can take every new friend. Anything that would show somebody more asks for agreement first. When a circle is deleted, rules naming it use a chosen replacement or lose its permission while keeping its exclusions.
 
+## Following
+
+Following is separate from friendship: neither starts nor ends the other. Under Settings, Friends an author lets every member follow, approves followers one by one or accepts nobody, and may let friends follow without approval. A refusal is never told. `/following` lists followed authors, followers, mutual follows and requests with filters; a follow can be paused (until a day or until resumed), narrowed to topics, reposts hidden, or ended in a batch, optionally keeping the list in the browser. These feed choices are saved for the feed that comes later. The follower lists are closed by default and can be opened to all members, friends or chosen circles; signed-out visitors never see them. `/starter-sets` holds public sets of authors that can be previewed and followed all at once or in part, with the result shown per author.
+
 ## Privacy
 
 One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
@@ -100,12 +104,31 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.02**
+**Current version 02.06**
 
 ### 2026-12-29
 
+#### Privacy
+
+- **02.06** · Open your friend list and follower lists to chosen circles
+- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
+- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
+- **01.56** · Screen readers hear each active filter with its chosen value
+- **01.55** · The person check never shows an answer for a handle you have since changed
+- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
+- **01.53** · Check what a chosen person sees of your profile, and why
+- **01.52** · Exclude particular people from a part of your profile
+- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
+- **01.50** · Accounts under a temporary block are no longer shown to others
+- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
+- **01.48** · The profile form shows how many people each part reaches
+- **01.47** · Profile photos are shown only to people who may see your profile card
+
 #### Friends
 
+- **02.05** · Keep or drop your follow when ending a friendship
+- **02.04** · Public starter sets of authors that can be previewed and followed at once
+- **02.03** · Follow people, approve or refuse follow requests, pause follows and see who follows each other
 - **02.02** · Filter friends and friend requests by circle
 - **02.01** · Restricted circles limit their members to public information, and a circle can take every new friend
 - **02.00** · Private circles of friends with a color, symbol and quick access, batch changes, comparison, combining, history and undo
@@ -173,21 +196,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
 - **01.15** · Empty states for sections that are not built yet.
 - **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
-
-#### Privacy
-
-- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
-- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
-- **01.56** · Screen readers hear each active filter with its chosen value
-- **01.55** · The person check never shows an answer for a handle you have since changed
-- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
-- **01.53** · Check what a chosen person sees of your profile, and why
-- **01.52** · Exclude particular people from a part of your profile
-- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
-- **01.50** · Accounts under a temporary block are no longer shown to others
-- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
-- **01.48** · The profile form shows how many people each part reaches
-- **01.47** · Profile photos are shown only to people who may see your profile card
 
 #### Setup
 

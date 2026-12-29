@@ -193,6 +193,10 @@ pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<Strin
         Some(visitor) if friends_on => policy::may_see_friend_list(owner, Some(visitor)).await?,
         _ => false,
     };
+    let follow_list = match visitor {
+        Some(visitor) if friends_on => policy::may_see_follow_list(owner, Some(visitor)).await?,
+        _ => false,
+    };
     // Buttons for a member looking at somebody else.
     let relationship = match visitor {
         Some(visitor) if friends_on && !own && profiles::find(visitor).await?.is_some() => {
@@ -214,6 +218,7 @@ pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<Strin
             "closed" => closed,
             "relationship" => relationship,
             "friendList" => friend_list,
+            "followList" => follow_list,
         },
     )
     .into_response())

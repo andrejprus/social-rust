@@ -6,6 +6,7 @@
 
 mod blocking;
 mod circles;
+mod follows;
 mod friends;
 mod navigation;
 mod onboarding;
@@ -111,6 +112,7 @@ pub async fn database() -> laravel::Result<()> {
     db::transaction(async |_| privacy::demo(&DEMOS).await).await?;
     db::transaction(async |_| friends::demo(&DEMOS).await).await?;
     db::transaction(async |_| circles::demo(&DEMOS).await).await?;
+    db::transaction(async |_| follows::demo(&DEMOS).await).await?;
     blocking::demo(&DEMOS).await?;
 
     Ok(())

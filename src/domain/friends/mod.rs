@@ -11,9 +11,9 @@ use laravel::model::{create, update};
 use laravel::time::civil::Date;
 use serde::Serialize;
 
-use crate::domain::circles;
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::privacy::scope;
+use crate::domain::{circles, follows};
 use crate::events::{FriendshipEnded, FriendshipEstablished};
 use crate::models::{
     AVATAR_PATH, FriendRequest, Friendship, FriendshipSource, Profile, RelationshipPref, RequestStatus, User,
@@ -165,6 +165,7 @@ pub(crate) async fn end(one: u64, other: u64) -> laravel::Result<bool> {
     }
     introductions::cancel_of(one, other).await?;
     circles::on_friendship_ended(one, other).await?;
+    follows::on_friendship_ended(one, other).await?;
     let (first, second) = pair(one, other);
     FriendshipEnded { first, second }.dispatch().await?;
 
@@ -175,6 +176,7 @@ pub(crate) async fn end(one: u64, other: u64) -> laravel::Result<bool> {
 /// waiting request is cancelled, not refused, so it counts against nobody.
 pub async fn sever(one: u64, other: u64) -> laravel::Result<()> {
     end(one, other).await?;
+    follows::sever(one, other).await?;
     introductions::cancel_of(one, other).await?;
     introductions::cancel_between(one, other).await?;
     let (min, max) = pair(one, other);

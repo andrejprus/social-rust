@@ -6,7 +6,8 @@ use laravel::model::{create, update};
 use serde::Serialize;
 
 use super::{PersonSummary, summaries};
-use crate::models::{FriendSettings, RelationshipPref, WhoCanRequest};
+use crate::domain::follows;
+use crate::models::{FollowPolicy, FriendSettings, RelationshipPref, WhoCanRequest};
 
 /// The switches of one account, with the defaults for one that never saved them.
 #[derive(Clone, Copy, Debug, Default, Serialize)]
@@ -15,6 +16,9 @@ pub struct Switches {
     pub who_can_request: WhoCanRequest,
     pub requests_paused: bool,
     pub contact_sharing: bool,
+    pub follow_policy: FollowPolicy,
+    pub friends_may_follow: bool,
+    pub follow_invites: bool,
 }
 
 pub async fn of(user: u64) -> laravel::Result<Switches> {
@@ -24,6 +28,9 @@ pub async fn of(user: u64) -> laravel::Result<Switches> {
             who_can_request: row.who_can_request,
             requests_paused: row.requests_paused,
             contact_sharing: row.contact_sharing,
+            follow_policy: row.follow_policy,
+            friends_may_follow: row.friends_may_follow,
+            follow_invites: row.follow_invites,
         })
         .unwrap_or_default())
 }
@@ -33,6 +40,9 @@ pub async fn save(user: u64, switches: Switches) -> laravel::Result<()> {
         who_can_request,
         requests_paused,
         contact_sharing,
+        follow_policy,
+        friends_may_follow,
+        follow_invites,
     } = switches;
     db::transaction(async |_| {
         match FriendSettings::first_where(FriendSettings::user_id.eq(user)).await? {
@@ -41,6 +51,9 @@ pub async fn save(user: u64, switches: Switches) -> laravel::Result<()> {
                     who_can_request: who_can_request,
                     requests_paused: requests_paused,
                     contact_sharing: contact_sharing,
+                    follow_policy: follow_policy,
+                    friends_may_follow: friends_may_follow,
+                    follow_invites: follow_invites,
                 })
                 .await?;
             }
@@ -50,9 +63,16 @@ pub async fn save(user: u64, switches: Switches) -> laravel::Result<()> {
                     who_can_request: who_can_request,
                     requests_paused: requests_paused,
                     contact_sharing: contact_sharing,
+                    follow_policy: follow_policy,
+                    friends_may_follow: friends_may_follow,
+                    follow_invites: follow_invites,
                 })
                 .await?;
             }
+        }
+        // Consent that was taken back ends what began because of it.
+        if !friends_may_follow {
+            follows::drop_friendship_follows(user, None).await?;
         }
 
         Ok(())

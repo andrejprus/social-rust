@@ -6,9 +6,9 @@ use laravel::prelude::*;
 use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, circles, confirmation, friend_requests, friend_settings, friends, handle,
+    account, auth, avatar, blocks, circles, confirmation, follows, friend_requests, friend_settings, friends, handle,
     introductions, name, navigation_preferences, onboarding, pages, passwords, privacy, privacy_check,
-    privacy_exceptions, privacy_reach, profile, recovery, two_factor, verification,
+    privacy_exceptions, privacy_reach, profile, recovery, starter_sets, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -159,6 +159,8 @@ fn members(route: &mut Router) {
     route.group(blocking_settings);
     route.middleware(require_friends_module).group(friend_pages);
     route.middleware(require_friends_module).group(circle_pages);
+    route.middleware(require_friends_module).group(follow_pages);
+    route.middleware(require_friends_module).group(starter_set_pages);
 }
 
 /// The modules that are not built yet, one honest screen each.
@@ -296,4 +298,38 @@ fn circle_pages(route: &mut Router) {
     route.delete("/circles/{id}/members", circles::remove_members);
     route.post("/circles/{id}/transfers", circles::transfer);
     route.post("/circles/{id}/reversal", circles::reverse);
+}
+
+/// Following: every id is checked against the reader, and the fixed addresses come first.
+fn follow_pages(route: &mut Router) {
+    route.get("/following", follows::index);
+    route
+        .get("/following/count", follows::count)
+        .middleware(Throttle::per_minute(60).bucket("follow-count"));
+    route
+        .post("/following", follows::store)
+        .middleware(Throttle::per_minute(30).bucket("follow"));
+    route.delete("/following", follows::destroy_many);
+    route
+        .put("/following/{author}", follows::update)
+        .middleware(Throttle::per_minute(30).bucket("follow-settings"));
+    route.delete("/following/{author}", follows::destroy);
+    route.put("/following/{author}/pause", follows::pause);
+    route.delete("/following/{author}/pause", follows::resume);
+    route.post("/followers/{id}/approval", follows::approve);
+    route.delete("/followers/{id}", follows::remove);
+    route.get("/u/{handle}/followers", follows::of_profile);
+}
+
+fn starter_set_pages(route: &mut Router) {
+    route.get("/starter-sets", starter_sets::index);
+    route
+        .post("/starter-sets", starter_sets::store)
+        .middleware(Throttle::per_minute(20).bucket("starter-set"));
+    route.get("/starter-sets/{id}", starter_sets::show);
+    route.put("/starter-sets/{id}", starter_sets::update);
+    route.delete("/starter-sets/{id}", starter_sets::destroy);
+    route
+        .post("/starter-sets/{id}/follows", starter_sets::follow)
+        .middleware(Throttle::per_minute(10).bucket("follow-set"));
 }

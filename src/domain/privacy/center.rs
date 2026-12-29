@@ -5,12 +5,13 @@ use laravel::db;
 use laravel::lang;
 use laravel::model::{create, update};
 use laravel::pagination::Paginator;
-use serde::Serialize;
+use laravel::prelude::Enum;
+use serde::{Deserialize, Serialize};
 
 use super::profile::{Exceptions, ProfilePart, ProfileRules, stored};
 use super::reach::{self, Reach, Widening};
-use super::{Reason, policy, relation};
-use crate::domain::{accounts, blocking, profiles};
+use super::{Reason, lists, policy, relation};
+use crate::domain::{accounts, blocking, circles, profiles};
 use crate::models::{Audience, AudienceMemberEntry, AudienceRule, OfferedAudience, PrivacySetting, Profile, User};
 
 const PER_PAGE: u64 = 20;
@@ -191,68 +192,138 @@ pub async fn set_limited_mode(owner: u64, limited: bool, confirmed: bool) -> lar
     .await
 }
 
-/// Who sees the owner's friend list, and whether a permitted visitor gets only the friends
-/// they share with the owner.
-pub async fn friend_list(owner: u64) -> laravel::Result<(OfferedAudience, bool)> {
-    let rule = policy::stored_rule(owner, policy::FRIEND_LIST, "view", Audience::Friends).await?;
-    let audience = rule.audience.map_or(OfferedAudience::OnlyMe, |audience| {
-        OfferedAudience::shown(audience.as_str())
-    });
-    // Signed-out visitors never reach the list.
-    let audience = match audience {
-        OfferedAudience::Everyone => OfferedAudience::Members,
-        other => other,
-    };
-
-    Ok((audience, policy::friend_list_mutual_only(owner).await?))
+/// Who may see one of the owner's lists of people.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum ListAudience {
+    /// Signed-out visitors never reach these lists, so this means all members.
+    Everyone,
+    Members,
+    Friends,
+    /// The friends in the chosen circles only.
+    Circles,
+    OnlyMe,
 }
 
-/// How far an audience reaches, to tell widening from narrowing.
-fn width(audience: OfferedAudience) -> u8 {
-    match audience {
-        OfferedAudience::OnlyMe => 0,
-        OfferedAudience::Friends => 1,
-        OfferedAudience::Members | OfferedAudience::Everyone => 2,
+#[derive(Clone, Debug, Serialize)]
+pub struct ListRule {
+    pub audience: ListAudience,
+    /// Which circles, when the audience is circles.
+    pub circles: Vec<u64>,
+}
+
+impl ListRule {
+    /// How far the audience reaches, to tell widening from narrowing.
+    fn width(&self) -> u8 {
+        match self.audience {
+            ListAudience::OnlyMe => 0,
+            ListAudience::Circles => 1,
+            ListAudience::Friends => 2,
+            ListAudience::Members | ListAudience::Everyone => 3,
+        }
+    }
+
+    fn opens_more_than(&self, before: &Self) -> bool {
+        let new_circle = self.audience == ListAudience::Circles
+            && before.audience == ListAudience::Circles
+            && self.circles.iter().any(|circle| !before.circles.contains(circle));
+
+        self.width() > before.width() || new_circle
     }
 }
 
-/// Stores who sees the friend list. Showing more of it needs `confirmed`.
-pub async fn set_friend_list(
+async fn list_rule(owner: u64, subject: &str, default: Audience) -> laravel::Result<ListRule> {
+    let rule = policy::stored_rule(owner, subject, "view", default).await?;
+    let audience = match rule.audience {
+        Some(Audience::Everyone | Audience::Members) => ListAudience::Members,
+        Some(Audience::Friends) => ListAudience::Friends,
+        Some(Audience::Custom) => ListAudience::Circles,
+        _ => ListAudience::OnlyMe,
+    };
+
+    Ok(ListRule {
+        audience,
+        circles: lists::allowed(owner, subject).await?,
+    })
+}
+
+/// Who sees the owner's friend list, and whether a permitted visitor gets only the friends
+/// they share with the owner.
+pub async fn friend_list(owner: u64) -> laravel::Result<(ListRule, bool)> {
+    Ok((
+        list_rule(owner, policy::FRIEND_LIST, Audience::Friends).await?,
+        policy::friend_list_mutual_only(owner).await?,
+    ))
+}
+
+/// Who sees whom the owner follows and who follows them.
+pub async fn follow_list(owner: u64) -> laravel::Result<ListRule> {
+    list_rule(owner, policy::FOLLOW_LIST, Audience::OnlyMe).await
+}
+
+async fn store_list(owner: u64, subject: &str, before: &ListRule, rule: &ListRule) -> laravel::Result<()> {
+    if rule.audience == ListAudience::Circles {
+        let own: Vec<u64> = circles::of(owner).await?.iter().map(|circle| circle.id).collect();
+        let chosen: Vec<u64> = rule.circles.iter().copied().filter(|id| own.contains(id)).collect();
+        lists::set_allowed(owner, subject, &chosen).await?;
+    }
+    // An unchanged choice keeps a stored rule that this form cannot express.
+    if rule.audience == before.audience {
+        return Ok(());
+    }
+    let value = match rule.audience {
+        ListAudience::Everyone | ListAudience::Members => Audience::Members,
+        ListAudience::Friends => Audience::Friends,
+        ListAudience::Circles => Audience::Custom,
+        ListAudience::OnlyMe => Audience::OnlyMe,
+    }
+    .as_str();
+    let row = AudienceRule::first_where(
+        AudienceRule::user_id.eq(owner)
+            & AudienceRule::subject_type.eq(subject)
+            & AudienceRule::subject_id.eq(0)
+            & AudienceRule::ability.eq("view"),
+    )
+    .await?;
+    match row {
+        Some(mut row) => {
+            update!(row { audience: value }).await?;
+        }
+        None => {
+            create!(AudienceRule {
+                user_id: owner,
+                subject_type: subject,
+                ability: "view",
+                audience: value,
+            })
+            .await?;
+        }
+    }
+
+    Ok(())
+}
+
+/// Stores who sees the friend list and, if given, the follow lists. Showing more of either
+/// needs `confirmed`, and nothing is saved without it.
+pub async fn set_lists(
     owner: u64,
-    audience: OfferedAudience,
+    friend: ListRule,
     mutual_only: bool,
+    follow: Option<ListRule>,
     confirmed: bool,
 ) -> laravel::Result<Outcome> {
     db::transaction(async |_| {
-        let (now, mutual_now) = friend_list(owner).await?;
-        let opens = width(audience) > width(now) || (mutual_now && !mutual_only && audience != OfferedAudience::OnlyMe);
+        let (friend_now, mutual_now) = friend_list(owner).await?;
+        let follow_now = follow_list(owner).await?;
+        let opens = friend.opens_more_than(&friend_now)
+            || (mutual_now && !mutual_only && friend.audience != ListAudience::OnlyMe)
+            || follow.as_ref().is_some_and(|rule| rule.opens_more_than(&follow_now));
         if opens && !confirmed {
             return Ok(Outcome::Widens(Widening::default()));
         }
-        // An unchanged choice keeps a stored rule that this form cannot express.
-        if audience != now {
-            let value = Audience::from(audience).as_str();
-            let row = AudienceRule::first_where(
-                AudienceRule::user_id.eq(owner)
-                    & AudienceRule::subject_type.eq(policy::FRIEND_LIST)
-                    & AudienceRule::subject_id.eq(0)
-                    & AudienceRule::ability.eq("view"),
-            )
-            .await?;
-            match row {
-                Some(mut row) => {
-                    update!(row { audience: value }).await?;
-                }
-                None => {
-                    create!(AudienceRule {
-                        user_id: owner,
-                        subject_type: policy::FRIEND_LIST,
-                        ability: "view",
-                        audience: value,
-                    })
-                    .await?;
-                }
-            }
+        store_list(owner, policy::FRIEND_LIST, &friend_now, &friend).await?;
+        if let Some(rule) = &follow {
+            store_list(owner, policy::FOLLOW_LIST, &follow_now, rule).await?;
         }
         match policy::settings(owner).await? {
             Some(mut settings) => {

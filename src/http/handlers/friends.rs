@@ -98,9 +98,20 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<u
     ))
 }
 
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Ending {
+    /// Go on following them, where their settings allow it.
+    keep_follow: Option<bool>,
+}
+
 /// Ends a friendship. Asked twice, or about somebody who is not a friend, it changes nothing.
-pub async fn destroy(Authenticated(user): Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Redirect> {
-    let ended = list::unfriend(user.id, id).await?;
+pub async fn destroy(
+    Authenticated(user): Authenticated<User>,
+    Params(id): Params<u64>,
+    Valid(form): Valid<Ending>,
+) -> laravel::Result<Redirect> {
+    let ended = list::unfriend(user.id, id, form.keep_follow.unwrap_or(true)).await?;
     let back = Redirect::to("/friends");
 
     Ok(if ended {

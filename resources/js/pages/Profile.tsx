@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { AppIcon } from '../components/AppIcon';
 import { CopyLink } from '../components/CopyLink';
+import { FollowActions } from '../components/FollowActions';
 import { FriendActions } from '../components/FriendActions';
 import { ConfirmDialog } from '../components/Dialog';
 import { ProfileDetails } from '../components/ProfileDetails';
@@ -20,6 +21,7 @@ export default function Profile({
     blocked,
     relationship,
     friendList = false,
+    followList = false,
 }: {
     /** Absent for somebody the visitor blocked. */
     card: PublicCard | null;
@@ -30,10 +32,21 @@ export default function Profile({
     relationship?: Relationship | null;
     /** The reader may open the friend list. */
     friendList?: boolean;
+    /** The reader may open the followers and followed. */
+    followList?: boolean;
 }) {
     if (blocked || !card) return blocked ? <Blocked id={blocked.id} name={blocked.name} /> : null;
 
-    return <Shown card={card} own={own} closed={closed} relationship={relationship} friendList={friendList} />;
+    return (
+        <Shown
+            card={card}
+            own={own}
+            closed={closed}
+            relationship={relationship}
+            friendList={friendList}
+            followList={followList}
+        />
+    );
 }
 
 /** The outline of a profile with nothing of the person but the name the visitor knew. */
@@ -93,12 +106,14 @@ function Shown({
     closed,
     relationship,
     friendList,
+    followList,
 }: {
     card: PublicCard;
     own: boolean;
     closed: ProfilePart[];
     relationship?: Relationship | null;
     friendList: boolean;
+    followList: boolean;
 }) {
     const t = useT();
     const { user } = usePage().props;
@@ -146,6 +161,16 @@ function Shown({
                             {t('nav.friends')}
                         </Link>
                     )}
+                    {followList && (
+                        <Link
+                            href={own ? '/following?kind=followers' : `/u/${card.handle}/followers`}
+                            className={buttonClass('secondary')}
+                        >
+                            <AppIcon name="rss" />
+                            {t('follow.kind_followers')}
+                        </Link>
+                    )}
+                    {relationship && <FollowActions id={card.id} name={card.name} state={relationship.follow} />}
                     {own ? (
                         <Link href="/settings/profile" className={buttonClass('secondary')}>
                             <AppIcon name="edit" />

@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use super::{Page, PersonSummary, befriend, ids_condition, mutual_count, pair, summaries};
 use crate::config::friends::FriendsConfig;
 use crate::domain::profiles::{self, PublicCard};
-use crate::domain::{accounts, blocking, circles, day_start, friends};
+use crate::domain::{accounts, blocking, circles, day_start, follows, friends};
 use crate::events::MassFriendRequests;
 use crate::models::{FriendRequest, FriendshipSource, Profile, RequestStatus, User, WhoCanRequest};
 
@@ -546,6 +546,8 @@ pub struct Relationship {
     /// Who the owner takes requests from, in general. Nothing personal shows here.
     pub conditions: WhoCanRequest,
     pub mutual: u64,
+    /// Following is apart from friendship and offered beside it.
+    pub follow: follows::State,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -592,6 +594,7 @@ pub async fn relationship(viewer: u64, owner: u64) -> laravel::Result<Relationsh
         request_id,
         conditions,
         mutual,
+        follow: follows::state(viewer, owner).await?,
     })
 }
 

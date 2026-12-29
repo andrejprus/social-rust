@@ -2,25 +2,37 @@ import { router, useForm } from '@inertiajs/react';
 import { useId } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
-import { audienceIcons } from '../../components/AudienceSelect';
+import { ListAudienceFields, type ListRule } from '../../components/ListAudienceFields';
 import { RadioGroup, Switch } from '../../components/Choice';
 import { ConfirmDialog } from '../../components/Dialog';
 import { FormCard } from '../../components/Form';
 import { PersonRow } from '../../components/PersonRow';
-import { Select } from '../../components/Select';
 import { Button } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
-import type { Audience, PersonSummary, WhoCanRequest } from '../../types';
+import type { CircleSummary, FollowPolicy, PersonSummary, WhoCanRequest } from '../../types';
 
 export default function FriendSettings({
     settings,
     friendList,
+    mutualOnly,
+    followList,
+    circles,
     refused,
 }: {
-    settings: { whoCanRequest: WhoCanRequest; requestsPaused: boolean; contactSharing: boolean };
-    friendList: { audience: Audience; mutualOnly: boolean };
+    settings: {
+        whoCanRequest: WhoCanRequest;
+        requestsPaused: boolean;
+        contactSharing: boolean;
+        followPolicy: FollowPolicy;
+        friendsMayFollow: boolean;
+        followInvites: boolean;
+    };
+    friendList: ListRule;
+    mutualOnly: boolean;
+    followList: ListRule;
+    circles: CircleSummary[];
     refused: PersonSummary[];
 }) {
     const t = useT();
@@ -31,7 +43,13 @@ export default function FriendSettings({
         requests_paused: settings.requestsPaused,
         contact_sharing: settings.contactSharing,
         friend_list_audience: friendList.audience,
-        friend_list_mutual_only: friendList.mutualOnly,
+        friend_list_circles: friendList.circles,
+        friend_list_mutual_only: mutualOnly,
+        follow_policy: settings.followPolicy,
+        friends_may_follow: settings.friendsMayFollow,
+        follow_invites: settings.followInvites,
+        follow_list_audience: followList.audience,
+        follow_list_circles: followList.circles,
         confirm_widening: false,
     });
     const save = (confirmed: boolean) => {
@@ -78,17 +96,14 @@ export default function FriendSettings({
                     checked={form.data.requests_paused}
                     onChange={(event) => form.setData('requests_paused', event.target.checked)}
                 />
-                <Select
+                <ListAudienceFields
                     label={t('friends.list_audience')}
-                    name="friend_list_audience"
-                    icon={audienceIcons[form.data.friend_list_audience]}
-                    value={form.data.friend_list_audience}
-                    options={(['members', 'friends', 'only_me'] as const).map((audience) => ({
-                        value: audience,
-                        label: t(`audience.${audience}`),
-                        icon: audienceIcons[audience],
-                    }))}
-                    onChange={(audience) => form.setData('friend_list_audience', audience as Audience)}
+                    name="friend_list"
+                    audience={form.data.friend_list_audience}
+                    chosen={form.data.friend_list_circles}
+                    circles={circles}
+                    onAudience={(audience) => form.setData('friend_list_audience', audience)}
+                    onCircles={(ids) => form.setData('friend_list_circles', ids)}
                     error={form.errors.friend_list_audience}
                 />
                 <Switch
@@ -105,6 +120,43 @@ export default function FriendSettings({
                     checked={form.data.contact_sharing}
                     onChange={(event) => form.setData('contact_sharing', event.target.checked)}
                 />
+                <RadioGroup
+                    label={t('follow.policy')}
+                    name="follow_policy"
+                    value={form.data.follow_policy}
+                    options={[
+                        { value: 'open', label: t('follow.policy_open'), icon: 'groups' },
+                        { value: 'approval', label: t('follow.policy_approval'), icon: 'check' },
+                        { value: 'nobody', label: t('follow.policy_nobody'), icon: 'lock' },
+                    ]}
+                    onChange={(policy) => form.setData('follow_policy', policy as FollowPolicy)}
+                    error={form.errors.follow_policy}
+                />
+                <Switch
+                    label={t('follow.friends_may_follow')}
+                    icon="friends"
+                    name="friends_may_follow"
+                    checked={form.data.friends_may_follow}
+                    onChange={(event) => form.setData('friends_may_follow', event.target.checked)}
+                />
+                <ListAudienceFields
+                    label={t('follow.list_audience')}
+                    name="follow_list"
+                    audience={form.data.follow_list_audience}
+                    chosen={form.data.follow_list_circles}
+                    circles={circles}
+                    onAudience={(audience) => form.setData('follow_list_audience', audience)}
+                    onCircles={(ids) => form.setData('follow_list_circles', ids)}
+                    error={form.errors.follow_list_audience}
+                />
+                <Switch
+                    label={t('follow.invites')}
+                    icon="send"
+                    name="follow_invites"
+                    checked={form.data.follow_invites}
+                    onChange={(event) => form.setData('follow_invites', event.target.checked)}
+                />
+                <p className="muted">{t('follow.invites_hint')}</p>
                 <Button icon="save" busy={form.processing}>
                     {t('common.save')}
                 </Button>

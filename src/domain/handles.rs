@@ -38,6 +38,7 @@ const RESERVED: &[&str] = &[
     "email",
     "events",
     "feed",
+    "starter-sets",
     "followers",
     "following",
     "forgot-password",

@@ -4,6 +4,7 @@ pub mod accounts;
 pub mod blocking;
 pub mod circles;
 pub mod email_verification;
+pub mod follows;
 pub mod friends;
 pub mod handles;
 pub mod login;
@@ -15,6 +16,7 @@ pub mod passwords;
 pub mod privacy;
 pub mod profiles;
 pub mod registration;
+pub mod starter_sets;
 
 use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan};
