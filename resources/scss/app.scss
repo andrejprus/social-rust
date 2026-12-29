@@ -3,6 +3,8 @@
 
 @source '../js';
 @source '../views';
+// Built from this stylesheet, so reading them back would feed it to itself.
+@source not '../views/errors';
 
 /* The theme follows the class on <html>, so the user can switch it. */
 @custom-variant dark (&:where(.dark, .dark *));

@@ -66,9 +66,20 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.45**
+**Current version 01.46**
 
 ### 2026-12-29
+
+#### Setup
+
+- **01.46** · The built stylesheet no longer depends on the previous build
+- **01.21** · One command now runs every check of the project.
+- **01.19** · Server-side rendering uses its own port, so it cannot collide with another application.
+- **01.18** · The development server is served from the site's own address, so the browser contacts no other host.
+- **01.05** · The Vite development server now uses port 5273.
+- **01.04** · Fixed the continuous integration workflow file.
+- **01.01** · Switched the database to SQLite and removed the Redis and SQS features.
+- **01.00** · Created the project from the official Laravel for Rust starter application.
 
 #### Design
 
@@ -129,16 +140,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 #### Registration
 
 - **01.23** · Accounts now need a birth date (13 or older) and accepted terms, get the same answer whether or not the address is taken, and are stored together with a draft profile.
-
-#### Setup
-
-- **01.21** · One command now runs every check of the project.
-- **01.19** · Server-side rendering uses its own port, so it cannot collide with another application.
-- **01.18** · The development server is served from the site's own address, so the browser contacts no other host.
-- **01.05** · The Vite development server now uses port 5273.
-- **01.04** · Fixed the continuous integration workflow file.
-- **01.01** · Switched the database to SQLite and removed the Redis and SQS features.
-- **01.00** · Created the project from the official Laravel for Rust starter application.
 
 #### Localization
 
