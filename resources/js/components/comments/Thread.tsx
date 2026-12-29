@@ -12,9 +12,11 @@ import { Pending, Skeleton } from '../Loading';
 import { Menu, type MenuItem } from '../Menu';
 import { ErrorState } from '../States';
 import { Button } from '../ui';
+import { When } from '../When';
 import { Composer, selectionWithin } from './Composer';
 import { EditReply } from './EditReply';
 import { Reply } from './Reply';
+import { ThreadSettings } from './ThreadSettings';
 import { anchorOf, type Branch, type Picked, type ReplyView, type ThreadMeta, type ThreadProps } from './types';
 
 const PROPS = ['thread', 'roots'];
@@ -141,6 +143,7 @@ function Branches({
     const [marked, setMarked] = useState<number[]>([]);
     const [picked, setPicked] = useState<Picked | null>(null);
     const [editing, setEditing] = useState<number | null>(null);
+    const [configuring, setConfiguring] = useState(false);
     const [doomed, setDoomed] = useState<number | null>(null);
     const [deleting, setDeleting] = useState(false);
     const [looking, setLooking] = useState(false);
@@ -267,6 +270,15 @@ function Branches({
         else jump(answer.data.id);
     };
 
+    const configure = (change: { open_root: number }) =>
+        router.patch(`${address}/thread-settings`, change, {
+            preserveScroll: true,
+            preserveState: true,
+            only: ['thread'],
+            onSuccess: () => reload(),
+            onError: () => toast('comments.state_failed', 'error'),
+        });
+
     const copy = (id: number) => {
         const url = new URL(`/comments/${id}`, window.location.origin).href;
         Promise.resolve()
@@ -347,7 +359,9 @@ function Branches({
             if (node.depth > 1) {
                 items.push({ label: t('comments.to_root'), icon: 'back', onSelect: () => jump(held.id) });
             }
-            if (meta.closed === null) {
+            // After the closing time one branch may still be answered.
+            const answerable = meta.closed === null || meta.openRoot === held.id;
+            if (answerable) {
                 items.push({
                     label: t('comments.quote_reply'),
                     icon: 'quote',
@@ -390,6 +404,14 @@ function Branches({
                     onSelect: () => markBranch(held.id),
                 });
             }
+            if (isRoot && meta.settings) {
+                const kept = meta.settings.openRoot === held.id;
+                items.push({
+                    label: t(kept ? 'comments.close_with_rest' : 'comments.keep_open'),
+                    icon: kept ? 'lock' : 'reply',
+                    onSelect: () => configure({ open_root: kept ? 0 : held.id }),
+                });
+            }
             if (node.own) {
                 items.push(
                     { label: t('comments.edit'), icon: 'edit', onSelect: () => setEditing(node.id) },
@@ -403,7 +425,7 @@ function Branches({
                         reply={node}
                         unread={unread}
                         items={items}
-                        canReply={meta.closed === null}
+                        canReply={answerable}
                         onReply={() => open(node.id)}
                         onSeen={report}
                         onSource={() => {
@@ -428,7 +450,7 @@ function Branches({
                             </p>
                         )}
                     </Reply>
-                    {target?.parent === node.id && meta.closed === null ? (
+                    {target?.parent === node.id && answerable ? (
                         <Composer
                             post={post}
                             parent={node}
@@ -445,7 +467,7 @@ function Branches({
                         />
                     ) : (
                         drafts.includes(node.id) &&
-                        meta.closed === null && (
+                        answerable && (
                             <Button type="button" variant="link" icon="edit" onClick={() => open(node.id)}>
                                 {t('comments.continue')}
                             </Button>
@@ -599,10 +621,31 @@ function Branches({
                         </Button>
                     </div>
                 )}
+                {meta.settings && (
+                    <div>
+                        <Button type="button" variant="secondary" icon="settings" onClick={() => setConfiguring(true)}>
+                            {t('comments.settings')}
+                        </Button>
+                    </div>
+                )}
+                {meta.closed === 'not_yet' && meta.opensAt && (
+                    <p className="muted label-icon">
+                        <AppIcon name="clock" />
+                        <When text="comments.opens_at" at={meta.opensAt} time />
+                    </p>
+                )}
+                {meta.closed === null && meta.closesAt && (
+                    <p className="muted label-icon">
+                        <AppIcon name="clock" />
+                        <When text="comments.closes_at" at={meta.closesAt} time />
+                    </p>
+                )}
+                {meta.closingNote && <p className="alert-info break-words">{meta.closingNote}</p>}
+                {meta.openRoot !== null && <p className="muted">{t('comments.one_open')}</p>}
                 {meta.closed !== null ? (
                     <p className="muted label-icon">
                         <AppIcon name="lock" />
-                        {t(meta.closed === 'post' ? 'comments.closed_post' : 'comments.closed_audience')}
+                        {t(`comments.closed_${meta.closed}`)}
                     </p>
                 ) : (
                     target?.parent !== 0 && (
@@ -673,6 +716,18 @@ function Branches({
                     <ul className="stack">{list.map(branch)}</ul>
                 </InfiniteScroll>
             </div>
+            {meta.settings && (
+                <ThreadSettings
+                    post={post}
+                    settings={meta.settings}
+                    open={configuring}
+                    onClose={() => setConfiguring(false)}
+                    onSaved={() => {
+                        setConfiguring(false);
+                        reload();
+                    }}
+                />
+            )}
             <ConfirmDialog
                 open={doomed !== null}
                 title={t('comments.delete_title')}

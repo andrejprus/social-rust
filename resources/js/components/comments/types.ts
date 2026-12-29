@@ -48,10 +48,28 @@ export interface Branch {
     nodes: ReplyView[];
 }
 
+/** What the post author decided about replies. */
+export interface DiscussionSettings {
+    opensAt: string | null;
+    closesAt: string | null;
+    note: string | null;
+    policy: 'everyone' | 'mentioned';
+    openRoot: number | null;
+    multiple: boolean;
+}
+
+export type ClosedReason = 'post' | 'audience' | 'not_yet' | 'ended' | 'mentioned';
+
 export interface ThreadMeta {
     total: number;
     unread: number;
-    closed: 'post' | 'audience' | null;
+    closed: ClosedReason | null;
+    /** The one branch that still takes replies after the closing time. */
+    openRoot: number | null;
+    opensAt: string | null;
+    closesAt: string | null;
+    closingNote: string | null;
+    settings: DiscussionSettings | null;
     order: 'chronological' | 'newest_first';
     authorFirst: number | null;
     focus: number | null;

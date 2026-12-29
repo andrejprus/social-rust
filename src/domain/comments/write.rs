@@ -136,7 +136,14 @@ pub async fn create(access: &Access, draft: Draft) -> laravel::Result<Result<u64
     if let Some(known) = earlier(access, &draft, &body).await? {
         return Ok(known);
     }
-    if let Some(closed) = access.closed().await? {
+    let parent = match draft.parent {
+        Some(id) => match access.shown(id).await? {
+            Some(parent) => Some(parent),
+            None => return Ok(Err(Refused::Parent)),
+        },
+        None => None,
+    };
+    if let Some(closed) = access.closed(parent.as_ref().and_then(|parent| parent.root_id)).await? {
         return Ok(Err(Refused::Closed(closed)));
     }
     if body.is_empty() && draft.image.is_none() {
@@ -145,13 +152,6 @@ pub async fn create(access: &Access, draft: Draft) -> laravel::Result<Result<u64
     if let Err(refused) = length(&body) {
         return Ok(Err(refused));
     }
-    let parent = match draft.parent {
-        Some(id) => match access.shown(id).await? {
-            Some(parent) => Some(parent),
-            None => return Ok(Err(Refused::Parent)),
-        },
-        None => None,
-    };
     // A private branch stays private; the post author opens none with themselves.
     let (visibility, private_to) = match &parent {
         Some(parent) if parent.visibility == POST_AUTHOR_ONLY => (POST_AUTHOR_ONLY, parent.private_to_id),

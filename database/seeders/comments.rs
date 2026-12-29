@@ -4,9 +4,11 @@
 
 use super::Demo;
 use super::posts::picture;
+use crate::domain::comments::controls::{self, Settings};
 use crate::domain::comments::write::{self, Draft, Picked};
-use crate::domain::comments::{self, quote, reads};
-use crate::models::{Comment, Post, User};
+use crate::domain::comments::{self, Closed, quote, reads};
+use crate::models::{Comment, CommentSetting, Post, User};
+use laravel::time::ToSpan;
 
 /// What is said under one post, in the order it is said.
 struct Talk {
@@ -97,7 +99,10 @@ async fn discuss(demos: &[Demo], ids: &[u64], index: usize, post: &Post) -> lara
         let Some(access) = comments::access_to(id, post.clone()).await? else {
             continue;
         };
-        if access.closed().await?.is_none() {
+        if matches!(
+            access.closed(None).await?,
+            None | Some(Closed::Ended | Closed::NotYet | Closed::Mentioned)
+        ) {
             friends.push(other);
         }
     }
@@ -182,6 +187,44 @@ async fn discuss(demos: &[Demo], ids: &[u64], index: usize, post: &Post) -> lara
     ])
 }
 
+/// The post the account published under this key.
+async fn demo_post(author: u64, client: &str) -> laravel::Result<Option<Post>> {
+    Post::query()
+        .filter(Post::author_id.eq(author))
+        .filter(Post::client_id.eq(client))
+        .first()
+        .await
+}
+
+/// Keeps what is already decided: a change made since the last run stands.
+async fn decide(post: &Post, wanted: Settings) -> laravel::Result<()> {
+    let held = CommentSetting::first_where(CommentSetting::post_id.eq(post.id)).await?;
+    if held.is_none()
+        && let Some(access) = comments::access_to(post.author_id, post.clone()).await?
+        && controls::save(&access, wanted).await?.is_err()
+    {
+        return Err(laravel::abort_with(422, "A demo discussion setting was refused."));
+    }
+
+    Ok(())
+}
+
+/// The other demo posts show the states that take replies from nobody, or from few.
+async fn narrowed(index: usize, post: &Post) -> laravel::Result<()> {
+    let now = laravel::now().timestamp();
+    let mut wanted = Settings::default();
+    match index % 3 {
+        0 => {
+            wanted.closes_at = Some(now - 1.hours());
+            wanted.note = Some("Thanks everybody, this one is settled.".to_owned());
+        }
+        1 => wanted.opens_at = Some(now + (24 * 30).hours()),
+        _ => wanted.policy = controls::MENTIONED.to_owned(),
+    }
+
+    decide(post, wanted).await
+}
+
 pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
     let mut ids = Vec::new();
     for number in 1..=demos.len() {
@@ -192,16 +235,24 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         ids.push(user.id);
     }
     for (index, author) in ids.iter().copied().enumerate() {
-        let client = format!("demo-post-{}-blocks", index + 1);
-        let found = Post::query()
-            .filter(Post::author_id.eq(author))
-            .filter(Post::client_id.eq(client.as_str()))
-            .first()
-            .await?;
-        let Some(post) = found else {
+        if let Some(other) = demo_post(author, &format!("demo-post-{}-2", index + 1)).await? {
+            narrowed(index, &other).await?;
+        }
+        let Some(post) = demo_post(author, &format!("demo-post-{}-blocks", index + 1)).await? else {
             continue;
         };
         let said = discuss(demos, &ids, index, &post).await?;
+        let now = laravel::now().timestamp();
+        // Open now with every setting filled: a closing time far off, a branch that outlasts it.
+        let open = Settings {
+            opens_at: Some(now - 24.hours()),
+            closes_at: Some(now + (24 * 365 * 3).hours()),
+            note: Some("Closed for the season, thank you all.".to_owned()),
+            open_root: said.first().copied(),
+            multiple: index % 2 == 0,
+            ..Settings::default()
+        };
+        decide(&post, open).await?;
         let Some(access) = comments::access_to(author, post).await? else {
             continue;
         };

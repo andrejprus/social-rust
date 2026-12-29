@@ -9,8 +9,9 @@ use laravel::lang;
 use laravel::time::Timestamp;
 use serde::Serialize;
 
+use super::controls::{self, Settings};
 use super::tree::{self, Tree};
-use super::{Access, MAX_BODY, hidden_handles, quote, without_handles};
+use super::{Access, Closed, MAX_BODY, hidden_handles, quote, without_handles};
 use crate::domain::feed::prefs;
 use crate::domain::posts::mentions;
 use crate::domain::privacy::profile::may_see_card;
@@ -170,8 +171,16 @@ pub struct Meta {
     pub total: u64,
     /// New or edited since the reader saw them.
     pub unread: u64,
-    /// `post` or `audience` where no reply is taken.
+    /// Why no reply is taken: `post`, `audience`, `not_yet`, `ended` or `mentioned`.
     pub closed: Option<&'static str>,
+    /// The one branch that still takes replies after the closing time.
+    pub open_root: Option<u64>,
+    pub opens_at: Option<Timestamp>,
+    pub closes_at: Option<Timestamp>,
+    /// What the author said on closing, once it is closed.
+    pub closing_note: Option<String>,
+    /// What the post author may change, for them alone.
+    pub settings: Option<Settings>,
     /// `chronological` or `newest_first`.
     pub order: &'static str,
     /// The first reply the post author put their name to.
@@ -499,13 +508,33 @@ pub async fn meta(access: &Access, wanted: Wanted) -> laravel::Result<Meta> {
         None => None,
     };
 
+    let settings = controls::settings(access.post.id).await?;
+    let closed = access.closed(None).await?;
+    let open_root = match (closed, settings.open_root) {
+        (Some(Closed::Ended), Some(root)) if access.closed(Some(root)).await?.is_none() => Some(root),
+        _ => None,
+    };
+    let own = access.viewer == access.post.author_id;
+
     Ok(Meta {
         total: listed.len() as u64,
         unread: listed
             .iter()
             .filter(|row| unread(access.viewer, row, read.get(&row.id).copied()).is_some())
             .count() as u64,
-        closed: access.closed().await?.map(super::Closed::as_str),
+        closed: closed.map(Closed::as_str),
+        open_root,
+        opens_at: settings.opens_at,
+        closes_at: settings.closes_at,
+        closing_note: settings.note.clone().filter(|_| closed == Some(Closed::Ended)),
+        settings: own.then(|| Settings {
+            opens_at: settings.opens_at,
+            closes_at: settings.closes_at,
+            note: settings.note.clone(),
+            policy: settings.policy.clone(),
+            open_root: settings.open_root,
+            multiple: settings.multiple,
+        }),
         order: if wanted.newest_first {
             "newest_first"
         } else {

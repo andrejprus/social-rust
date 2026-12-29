@@ -148,6 +148,9 @@ fn refused(refusal: Refused) -> laravel::Error {
         Refused::TooLong(over) => ("body", lang::get!("comments.too_long", count = over, max = MAX_BODY)),
         Refused::Closed(Closed::Post) => ("body", lang::get!("comments.closed_post")),
         Refused::Closed(Closed::Audience) => ("body", lang::get!("comments.closed_audience")),
+        Refused::Closed(Closed::NotYet) => ("body", lang::get!("comments.closed_not_yet")),
+        Refused::Closed(Closed::Ended) => ("body", lang::get!("comments.closed_ended")),
+        Refused::Closed(Closed::Mentioned) => ("body", lang::get!("comments.closed_mentioned")),
         Refused::Parent => ("parent", lang::get!("comments.parent_gone")),
         Refused::Quote => ("quote_text", lang::get!("comments.quote_missing")),
         Refused::Image => ("image", lang::get!("comments.bad_image")),
@@ -277,7 +280,11 @@ pub async fn status(
         laravel::abort!(404);
     };
     let (added, parent_open) = thread::since(&access, query.after.unwrap_or_default(), query.parent).await?;
-    let closed = access.closed().await?.map(Closed::as_str);
+    let root = match query.parent {
+        Some(id) => access.shown(id).await?.and_then(|parent| parent.root_id),
+        None => None,
+    };
+    let closed = access.closed(root).await?.map(Closed::as_str);
 
     Ok(Json(
         json!({ "added": added, "parentOpen": parent_open, "closed": closed }),

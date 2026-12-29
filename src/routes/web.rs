@@ -11,7 +11,7 @@ use crate::http::handlers::{
     friend_settings, friends, handle, introductions, name, navigation_preferences, onboarding, pages, passwords,
     post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
     post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
-    reaction_settings, reactions, recovery, starter_sets, two_factor, verification,
+    reaction_settings, reactions, recovery, starter_sets, thread_settings, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -416,6 +416,9 @@ fn discussing(route: &mut Router) {
     route
         .get("/reactions/{type}/{id}/people", reactions::people)
         .middleware(Throttle::per_minute(120).bucket("reaction-people"));
+    route
+        .patch("/posts/{post}/thread-settings", thread_settings::update)
+        .middleware(Throttle::per_minute(30).bucket("thread-settings"));
     route.get("/settings/reactions", reaction_settings::edit);
     route
         .put("/settings/reactions", reaction_settings::update)

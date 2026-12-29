@@ -82,6 +82,49 @@ pub struct ThreadState {
     pub updated_at: Timestamp,
 }
 
+/// What a post author decided about the replies under a post.
+#[model]
+pub struct CommentSetting {
+    pub id: u64,
+    pub post_id: u64,
+    pub replies_open_at: Option<Timestamp>,
+    pub replies_close_at: Option<Timestamp>,
+    pub closing_note: Option<String>,
+    pub reply_policy: String,
+    pub open_root_id: Option<i64>,
+    pub multiple_reactions: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(CommentSetting)]
+pub struct CommentSettingFactory;
+
+/// Replies from whoever may comment, at any time. The other states narrow that.
+impl CommentSettingFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<CommentSetting> {
+        create!(CommentSetting {
+            post_id: 1_u64,
+            reply_policy: "everyone".to_owned(),
+            multiple_reactions: false,
+        })
+    }
+
+    /// The time for replies is over.
+    pub fn closed(self) -> Self {
+        self.state(|settings, _| {
+            settings
+                .replies_close_at(Some(laravel::now().timestamp() - 1.hours()))
+                .closing_note(Some("Thanks, this one is settled.".to_owned()))
+        })
+    }
+
+    /// Replies open later.
+    pub fn scheduled(self) -> Self {
+        self.state(|settings, _| settings.replies_open_at(Some(laravel::now().timestamp() + 24.hours())))
+    }
+}
+
 #[factory(Comment)]
 pub struct CommentFactory;
 

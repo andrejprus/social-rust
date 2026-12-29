@@ -4,6 +4,7 @@
 //! people with a block neither is shown to the other. A reply that may not be shown but has
 //! replies under it stays as an empty place, without saying why.
 
+pub mod controls;
 pub mod counts;
 pub mod quote;
 pub mod reads;
@@ -32,6 +33,12 @@ pub enum Closed {
     Post,
     /// Its author chose who may comment, and the reader is not among them.
     Audience,
+    /// Replies open later.
+    NotYet,
+    /// The time its author gave the replies is over.
+    Ended,
+    /// Only those the post names may reply, and the reader is not one of them.
+    Mentioned,
 }
 
 impl Closed {
@@ -39,6 +46,9 @@ impl Closed {
         match self {
             Self::Post => "post",
             Self::Audience => "audience",
+            Self::NotYet => "not_yet",
+            Self::Ended => "ended",
+            Self::Mentioned => "mentioned",
         }
     }
 }
@@ -150,22 +160,36 @@ impl Access {
         Ok(open.then_some(comment))
     }
 
-    /// Whether the reader may reply now: the right to read and the right to comment, on a
-    /// post that is out.
-    pub async fn closed(&self) -> laravel::Result<Option<Closed>> {
+    /// Whether the reader may reply now, in the branch starting at `root` or to the post
+    /// itself: the right to read and to comment, on a post that is out, within the times
+    /// and the circle its author set. The author is bound by the times, not by the circle.
+    pub async fn closed(&self, root: Option<u64>) -> laravel::Result<Option<Closed>> {
         if self.post.stage != PostStage::Published || expiry::ended(&self.post) {
             return Ok(Some(Closed::Post));
         }
-        if self.viewer == self.post.author_id {
-            return Ok(None);
+        let own = self.viewer == self.post.author_id;
+        if !own {
+            let view = audience::rule(&self.post).await?;
+            let mut comment = view.clone();
+            comment.audience = Audience::parse(&self.post.comment_audience);
+            let relation = privacy::relation(self.post.author_id, Some(self.viewer)).await?;
+            if !policy::may_comment(&view, &comment, &relation).allowed {
+                return Ok(Some(Closed::Audience));
+            }
         }
-        let view = audience::rule(&self.post).await?;
-        let mut comment = view.clone();
-        comment.audience = Audience::parse(&self.post.comment_audience);
-        let relation = privacy::relation(self.post.author_id, Some(self.viewer)).await?;
-        let allowed = policy::may_comment(&view, &comment, &relation).allowed;
+        let settings = controls::settings(self.post.id).await?;
+        let now = laravel::now().timestamp();
+        if settings.opens_at.is_some_and(|at| at > now) {
+            return Ok(Some(Closed::NotYet));
+        }
+        let kept_open = root.is_some() && root == settings.open_root;
+        if settings.closes_at.is_some_and(|at| at <= now) && !kept_open {
+            return Ok(Some(Closed::Ended));
+        }
+        let outside =
+            !own && settings.policy == controls::MENTIONED && !controls::named_in(self.post.id, self.viewer).await?;
 
-        Ok((!allowed).then_some(Closed::Audience))
+        Ok(outside.then_some(Closed::Mentioned))
     }
 }
 

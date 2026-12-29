@@ -160,7 +160,7 @@ export function Composer({
             () => null,
         );
         const reason = open?.closed
-            ? t(open.closed === 'post' ? 'comments.closed_post' : 'comments.closed_audience')
+            ? t(`comments.closed_${open.closed}`)
             : open && !open.parentOpen
               ? t('comments.parent_gone')
               : null;

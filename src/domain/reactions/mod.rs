@@ -280,6 +280,6 @@ pub async fn forget_post(post: u64) -> laravel::Result<()> {
 }
 
 /// Whether the reactions under this post may be several from one reader.
-pub async fn multiple(_post: u64) -> laravel::Result<bool> {
-    Ok(false)
+pub async fn multiple(post: u64) -> laravel::Result<bool> {
+    Ok(comments::controls::settings(post).await?.multiple)
 }
