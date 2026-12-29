@@ -11,7 +11,37 @@ use crate::models::{Circle, User};
 pub enum PostStage {
     #[default]
     Draft,
+    /// A draft put aside.
+    Shelved,
     Published,
+    /// Taken off view by its author and kept.
+    Archived,
+    /// Deleted, and still to be had back until it is purged.
+    Trashed,
+}
+
+impl PostStage {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Draft => "draft",
+            Self::Shelved => "shelved",
+            Self::Published => "published",
+            Self::Archived => "archived",
+            Self::Trashed => "trashed",
+        }
+    }
+
+    pub fn parse(stored: &str) -> Option<Self> {
+        [
+            Self::Draft,
+            Self::Shelved,
+            Self::Published,
+            Self::Archived,
+            Self::Trashed,
+        ]
+        .into_iter()
+        .find(|stage| stage.as_str() == stored)
+    }
 }
 
 /// What a post holds, for the list filter.
@@ -33,6 +63,26 @@ pub enum RevisionKind {
     /// Kept before something was cleared.
     Checkpoint,
     Published,
+    /// A correction of a published post.
+    Edited,
+}
+
+/// How much a correction changed, as its author says.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum EditKind {
+    #[default]
+    Minor,
+    Major,
+}
+
+impl EditKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Minor => "minor",
+            Self::Major => "major",
+        }
+    }
 }
 
 /// Whether a person or circle named by a post is let in or kept out.
@@ -74,6 +124,23 @@ pub struct Post {
     pub published_at: Option<Timestamp>,
     /// Until then the author can still take the publication back.
     pub announce_at: Option<Timestamp>,
+    pub forked_from_id: Option<u64>,
+    pub branch_purpose: Option<String>,
+    /// How far along a draft is, from 0 to 100.
+    #[default]
+    pub readiness: i64,
+    pub edited_at: Option<Timestamp>,
+    pub edit_note: Option<String>,
+    #[default]
+    pub history_public: bool,
+    pub pinned_at: Option<Timestamp>,
+    pub pinned_until: Option<Timestamp>,
+    pub pin_position: Option<i64>,
+    pub archived_at: Option<Timestamp>,
+    pub trashed_at: Option<Timestamp>,
+    pub trashed_from: Option<String>,
+    pub purge_after: Option<Timestamp>,
+    pub set_aside_audience: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -90,6 +157,11 @@ pub struct PostRevision {
     /// The typed blocks as JSON.
     pub blocks: String,
     pub plain_text: String,
+    #[default]
+    pub post_version: i64,
+    pub checkpoint_name: Option<String>,
+    pub note: Option<String>,
+    pub edit_kind: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

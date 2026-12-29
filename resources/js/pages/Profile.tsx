@@ -7,6 +7,7 @@ import { FollowActions } from '../components/FollowActions';
 import { FriendActions } from '../components/FriendActions';
 import { ConfirmDialog } from '../components/Dialog';
 import { ProfileDetails } from '../components/ProfileDetails';
+import { ProfileWall, type Wall } from '../components/posts/ProfileWall';
 import { Avatar, Button, buttonClass } from '../components/ui';
 import AppLayout from '../layouts/AppLayout';
 import GuestLayout from '../layouts/GuestLayout';
@@ -23,7 +24,10 @@ export default function Profile({
     friendList = false,
     followList = false,
     shareable = false,
+    wall,
 }: {
+    /** The posts the visitor may read. */
+    wall?: Wall;
     /** Absent for somebody the visitor blocked. */
     card: PublicCard | null;
     own: boolean;
@@ -49,6 +53,7 @@ export default function Profile({
             friendList={friendList}
             followList={followList}
             shareable={shareable}
+            wall={wall}
         />
     );
 }
@@ -112,7 +117,9 @@ function Shown({
     friendList,
     followList,
     shareable,
+    wall,
 }: {
+    wall?: Wall;
     card: PublicCard;
     own: boolean;
     closed: ProfilePart[];
@@ -143,6 +150,7 @@ function Shown({
                     </div>
                     <ProfileDetails card={card} />
                 </article>
+                {wall && <ProfileWall wall={wall} />}
             </GuestLayout>
         );
     }
@@ -192,6 +200,7 @@ function Shown({
             </section>
             {relationship && <FriendActions id={card.id} name={card.name} relationship={relationship} />}
             {details}
+            {wall && <ProfileWall wall={wall} />}
         </AppLayout>
     );
 }

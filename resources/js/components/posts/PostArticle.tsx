@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { useId } from 'react';
 
 import { useT, type Key } from '../../lib/i18n';
+import { AppIcon } from '../AppIcon';
 import { Avatar } from '../ui';
 import { When } from '../When';
 import type { PostView } from './types';
@@ -41,6 +42,12 @@ export function PostArticle({
                             <When text="posts.published_on" at={post.publishedAt} time />
                         </p>
                     )}
+                    {post.editedAt && (
+                        <p className="muted label-icon">
+                            <AppIcon name="edit" />
+                            <When text="posts.edited_on" at={post.editedAt} time />
+                        </p>
+                    )}
                 </div>
             </header>
             <div className="post-body" lang={post.language}>
@@ -64,6 +71,9 @@ export function PostArticle({
                     ),
                 )}
             </div>
+            {post.editedAt && post.editNote && (
+                <p className="muted break-words">{t('posts.edit_note_shown', { note: post.editNote })}</p>
+            )}
             {post.topics.length > 0 && (
                 <ul className="chips" aria-label={t('posts.topics')}>
                     {post.topics.map((topic) => (

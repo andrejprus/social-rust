@@ -7,11 +7,12 @@ use laravel::time::{Timestamp, ToSpan};
 use super::audience::{self, Choice, ChoiceError, Reach};
 use super::content::{self, Block, ContentError};
 use super::jobs::AnnouncePost;
-use super::{LANGUAGES, owned};
+use super::revisions::{self, About};
+use super::{LANGUAGES, advance, drafts, owned};
 use crate::config::posts::PostsConfig;
 use crate::domain::{media, onboarding};
 use crate::events::PostWithdrawn;
-use crate::models::{MediaAsset, MediaStatus, Post, PostAttachment, PostRevision, PostStage, PostTopic, RevisionKind};
+use crate::models::{MediaAsset, MediaStatus, Post, PostAttachment, PostStage, PostTopic, RevisionKind};
 
 fn now() -> Timestamp {
     laravel::now().timestamp()
@@ -31,8 +32,8 @@ pub struct Submission {
     pub confirmed: bool,
     /// From the preview the author looked at; publishing stops if the answer changed since.
     pub fingerprint: Option<String>,
-    /// Keeps the text as it was before this save, for when something is cleared.
-    pub checkpoint: bool,
+    /// The text as it was before a large paste or a clearing, to keep as a checkpoint.
+    pub before: Option<Vec<Block>>,
 }
 
 /// Where a submission goes.
@@ -49,6 +50,7 @@ pub enum Saved {
     Done {
         public_id: String,
         published: bool,
+        version: i64,
     },
     NotFound,
     /// Saved from somewhere else meanwhile.
@@ -67,7 +69,7 @@ pub enum Saved {
 }
 
 /// The pictures of the blocks, all the author's own and ready.
-async fn pictures_usable(author: u64, blocks: &[Block]) -> laravel::Result<bool> {
+pub(crate) async fn pictures_usable(author: u64, blocks: &[Block]) -> laravel::Result<bool> {
     for id in content::media_of(blocks) {
         let usable = MediaAsset::find(id)
             .await?
@@ -80,83 +82,9 @@ async fn pictures_usable(author: u64, blocks: &[Block]) -> laravel::Result<bool>
     Ok(true)
 }
 
-async fn latest_revision(post: &Post) -> laravel::Result<Option<PostRevision>> {
-    match post.current_revision_id {
-        Some(id) => PostRevision::find(id).await,
-        None => Ok(None),
-    }
-}
-
-async fn next_number(post: u64) -> laravel::Result<i64> {
-    Ok(PostRevision::query()
-        .filter(PostRevision::post_id.eq(post))
-        .order_by(PostRevision::number.desc())
-        .first()
-        .await?
-        .map_or(1, |revision| revision.number + 1))
-}
-
-/// The blocks of the post as it stands.
-pub async fn blocks_of(post: &Post) -> laravel::Result<Vec<Block>> {
-    Ok(latest_revision(post)
-        .await?
-        .map(|revision| serde_json::from_str(&revision.blocks))
-        .transpose()?
-        .unwrap_or_default())
-}
-
-async fn write_revision(post: &mut Post, blocks: &[Block], kind: RevisionKind) -> laravel::Result<()> {
-    let json = serde_json::to_string(blocks)?;
-    let plain = content::plain_text(blocks);
-    if let Some(mut revision) = latest_revision(post).await? {
-        update!(revision {
-            blocks: json,
-            plain_text: plain,
-            kind: kind,
-        })
-        .await?;
-        return Ok(());
-    }
-    let revision = create!(PostRevision {
-        post_id: post.id,
-        number: next_number(post.id).await?,
-        editor_id: post.author_id,
-        kind: kind,
-        blocks: json,
-        plain_text: plain,
-    })
-    .await?;
-    update!(post {
-        current_revision_id: Some(revision.id)
-    })
-    .await?;
-
-    Ok(())
-}
-
-async fn keep_checkpoint(post: &Post) -> laravel::Result<()> {
-    let Some(revision) = latest_revision(post).await? else {
-        return Ok(());
-    };
-    if revision.plain_text.is_empty() && revision.blocks == "[]" {
-        return Ok(());
-    }
-    create!(PostRevision {
-        post_id: post.id,
-        number: next_number(post.id).await?,
-        editor_id: post.author_id,
-        kind: RevisionKind::Checkpoint,
-        blocks: revision.blocks.clone(),
-        plain_text: revision.plain_text.clone(),
-    })
-    .await?;
-
-    Ok(())
-}
-
 /// Makes the attachment rows mirror the picture blocks. A picture that is no longer used
 /// keeps its file: a checkpoint may still name it, and it goes with the draft or account.
-async fn attach(post: u64, blocks: &[Block]) -> laravel::Result<()> {
+pub(crate) async fn attach(post: u64, blocks: &[Block]) -> laravel::Result<()> {
     let mut kept = Vec::new();
     for (position, block) in (0_i64..).zip(blocks) {
         let Block::Image {
@@ -209,7 +137,7 @@ async fn attach(post: u64, blocks: &[Block]) -> laravel::Result<()> {
     Ok(())
 }
 
-async fn label(post: u64, topics: &[String]) -> laravel::Result<()> {
+pub(crate) async fn label(post: u64, topics: &[String]) -> laravel::Result<()> {
     PostTopic::query().filter(PostTopic::post_id.eq(post)).delete().await?;
     for topic in topics {
         create!(PostTopic {
@@ -222,7 +150,7 @@ async fn label(post: u64, topics: &[String]) -> laravel::Result<()> {
     Ok(())
 }
 
-async fn new_post(author: u64, client_id: &str) -> laravel::Result<Post> {
+pub(crate) async fn new_post(author: u64, client_id: &str) -> laravel::Result<Post> {
     create!(Post {
         public_id: laravel::str::random(16),
         author_id: author,
@@ -264,20 +192,32 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
         }
     };
     if let Some(post) = &existing {
-        if post.stage == PostStage::Published {
-            // The same submission again: it was published by the first.
-            return Ok(match target {
-                Target::New(_) => Saved::Done {
-                    public_id: post.public_id.clone(),
-                    published: true,
-                },
-                Target::Existing(..) => Saved::Published,
-            });
+        match post.stage {
+            PostStage::Published => {
+                // The same submission again: it was published by the first.
+                return Ok(match target {
+                    Target::New(_) => Saved::Done {
+                        public_id: post.public_id.clone(),
+                        published: true,
+                        version: post.version,
+                    },
+                    Target::Existing(..) => Saved::Published,
+                });
+            }
+            PostStage::Archived | PostStage::Trashed => return Ok(Saved::NotFound),
+            PostStage::Draft | PostStage::Shelved => {}
         }
-        if let Target::Existing(_, version) = target
-            && *version != post.version
-        {
-            return Ok(Saved::Stale);
+        match target {
+            Target::Existing(_, version) if *version != post.version => return Ok(Saved::Stale),
+            // Sent again under the composer's key: it may not write over a later text. A post
+            // made by an upload has none yet.
+            Target::New(_)
+                if post.current_revision_id.is_some()
+                    && revisions::blocks_of(post).await? != content::normalize(submission.blocks.clone()) =>
+            {
+                return Ok(Saved::Stale);
+            }
+            _ => {}
         }
     }
 
@@ -341,11 +281,10 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
 
     let mut post = match existing {
         Some(mut post) => {
-            if submission.checkpoint {
-                keep_checkpoint(&post).await?;
+            let seen = post.version;
+            if !advance(&mut post, seen).await? {
+                return Ok(Saved::Stale);
             }
-            let next = post.version + 1;
-            update!(post { version: next }).await?;
             post
         }
         None => match target {
@@ -353,19 +292,29 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
             Target::Existing(..) => return Ok(Saved::NotFound),
         },
     };
+    if let Some(before) = &submission.before {
+        let before = content::normalize(before.clone());
+        if content::check(&before, usize::MAX, limits.max_images).is_ok() && pictures_usable(author, &before).await? {
+            revisions::keep(&post, author, &before, None).await?;
+        }
+    }
     let kind = if submission.publish {
         RevisionKind::Published
     } else {
         RevisionKind::Draft
     };
-    write_revision(&mut post, &blocks, kind).await?;
+    revisions::append(&mut post, author, &blocks, kind, About::default()).await?;
     attach(post.id, &blocks).await?;
     label(post.id, &topics).await?;
     audience::store(&mut post, &choice).await?;
+    let readiness = drafts::readiness(&blocks, &topics, &choice);
     update!(post {
+        // Writing on a shelved draft takes it up again.
+        stage: PostStage::Draft,
         language: language,
         plain_text: content::plain_text(&blocks),
         format: content::format(&blocks),
+        readiness: readiness,
     })
     .await?;
     if submission.publish {
@@ -377,6 +326,7 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
             announce_at: Some(published + undo.seconds()),
         })
         .await?;
+        drafts::shelve_others(&post).await?;
         AnnouncePost {
             post_id: post.id,
             published_at: published,
@@ -389,6 +339,7 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
     Ok(Saved::Done {
         public_id: post.public_id.clone(),
         published: submission.publish,
+        version: post.version,
     })
 }
 
@@ -423,9 +374,12 @@ pub async fn undo(author: u64, public_id: &str) -> laravel::Result<Undone> {
             version: next,
             published_at: None::<Timestamp>,
             announce_at: None::<Timestamp>,
+            pinned_at: None::<Timestamp>,
+            pinned_until: None::<Timestamp>,
+            pin_position: None::<i64>,
         })
         .await?;
-        if let Some(mut revision) = latest_revision(&post).await? {
+        if let Some(mut revision) = revisions::latest(&post).await? {
             update!(revision {
                 kind: RevisionKind::Draft
             })
@@ -437,61 +391,6 @@ pub async fn undo(author: u64, public_id: &str) -> laravel::Result<Undone> {
         Ok(Undone::Done)
     })
     .await
-}
-
-/// Deletes a draft with the pictures only it used. `false` if there is no such draft of the
-/// author.
-pub async fn discard(author: u64, public_id: &str) -> laravel::Result<bool> {
-    let files = db::transaction(async |_| {
-        let Some(post) = owned(author, public_id).await? else {
-            return Ok(None);
-        };
-        if post.stage != PostStage::Draft {
-            return Ok(None);
-        }
-        let mut used: Vec<u64> = PostAttachment::query()
-            .filter(PostAttachment::post_id.eq(post.id))
-            .get()
-            .await?
-            .iter()
-            .map(|row| row.media_asset_id)
-            .collect();
-        for revision in PostRevision::query()
-            .filter(PostRevision::post_id.eq(post.id))
-            .get()
-            .await?
-            .iter()
-        {
-            let blocks: Vec<Block> = serde_json::from_str(&revision.blocks).unwrap_or_default();
-            used.extend(content::media_of(&blocks));
-        }
-        used.sort_unstable();
-        used.dedup();
-        post.delete().await?;
-        let mut files = Vec::new();
-        for id in used {
-            let elsewhere = PostAttachment::query()
-                .filter(PostAttachment::media_asset_id.eq(id))
-                .exists()
-                .await?;
-            if !elsewhere
-                && let Some(asset) = MediaAsset::find(id).await?
-                && asset.owner_id == author
-            {
-                files.push(asset.path.clone());
-                asset.delete().await?;
-            }
-        }
-
-        Ok(Some(files))
-    })
-    .await?;
-    let Some(files) = files else {
-        return Ok(false);
-    };
-    media::delete_files(files).await?;
-
-    Ok(true)
 }
 
 /// The newest draft of the author that holds something, to carry on with.
@@ -536,7 +435,7 @@ pub async fn add_picture(
         None => Post::first_where(Post::author_id.eq(author) & Post::client_id.eq(client_id)).await?,
     };
     if let Some(post) = &existing {
-        if post.stage != PostStage::Draft {
+        if !matches!(post.stage, PostStage::Draft | PostStage::Shelved) {
             return Ok(Uploaded::Published);
         }
         let attached = PostAttachment::query()

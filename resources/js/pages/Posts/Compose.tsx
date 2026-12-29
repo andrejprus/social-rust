@@ -1,22 +1,31 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { Checkbox } from '../../components/Choice';
 import { ConfirmDialog, Dialog } from '../../components/Dialog';
 import { FilePicker } from '../../components/FilePicker';
 import { Form } from '../../components/Form';
-import { Skeleton } from '../../components/Loading';
+import { Pending, Skeleton } from '../../components/Loading';
 import { AudienceChoice, AudienceDetails } from '../../components/posts/AudienceDetails';
+import { ConflictResolver, resolved, type Conflict } from '../../components/posts/ConflictResolver';
+import { PostArticle } from '../../components/posts/PostArticle';
 import { PostText } from '../../components/posts/PostText';
-import { paragraphs, postLength } from '../../components/posts/text';
-import { choiceInput, type Choice, type PictureBlock, type PostBlock } from '../../components/posts/types';
+import { alignParagraphs, paragraphs, postLength, type Paragraph } from '../../components/posts/text';
+import {
+    choiceInput,
+    postAudienceIcons,
+    type Choice,
+    type PictureBlock,
+    type PostBlock,
+} from '../../components/posts/types';
 import { Select } from '../../components/Select';
 import { Avatar, Button, buttonClass, ErrorText, Field } from '../../components/ui';
 import { When } from '../../components/When';
 import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
+import { sendJson } from '../../lib/send';
 import type { CircleSummary, PersonSummary } from '../../types';
 
 export interface Draft {
@@ -60,9 +69,10 @@ function picturesOf(draft: Draft): PictureBlock[] {
     return [...named, ...draft.pictures.filter((it) => !named.some((block) => block.media === it.media))];
 }
 
-export function blocksOf(text: string, pictures: PictureBlock[]) {
+/** Paragraphs first, then the pictures, as the composer lays a post out. */
+export function blocksOf(words: Paragraph[], pictures: PictureBlock[]) {
     return [
-        ...paragraphs(text).map((part, index) => ({ kind: 'paragraph', key: `p${index + 1}`, text: part })),
+        ...words.map(({ key, text }) => ({ kind: 'paragraph', key, text })),
         ...pictures.map((picture) => ({
             kind: 'image',
             key: picture.key,
@@ -73,10 +83,28 @@ export function blocksOf(text: string, pictures: PictureBlock[]) {
     ];
 }
 
+const wordsOf = (draft: Draft) =>
+    draft.blocks.flatMap((block) => (block.type === 'paragraph' ? [{ key: block.key, text: block.text }] : []));
+
+/** A paste this long keeps the text as it was, to go back to. */
+export const LARGE_PASTE = 500;
+/** The pause in typing after which the draft is saved. */
+export const PAUSE = 1500;
+
+type Saving = 'idle' | 'saving' | 'saved' | 'failed';
+
+interface Saved {
+    id: string;
+    version: number;
+    savedAt: string;
+    pictures: PictureBlock[];
+}
+
 type Question =
     | { kind: 'widen'; text: string }
     | { kind: 'clear' }
     | { kind: 'delete' }
+    | { kind: 'preview' }
     | { kind: 'leave'; to: string };
 
 export default function Compose({
@@ -133,6 +161,35 @@ export default function Compose({
     unsaved.current = dirty;
     const leaving = useRef(false);
 
+    // The stored draft this composer writes to, once there is one, and its version.
+    const [stored, setStored] = useState(() => (draft ? { id: draft.id, version: draft.version } : null));
+    const post = useRef(stored);
+    post.current = stored;
+    const keep = (next: { id: string; version: number }) => {
+        post.current = next;
+        setStored(next);
+    };
+    // Only the composer's own visits move the version on. A page reloaded by a refused one
+    // names what somebody else saved, and writing on from there would overwrite it.
+    const adopted = (page: { props: unknown }) => (page.props as { draft?: Draft | null }).draft ?? null;
+
+    // Keys stay with their paragraphs across saves.
+    const known = useRef<Paragraph[]>(draft ? wordsOf(draft) : []);
+    const words = useMemo(() => {
+        known.current = alignParagraphs(paragraphs(text), known.current);
+
+        return known.current;
+    }, [text]);
+
+    // The text before a large paste or a clearing, until a save has taken it along.
+    const before = useRef<ReturnType<typeof blocksOf> | null>(null);
+    const [saving, setSaving] = useState<Saving>('idle');
+    const [savedAt, setSavedAt] = useState<string | null>(null);
+    const [problem, setProblem] = useState<string | null>(null);
+    const [conflict, setConflict] = useState<Conflict | null>(null);
+    const running = useRef<Promise<void> | null>(null);
+    const failed = useRef<string | null>(null);
+
     // Pictures that arrived with an upload join those on screen; removed ones do not return.
     const seen = useRef(new Set(pictures.map((picture) => picture.media)));
     useEffect(() => {
@@ -163,6 +220,152 @@ export default function Compose({
         };
     }, []);
 
+    const payload = () => ({
+        client_id: composer,
+        version: post.current?.version,
+        blocks: blocksOf(words, pictures),
+        choice: choiceInput(choice, keepMembers),
+        language,
+        topics: chosen,
+        as: identity,
+        from,
+        before: before.current,
+    });
+
+    /** Saves what is on screen without leaving the page. */
+    const latest = useRef(snapshot);
+    latest.current = snapshot;
+    const autosave = () => {
+        const sent = snapshot;
+        const carried = before.current;
+        const run = async () => {
+            setSaving('saving');
+            document.documentElement.classList.add('is-loading');
+            try {
+                const at = post.current;
+                const { status, data } = await sendJson<
+                    Saved & { conflict?: Conflict; published?: boolean; errors?: Record<string, string[]> }
+                >(at ? 'PUT' : 'POST', at ? `/posts/${at.id}/draft` : '/posts/autosave', payload());
+                if (status === 409 && data?.conflict && latest.current !== sent) {
+                    // Written on meanwhile: ask again, so that the merge holds what is on screen.
+                    keep({ id: data.id, version: post.current?.version ?? 0 });
+                    failed.current = sent;
+                    setSaving('idle');
+
+                    return;
+                }
+                if (status === 200 && data) {
+                    keep({ id: data.id, version: data.version });
+                    setSaved(sent);
+                    setSavedAt(data.savedAt);
+                    setSaving('saved');
+                    setProblem(null);
+                    failed.current = null;
+                    if (before.current === carried) before.current = null;
+                    // A picture's address changes when it is attached anew.
+                    setPictures((current) =>
+                        current.map((picture) => {
+                            const url = data.pictures.find((it) => it.media === picture.media)?.url;
+
+                            return url && url !== picture.url ? { ...picture, url } : picture;
+                        }),
+                    );
+
+                    return;
+                }
+                failed.current = sent;
+                setSaving('failed');
+                if (status === 409 && data?.conflict) {
+                    // The version moves on only once the two are settled.
+                    keep({ id: data.id, version: post.current?.version ?? 0 });
+                    setConflict(data.conflict);
+                    setProblem(t('posts.conflict_title'));
+                } else if (status === 409 && data?.published) {
+                    setProblem(t('posts.already_published'));
+                } else {
+                    setProblem(Object.values(data?.errors ?? {})[0]?.[0] ?? t('posts.save_failed'));
+                }
+            } catch {
+                failed.current = sent;
+                setSaving('failed');
+                setProblem(t('posts.save_failed'));
+            } finally {
+                document.documentElement.classList.remove('is-loading');
+                running.current = null;
+            }
+        };
+        running.current ??= run();
+
+        return running.current;
+    };
+
+    const retry = () => {
+        failed.current = null;
+        void autosave();
+    };
+
+    const writing = useRef(autosave);
+    writing.current = autosave;
+    const worth = stored !== null || text.trim() !== '' || pictures.length > 0;
+    const paused = !dirty || !worth || conflict !== null || action.running !== null || question !== null;
+    useEffect(() => {
+        if (paused || saving === 'saving' || failed.current === snapshot) return;
+        const timer = window.setTimeout(() => void writing.current(), PAUSE);
+
+        return () => window.clearTimeout(timer);
+    }, [snapshot, paused, saving]);
+
+    // The last keystrokes go out with a page that is being closed.
+    const parting = useRef<() => void>(() => {});
+    parting.current = () => {
+        const at = post.current;
+        if (!at || !unsaved.current || leaving.current || conflict) return;
+        void sendJson('PUT', `/posts/${at.id}/draft`, payload(), true).catch(() => {});
+    };
+    useEffect(() => {
+        const part = () => parting.current();
+        window.addEventListener('pagehide', part);
+
+        return () => window.removeEventListener('pagehide', part);
+    }, []);
+
+    /** Takes the chosen sides of two versions onto the screen; they are saved from there. */
+    const settle = (sides: Record<string, 'mine' | 'theirs' | 'both'>) => {
+        if (!conflict) return;
+        const blocks = resolved(conflict.pieces, sides, () => `p${Math.random().toString(36).slice(2, 10)}`);
+        const files = [...conflict.pictures, ...pictures];
+        const kept = blocks.flatMap((block) => (block.type === 'paragraph' ? [block] : []));
+        known.current = kept.map(({ key, text }) => ({ key, text }));
+        setText(kept.map((block) => block.text).join('\n\n'));
+        setPictures(
+            blocks.flatMap((block) => {
+                if (block.type !== 'image') return [];
+                const file = files.find((it) => it.media === block.media);
+
+                return file ? [{ ...file, key: block.key, alt: block.alt, caption: block.caption ?? null }] : [];
+            }),
+        );
+        // What was not changed here follows what was saved elsewhere.
+        const [, , lastChoice, lastLanguage, lastTopics] = JSON.parse(saved) as [
+            string,
+            unknown,
+            Choice,
+            string,
+            string[],
+        ];
+        if (JSON.stringify(choice) === JSON.stringify(lastChoice)) setChoice(conflict.choice);
+        if (language === lastLanguage) setLanguage(conflict.language);
+        if (JSON.stringify(chosen) === JSON.stringify(lastTopics)) setChosen(conflict.topics);
+        setFingerprint(null);
+        keep({ id: post.current!.id, version: conflict.version });
+        // What the server holds is not what is on screen now, whatever was chosen.
+        setSaved(JSON.stringify([null, [], conflict.choice, conflict.language, conflict.topics]));
+        failed.current = null;
+        setSaving('idle');
+        setProblem(null);
+        setConflict(null);
+    };
+
     const length = postLength(text);
     const over = length - maxChars;
     const reason =
@@ -176,20 +379,16 @@ export default function Compose({
     const people = [...friends, ...named.filter((person) => !friends.some((friend) => friend.id === person.id))];
     const author = identities.find((it) => it.key === identity) ?? identities[0];
     const shownPost = {
-        id: draft?.id ?? '',
+        id: stored?.id ?? '',
         author: { id: 0, name: author.name, handle: '', avatarUrl: author.avatarUrl },
-        blocks: [
-            ...paragraphs(text).map((part, index) => ({
-                type: 'paragraph' as const,
-                key: `p${index + 1}`,
-                text: part,
-            })),
-            ...pictures,
-        ],
+        blocks: [...words.map(({ key, text }) => ({ type: 'paragraph' as const, key, text })), ...pictures],
         language,
         topics: chosen,
         stage: 'draft' as const,
         publishedAt: null,
+        editedAt: null,
+        editNote: null,
+        historyPublic: false,
     };
 
     const change = (next: Choice) => {
@@ -197,60 +396,66 @@ export default function Compose({
         setFingerprint(null);
     };
 
-    const send = (
-        name: 'publish' | 'save',
-        extra: { confirm_widening?: boolean; checkpoint?: boolean; blocks?: ReturnType<typeof blocksOf> } = {},
-        done?: () => void,
-        sent = snapshot,
-    ) => {
+    const send = async (name: 'publish' | 'save', extra: { confirm_widening?: boolean } = {}, done?: () => void) => {
+        // One write at a time: the version to send is the one the last save answered.
+        await running.current;
         const publish = name === 'publish';
+        const sent = snapshot;
         const data = {
-            client_id: composer,
-            version: draft?.version,
-            blocks: extra.blocks ?? blocksOf(text, pictures),
-            choice: choiceInput(choice, keepMembers),
-            language,
-            topics: chosen,
+            ...payload(),
             publish,
-            as: identity,
-            from,
             fingerprint: publish ? fingerprint : null,
             confirm_widening: extra.confirm_widening ?? false,
-            checkpoint: extra.checkpoint ?? false,
         };
         const options = action.track(name, {
             preserveState: true,
             preserveScroll: true,
-            onSuccess: () => {
+            onSuccess: (page) => {
+                const next = adopted(page);
+                if (next) keep({ id: next.id, version: next.version });
                 setSaved(sent);
                 unsaved.current = false;
+                before.current = null;
+                setSaving('saved');
+                setProblem(null);
                 setQuestion(null);
                 done?.();
             },
-            onError: (failed) => {
-                setQuestion(failed.confirm_widening ? { kind: 'widen', text: failed.confirm_widening } : null);
+            onError: (refused) => {
+                setQuestion(refused.confirm_widening ? { kind: 'widen', text: refused.confirm_widening } : null);
                 // What was looked at is no longer what would be published.
-                if (failed.fingerprint) setFingerprint(null);
+                if (refused.fingerprint) setFingerprint(null);
+                // Saved from somewhere else meanwhile: ask for both versions.
+                if (refused.version) void writing.current();
             },
         });
-        if (draft) router.patch(`/posts/${draft.id}`, data, options);
+        const at = post.current;
+        if (at) router.patch(`/posts/${at.id}`, data, options);
         else router.post('/posts', data, options);
     };
 
     const publish = (confirmed = false) => {
         if (reason) return textarea.current?.focus();
-        send('publish', { confirm_widening: confirmed });
+        void send('publish', { confirm_widening: confirmed });
     };
 
-    const upload = (picture: File | null) => {
+    /** The last look before it goes out. */
+    const review = () => {
+        if (reason) return textarea.current?.focus();
+        setQuestion({ kind: 'preview' });
+    };
+
+    const upload = async (picture: File | null) => {
         setFile(picture);
         if (!picture) return;
         setSending(0);
+        // A save still on its way does not know this picture and would take it off again.
+        await running.current;
         router.post(
             '/posts/media',
             {
                 client_id: composer,
-                post: draft?.id,
+                post: post.current?.id,
                 key: `img-${Date.now().toString(36)}`,
                 image: picture,
                 from,
@@ -259,29 +464,47 @@ export default function Compose({
                 forceFormData: true,
                 preserveState: true,
                 preserveScroll: true,
-                onSuccess: () => setFile(null),
+                onSuccess: (page) => {
+                    const next = adopted(page);
+                    if (next && !post.current) keep({ id: next.id, version: next.version });
+                    setFile(null);
+                },
                 onProgress: (progress) => setSending(progress?.percentage ?? 0),
             }),
         );
     };
 
     const clear = () => {
-        const reset = () => {
-            setText('');
-            setPictures([]);
-            setFingerprint(null);
-            setQuestion(null);
-            textarea.current?.focus();
-        };
-        // A draft keeps what was there as a checkpoint.
-        const cleared = JSON.stringify(['', [], choice, language, chosen]);
-        if (draft) send('save', { checkpoint: true, blocks: [] }, reset, cleared);
-        else reset();
+        // What was there stays as a checkpoint of the draft.
+        if (text.trim() !== '' || pictures.length > 0) before.current = blocksOf(words, pictures);
+        setText('');
+        setPictures([]);
+        setFingerprint(null);
+        setQuestion(null);
+        textarea.current?.focus();
+    };
+
+    const pasted = (event: React.ClipboardEvent) => {
+        if (event.clipboardData.getData('text').length >= LARGE_PASTE && text.trim() !== '') {
+            before.current = blocksOf(words, pictures);
+        }
     };
 
     const leave = (to: string) => {
         leaving.current = true;
         router.visit(to);
+    };
+
+    /** Saves what is on screen, then puts the draft aside. */
+    const shelve = async () => {
+        await running.current;
+        if (unsaved.current) await writing.current();
+        if (failed.current !== null) return;
+        router.put(
+            `/posts/${post.current!.id}/shelf`,
+            {},
+            action.track('delete', { preserveState: true, onSuccess: () => leave('/posts/drafts') }),
+        );
     };
 
     const describe = (index: number, changes: Partial<PictureBlock>) =>
@@ -314,6 +537,8 @@ export default function Compose({
                 </section>
             )}
 
+            {conflict && <ConflictResolver conflict={conflict} busy={saving === 'saving'} onResolve={settle} />}
+
             <section
                 className={full ? 'composer composer-full' : 'composer card-body'}
                 onKeyDown={(event) => {
@@ -324,7 +549,7 @@ export default function Compose({
                     title={t(draft ? 'posts.edit_title' : 'posts.compose_title')}
                     icon="posts"
                     level={1}
-                    onSubmit={() => publish()}
+                    onSubmit={review}
                 >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="flex min-w-0 items-center gap-2">
@@ -358,18 +583,43 @@ export default function Compose({
                         />
                     )}
 
-                    <PostText
-                        value={text}
-                        onChange={setText}
-                        max={maxChars}
-                        error={errors.blocks}
-                        describedBy={`${id}-count`}
-                        inputRef={textarea}
-                    />
+                    {/* Held still while two versions are being settled. */}
+                    <fieldset className="min-w-0" disabled={conflict !== null} onPaste={pasted}>
+                        <PostText
+                            value={text}
+                            onChange={setText}
+                            max={maxChars}
+                            error={errors.blocks}
+                            describedBy={`${id}-count`}
+                            inputRef={textarea}
+                        />
+                    </fieldset>
                     <p id={`${id}-count`} className={over > 0 ? 'field-error' : 'muted'}>
                         {t('posts.characters', { count: length, max: maxChars })}
                     </p>
                     <ErrorText>{errors.version}</ErrorText>
+                    <div className="save-state">
+                        <Pending
+                            busy={saving === 'saving'}
+                            label={t('posts.saving')}
+                            error={saving === 'failed' ? (problem ?? t('posts.save_failed')) : undefined}
+                            onRetry={conflict ? undefined : retry}
+                        >
+                            <p role="status" className="muted label-icon">
+                                {dirty ? (
+                                    <>
+                                        <AppIcon name="pending" />
+                                        {t('posts.not_saved_yet')}
+                                    </>
+                                ) : savedAt ? (
+                                    <>
+                                        <AppIcon name="done" />
+                                        <When text="posts.saved_on" at={savedAt} time />
+                                    </>
+                                ) : null}
+                            </p>
+                        </Pending>
+                    </div>
 
                     {pictures.length > 0 && (
                         <ul className="rows" aria-label={t('posts.pictures')}>
@@ -485,15 +735,15 @@ export default function Compose({
                             variant="secondary"
                             icon="save"
                             busy={action.running === 'save'}
-                            disabled={action.running !== null}
-                            onClick={() => send('save')}
+                            disabled={action.running !== null || conflict !== null}
+                            onClick={() => void send('save')}
                         >
                             {t('posts.save_draft')}
                         </Button>
                         <Button
                             icon="send"
                             busy={action.running === 'publish'}
-                            disabled={action.running !== null}
+                            disabled={action.running !== null || conflict !== null}
                             aria-disabled={reason ? true : undefined}
                             aria-describedby={reason ? `${id}-reason` : undefined}
                         >
@@ -519,15 +769,24 @@ export default function Compose({
                         >
                             {t('posts.clear')}
                         </Button>
-                        {draft && (
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                icon="delete"
-                                onClick={() => setQuestion({ kind: 'delete' })}
-                            >
-                                {t('posts.delete_draft')}
-                            </Button>
+                        {stored && (
+                            <>
+                                <Link href={`/posts/${stored.id}/versions`} className={buttonClass('secondary')}>
+                                    <AppIcon name="history" />
+                                    {t('posts.versions')}
+                                </Link>
+                                <Button type="button" variant="secondary" icon="saved" onClick={() => void shelve()}>
+                                    {t('posts.shelve')}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    icon="delete"
+                                    onClick={() => setQuestion({ kind: 'delete' })}
+                                >
+                                    {t('posts.delete_draft')}
+                                </Button>
+                            </>
                         )}
                         <Link href={back} className={buttonClass('secondary')}>
                             <AppIcon name="back" />
@@ -548,7 +807,7 @@ export default function Compose({
                     }}
                     circles={circles}
                     friends={people}
-                    post={draft?.id}
+                    post={stored?.id}
                     shownPost={shownPost}
                     media={pictures.map((picture) => picture.media)}
                     onFingerprint={setFingerprint}
@@ -556,6 +815,32 @@ export default function Compose({
                 />
             </Dialog>
 
+            <Dialog
+                open={question?.kind === 'preview'}
+                title={t('posts.preview_title')}
+                icon="reveal"
+                onClose={() => setQuestion(null)}
+            >
+                <PostArticle post={shownPost} linked={false} level={3} />
+                <p className="label-icon">
+                    <AppIcon name={postAudienceIcons[choice.audience]} />
+                    {t('posts.read_by', { audience: t(`post_audience.${choice.audience}`) })}
+                </p>
+                <div className="flex flex-wrap justify-end gap-2">
+                    <Button type="button" variant="secondary" icon="edit" onClick={() => setQuestion(null)}>
+                        {t('posts.keep_editing')}
+                    </Button>
+                    <Button
+                        type="button"
+                        icon="send"
+                        data-initial-focus
+                        busy={action.running === 'publish'}
+                        onClick={() => publish()}
+                    >
+                        {t('posts.publish_now')}
+                    </Button>
+                </div>
+            </Dialog>
             <ConfirmDialog
                 open={question?.kind === 'widen'}
                 title={t('posts.widen_title')}
@@ -570,10 +855,9 @@ export default function Compose({
             <ConfirmDialog
                 open={question?.kind === 'clear'}
                 title={t('posts.clear_title')}
-                text={t(draft ? 'posts.clear_text_draft' : 'posts.clear_text')}
+                text={t(stored ? 'posts.clear_text_draft' : 'posts.clear_text')}
                 confirmLabel={t('posts.clear')}
                 icon="clear"
-                busy={action.running === 'save'}
                 onConfirm={clear}
                 onClose={() => setQuestion(null)}
             />
@@ -586,7 +870,7 @@ export default function Compose({
                 busy={action.running === 'delete'}
                 onConfirm={() => {
                     leaving.current = true;
-                    router.delete(`/posts/${draft!.id}`, action.track('delete', { data: { from } }));
+                    router.delete(`/posts/${post.current!.id}`, action.track('delete', { data: { from } }));
                 }}
                 onClose={() => setQuestion(null)}
             />
@@ -622,7 +906,7 @@ export default function Compose({
                         onClick={() => {
                             if (question?.kind !== 'leave') return;
                             const to = question.to;
-                            send('save', {}, () => leave(to));
+                            void send('save', {}, () => leave(to));
                         }}
                     >
                         {t('posts.save_draft')}

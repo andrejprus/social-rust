@@ -40,7 +40,9 @@ fn narrowed_columns(audience: &str, comment: &str, target: Audience) -> Option<(
 /// The author's posts that were published before the moment and existed when asked.
 fn older(author: u64, before: Timestamp, max_post: u64, after: u64) -> db::Condition {
     col("posts.author_id").eq(author)
-        & col("posts.stage").eq("published")
+        // Archived and deleted ones too, so that restoring one cannot bring its wide
+        // audience back.
+        & col("posts.published_at").is_not_null()
         & col("posts.published_at").lt(before)
         & col("posts.id").le(max_post)
         & col("posts.id").gt(after)

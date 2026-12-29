@@ -40,7 +40,7 @@ export type Shape = 'form' | 'list' | 'post' | 'profile';
 /** The layout of the page at `path`, for the placeholder shown while it loads. */
 export function shapeOf(path: string): Shape {
     if (/^\/(u|profiles)\//.test(path)) return 'profile';
-    if (path === '/posts/create' || /^\/posts\/[^/]+\/(edit|audience)$/.test(path)) return 'form';
+    if (path === '/posts/create' || /^\/posts\/[^/]+\/(edit|audience|versions|compare)$/.test(path)) return 'form';
     if (/^\/posts(\/|$)/.test(path)) return 'post';
     if (path === '/settings/blocks' || /^\/(friends|circles|following|starter-sets)(\/|$)/.test(path)) return 'list';
     if (/^\/(settings|confirm-password|email|onboarding|login|register|forgot-password|reset-password)/.test(path)) {

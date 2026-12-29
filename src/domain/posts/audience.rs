@@ -328,6 +328,10 @@ pub(crate) async fn store(post: &mut Post, choice: &Choice) -> laravel::Result<(
 
 /// Whether `viewer` may read the post now. Read from the current state every time.
 pub async fn can_read(post: &Post, viewer: Option<u64>) -> laravel::Result<bool> {
+    // A deleted post has no address, for its author either.
+    if post.stage == PostStage::Trashed {
+        return Ok(false);
+    }
     if viewer == Some(post.author_id) {
         return Ok(true);
     }
@@ -399,7 +403,7 @@ pub fn readable_by(viewer: Option<u64>) -> Condition {
         col("posts.stage").eq("published") & scope::audience_condition("posts.author_id", "posts.audience", viewer, is);
 
     match viewer {
-        Some(viewer) => col("posts.author_id").eq(viewer) | shown,
+        Some(viewer) => col("posts.author_id").eq(viewer) & col("posts.stage").ne("trashed") | shown,
         None => shown,
     }
 }
@@ -535,7 +539,8 @@ pub async fn change(
         }
         let limited = limited(author).await?;
         let (old, new) = (before.rule(limited), choice.rule(limited));
-        let published = post.stage == PostStage::Published;
+        // Once published, a change stays on record also while the post is put away.
+        let published = post.published_at.is_some();
         if published && !confirmed && widens(author, &old, &new).await? {
             return Ok(Changed::Widens(reach(author, &new).await?));
         }

@@ -1,18 +1,18 @@
 # Changelog
 
-**Current version 02.33**
+**Current version 02.40**
 
 ## 2026-12-29
 
-### Following
-
-- **02.33** · The circle filter of friend requests no longer tells who knows a friend with a hidden card
-- **02.32** · Blocking takes each person out of the other's starter sets
-- **02.31** · Editing a starter set keeps the authors who are out of sight for the moment
-- **02.30** · An author can no longer tell from their follower list who paused them
-
 ### Posts
 
+- **02.40** · Profiles list the posts each visitor may read
+- **02.39** · Pin posts to your profile, move them to an archive or delete them with time to undo
+- **02.38** · Published posts can be corrected at the same address, with a note and an optional public history
+- **02.37** · A check of the final look before publishing
+- **02.36** · Checkpoints, named points and branches of a draft, with side by side comparison
+- **02.35** · A drafts page with search, filters, readiness, putting aside and deleting unused pictures
+- **02.34** · Drafts are saved while you write, say when they are not, and merge changes made in two places
 - **02.29** · Icons for installing the site and using it from the share menu
 - **02.28** · The preview no longer lets a reader's block be noticed
 - **02.27** · People named on a post can be seen and removed even when they are not friends
@@ -23,6 +23,13 @@
 - **02.20** · Take a publication back for a short while after posting
 - **02.19** · Choose who reads each post, with exclusions, chosen circles and a preview of the readers
 - **02.18** · Write posts with text and pictures, save drafts and continue the last one
+
+### Following
+
+- **02.33** · The circle filter of friend requests no longer tells who knows a friend with a hidden card
+- **02.32** · Blocking takes each person out of the other's starter sets
+- **02.31** · Editing a starter set keeps the authors who are out of sight for the moment
+- **02.30** · An author can no longer tell from their follower list who paused them
 
 ### Privacy
 

@@ -1,0 +1,32 @@
+/** Data sent and answered without a visit, so that the page stays as it is. */
+
+export interface Answer<T> {
+    status: number;
+    data: T | null;
+}
+
+/** The token the server puts in a cookie for requests of this page. */
+const token = () => decodeURIComponent(/(?:^|; )XSRF-TOKEN=([^;]*)/.exec(document.cookie)?.[1] ?? '');
+
+export async function sendJson<T>(
+    method: 'POST' | 'PUT',
+    url: string,
+    body: unknown,
+    /** Lets the request outlive the page that made it. */
+    keepalive = false,
+): Promise<Answer<T>> {
+    const response = await fetch(url, {
+        method,
+        keepalive,
+        credentials: 'same-origin',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-XSRF-TOKEN': token(),
+        },
+        body: JSON.stringify(body),
+    });
+    const data = (await response.json().catch(() => null)) as T | null;
+
+    return { status: response.status, data };
+}

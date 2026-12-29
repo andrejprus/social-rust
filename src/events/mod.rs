@@ -31,7 +31,16 @@ pub struct PostPublished {
     pub post_id: u64,
 }
 
-/// A publication was taken back.
+/// The words or pictures of a published post changed, or it came back into view. Whatever
+/// keeps a copy of them takes the new one.
+#[derive(Event)]
+pub struct PostChanged {
+    pub post_id: u64,
+    /// `minor` or `major`.
+    pub edit_kind: &'static str,
+}
+
+/// A post stopped being shown: taken back, archived or deleted.
 #[derive(Event)]
 pub struct PostWithdrawn {
     pub post_id: u64,

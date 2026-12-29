@@ -3,14 +3,21 @@
 pub mod audience;
 pub mod bulk;
 pub mod content;
+pub mod drafts;
 pub mod jobs;
+pub mod life;
 pub mod list;
+pub mod merge;
 pub mod preview;
+pub mod revisions;
 pub mod share;
 pub mod view;
 pub mod write;
 
-use crate::models::{Post, User};
+use laravel::db::col;
+use laravel::model::update;
+
+use crate::models::{Post, PostStage, User};
 
 /// The languages a post can be marked with. Their names are the `language.<code>` strings.
 pub const LANGUAGES: [&str; 10] = ["en", "lt", "lv", "et", "pl", "de", "fr", "es", "ru", "uk"];
@@ -19,9 +26,34 @@ pub async fn find(public_id: &str) -> laravel::Result<Option<Post>> {
     Post::first_where(Post::public_id.eq(public_id)).await
 }
 
-/// A post of `author`; anybody else's is the same as none.
+/// A post of `author`; anybody else's is the same as none, and so is a deleted one.
 pub async fn owned(author: u64, public_id: &str) -> laravel::Result<Option<Post>> {
+    Ok(owned_or_deleted(author, public_id)
+        .await?
+        .filter(|post| post.stage != PostStage::Trashed))
+}
+
+/// A post of `author`, deleted ones included: only deleting, restoring and purging ask this.
+pub async fn owned_or_deleted(author: u64, public_id: &str) -> laravel::Result<Option<Post>> {
     Post::first_where(Post::public_id.eq(public_id) & Post::author_id.eq(author)).await
+}
+
+/// Moves the post to its next version, unless somebody else did so since `seen`.
+pub(crate) async fn advance(post: &mut Post, seen: i64) -> laravel::Result<bool> {
+    let taken = update!(
+        Post::query()
+            .filter(Post::id.eq(post.id))
+            .filter(col("posts.version").eq(seen)) {
+            version: seen + 1,
+        }
+    )
+    .await?;
+    if taken == 0 {
+        return Ok(false);
+    }
+    post.version = seen + 1;
+
+    Ok(true)
 }
 
 /// In whose name one may publish. Pages are not built yet, so there is only oneself.

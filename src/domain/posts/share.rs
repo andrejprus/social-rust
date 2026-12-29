@@ -117,23 +117,38 @@ pub async fn links(post: u64) -> laravel::Result<Vec<LinkRow>> {
         .collect())
 }
 
+/// What a token leads to.
+pub enum Opened {
+    Post(Box<Post>),
+    /// A link that was made, and no longer shows anything. Why is not told.
+    Gone,
+    Unknown,
+}
+
 /// The post a link opens for this reader, if it still opens it. The link stands in for the
 /// audience only: never for a block, an exclusion, limited mode or a post kept to oneself,
 /// and an excluded person gains nothing by signing out.
-pub async fn open(token: &str, viewer: Option<u64>) -> laravel::Result<Option<Post>> {
+pub async fn open(token: &str, viewer: Option<u64>) -> laravel::Result<Opened> {
     let Some(link) = PostShareLink::first_where(PostShareLink::token_hash.eq(hash(token))).await? else {
-        return Ok(None);
+        return Ok(Opened::Unknown);
     };
     if link.revoked_at.is_some() || link.expires_at <= now() {
-        return Ok(None);
+        return Ok(Opened::Gone);
     }
     let Some(post) = Post::find(link.post_id).await? else {
-        return Ok(None);
+        return Ok(Opened::Gone);
     };
-    Ok(grants(&post, viewer).await?.then_some(post))
+    Ok(if grants(&post, viewer).await? {
+        Opened::Post(Box::new(post))
+    } else {
+        Opened::Gone
+    })
 }
 
 async fn grants(post: &Post, viewer: Option<u64>) -> laravel::Result<bool> {
+    if post.stage == PostStage::Trashed {
+        return Ok(false);
+    }
     if viewer == Some(post.author_id) {
         return Ok(true);
     }
@@ -163,7 +178,7 @@ async fn grants(post: &Post, viewer: Option<u64>) -> laravel::Result<bool> {
 
 /// The same answer for a link already opened, for the pictures of the post.
 pub async fn opens(token: &str, post: &Post, viewer: Option<u64>) -> laravel::Result<bool> {
-    Ok(open(token, viewer).await?.is_some_and(|opened| opened.id == post.id))
+    Ok(matches!(open(token, viewer).await?, Opened::Post(opened) if opened.id == post.id))
 }
 
 /// Whether the post may be shown inside another site: published, open to everyone and allowed

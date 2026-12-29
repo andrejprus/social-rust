@@ -1,5 +1,6 @@
 mod expire_friend_requests;
 mod inspire;
+mod maintain_posts;
 mod purge_unverified;
 mod recovery;
 
@@ -10,4 +11,5 @@ fn schedule(schedule: &mut Schedule) {
     schedule.command("inspire").hourly();
     schedule.command("accounts:purge-unverified").daily();
     schedule.command("friends:expire-requests").daily();
+    schedule.command("posts:maintenance").hourly();
 }

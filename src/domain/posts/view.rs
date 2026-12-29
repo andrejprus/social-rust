@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 
 use super::content::Block;
-use super::write;
+use super::revisions;
 use crate::domain::friends::PersonSummary;
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::profiles;
@@ -38,6 +38,10 @@ pub struct View {
     pub topics: Vec<String>,
     pub stage: PostStage,
     pub published_at: Option<Timestamp>,
+    pub edited_at: Option<Timestamp>,
+    pub edit_note: Option<String>,
+    /// Readers may look at how it was corrected.
+    pub history_public: bool,
 }
 
 /// The author as the post signs itself: publishing under one's name shows the name, while the
@@ -87,25 +91,46 @@ pub async fn pictures(post: &Post, share: Option<&str>) -> laravel::Result<Vec<V
     Ok(found)
 }
 
+/// Blocks as a page shows them. A picture that is gone is left out.
+pub fn shown(blocks: Vec<Block>, mut pictures: Vec<ViewBlock>) -> Vec<ViewBlock> {
+    blocks
+        .into_iter()
+        .filter_map(|block| match block {
+            Block::Paragraph { key, text } => Some(ViewBlock::Paragraph { key, text }),
+            Block::Image {
+                key,
+                media,
+                alt,
+                caption,
+            } => {
+                let at = pictures
+                    .iter()
+                    .position(|picture| matches!(picture, ViewBlock::Image { media: id, .. } if *id == media))?;
+                let ViewBlock::Image { url, width, height, .. } = pictures.remove(at) else {
+                    return None;
+                };
+                // The words are this version's own, the file the one attached now.
+                Some(ViewBlock::Image {
+                    key,
+                    media,
+                    url,
+                    alt,
+                    caption,
+                    width,
+                    height,
+                })
+            }
+        })
+        .collect()
+}
+
 /// The post for a reader who has already been let in; `None` if its author is gone.
 pub async fn view(post: &Post, viewer: Option<u64>, share: Option<&str>) -> laravel::Result<Option<View>> {
     let Some(author) = author(post.author_id, viewer).await? else {
         return Ok(None);
     };
-    let mut pictures = pictures(post, share).await?;
-    let blocks = write::blocks_of(post)
-        .await?
-        .into_iter()
-        .filter_map(|block| match block {
-            Block::Paragraph { key, text } => Some(ViewBlock::Paragraph { key, text }),
-            Block::Image { media, .. } => {
-                let at = pictures
-                    .iter()
-                    .position(|picture| matches!(picture, ViewBlock::Image { media: id, .. } if *id == media))?;
-                Some(pictures.remove(at))
-            }
-        })
-        .collect();
+    let found = pictures(post, share).await?;
+    let blocks = shown(revisions::blocks_of(post).await?, found);
     let topics = PostTopic::query()
         .filter(PostTopic::post_id.eq(post.id))
         .order_by(PostTopic::topic)
@@ -123,5 +148,8 @@ pub async fn view(post: &Post, viewer: Option<u64>, share: Option<&str>) -> lara
         topics,
         stage: post.stage,
         published_at: post.published_at,
+        edited_at: post.edited_at,
+        edit_note: post.edit_note.clone(),
+        history_public: post.history_public,
     }))
 }

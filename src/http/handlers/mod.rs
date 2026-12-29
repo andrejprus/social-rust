@@ -16,6 +16,8 @@ pub mod onboarding;
 pub mod pages;
 pub mod passwords;
 pub mod post_audience;
+pub mod post_drafts;
+pub mod post_life;
 pub mod posts;
 pub mod privacy;
 pub mod privacy_check;

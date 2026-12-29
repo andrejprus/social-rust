@@ -25,13 +25,27 @@ pub struct Filters {
     pub zone: String,
 }
 
-fn matching(author: u64, filters: &Filters) -> Condition {
-    let nothing = || db::any(std::iter::empty::<Condition>());
-    let mut wanted = col("posts.author_id").eq(author)
-        // A draft that only just came to be and holds nothing is not worth a row.
+/// The author's posts that are worth a row: a draft that only just came to be and holds
+/// nothing is not.
+fn holding(author: u64) -> Condition {
+    col("posts.author_id").eq(author)
         & (col("posts.stage").ne("draft")
             | col("posts.plain_text").ne("")
-            | col("posts.id").is_in(db::table("post_attachments").select(["post_id"])));
+            | col("posts.id").is_in(db::table("post_attachments").select(["post_id"])))
+}
+
+/// Every post of the author, wherever it is.
+pub async fn total(author: u64) -> laravel::Result<u64> {
+    Post::query().filter(holding(author)).count().await
+}
+
+fn matching(author: u64, filters: &Filters) -> Condition {
+    let nothing = || db::any(std::iter::empty::<Condition>());
+    let mut wanted = holding(author);
+    // The archive and the deleted ones are looked at only when asked for.
+    if filters.stage.is_empty() {
+        wanted &= col("posts.stage").ne("archived") & col("posts.stage").ne("trashed");
+    }
     for (column, value, known) in [
         (
             "posts.audience",
@@ -46,7 +60,7 @@ fn matching(author: u64, filters: &Filters) -> Condition {
         (
             "posts.stage",
             &filters.stage,
-            ["draft", "published"].contains(&filters.stage.as_str()),
+            PostStage::parse(&filters.stage).is_some(),
         ),
     ] {
         if !value.is_empty() {
@@ -83,6 +97,9 @@ pub struct Row {
     pub audience: String,
     pub published_at: Option<Timestamp>,
     pub updated_at: Timestamp,
+    pub pinned: bool,
+    /// When a deleted post is gone for good.
+    pub purge_after: Option<Timestamp>,
 }
 
 pub fn excerpt(text: &str) -> String {
@@ -109,6 +126,8 @@ pub async fn list(author: u64, filters: &Filters) -> laravel::Result<Page<Row>> 
         .into_items()
         .into_iter()
         .map(|post| Row {
+            pinned: super::life::is_pinned(&post),
+            purge_after: post.purge_after,
             excerpt: excerpt(&post.plain_text),
             id: post.public_id,
             stage: post.stage,

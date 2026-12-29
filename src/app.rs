@@ -42,6 +42,8 @@ pub fn configure() -> ApplicationBuilder {
                 max_chars: env.get("POST_MAX_CHARS").unwrap_or(5000),
                 max_images: env.get("POST_MAX_IMAGES").unwrap_or(10),
                 undo_seconds: env.get("POST_UNDO_SECONDS").unwrap_or(30),
+                max_pins: env.get("POST_MAX_PINS").unwrap_or(3),
+                trash_days: env.get("POST_TRASH_DAYS").unwrap_or(30),
             });
             config.set(HandleConfig {
                 cooldown_days: env.get("HANDLE_COOLDOWN_DAYS").unwrap_or(30),

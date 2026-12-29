@@ -563,6 +563,20 @@
         @apply min-w-44 flex-1;
     }
 
+    /* Two versions of one block: side by side where there is room, else one under the other. */
+    .side-by-side {
+        @apply grid gap-2 md:grid-cols-2;
+    }
+
+    .version-side {
+        @apply min-w-0 space-y-1 rounded-control border border-line p-3;
+    }
+
+    /* The line that says whether the draft is saved keeps its place. */
+    .save-state {
+        @apply min-h-6;
+    }
+
     /* A public post alone inside another site's frame. */
     .embed {
         @apply mx-auto max-w-2xl space-y-2 p-3;

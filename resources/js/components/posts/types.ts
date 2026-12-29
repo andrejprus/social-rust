@@ -57,12 +57,18 @@ export interface PictureBlock {
 
 export type PostBlock = { type: 'paragraph'; key: string; text: string } | PictureBlock;
 
+export type PostStage = 'draft' | 'shelved' | 'published' | 'archived' | 'trashed';
+
 export interface PostView {
     id: string;
     author: PersonSummary;
     blocks: PostBlock[];
     language: string;
     topics: string[];
-    stage: 'draft' | 'published';
+    stage: PostStage;
     publishedAt: string | null;
+    editedAt: string | null;
+    editNote: string | null;
+    /** Readers may look at how it was corrected. */
+    historyPublic: boolean;
 }

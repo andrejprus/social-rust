@@ -58,6 +58,8 @@ A post is a list of typed blocks (paragraphs and pictures) with revisions; `src/
 
 Each post has its own audience: everyone, members, friends, close friends, chosen circles and people, or only its author, with exclusions that always win. Opening a post to more people than usual asks first. `/posts/{id}/audience` shows who can read, checks one friend with the reason, simulates a signed-out visitor, keeps a history of changes and makes temporary links (1, 7 or 30 days) that never pass a block or an exclusion and end when the audience narrows. A public post can be allowed inside other sites (`/posts/{id}/embed`) and listed by search engines. Pictures are re-encoded without their metadata, kept on a private disk and served only after the post's rule is checked. Under Settings, Privacy the owner sets where new posts start and narrows older posts in bulk.
 
+While somebody writes, the draft is saved after a short pause and says when it is not. Every save is checked against the version it started from: a draft changed in another tab is merged block by block, and blocks both sides changed are shown side by side. `/posts/drafts` searches and filters drafts, puts them aside and deletes pictures nothing shows any more; a draft keeps checkpoints (before a large paste or a clearing) and named points, and can be branched, compared and merged. A published post can be corrected at the same address, with a note and a history that readers see only if the author opens it, pinned to the profile (at most `POST_MAX_PINS`, 3), moved to the archive or deleted. A deleted post is gone from every address at once and can be restored for `POST_TRASH_DAYS` (30) days; `posts:maintenance` runs hourly and removes what is past that. A profile lists the posts its visitor may read, pinned ones first.
+
 ## Blocking
 
 A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and the query form of the rule leaves them out. The counts of who sees a part of a profile leave out those the owner blocked, but not those who blocked the owner, so that no number tells of a block. The other person is never told. Whether a block still runs is decided by the clock at read time. When a block ends, a pause of `BLOCK_REQUEST_PAUSE_DAYS` days (7 by default) is recorded; until it is over neither of the two can send the other a friend request. The demo accounts `user9` and `user7` block `user10` and `user8`, and `user6` quiets `user5`. A quiet restriction cuts nothing and tells nobody: the restricted person's friend requests and introductions are simply not shown to whoever set it.
@@ -110,19 +112,19 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.33**
+**Current version 02.40**
 
 ### 2026-12-29
 
-#### Following
-
-- **02.33** · The circle filter of friend requests no longer tells who knows a friend with a hidden card
-- **02.32** · Blocking takes each person out of the other's starter sets
-- **02.31** · Editing a starter set keeps the authors who are out of sight for the moment
-- **02.30** · An author can no longer tell from their follower list who paused them
-
 #### Posts
 
+- **02.40** · Profiles list the posts each visitor may read
+- **02.39** · Pin posts to your profile, move them to an archive or delete them with time to undo
+- **02.38** · Published posts can be corrected at the same address, with a note and an optional public history
+- **02.37** · A check of the final look before publishing
+- **02.36** · Checkpoints, named points and branches of a draft, with side by side comparison
+- **02.35** · A drafts page with search, filters, readiness, putting aside and deleting unused pictures
+- **02.34** · Drafts are saved while you write, say when they are not, and merge changes made in two places
 - **02.29** · Icons for installing the site and using it from the share menu
 - **02.28** · The preview no longer lets a reader's block be noticed
 - **02.27** · People named on a post can be seen and removed even when they are not friends
@@ -133,6 +135,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **02.20** · Take a publication back for a short while after posting
 - **02.19** · Choose who reads each post, with exclusions, chosen circles and a preview of the readers
 - **02.18** · Write posts with text and pictures, save drafts and continue the last one
+
+#### Following
+
+- **02.33** · The circle filter of friend requests no longer tells who knows a friend with a hidden card
+- **02.32** · Blocking takes each person out of the other's starter sets
+- **02.31** · Editing a starter set keeps the authors who are out of sight for the moment
+- **02.30** · An author can no longer tell from their follower list who paused them
 
 #### Privacy
 

@@ -15,9 +15,11 @@ use crate::domain::media;
 use crate::domain::onboarding;
 use crate::domain::posts::audience::{self, Choice};
 use crate::domain::posts::content::{self, Block};
+use crate::domain::posts::drafts;
 use crate::models::{
-    Audience, BulkStatus, Circle, ExceptionRule, Post, PostAttachment, PostAudienceChange, PostAudienceList,
-    PostAudienceMember, PostRevision, PostShareLink, PostStage, PostTopic, PrivacyBulkChange, RevisionKind, User,
+    Audience, BulkStatus, Circle, EditKind, ExceptionRule, MediaAsset, MediaStatus, Post, PostAttachment,
+    PostAudienceChange, PostAudienceList, PostAudienceMember, PostRevision, PostShareLink, PostStage, PostTopic,
+    PrivacyBulkChange, RevisionKind, User,
 };
 
 use super::{Demo, ensure_not_production};
@@ -94,6 +96,10 @@ fn days_ago(days: i64) -> Timestamp {
     laravel::now().timestamp() - (days * 24).hours()
 }
 
+fn days_from_now(days: i64) -> Timestamp {
+    laravel::now().timestamp() + (days * 24).hours()
+}
+
 /// A sky, a sun and a band of ground or water, in colours that differ from post to post.
 fn picture(number: usize) -> laravel::Result<Vec<u8>> {
     const SKIES: [[u8; 3]; 5] = [
@@ -162,10 +168,12 @@ async fn post(
     };
     let json = serde_json::to_string(blocks)?;
     let plain = content::plain_text(blocks);
-    let mut kinds = vec![RevisionKind::Published];
-    if stage == PostStage::Draft {
-        kinds = vec![RevisionKind::Checkpoint, RevisionKind::Draft];
-    }
+    let went_out = matches!(stage, PostStage::Published | PostStage::Archived);
+    let kinds = match stage {
+        PostStage::Draft => vec![RevisionKind::Checkpoint, RevisionKind::Draft],
+        PostStage::Published | PostStage::Archived => vec![RevisionKind::Published],
+        PostStage::Shelved | PostStage::Trashed => vec![RevisionKind::Draft],
+    };
     let mut current = None;
     // What is stored may hold a picture attached by an earlier run.
     let mut format = content::format(blocks);
@@ -185,7 +193,7 @@ async fn post(
         current = Some(revision.id);
         format = content::format(&serde_json::from_str::<Vec<Block>>(&revision.blocks)?);
     }
-    let published = (stage == PostStage::Published).then(|| days_ago(age));
+    let published = went_out.then(|| days_ago(age));
     let published_at = post.published_at.or(published);
     update!(post {
         stage: stage,
@@ -201,6 +209,7 @@ async fn post(
         in_catalog: choice.in_catalog,
         published_at: published_at,
         announce_at: published_at.map(|at| at + 30.seconds()),
+        readiness: drafts::readiness(blocks, topics, choice),
     })
     .await?;
     for topic in topics {
@@ -393,6 +402,8 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         )
         .await?;
 
+        life(author, number, &topics, age).await?;
+
         // A temporary link on every other open post; its token is known to nobody.
         if number % 2 == 1 {
             let token_hash = audience::hex(&Sha256::digest(format!("demo-link-{number}").as_bytes()));
@@ -427,6 +438,156 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
     Ok(())
 }
 
+/// The later states of writing: a named point and a branch of the draft, a draft put aside,
+/// a corrected and pinned post, an archived one and a deleted one that can still be had back.
+async fn life(author: u64, number: usize, topics: &[String], age: i64) -> laravel::Result<()> {
+    let friends = Choice {
+        audience: Audience::Friends,
+        comment: Audience::Friends,
+        ..Choice::default()
+    };
+    let key = |index: usize| format!("demo-post-{number}-{index}");
+
+    let Some(original) = Post::first_where(Post::author_id.eq(author) & Post::client_id.eq(key(3))).await? else {
+        return Ok(());
+    };
+    if let Some(mut point) =
+        PostRevision::first_where(PostRevision::post_id.eq(original.id) & PostRevision::number.eq(1_i64)).await?
+    {
+        update!(point {
+            checkpoint_name: Some("Before the cut".to_owned()),
+            post_version: 1_i64,
+        })
+        .await?;
+    }
+
+    let mut branch = post(
+        author,
+        &key(4),
+        PostStage::Draft,
+        &friends,
+        &[paragraph(
+            "opening",
+            "Next month, in one sentence: fewer plans, more mornings outside.",
+        )],
+        topics,
+        0,
+    )
+    .await?;
+    update!(branch {
+        forked_from_id: Some(original.id),
+        branch_purpose: Some("Try a shorter, plainer opening".to_owned()),
+    })
+    .await?;
+
+    post(
+        author,
+        &key(5),
+        PostStage::Shelved,
+        &friends,
+        &[paragraph(
+            "opening",
+            "Put aside until the weather gives me something to say.",
+        )],
+        &[],
+        0,
+    )
+    .await?;
+
+    let mut corrected = post(
+        author,
+        &key(6),
+        PostStage::Published,
+        &friends,
+        &[paragraph(
+            "opening",
+            "The meet-up is on Thursday at six, by the old bridge.",
+        )],
+        topics,
+        age + 7,
+    )
+    .await?;
+    let blocks = [paragraph(
+        "opening",
+        "The meet-up is on Friday at six, by the old bridge.",
+    )];
+    let note = "The day was wrong: it is Friday.";
+    let revision = PostRevision::first_or_create(
+        PostRevision::post_id.eq(corrected.id) & PostRevision::number.eq(2_i64),
+        create!(PostRevision {
+            post_id: corrected.id,
+            number: 2_i64,
+            editor_id: author,
+            kind: RevisionKind::Edited,
+            blocks: serde_json::to_string(&blocks)?,
+            plain_text: content::plain_text(&blocks),
+            post_version: 2_i64,
+            note: Some(note.to_owned()),
+            edit_kind: Some(EditKind::Major.as_str().to_owned()),
+        }),
+    )
+    .await?;
+    let edited_at = corrected.edited_at.unwrap_or_else(|| days_ago(age + 6));
+    let pinned_at = corrected.pinned_at.unwrap_or_else(|| days_ago(1));
+    update!(corrected {
+        current_revision_id: Some(revision.id),
+        version: 2_i64,
+        plain_text: content::plain_text(&blocks),
+        edited_at: Some(edited_at),
+        edit_note: Some(note.to_owned()),
+        history_public: true,
+        pinned_at: Some(pinned_at),
+        pinned_until: Some(days_from_now(30)),
+        pin_position: Some(0_i64),
+    })
+    .await?;
+
+    let mut archived = post(
+        author,
+        &key(7),
+        PostStage::Archived,
+        &friends,
+        &[paragraph(
+            "opening",
+            "Last season's timetable, kept for my own reference.",
+        )],
+        &[],
+        age + 90,
+    )
+    .await?;
+    let mark = audience::fingerprint(author, &friends, &[]).await?;
+    let archived_at = archived.archived_at.unwrap_or_else(|| days_ago(5));
+    update!(archived {
+        archived_at: Some(archived_at),
+        set_aside_audience: Some(mark.clone()),
+    })
+    .await?;
+
+    let mut thrown = post(
+        author,
+        &key(8),
+        PostStage::Trashed,
+        &friends,
+        &[paragraph(
+            "opening",
+            "A note I decided against. It can still be brought back.",
+        )],
+        &[],
+        0,
+    )
+    .await?;
+    // Put off again on every run: the running scheduler purges what is due.
+    update!(thrown {
+        trashed_at: Some(days_ago(1)),
+        trashed_from: Some(PostStage::Draft.as_str().to_owned()),
+        purge_after: Some(days_from_now(29)),
+        set_aside_audience: Some(mark),
+    })
+    .await?;
+
+    Ok(())
+}
+
 /// Seed the states a post can be in beyond the demo set: a fresh publication that can still
 /// be taken back, an unknown audience and an expired link.
 #[seeder]
@@ -436,6 +597,26 @@ pub async fn post_states() -> laravel::Result<()> {
     db::transaction(async |_| {
         Post::factory().undoable().create().await?;
         Post::factory().unknown_audience().create().await?;
+        // A draft whose picture is still being processed.
+        let waiting = Post::factory().draft().create().await?;
+        let asset = create!(MediaAsset {
+            public_id: laravel::str::random(16),
+            owner_id: waiting.author_id,
+            path: format!("posts/{}.png", laravel::str::random(16)),
+            mime: "image/png",
+            width: 960_i64,
+            height: 640_i64,
+            bytes: 1_i64,
+            status: MediaStatus::Processing,
+        })
+        .await?;
+        create!(PostAttachment {
+            post_id: waiting.id,
+            media_asset_id: asset.id,
+            block_key: "picture",
+            alt: "",
+        })
+        .await?;
         let draft = Post::factory().draft().create().await?;
         create!(PostShareLink {
             post_id: draft.id,

@@ -6,6 +6,7 @@ use laravel::validation::InvalidInput;
 use crate::domain::friends::{self, requests};
 use crate::domain::navigation;
 use crate::domain::onboarding::{self, Changes, Move, Outcome};
+use crate::domain::posts::life;
 use crate::domain::privacy::Relation;
 use crate::domain::privacy::policy;
 use crate::domain::profiles::{self, Seen};
@@ -176,7 +177,17 @@ fn respond(outcome: Outcome) -> laravel::Result<Redirect> {
     Err(errors.into())
 }
 
-pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<String>) -> laravel::Result<Response> {
+/// Which page of the posts under a profile.
+#[laravel::query]
+pub struct WallPage {
+    page: Option<u64>,
+}
+
+pub async fn card(
+    auth: laravel::auth::Auth<User>,
+    Params(address): Params<String>,
+    Query(wall): Query<WallPage>,
+) -> laravel::Result<Response> {
     let visitor = auth.user().await?.map(|user| user.id);
     let Some((seen, owner)) = profiles::seen_at(&address.to_lowercase(), visitor).await? else {
         return Ok(handle::former_address(&address, visitor).await?.into_response());
@@ -222,6 +233,7 @@ pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<Strin
             "relationship" => relationship,
             "friendList" => friend_list,
             "followList" => follow_list,
+            "wall" => life::wall(owner, visitor, wall.page.unwrap_or(1) <= 1).await?,
         },
     )
     .into_response())

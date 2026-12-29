@@ -7,9 +7,9 @@ use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
     account, auth, avatar, blocks, circles, confirmation, follows, friend_requests, friend_settings, friends, handle,
-    introductions, name, navigation_preferences, onboarding, pages, passwords, post_audience, posts, privacy,
-    privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery, starter_sets, two_factor,
-    verification,
+    introductions, name, navigation_preferences, onboarding, pages, passwords, post_audience, post_drafts, post_life,
+    posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery, starter_sets,
+    two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -210,6 +210,7 @@ fn reading_posts(route: &mut Router) {
     route.get("/posts/{post}", posts::show);
     route.get("/posts/{post}/embed", posts::embed);
     route.get("/posts/{post}/media/{attachment}", posts::picture);
+    route.get("/posts/{post}/history", post_life::history);
 }
 
 /// One's own posts: every id is checked against the reader.
@@ -232,7 +233,8 @@ fn writing_posts(route: &mut Router) {
     route
         .patch("/posts/{post}", posts::update)
         .middleware(Throttle::per_minute(60).bucket("post-save"));
-    route.delete("/posts/{post}", posts::destroy);
+    route.group(drafting_posts);
+    route.group(published_posts);
     route.delete("/posts/{post}/publication", posts::unpublish);
     route.get("/posts/{post}/audience", post_audience::show);
     route
@@ -242,6 +244,48 @@ fn writing_posts(route: &mut Router) {
         .post("/posts/{post}/share-links", post_audience::store_link)
         .middleware(Throttle::per_minute(20).bucket("share-link"));
     route.delete("/posts/{post}/share-links/{link}", post_audience::destroy_link);
+}
+
+/// Unfinished posts: saving as one writes, putting aside, kept points and branches.
+fn drafting_posts(route: &mut Router) {
+    route.get("/posts/drafts", post_drafts::index);
+    route
+        .get("/posts/drafts/count", post_drafts::count)
+        .middleware(Throttle::per_minute(60).bucket("draft-count"));
+    route.delete("/posts/drafts/unused-pictures", post_drafts::free_unused);
+    route
+        .post("/posts/autosave", post_drafts::store)
+        .middleware(Throttle::per_minute(120).bucket("post-autosave"));
+    route
+        .put("/posts/{post}/draft", post_drafts::update)
+        .middleware(Throttle::per_minute(120).bucket("post-autosave"));
+    route.put("/posts/{post}/shelf", post_drafts::shelve);
+    route.delete("/posts/{post}/shelf", post_drafts::unshelve);
+    route.get("/posts/{post}/versions", post_drafts::versions);
+    route
+        .post("/posts/{post}/checkpoints", post_drafts::store_point)
+        .middleware(Throttle::per_minute(30).bucket("post-checkpoint"));
+    route.post("/posts/{post}/checkpoints/{point}/restore", post_drafts::restore_point);
+    route
+        .post("/posts/{post}/branches", post_drafts::fork)
+        .middleware(Throttle::per_minute(20).bucket("post-branch"));
+    route.get("/posts/{post}/compare", post_drafts::compare);
+    route.post("/posts/{post}/merge", post_drafts::merge);
+}
+
+/// What an author does with a post once it is out, and with deleted ones.
+fn published_posts(route: &mut Router) {
+    route
+        .put("/posts/{post}/content", post_life::update)
+        .middleware(Throttle::per_minute(30).bucket("post-edit"));
+    route.put("/posts/{post}/pin", post_life::pin);
+    route.delete("/posts/{post}/pin", post_life::unpin);
+    route.put("/posts/{post}/pin/position", post_life::move_pin);
+    route.put("/posts/{post}/archive", post_life::archive);
+    route.delete("/posts/{post}/archive", post_life::unarchive);
+    route.delete("/posts/{post}", post_life::destroy);
+    route.post("/posts/{post}/restore", post_life::restore);
+    route.delete("/posts/{post}/purge", post_life::purge);
 }
 
 /// Where the Create menu leads until publishing is built.

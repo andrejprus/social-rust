@@ -17,8 +17,9 @@ use crate::domain::login::internal_path;
 use crate::domain::posts::audience::{self, Choice, ChoiceError, Reach};
 use crate::domain::posts::content::{self, Block, ContentError};
 use crate::domain::posts::list::{self, Filters};
+use crate::domain::posts::share::{self, Opened};
 use crate::domain::posts::write::{self, Saved, Submission, Target, Undone, Uploaded};
-use crate::domain::posts::{self, share, view};
+use crate::domain::posts::{self, life, view};
 use crate::domain::{circles, media, onboarding};
 use crate::models::{Audience, MediaAsset, Post, PostAttachment, PostStage, User};
 
@@ -28,6 +29,7 @@ pub const PUBLISHED: &str = "published_post";
 const SHARED_MAX: usize = 4000;
 
 #[laravel::input]
+#[derive(Clone)]
 pub struct BlockInput {
     kind: String,
     key: String,
@@ -110,10 +112,39 @@ pub struct Compose {
     confirm_widening: bool,
     #[validate(max_length(64))]
     fingerprint: Option<String>,
-    #[serde(default)]
-    checkpoint: bool,
+    /// The text as it was before a large paste or a clearing.
+    before: Option<Vec<BlockInput>>,
     #[validate(max_length(500))]
     from: Option<String>,
+}
+
+impl Compose {
+    pub(super) fn client_id(&self) -> Option<&str> {
+        self.client_id.as_deref()
+    }
+
+    pub(super) fn version(&self) -> i64 {
+        self.version.unwrap_or_default()
+    }
+
+    pub(super) fn blocks(&self) -> laravel::Result<Vec<Block>> {
+        blocks_of(&self.blocks)
+    }
+
+    /// What is to be written, publishing or not.
+    pub(super) fn submission(self, publish: bool) -> laravel::Result<Submission> {
+        Ok(Submission {
+            blocks: blocks_of(&self.blocks)?,
+            choice: self.choice.choice()?,
+            keep_members: self.choice.keeps_members(),
+            language: self.language.unwrap_or_default(),
+            topics: self.topics,
+            publish,
+            confirmed: self.confirm_widening,
+            fingerprint: self.fingerprint,
+            before: self.before.as_deref().map(blocks_of).transpose()?,
+        })
+    }
 }
 
 #[laravel::query]
@@ -225,7 +256,7 @@ pub(super) fn widening_error(reach: Reach) -> laravel::Error {
     invalid("confirm_widening", message)
 }
 
-fn blocks_of(input: &[BlockInput]) -> laravel::Result<Vec<Block>> {
+pub(super) fn blocks_of(input: &[BlockInput]) -> laravel::Result<Vec<Block>> {
     input
         .iter()
         .map(|block| match block.kind.as_str() {
@@ -346,8 +377,12 @@ pub async fn edit(
     let Some(post) = posts::owned(user.id, &id).await? else {
         laravel::abort!(404);
     };
-    if post.stage != PostStage::Draft {
-        return Ok(Redirect::to(format!("/posts/{id}")).into_response());
+    match post.stage {
+        PostStage::Published => return super::post_life::correcting(&post).await,
+        PostStage::Draft | PostStage::Shelved => {}
+        PostStage::Archived | PostStage::Trashed => {
+            return Ok(Redirect::to(format!("/posts/{id}")).into_response());
+        }
     }
     let draft = draft_value(&post).await?;
     let named = audience::named_people(user.id, &[&audience::stored(&post).await?]).await?;
@@ -377,24 +412,15 @@ async fn submit(user: &User, target: Target, form: Compose) -> laravel::Result<R
     {
         laravel::abort!(403);
     }
-    let publish = form.publish;
-    let submission = Submission {
-        blocks: blocks_of(&form.blocks)?,
-        choice: form.choice.choice()?,
-        keep_members: form.choice.keeps_members(),
-        language: form.language.unwrap_or_default(),
-        topics: form.topics,
-        publish,
-        confirmed: form.confirm_widening,
-        fingerprint: form.fingerprint,
-        checkpoint: form.checkpoint,
-    };
     let from = safe(form.from.as_deref());
+    let publish = form.publish;
+    let submission = form.submission(publish)?;
 
     match write::save(user.id, target, submission).await? {
         Saved::Done {
             public_id,
             published: true,
+            ..
         } => Ok(Redirect::to(from.unwrap_or_else(|| "/feed".to_owned()))
             .with(PUBLISHED, public_id)
             .with("status", lang::get!("flash.post_published"))),
@@ -427,30 +453,6 @@ pub async fn update(
     let version = form.version.unwrap_or_default();
 
     submit(&user, Target::Existing(id, version), form).await
-}
-
-#[laravel::input]
-#[validate(authenticated)]
-pub struct Discard {
-    #[validate(max_length(500))]
-    from: Option<String>,
-}
-
-/// Throws a draft away.
-pub async fn destroy(
-    Authenticated(user): Authenticated<User>,
-    Params(id): Params<String>,
-    Valid(form): Valid<Discard>,
-) -> laravel::Result<Redirect> {
-    ensure_can_publish(&user)?;
-    if !write::discard(user.id, &id).await? {
-        laravel::abort!(404);
-    }
-
-    Ok(
-        Redirect::to(safe(form.from.as_deref()).unwrap_or_else(|| "/posts".to_owned()))
-            .with("status", lang::get!("flash.draft_discarded")),
-    )
 }
 
 /// Takes a fresh publication back into a draft.
@@ -497,8 +499,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(query): Query
         "Posts/Index",
         props! {
             "posts" => list::list(user.id, &filters).await?,
-            "total" => list::count(user.id, &Filters::default()).await?,
+            "total" => list::total(user.id).await?,
             "filters" => filters,
+            "pins" => life::pinned(user.id).await?,
         },
     ))
 }
@@ -539,6 +542,10 @@ async fn reading(post: &Post, viewer: Option<u64>, token: Option<&str>) -> larav
             "shared" => token.is_some(),
             "undoUntil" => own.then_some(post.announce_at).flatten().filter(|_| write::can_undo(post)),
             "audience" => own.then(|| post.audience.clone()),
+            "version" => post.version,
+            "pinned" => life::is_pinned(post),
+            "pins" => if own { life::pinned(post.author_id).await? } else { Vec::new() },
+            "maxPins" => laravel::config().section::<PostsConfig>().max_pins,
             "serverTime" => laravel::now().timestamp(),
         },
     ))
@@ -561,8 +568,17 @@ pub async fn show(auth: Auth<User>, Params(id): Params<String>) -> laravel::Resu
 /// A post opened by a temporary link of its author.
 pub async fn shared(auth: Auth<User>, Params(token): Params<String>) -> laravel::Result<Response> {
     let viewer = auth.user().await?.map(|user| user.id);
-    let Some(post) = share::open(&token, viewer).await? else {
-        laravel::abort!(404);
+    let post = match share::open(&token, viewer).await? {
+        Opened::Post(post) => post,
+        // A link that once worked says only that there is nothing to see any more.
+        Opened::Gone => {
+            return Ok(inertia::render("Posts/Unavailable", props! {})
+                .into_response()
+                .with_status(410)
+                .with_header("cache-control", "private, no-store")
+                .with_header("x-robots-tag", "noindex"));
+        }
+        Opened::Unknown => laravel::abort!(404),
     };
     let page = reading(&post, viewer, Some(&token)).await?;
 

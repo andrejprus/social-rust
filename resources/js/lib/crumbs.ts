@@ -22,7 +22,7 @@ export function crumbsOf(url: string, navigation: Navigation): Crumb[] {
 
     // A post and its screens hang under the feed, one's own list under home.
     if (path.startsWith('/posts/')) {
-        const own = path === '/posts/create' || path.endsWith('/edit') || path.endsWith('/audience');
+        const own = path === '/posts/create' || /\/(drafts|edit|audience|versions|compare)$/.test(path);
 
         return member && own ? [home, { href: '/posts', label: 'posts.yours' }] : [home];
     }

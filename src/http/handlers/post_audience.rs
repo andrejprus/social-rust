@@ -13,7 +13,7 @@ use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::friends::list as friend_list;
 use crate::domain::posts::audience::{self, Changed, Choice};
 use crate::domain::posts::share::{self, Linked};
-use crate::domain::posts::{self, content, preview, view, write};
+use crate::domain::posts::{self, content, preview, revisions, view};
 use crate::domain::privacy::policy;
 use crate::models::{Audience, PostAudienceChange, PostStage, User};
 
@@ -124,7 +124,7 @@ pub async fn show(
         laravel::abort!(404);
     };
     let choice = audience::stored(&post).await?;
-    let media = content::media_of(&write::blocks_of(&post).await?);
+    let media = content::media_of(&revisions::blocks_of(&post).await?);
     let (allowed, reason) = preview::guest(&choice, limited(user.id).await?);
     let changes: Vec<Value> = PostAudienceChange::query()
         .filter(PostAudienceChange::post_id.eq(post.id))
@@ -180,6 +180,10 @@ pub async fn update(
     Valid(form): Valid<Change>,
 ) -> laravel::Result<Redirect> {
     ensure_can_publish(&user)?;
+    // A deleted post has no readers to choose.
+    if posts::owned(user.id, &id).await?.is_none() {
+        laravel::abort!(404);
+    }
     let mut choice = form.choice.choice()?.tidied();
     if form.choice.keeps_members() {
         let Some(post) = posts::owned(user.id, &id).await? else {

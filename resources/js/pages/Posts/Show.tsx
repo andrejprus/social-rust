@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { AppIcon } from '../../components/AppIcon';
 import { CopyLink } from '../../components/CopyLink';
 import { PostArticle } from '../../components/posts/PostArticle';
+import { PostLifeActions, type Pin } from '../../components/posts/PostLifeActions';
 import { postAudienceIcons, type PostAudience, type PostView } from '../../components/posts/types';
 import { UndoPublication } from '../../components/posts/UndoPublication';
 import { buttonClass } from '../../components/ui';
@@ -16,12 +17,18 @@ export default function Show({
     shared,
     undoUntil,
     audience,
+    pinned = false,
+    pins = [],
+    maxPins = 3,
 }: {
     post: PostView;
     own: boolean;
     shared: boolean;
     undoUntil: string | null;
     audience: PostAudience | null;
+    pinned?: boolean;
+    pins?: Pin[];
+    maxPins?: number;
 }) {
     const t = useT();
     const { user } = usePage().props;
@@ -35,9 +42,23 @@ export default function Show({
                 </p>
             )}
             <PostArticle post={post} />
+            {!own && post.historyPublic && post.editedAt && (
+                <Link href={`/posts/${post.id}/history`} className={buttonClass('secondary')}>
+                    <AppIcon name="history" />
+                    {t('posts.history')}
+                </Link>
+            )}
             {own && (
                 <section className="card-body form-stack" aria-label={t('posts.your_post')}>
                     {post.stage === 'draft' && <p className="muted">{t('posts.is_draft')}</p>}
+                    {post.stage === 'shelved' && <p className="muted">{t('posts.is_shelved')}</p>}
+                    {post.stage === 'archived' && <p className="muted">{t('posts.is_archived')}</p>}
+                    {pinned && (
+                        <p className="label-icon">
+                            <AppIcon name="pin" />
+                            {t('posts.pinned')}
+                        </p>
+                    )}
                     {audience && (
                         <p className="label-icon">
                             <AppIcon name={postAudienceIcons[audience] ?? 'unknown'} />
@@ -46,7 +67,7 @@ export default function Show({
                     )}
                     {undoUntil && <UndoPublication post={post.id} until={undoUntil} />}
                     <div className="flex flex-wrap gap-2">
-                        {post.stage === 'draft' && (
+                        {(post.stage === 'draft' || post.stage === 'shelved') && (
                             <Link href={`/posts/${post.id}/edit`} className={buttonClass()}>
                                 <AppIcon name="edit" />
                                 {t('posts.resume')}
@@ -61,6 +82,14 @@ export default function Show({
                             {t('posts.yours')}
                         </Link>
                     </div>
+                    <PostLifeActions
+                        post={post.id}
+                        stage={post.stage}
+                        pinned={pinned}
+                        pins={pins}
+                        maxPins={maxPins}
+                        historyShown={post.editedAt !== null}
+                    />
                     {post.stage === 'published' && <CopyLink path={`/posts/${post.id}`} />}
                 </section>
             )}
