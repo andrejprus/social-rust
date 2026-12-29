@@ -66,7 +66,15 @@ pub async fn send_link(user: &User) -> laravel::Result<bool> {
         return Ok(false);
     }
 
-    let record = find_or_start(user).await?;
+    let mut record = find_or_start(user).await?;
+    if record.email != user.email {
+        update!(record {
+            email: &user.email,
+            nonce: laravel::str::random(40),
+            sent_at: None::<Timestamp>,
+        })
+        .await?;
+    }
     let now = laravel::now().timestamp();
     let cooled = laravel::now().minus(RESEND_SECONDS.seconds()).timestamp();
     let claim = EmailVerification::query().filter(EmailVerification::id.eq(record.id));
