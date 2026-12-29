@@ -6,7 +6,7 @@ import { useT } from '../lib/i18n';
 type Section = 'people' | 'messages' | 'groups' | 'videos' | 'marketplace' | 'notifications' | 'saved';
 
 const icons: Record<Section, IconName> = {
-    friends: 'friends',
+    people: 'friends',
     messages: 'messages',
     groups: 'groups',
     videos: 'videos',
