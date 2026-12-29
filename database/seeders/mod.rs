@@ -8,10 +8,11 @@ use laravel::config::app::Environment;
 use laravel::db;
 use laravel::db::seeder;
 use laravel::model::{create, update};
+use laravel::time::ToSpan;
 use laravel::time::civil::Date;
 
 use crate::domain::registration::TERMS_VERSION;
-use crate::models::{AccountStatus, Audience, ConsentRecord, HandleHistory, Profile, User};
+use crate::models::{AccountStatus, Audience, ConsentRecord, HandleDispute, HandleHistory, NameOrder, Profile, User};
 
 use Audience::{Everyone, Members, OnlyMe};
 
@@ -83,14 +84,16 @@ pub fn ensure_not_production(environment: &Environment) -> laravel::Result<()> {
 pub async fn database() -> laravel::Result<()> {
     ensure_not_production(&laravel::config().app.env)?;
 
-    for (number, demo) in (1..).zip(&DEMOS) {
-        db::transaction(async |_| seed(&format!("user{number}@example.com"), demo).await).await?;
+    for (number, demo) in (1_usize..).zip(&DEMOS) {
+        // Each asks for the next one's handle, so the request is about a taken one.
+        let disputed = DEMOS[number % DEMOS.len()].handle;
+        db::transaction(async |_| seed(&format!("user{number}@example.com"), demo, disputed).await).await?;
     }
 
     Ok(())
 }
 
-async fn seed(email: &str, demo: &Demo) -> laravel::Result<()> {
+async fn seed(email: &str, demo: &Demo, disputed: &str) -> laravel::Result<()> {
     let birth_date: Date = demo.birth_date.parse()?;
     let name = User::full_name(demo.first_name, demo.last_name);
     if User::first_where(User::email.eq(email)).await?.is_none() {
@@ -127,6 +130,10 @@ async fn seed(email: &str, demo: &Demo) -> laravel::Result<()> {
         Some(mut profile) => {
             update!(profile {
                 handle: demo.handle,
+                handle_display: Some(demo.handle.to_owned()),
+                latin_name: Some(name.clone()),
+                pronunciation: Some(name.to_uppercase()),
+                name_order: Some(NameOrder::GivenFirst),
                 bio: Some(demo.bio.to_owned()),
                 card_audience: card,
                 bio_audience: bio,
@@ -139,6 +146,10 @@ async fn seed(email: &str, demo: &Demo) -> laravel::Result<()> {
             create!(Profile {
                 user_id: user.id,
                 handle: demo.handle,
+                handle_display: Some(demo.handle.to_owned()),
+                latin_name: Some(name.clone()),
+                pronunciation: Some(name.to_uppercase()),
+                name_order: Some(NameOrder::GivenFirst),
                 bio: Some(demo.bio.to_owned()),
                 card_audience: card,
                 bio_audience: bio,
@@ -156,6 +167,18 @@ async fn seed(email: &str, demo: &Demo) -> laravel::Result<()> {
         create!(HandleHistory {
             user_id: user.id,
             handle: demo.former_handle,
+            reserved_until: Some(laravel::now().timestamp() + (90 * 24).hours()),
+            redirect_until: Some(laravel::now().timestamp() + (30 * 24).hours()),
+        })
+        .await?;
+    }
+    let dispute = HandleDispute::query().filter(HandleDispute::user_id.eq(user.id));
+    if dispute.first().await?.is_none() {
+        create!(HandleDispute {
+            user_id: user.id,
+            handle: disputed,
+            brand: format!("{} Studio", demo.last_name),
+            details: "Demo request: the studio has traded under this name for years.",
         })
         .await?;
     }
