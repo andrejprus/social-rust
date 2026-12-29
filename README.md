@@ -112,12 +112,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.57**
+**Current version 02.58**
 
 ### 2026-12-29
 
 #### Posts
 
+- **02.58** · Code is shown as written, without joined characters, and nothing is rewritten while typing inside it
 - **02.57** · Code is coloured by its language, can show line numbers and is copied without them
 - **02.56** · Pasted text keeps its structure and links, loses outside styles and shows what was removed
 - **02.55** · Drag blocks or move them with the keyboard, choose several to duplicate, copy, turn into cards or columns, or delete

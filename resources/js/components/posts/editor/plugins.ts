@@ -222,27 +222,37 @@ export function blockTools(handle: (index: number, total: number) => HTMLElement
     });
 }
 
+/** Nothing is rewritten inside code, a block or a word of it. */
+const outsideCode = { inCodeMark: false };
+
 /** "- " starts a list, "## " a heading, "---" a divider. Code takes what is typed as it is. */
 export function typing(): Plugin {
     const list = (pattern: RegExp, target: Target, start?: (match: RegExpMatchArray) => number) =>
-        new InputRule(pattern, (state, match, from, to) => {
-            const place = placeOf(state.doc.resolve(from));
-            if (!place || place.node.type.name !== 'paragraph') return null;
-            const cut = state.tr.delete(from, to);
-            const next = convertRange(
-                state.apply(cut),
-                place.pos,
-                place.pos + cut.doc.nodeAt(place.pos)!.nodeSize,
-                target,
-            );
-            if (!next) return null;
-            for (const step of next.steps) cut.step(step);
-            if (start) {
-                cut.setNodeMarkup(place.pos, undefined, { ...cut.doc.nodeAt(place.pos)!.attrs, start: start(match) });
-            }
+        new InputRule(
+            pattern,
+            (state, match, from, to) => {
+                const place = placeOf(state.doc.resolve(from));
+                if (!place || place.node.type.name !== 'paragraph') return null;
+                const cut = state.tr.delete(from, to);
+                const next = convertRange(
+                    state.apply(cut),
+                    place.pos,
+                    place.pos + cut.doc.nodeAt(place.pos)!.nodeSize,
+                    target,
+                );
+                if (!next) return null;
+                for (const step of next.steps) cut.step(step);
+                if (start) {
+                    cut.setNodeMarkup(place.pos, undefined, {
+                        ...cut.doc.nodeAt(place.pos)!.attrs,
+                        start: start(match),
+                    });
+                }
 
-            return cut.setSelection(Selection.near(cut.doc.resolve(place.pos + 1), 1));
-        });
+                return cut.setSelection(Selection.near(cut.doc.resolve(place.pos + 1), 1));
+            },
+            outsideCode,
+        );
 
     return inputRules({
         rules: [
@@ -253,14 +263,18 @@ export function typing(): Plugin {
             textblockTypeInputRule(/^### $/, schema.nodes.heading, { level: 3 }),
             textblockTypeInputRule(/^> $/, schema.nodes.quote),
             textblockTypeInputRule(/^```$/, schema.nodes.code),
-            new InputRule(/^---$/, (state, _match, from, to) => {
-                const cut = state.tr.delete(from, to);
-                const next = insertBlock(state.apply(cut), emptyBlock('divider'));
-                if (!next) return null;
-                for (const step of next.steps) cut.step(step);
+            new InputRule(
+                /^---$/,
+                (state, _match, from, to) => {
+                    const cut = state.tr.delete(from, to);
+                    const next = insertBlock(state.apply(cut), emptyBlock('divider'));
+                    if (!next) return null;
+                    for (const step of next.steps) cut.step(step);
 
-                return cut.setSelection(Selection.near(cut.doc.resolve(next.selection.from), 1));
-            }),
+                    return cut.setSelection(Selection.near(cut.doc.resolve(next.selection.from), 1));
+                },
+                outsideCode,
+            ),
         ],
     });
 }
