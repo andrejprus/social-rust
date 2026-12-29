@@ -107,6 +107,14 @@ Signed-in members reply to a post and to each other. A reply follows the post: i
 - New and edited replies are marked apart, counted inside folded branches, and can be walked one by one or marked read for a whole branch.
 - Feed cards say how many replies a post has. The feed can be ordered by friends' new replies or by what is being discussed now; private and anonymous replies never count as a friend's, and the explanation of a place says that replies raised it without naming anyone.
 
+## Reactions
+
+Posts and replies take reactions: like, love, funny, surprising, sad and insightful.
+
+- A tap gives the reaction you prefer; holding the button, or the button beside it, opens them all. The arrow keys move between them.
+- Only who is allowed is named in the list of people: by default nobody but yourself. Numbers can be hidden altogether, or until you have reacted.
+- `/settings/reactions` holds the preferred reaction, who sees yours, animation, vibration and whether they appear in your public activity (off by default).
+
 ## Blocking
 
 A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and the query form of the rule leaves them out. The counts of who sees a part of a profile leave out those the owner blocked, but not those who blocked the owner, so that no number tells of a block. The other person is never told. Whether a block still runs is decided by the clock at read time. When a block ends, a pause of `BLOCK_REQUEST_PAUSE_DAYS` days (7 by default) is recorded; until it is over neither of the two can send the other a friend request. The demo accounts `user9` and `user7` block `user10` and `user8`, and `user6` quiets `user5`. A quiet restriction cuts nothing and tells nobody: the restricted person's friend requests and introductions are simply not shown to whoever set it.
@@ -159,9 +167,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.68**
+**Current version 03.71**
 
 ### 2026-12-29
+
+#### Reactions
+
+- **03.71** · Choose who sees your reactions, hide numbers, and turn off animation or vibration in the settings
+- **03.70** · See who reacted, search the names that are shown to you and filter them by sign; friends come first
+- **03.69** · React to posts and replies with six signs: a tap for your usual one, a hold or a button for all of them, also by keyboard
 
 #### Feed
 

@@ -8,6 +8,7 @@ import { IconButton } from '../IconButton';
 import { Menu, type MenuItem } from '../Menu';
 import { PostArticle, type ArticleView } from '../posts/PostArticle';
 import { PostBody } from '../posts/PostBody';
+import { ReactionBar } from '../reactions/ReactionBar';
 import type { PostView } from '../posts/types';
 import { Avatar, Button, buttonClass } from '../ui';
 import { flatBlocks, headline, readingMinutes, swiped, teaser, usualDisplay, type FeedDisplay } from './display';
@@ -293,6 +294,7 @@ export function FeedCard({
                         {headline(post.blocks)}
                     </p>
                     <Details item={item} post={post} display={display} />
+                    {post.reactions && <ReactionBar target="post" id={post.id} summary={post.reactions} />}
                     {foot}
                 </article>
             ) : (

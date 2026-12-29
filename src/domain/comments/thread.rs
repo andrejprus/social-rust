@@ -14,6 +14,7 @@ use super::{Access, MAX_BODY, hidden_handles, quote, without_handles};
 use crate::domain::feed::prefs;
 use crate::domain::posts::mentions;
 use crate::domain::privacy::profile::may_see_card;
+use crate::domain::reactions;
 use crate::models::{
     AVATAR_PATH, Comment, CommentAddressee, CommentRead, MENTION, POST_AUTHOR_ONLY, Profile, ThreadState, User,
 };
@@ -136,6 +137,7 @@ pub struct View {
     pub image: Option<Picture>,
     /// `new`, or `edited` since the reader saw it.
     pub unread: Option<&'static str>,
+    pub reactions: Option<reactions::Summary>,
 }
 
 /// One branch.
@@ -350,6 +352,12 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
         false => String::new(),
     };
     let words = |row: &Comment| without_handles(&row.body, &hidden, &someone);
+    let numbers: Vec<u64> = found.iter().map(|row| row.id).collect();
+    let several = match reactions::multiple(access.post.id).await? {
+        true => numbers.iter().copied().collect(),
+        false => HashSet::new(),
+    };
+    let mut reacted = reactions::summaries(viewer, reactions::COMMENT, &numbers, &several).await?;
 
     Ok(ids
         .iter()
@@ -448,6 +456,7 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
                     alt: row.image_alt.clone().unwrap_or_default(),
                 }),
                 unread: unread(viewer, row, read.get(&row.id).copied()),
+                reactions: reacted.remove(&row.id),
                 ..empty
             })
         })

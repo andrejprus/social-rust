@@ -1,6 +1,6 @@
 //! A post as a page shows it. Pages never get the stored rows.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::time::Timestamp;
 use serde::Serialize;
@@ -10,7 +10,7 @@ use super::{cards, coauthors, mentions, polls, revisions};
 use crate::domain::comments::counts;
 use crate::domain::friends::PersonSummary;
 use crate::domain::privacy::profile::{may_see_card, may_see_card_as_told};
-use crate::domain::profiles;
+use crate::domain::{profiles, reactions};
 use crate::models::{AVATAR_PATH, MediaAsset, Post, PostAttachment, PostStage, PostTopic, User};
 
 /// A block as a page shows it: a picture knows where its file is.
@@ -33,6 +33,8 @@ pub struct View {
     /// Those who sign it with the author.
     pub coauthors: Vec<PersonSummary>,
     pub link_card: Option<cards::CardView>,
+    /// Reactions as the reader is told them, where they can react.
+    pub reactions: Option<reactions::Summary>,
     /// Replies the reader is shown, for a signed-in one.
     pub comments: Option<u64>,
 }
@@ -188,6 +190,22 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
         _ => None,
     };
 
+    let out = matches!(post.stage, PostStage::Published | PostStage::Archived);
+    let reactions = match viewer {
+        Some(viewer) if may_act && out => {
+            let multiple = reactions::multiple(post.id).await?;
+            let held = if multiple {
+                HashSet::from([post.id])
+            } else {
+                HashSet::new()
+            };
+            reactions::summaries(viewer, reactions::POST, &[post.id], &held)
+                .await?
+                .remove(&post.id)
+        }
+        _ => None,
+    };
+
     Ok(Some(View {
         id: post.public_id.clone(),
         author,
@@ -201,6 +219,7 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
         history_public: post.history_public,
         coauthors: coauthors::credited(post, viewer).await?,
         link_card,
+        reactions,
         comments,
     }))
 }

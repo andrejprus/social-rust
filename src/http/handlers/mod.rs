@@ -41,6 +41,8 @@ pub mod privacy_exceptions;
 pub mod privacy_posts;
 pub mod privacy_reach;
 pub mod profile;
+pub mod reaction_settings;
+pub mod reactions;
 pub mod recovery;
 pub mod starter_sets;
 pub mod two_factor;

@@ -5,6 +5,7 @@ import { useT } from '../../lib/i18n';
 import { halfSeen } from '../../lib/seen';
 import { AppIcon } from '../AppIcon';
 import { Menu, type MenuItem } from '../Menu';
+import { ReactionBar } from '../reactions/ReactionBar';
 import { Avatar, Button } from '../ui';
 import { When } from '../When';
 import { anchorOf, type ReplyView } from './types';
@@ -182,6 +183,7 @@ export function Reply({
                 </p>
             )}
             {reply.note && <p className="muted break-words">{t('comments.note', { note: reply.note })}</p>}
+            {reply.reactions && <ReactionBar target="comment" id={reply.id} summary={reply.reactions} />}
             <div className="reply-actions">
                 {canReply && (
                     <Button type="button" variant="link" icon="reply" onClick={onReply}>

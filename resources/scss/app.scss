@@ -1917,6 +1917,43 @@
         @apply my-2;
     }
 
+    /* Reactions: a tap, a row of signs and folded counters. */
+    .reactions {
+        @apply space-y-1;
+    }
+
+    .reactions-row,
+    .reaction-picker {
+        @apply flex flex-wrap items-center gap-1;
+    }
+
+    .reaction-picker {
+        @apply rounded-card border border-line bg-surface p-2;
+    }
+
+    /* Holding it opens the row, so the browser must not select or call out. */
+    .reaction {
+        @apply inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold select-none hover:bg-sunken aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-ink;
+        -webkit-touch-callout: none;
+        touch-action: manipulation;
+    }
+
+    .reaction-count {
+        @apply px-2.5 text-muted;
+    }
+
+    .reaction-pop {
+        @media (prefers-reduced-motion: no-preference) {
+            animation: reaction-pop 180ms ease-out;
+        }
+    }
+
+    @keyframes reaction-pop {
+        50% {
+            transform: scale(1.15);
+        }
+    }
+
     .unread-mark {
         @apply text-accent-ink;
     }

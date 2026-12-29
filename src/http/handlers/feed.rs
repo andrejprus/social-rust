@@ -259,7 +259,11 @@ pub async fn show(
             .find(|set| set.starts_home && !sets::out_of_season(set, today));
         // The address names the set, so that the pages loaded after this one are its own.
         if let Some(set) = start {
-            let kept = request.uri().query().map(|query| format!("{query}&")).unwrap_or_default();
+            let kept = request
+                .uri()
+                .query()
+                .map(|query| format!("{query}&"))
+                .unwrap_or_default();
 
             return Ok(Redirect::to(format!("/feed?{kept}set={}", set.id)).into_response());
         }

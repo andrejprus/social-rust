@@ -10,8 +10,8 @@ use crate::http::handlers::{
     feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources, follows, friend_requests,
     friend_settings, friends, handle, introductions, name, navigation_preferences, onboarding, pages, passwords,
     post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
-    post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery,
-    starter_sets, two_factor, verification,
+    post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
+    reaction_settings, reactions, recovery, starter_sets, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -410,6 +410,16 @@ fn discussing(route: &mut Router) {
     route
         .put("/threads/{root}/read", comments::read_branch)
         .middleware(Throttle::per_minute(60).bucket("thread-read"));
+    route
+        .put("/reactions/{type}/{id}", reactions::update)
+        .middleware(Throttle::per_minute(60).bucket("reaction"));
+    route
+        .get("/reactions/{type}/{id}/people", reactions::people)
+        .middleware(Throttle::per_minute(120).bucket("reaction-people"));
+    route.get("/settings/reactions", reaction_settings::edit);
+    route
+        .put("/settings/reactions", reaction_settings::update)
+        .middleware(Throttle::per_minute(30).bucket("reaction-settings"));
 }
 
 fn reading_posts(route: &mut Router) {

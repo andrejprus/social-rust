@@ -11,7 +11,7 @@ use super::{Access, Closed, MAX_BODY, MAX_HANDLES, find, handles_in, quote};
 use crate::domain::feed::sync;
 use crate::domain::posts::{audience, mentions};
 use crate::domain::privacy::policy;
-use crate::domain::{handles, media};
+use crate::domain::{handles, media, reactions};
 use crate::models::{
     Comment, CommentAddressee, EVERY_READER, MEDIA_DISK, MENTION, POST_AUTHOR_ONLY, Post, REPLY_TO, User,
 };
@@ -334,6 +334,7 @@ async fn empty(mut comment: Comment) -> laravel::Result<Option<String>> {
         .filter(CommentAddressee::comment_id.eq(comment.id))
         .delete()
         .await?;
+    reactions::forget(reactions::COMMENT, &[comment.id]).await?;
     let number = i64::try_from(comment.id).unwrap_or_default();
     let quoting = Comment::query()
         .filter(col("comments.quote_source_id").eq(number))
@@ -394,6 +395,7 @@ pub async fn retire_author(user: u64) -> laravel::Result<Vec<String>> {
     let own = Post::query().filter(Post::author_id.eq(user)).get().await?;
     for post in own.into_iter() {
         files.extend(pictures_under(post.id).await?);
+        reactions::forget_post(post.id).await?;
     }
 
     Ok(files)

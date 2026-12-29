@@ -31,6 +31,7 @@ export const routeIcons: Record<string, IconName> = {
     '/feed/shared/{token}': 'copy',
     '/feed/explain/{post}': 'about',
     '/settings/feed': 'feed',
+    '/settings/reactions': 'react',
     '/people': 'friends',
     '/friends': 'friends',
     '/following': 'rss',
@@ -146,6 +147,7 @@ export const dataRoutes = [
     '/posts/{post}/next-unread',
     '/comments/{id}/image',
     '/comments/{id}/branch',
+    '/reactions/{type}/{id}/people',
 ];
 
 const patterns = Object.entries(routeIcons).map(

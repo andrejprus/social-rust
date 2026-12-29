@@ -1,6 +1,7 @@
 import type { CardView } from './LinkCard';
 import type { PersonSummary } from '../../types';
 import type { IconName } from '../AppIcon';
+import type { ReactionSummary } from '../reactions/types';
 
 export type PostAudience = 'everyone' | 'members' | 'friends' | 'close' | 'custom' | 'only_me';
 
@@ -191,4 +192,6 @@ export interface PostView {
     linkCard: CardView | null;
     /** Replies the reader is shown, for a signed-in one. */
     comments?: number | null;
+    /** Where the reader can react. */
+    reactions?: ReactionSummary | null;
 }

@@ -3,6 +3,7 @@ import { useId, type ReactNode } from 'react';
 
 import { useT, type Key } from '../../lib/i18n';
 import { AppIcon } from '../AppIcon';
+import { ReactionBar } from '../reactions/ReactionBar';
 import { Avatar } from '../ui';
 import { When } from '../When';
 import { LinkCard } from './LinkCard';
@@ -127,6 +128,7 @@ export function PostArticle({
                     ))}
                 </ul>
             )}
+            {post.reactions && <ReactionBar target="post" id={post.id} summary={post.reactions} />}
             {children}
         </article>
     );

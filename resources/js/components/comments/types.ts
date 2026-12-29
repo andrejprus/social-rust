@@ -1,3 +1,5 @@
+import type { ReactionSummary } from '../reactions/types';
+
 export interface ReplyPerson {
     name: string;
     handle: string | null;
@@ -36,6 +38,7 @@ export interface ReplyView {
     quote: ReplyQuote | null;
     image: { url: string; width: number; height: number; alt: string } | null;
     unread: 'new' | 'edited' | null;
+    reactions: ReactionSummary | null;
 }
 
 export interface Branch {

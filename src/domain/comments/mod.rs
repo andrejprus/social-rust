@@ -52,7 +52,7 @@ pub struct Access {
     pub blocked: HashSet<u64>,
 }
 
-async fn blocked_with(viewer: u64) -> laravel::Result<HashSet<u64>> {
+pub(crate) async fn blocked_with(viewer: u64) -> laravel::Result<HashSet<u64>> {
     let (mine, theirs) = blocking::hidden_from(viewer);
 
     Ok(User::query()

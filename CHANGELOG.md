@@ -1,8 +1,14 @@
 # Changelog
 
-**Current version 03.68**
+**Current version 03.71**
 
 ## 2026-12-29
+
+### Reactions
+
+- **03.71** · Choose who sees your reactions, hide numbers, and turn off animation or vibration in the settings
+- **03.70** · See who reacted, search the names that are shown to you and filter them by sign; friends come first
+- **03.69** · React to posts and replies with six signs: a tap for your usual one, a hold or a button for all of them, also by keyboard
 
 ### Feed
 

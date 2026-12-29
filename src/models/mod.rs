@@ -13,6 +13,7 @@ mod poll;
 mod post;
 mod privacy;
 mod profile;
+mod reaction;
 mod user;
 
 pub use block::{BlockMode, UserBlock, UserBlockFactory};
@@ -54,4 +55,5 @@ pub use profile::{
     ProfileDraft, Step, UserInterest,
 };
 
+pub use reaction::{Reaction, ReactionFactory, ReactionPrefs, ReactionPrefsFactory};
 pub use user::{AVATAR_DISK, AVATAR_PATH, AccountStatus, User, UserFactory};

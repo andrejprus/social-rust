@@ -19,6 +19,7 @@ pub mod passwords;
 pub mod posts;
 pub mod privacy;
 pub mod profiles;
+pub mod reactions;
 pub mod registration;
 pub mod starter_sets;
 

@@ -104,13 +104,15 @@ export function applied(
         }
         // Who signs it, that it was edited and the counts show at once; the words stay until
         // asked for.
-        const { author, coauthors, editedAt, historyPublic } = post;
+        const { author, coauthors, editedAt, historyPublic, comments, reactions } = post;
         patched[id] = {
             ...now,
             author,
             coauthors,
             editedAt,
             historyPublic,
+            comments,
+            reactions,
             blocks: recounted(now.blocks, post.blocks),
         };
         waiting[id] = post;
