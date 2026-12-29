@@ -20,7 +20,7 @@ import { FeedRollup } from './FeedRollup';
 import { rollups, rowItems, type Row } from './rollups';
 import { useCardKeys, useKeptPlace, useSteadyCards } from './scroll';
 import type { PostView } from '../posts/types';
-import type { FeedItem, FeedTab } from './types';
+import type { FeedItem, Reading } from './types';
 
 export interface ListChanges {
     gone: Record<string, number>;
@@ -113,7 +113,7 @@ export function FeedList({
     /** Posts slipped in above since the list was loaded. */
     revealed?: FeedItem[];
     changes?: ListChanges;
-    tab?: FeedTab;
+    tab?: Reading;
     zone?: string;
     ranged?: boolean;
     /** Whether a heading stands where one day ends and the next begins. */

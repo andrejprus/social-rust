@@ -1,11 +1,15 @@
 # Changelog
 
-**Current version 03.46**
+**Current version 03.50**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.50** · Compare two sets by what only one has, shared authors, reach and posts per day.
+- **03.49** · Share a set's composition by link without your private sources, take a copy and apply the original's later changes.
+- **03.48** · A set can have a key, a tab on the home screen, be the one it opens on, stay hidden until a date, and be ordered, duplicated or deleted.
+- **03.47** · Your sets: put together a feed from authors, topics and other sets, with conditions, a period and a trial on one post.
 - **03.46** · A post edited so that one of your rules hides it now leaves the open feed, and merge suggestions and overlap warnings take rules in between into account.
 - **03.45** · Counting old posts for less now also lowers the ones already seen.
 - **03.44** · A list kept in your own order follows your rules and hidden sources as soon as you change them, and keeps pinned places.

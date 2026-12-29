@@ -12,7 +12,7 @@ import { Card, GoneCard } from './FeedCard';
 import { FeedList } from './FeedList';
 import { goTo } from './scroll';
 import { useFeedSync } from './sync';
-import type { FeedFilters, FeedPosts, FeedTab, FeedWindow } from './types';
+import type { FeedFilters, FeedPosts, FeedTab, FeedWindow, Reading } from './types';
 
 /**
  * One reading of a feed, kept current: the post a link pointed at, what came in since, and the
@@ -35,7 +35,7 @@ export function FeedBody({
     ordered,
     display,
 }: {
-    tab: FeedTab;
+    tab: Reading;
     filters: FeedFilters;
     window: FeedWindow;
     posts: FeedPosts;

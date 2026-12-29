@@ -80,6 +80,7 @@ function Details({ item, post, display }: { item: FeedItem; post: PostView; disp
         followed: t('feed.path_followed', { name: post.author.name }),
         topic: t('feed.path_topic', { topic: item.topic ? t(`interest.${item.topic}` as Key) : '' }),
         friend: t('feed.path_friend', { name: post.author.name }),
+        set: t('feed.path_set'),
     };
     if (!display.readingTime && !display.language && !(display.sourcePath && item.from)) return null;
 

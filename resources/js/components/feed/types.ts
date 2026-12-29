@@ -2,11 +2,18 @@ import type { IconName } from '../AppIcon';
 import type { PostView } from '../posts/types';
 
 export type FeedTab = 'all' | 'following' | 'close' | 'faves';
+/** What is being read: a tab, or one of the reader's own sets, which the filters name. */
+export type Reading = FeedTab | 'set';
 export type FeedOrder = 'newest' | 'faves' | 'weighted';
 
 export const orderIcons: Record<FeedOrder, IconName> = { newest: 'clock', faves: 'star', weighted: 'filter' };
 
-export const tabIcons: Record<FeedTab, IconName> = { all: 'home', following: 'rss', close: 'heart', faves: 'star' };
+export const tabIcons: Record<FeedTab, IconName> = {
+    all: 'home',
+    following: 'rss',
+    close: 'heart',
+    faves: 'star',
+};
 
 /** One of the posts that say the same thing. */
 export interface Version {
@@ -40,7 +47,7 @@ export interface FeedItem {
     /** A friend's, not from anything subscribed to. */
     outside: boolean;
     /** Which of the reader's sources brought it. */
-    from?: 'own' | 'followed' | 'topic' | 'friend';
+    from?: 'own' | 'followed' | 'topic' | 'friend' | 'set';
     topic?: string | null;
     /** Its author said a correction changed much. */
     corrected?: boolean;
@@ -48,7 +55,15 @@ export interface FeedItem {
     stack?: Stacked | null;
 }
 
-export type EmptyReason = 'filtered' | 'no_sources' | 'muted' | 'quiet' | 'rules';
+export type EmptyReason =
+    | 'filtered'
+    | 'no_sources'
+    | 'muted'
+    | 'quiet'
+    | 'rules'
+    | 'criteria'
+    | 'window'
+    | 'unavailable';
 
 export interface FeedPosts {
     data: FeedItem[];
@@ -78,6 +93,8 @@ export interface FeedFilters {
     read: string;
     language: string;
     zone: string;
+    /** The number of the set being read, or nothing. */
+    set: string;
 }
 
 export interface SourceChoice {

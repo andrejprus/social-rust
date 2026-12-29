@@ -9,6 +9,7 @@ import { GoToDay, ToTop, type Place } from '../../components/feed/FeedJump';
 import { FeedFailed } from '../../components/feed/FeedList';
 import { FeedWelcome } from '../../components/feed/FeedWelcome';
 import { topCard } from '../../components/feed/scroll';
+import { SetCover, useSetHotkeys, type OpenSet, type SetTab } from '../../components/feed/sets';
 import {
     orderIcons,
     tabIcons,
@@ -17,6 +18,7 @@ import {
     type FeedPosts,
     type FeedTab,
     type FeedWindow,
+    type Reading,
     type SourceChoice,
     type Suggestion,
 } from '../../components/feed/types';
@@ -34,7 +36,7 @@ import { useLatched } from '../../lib/loading';
 interface Props {
     /** Absent where reading it failed. */
     posts?: FeedPosts;
-    tab: FeedTab;
+    tab: Reading;
     tabs: { key: FeedTab; hasNew: boolean }[];
     filters: FeedFilters;
     sources: SourceChoice[];
@@ -54,6 +56,10 @@ interface Props {
     sessionLimit: number;
     keys: boolean;
     historyPrivate: boolean;
+    /** The reader's sets: their tabs and the one being read. */
+    sets: { tabs: SetTab[]; open: OpenSet | null };
+    /** New posts in each set since it was last opened; read after the page. */
+    setCounts?: Record<string, number>;
     suggestions?: Suggestion[];
     sample?: PostView[];
 }
@@ -84,6 +90,9 @@ const emptyIcons: Record<NonNullable<FeedPosts['empty']>, IconName> = {
     muted: 'hide',
     quiet: 'posts',
     rules: 'filter',
+    criteria: 'filter',
+    window: 'calendar',
+    unavailable: 'forbidden',
 };
 
 export default function Feed({
@@ -106,6 +115,8 @@ export default function Feed({
     sessionLimit,
     keys,
     historyPrivate,
+    sets,
+    setCounts,
     suggestions,
     sample,
 }: Props) {
@@ -193,11 +204,16 @@ export default function Feed({
         },
     ];
     const narrowed = fields.some((field) => filters[field.name as keyof FeedFilters]);
+    useSetHotkeys(sets.tabs, keys);
+    // Which set is read goes along with whatever else is asked of the feed.
+    const open = sets.open;
+    const inSet: Record<string, string> = filters.set ? { set: filters.set } : {};
+    const shownSets = sets.tabs.filter((set) => set.onHome || set.id === open?.id);
     // Only the list and what follows from the filters is asked for again.
     const apply = (values: FilterValues) =>
         router.get(
             '/feed',
-            { tab, ...filled(values) },
+            { tab, ...filled(values), ...inSet },
             action.track('filters', {
                 only: ['posts', 'filters', 'resumed', 'window', 'day', 'rules'],
                 reset: ['posts'],
@@ -257,8 +273,8 @@ export default function Feed({
             <header className={held ? 'feed-head is-held' : 'feed-head'}>
                 <h1 className="title-page">{t('nav.home')}</h1>
                 <p className="status status-quiet">
-                    <AppIcon name={orderIcons[order]} />
-                    {t(`feed.order_${order}`)}
+                    <AppIcon name={orderIcons[tab === 'set' ? 'newest' : order]} />
+                    {t(`feed.order_${tab === 'set' ? 'newest' : order}`)}
                 </p>
                 <div className="ml-auto flex flex-wrap gap-2">
                     <GoToDay zone={zone} busy={action.running === 'day'} onDay={toDay} />
@@ -317,6 +333,10 @@ export default function Feed({
                             <AppIcon name="filter" />
                             {t('feed.rules')}
                         </Link>
+                        <Link href="/feed/sets" className={buttonClass('secondary')}>
+                            <AppIcon name="list" />
+                            {t('feedsets.title')}
+                        </Link>
                     </div>
                 ) : (
                     <>
@@ -336,6 +356,26 @@ export default function Feed({
             </section>
             {welcome.starting && <FeedWelcome first={welcome.first} suggestions={suggestions} sample={sample} />}
             <nav aria-label={t('feed.tabs')} className="tabs card-body">
+                {shownSets.map((set) => (
+                    <Link
+                        key={set.id}
+                        href={`/feed?set=${set.id}`}
+                        aria-current={set.id === open?.id ? 'page' : undefined}
+                        aria-keyshortcuts={keys && set.hotkey !== null ? String(set.hotkey) : undefined}
+                        className="tabs-tab"
+                    >
+                        <SetCover cover={set.cover} />
+                        {set.name}
+                        {set.id !== open?.id && (setCounts?.[set.id] ?? 0) > 0 && (
+                            <>
+                                <span aria-hidden="true" className="feed-dot" />
+                                <span className="sr-only">
+                                    {t('feedsets.new_count', { count: setCounts![set.id] })}
+                                </span>
+                            </>
+                        )}
+                    </Link>
+                ))}
                 {tabs.map(({ key, hasNew }) => (
                     <Link
                         key={key}
@@ -354,10 +394,29 @@ export default function Feed({
                     </Link>
                 ))}
             </nav>
+            {open && (
+                <section className="card-body form-stack" aria-labelledby="open-set">
+                    <h2 id="open-set" className="title-card label-icon break-words">
+                        <SetCover cover={open.cover} />
+                        {open.name}
+                    </h2>
+                    {open.description && <p className="muted break-words">{open.description}</p>}
+                    {open.updates && (
+                        <p className="status status-warn">
+                            <AppIcon name="refresh" />
+                            {t('feedsets.origin_waiting', { name: open.name })}
+                        </p>
+                    )}
+                    <Link href={`/feed/sets/${open.id}`} className={buttonClass('secondary')}>
+                        <AppIcon name="edit" />
+                        {t('feedsets.manage')}
+                    </Link>
+                </section>
+            )}
             <FilterPanel
                 fields={fields}
                 value={{ ...filters }}
-                status={(values) => <LiveCount url={`/feed/count?tab=${tab}`} values={values} />}
+                status={(values) => <LiveCount url={`/feed/count?tab=${tab}`} values={{ ...values, ...inSet }} />}
                 busy={action.running === 'filters'}
                 onApply={apply}
             />
@@ -419,7 +478,7 @@ export default function Feed({
                     )}
                     {rules.first && (
                         <Link
-                            href={`/feed?${new URLSearchParams({ tab, post: rules.first })}`}
+                            href={`/feed?${new URLSearchParams({ tab, ...inSet, post: rules.first })}`}
                             className={buttonClass('secondary')}
                         >
                             <AppIcon name="reveal" />
@@ -469,8 +528,8 @@ export default function Feed({
                     posts={posts}
                     linked={linked}
                     zone={zone}
-                    days={order === 'newest'}
-                    ordered={order !== 'newest'}
+                    days={tab === 'set' || order === 'newest'}
+                    ordered={tab !== 'set' && order !== 'newest'}
                     keys={keys}
                     display={display}
                     silent={historyPrivate}

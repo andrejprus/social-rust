@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { PersonSummary } from '../../types';
 import { sendJson } from '../../lib/send';
 import type { PostBlock, PostView } from '../posts/types';
-import type { FeedFilters, FeedItem, FeedTab, FeedWindow } from './types';
+import type { FeedFilters, FeedItem, FeedTab, FeedWindow, Reading } from './types';
 
 export const CHECK_MS = 30_000;
 const SLOWEST_MS = 300_000;
@@ -139,7 +139,7 @@ export function useFeedSync({
     root,
     onTabs,
 }: {
-    tab: FeedTab;
+    tab: Reading;
     filters: FeedFilters;
     window: FeedWindow;
     items: FeedItem[];

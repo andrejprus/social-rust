@@ -11,9 +11,9 @@ export interface Explanation {
     order: 'newest' | 'faves' | 'weighted';
     position: number;
     byTime: number;
-    source: 'own' | 'followed' | 'topic' | 'friend';
+    source: 'own' | 'followed' | 'topic' | 'friend' | 'set';
     favourite: boolean;
-    weights: { name: 'favourites' | 'long_texts' | 'external_links'; hours: number; applied: boolean }[];
+    weights: { name: 'favourites' | 'long_texts' | 'external_links' | 'old_decay'; hours: number; applied: boolean }[];
     ageing: number;
     moved: ('spacing' | 'topic' | 'share' | 'new_author' | 'rare')[];
     editedAt: string | null;
@@ -24,6 +24,7 @@ const sourceIcons: Record<Explanation['source'], IconName> = {
     followed: 'rss',
     topic: 'list',
     friend: 'friends',
+    set: 'list',
 };
 
 type State = { state: 'loading' } | { state: 'failed' } | { state: 'done'; found: Explanation };
