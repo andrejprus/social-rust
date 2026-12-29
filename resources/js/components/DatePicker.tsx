@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { clearControl, useDismiss } from '../lib/control';
 import { maskDate, padDate, parseDate, today } from '../lib/date';
@@ -44,14 +44,33 @@ export function DatePicker({
 
     useDismiss(root, open, close);
 
-    const problem = () => {
+    const problem = (text: string) => {
         const last = max ?? today();
 
-        if (!parseDate(value)) return t('date.invalid');
-        if (value < min) return t('date.too_early', { date: min });
-        if (value > last) return t('date.too_late', { date: last });
+        if (!parseDate(text)) return t('date.invalid');
+        if (text < min) return t('date.too_early', { date: min });
+        if (text > last) return t('date.too_late', { date: last });
     };
-    const message = error ?? (left && value !== '' ? problem() : undefined);
+    const refuses = useRef(problem);
+    refuses.current = problem;
+
+    // A form with a wrong date is not sent: the field says why and takes the focus.
+    useEffect(() => {
+        const field = input.current!;
+        const check = (event: Event) => {
+            const text = padDate(field.value);
+            if (text === '' || !refuses.current(text)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            field.focus();
+            setLeft(true);
+        };
+        const form = field.form;
+        form?.addEventListener('submit', check);
+
+        return () => form?.removeEventListener('submit', check);
+    }, []);
+    const message = error ?? (left && value !== '' ? problem(value) : undefined);
 
     return (
         <FieldShell id={id} label={label} error={message}>
@@ -86,6 +105,10 @@ export function DatePicker({
                             const text = event.target.value;
                             // Deleting must not bring a dash straight back.
                             onChange(text.length < value.length ? text : maskDate(text));
+                        }}
+                        onKeyDown={(event) => {
+                            // Enter sends the form without a blur.
+                            if (event.key === 'Enter' && padDate(value) !== value) onChange(padDate(value));
                         }}
                         onFocus={() => setLeft(false)}
                         onBlur={() => {
