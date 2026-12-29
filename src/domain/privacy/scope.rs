@@ -1,0 +1,74 @@
+//! The same rules as query conditions, for lists, searches and counts. They must be applied
+//! before anything is counted, sorted or paginated. Only known stored values let a row
+//! through, so an unknown one drops out as `decide` would deny it.
+
+use laravel::db::{self, Condition, col};
+
+use crate::domain::accounts;
+use crate::models::Audience;
+
+/// What each row's owner counts the viewer as. The modules that know pass their own
+/// subquery conditions; while there are none, nothing matches.
+pub struct Memberships {
+    pub friend: Condition,
+    pub close: Condition,
+    pub listed: Condition,
+}
+
+impl Default for Memberships {
+    fn default() -> Self {
+        let nothing = || db::any(std::iter::empty::<Condition>());
+
+        Self {
+            friend: nothing(),
+            close: nothing(),
+            listed: nothing(),
+        }
+    }
+}
+
+/// The accounts that are shown to others.
+fn visible_owner(column: &str) -> Condition {
+    col(column).is_in(db::table("users").select(["id"]).filter(accounts::visible()))
+}
+
+/// Which rows of an item table `viewer` may see, by the owner and audience columns.
+pub fn audience_condition(owner: &str, audience: &str, viewer: Option<u64>, is: Memberships) -> Condition {
+    let is_one_of = |audiences: &[Audience]| {
+        col(audience).is_in(audiences.iter().copied().map(Audience::as_str).collect::<Vec<_>>())
+    };
+    let Some(viewer) = viewer else {
+        return visible_owner(owner) & is_one_of(&[Audience::Everyone]);
+    };
+    let others = is_one_of(&[Audience::Everyone, Audience::Members])
+        | (is_one_of(&[Audience::Friends]) & is.friend)
+        | (is_one_of(&[Audience::Close]) & is.close)
+        | (is_one_of(&[Audience::Custom]) & is.listed);
+
+    col(owner).eq(viewer) | (visible_owner(owner) & others)
+}
+
+/// Which profiles `viewer` may see the card of, over the `profiles` table.
+pub fn readable_profiles(viewer: Option<u64>) -> Condition {
+    let entries = || {
+        db::table("audience_member_entries")
+            .filter(col("audience_member_entries.user_id").eq(col("profiles.user_id")))
+            .filter(col("audience_member_entries.subject_type").eq("profile_card"))
+            .filter(col("audience_member_entries.subject_id").eq(0))
+            .filter(col("audience_member_entries.ability").ne("comment"))
+    };
+    let allows = col("audience_member_entries.ability").eq("view") & col("audience_member_entries.effect").eq("allow");
+    let keeps_out = !allows.clone();
+    let card = |audience: Audience| col("profiles.card_audience").eq(audience.as_str());
+    let Some(viewer) = viewer else {
+        // Any exclusion hides it from signed-out visitors, or the excluded would only sign out.
+        return visible_owner("profiles.user_id") & card(Audience::Everyone) & !db::exists(entries().filter(keeps_out));
+    };
+    let mine = || entries().filter(col("audience_member_entries.member_id").eq(viewer));
+    let others = (card(Audience::Everyone)
+        | card(Audience::Members)
+        | (card(Audience::Custom) & db::exists(mine().filter(allows))))
+        & !db::exists(mine().filter(keeps_out));
+
+    col("profiles.user_id").eq(viewer) | (visible_owner("profiles.user_id") & others)
+}

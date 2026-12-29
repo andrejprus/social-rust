@@ -10,9 +10,11 @@ use laravel::validation::InvalidInput;
 use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::handles;
 use crate::domain::names::{self, OneAlphabet};
-use crate::domain::profiles::{self, Audiences, Viewer};
+use crate::domain::privacy::profile::ProfileRules;
+use crate::domain::privacy::{Relation, center};
+use crate::domain::profiles::{self, Audiences, Change};
 use crate::domain::registration::{MinimumAge, VisibleText};
-use crate::models::{AVATAR_DISK, Audience, NameOrder, User};
+use crate::models::{AVATAR_DISK, NameOrder, OfferedAudience, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -30,10 +32,13 @@ pub struct UpdateProfile {
     handle: Option<String>,
     #[validate(max_length(500), label = "attribute.bio")]
     bio: Option<String>,
-    card_audience: Audience,
-    bio_audience: Audience,
-    birth_date_audience: Audience,
-    gender_audience: Audience,
+    card_audience: OfferedAudience,
+    bio_audience: OfferedAudience,
+    birth_date_audience: OfferedAudience,
+    gender_audience: OfferedAudience,
+    /// The owner has seen who gains access and agrees.
+    #[serde(default)]
+    confirm_widening: bool,
 }
 
 #[laravel::input]
@@ -49,9 +54,9 @@ pub struct UpdateAvatar {
     avatar: UploadedFile,
 }
 
-fn handle_error(message: String) -> laravel::Error {
+fn invalid(field: &str, message: String) -> laravel::Error {
     let mut errors = InvalidInput::new();
-    errors.add("handle", message);
+    errors.add(field, message);
     errors.into()
 }
 
@@ -60,7 +65,8 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
     let Some(profile) = profiles::find(user.id).await? else {
         laravel::abort!(404);
     };
-    let preview = |viewer| profiles::public_card(&user, &profile, viewer);
+    let rules = ProfileRules::of(&profile).await?;
+    let preview = |relation| profiles::public_card(&user, &profile, &rules, &relation);
 
     Ok(inertia::render(
         "Settings/Profile",
@@ -68,15 +74,15 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
             "profile" => serde_json::json!({
                 "handle": profile.handle,
                 "bio": profile.bio,
-                "cardAudience": profile.card_audience,
-                "bioAudience": profile.bio_audience,
-                "birthDateAudience": profile.birth_date_audience,
-                "genderAudience": profile.gender_audience,
+                "cardAudience": OfferedAudience::shown(&profile.card_audience),
+                "bioAudience": OfferedAudience::shown(&profile.bio_audience),
+                "birthDateAudience": OfferedAudience::shown(&profile.birth_date_audience),
+                "genderAudience": OfferedAudience::shown(&profile.gender_audience),
             }),
             "previews" => serde_json::json!({
-                "everyone": preview(Viewer::Guest),
-                "members": preview(Viewer::Member),
-                "only_me": preview(Viewer::Owner),
+                "everyone": preview(Relation::guest()),
+                "members": preview(Relation::any_member()),
+                "only_me": preview(Relation::between(user.id, Some(user.id))),
             }),
         },
     ))
@@ -95,7 +101,7 @@ pub async fn update(
     if handle != profile.handle
         && let Err(rejection) = handles::check(&handle, user.id).await?
     {
-        return Err(handle_error(rejection.message()));
+        return Err(invalid("handle", rejection.message()));
     }
     let order = profile.name_order.unwrap_or(NameOrder::GivenFirst);
     let (first_name, last_name) = match form.first_name.clone() {
@@ -103,12 +109,13 @@ pub async fn update(
         None => (user.first_name.clone(), user.last_name.clone()),
     };
     let audiences = Audiences {
-        card: form.card_audience,
-        bio: form.bio_audience,
-        birth_date: form.birth_date_audience,
-        gender: form.gender_audience,
+        card: form.card_audience.into(),
+        bio: form.bio_audience.into(),
+        birth_date: form.birth_date_audience.into(),
+        gender: form.gender_audience.into(),
     };
-    let changed = profiles::change(user.id, &handle, form.bio.clone(), audiences, async || {
+    let confirmed = form.confirm_widening;
+    let changed = profiles::change(user.id, &handle, form.bio.clone(), audiences, confirmed, async || {
         update!(user {
             first_name: &first_name,
             last_name: &last_name,
@@ -119,11 +126,12 @@ pub async fn update(
         .await
     })
     .await?;
-    if !changed {
-        return Err(handle_error(lang::get!("validation_rule.handle_taken")));
-    }
 
-    Ok(Redirect::back().with("status", lang::get!("flash.profile_saved")))
+    match changed {
+        Change::Done => Ok(Redirect::back().with("status", lang::get!("flash.profile_saved"))),
+        Change::HandleTaken => Err(invalid("handle", lang::get!("validation_rule.handle_taken"))),
+        Change::Widens(widening) => Err(invalid("confirm_widening", center::describe(&widening))),
+    }
 }
 
 pub async fn update_avatar(

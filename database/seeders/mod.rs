@@ -6,9 +6,11 @@
 
 mod onboarding;
 mod password_reset;
+mod privacy;
 
 pub use onboarding::questionnaire_states;
 pub use password_reset::password_reset_states;
+pub use privacy::privacy_states;
 
 use laravel::config::app::Environment;
 use laravel::db;
@@ -99,6 +101,8 @@ pub async fn database() -> laravel::Result<()> {
         let disputed = DEMOS[number % DEMOS.len()].handle;
         db::transaction(async |_| seed(number, demo, disputed).await).await?;
     }
+    // A second pass: these name another demo account, which must exist by now.
+    db::transaction(async |_| privacy::demo(&DEMOS).await).await?;
 
     Ok(())
 }
@@ -154,7 +158,7 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
     )
     .await?;
 
-    let [card, bio, born, gender] = demo.audiences;
+    let [card, bio, born, gender] = demo.audiences.map(Audience::as_str);
     match Profile::first_where(Profile::user_id.eq(user.id)).await? {
         Some(mut profile) => {
             update!(profile {

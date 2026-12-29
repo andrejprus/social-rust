@@ -1,0 +1,324 @@
+//! The privacy screen: what the owner reads there and the changes made from it. Anything that
+//! would show more than before needs the owner's explicit agreement.
+
+use laravel::db;
+use laravel::lang;
+use laravel::model::{create, update};
+use laravel::pagination::Paginator;
+use serde::Serialize;
+
+use super::profile::{Exceptions, ProfilePart, ProfileRules, stored};
+use super::reach::{self, Reach, Widening};
+use super::{Reason, policy, relation};
+use crate::domain::profiles;
+use crate::models::{Audience, AudienceMemberEntry, OfferedAudience, PrivacySetting, Profile, User};
+
+const PER_PAGE: u64 = 20;
+
+/// Spells out who would newly see what, for the confirmation before it happens.
+pub fn describe(widening: &Widening) -> String {
+    let mut parts: Vec<String> = widening.parts.iter().map(|part| lang::get!(part.label())).collect();
+    if widening.spellings {
+        parts.push(lang::get!("privacy.widening_spellings"));
+    }
+    let parts = parts.join(", ");
+    let members = match widening.members {
+        1 => lang::get!("privacy.widening_member", parts = parts),
+        count => lang::get!("privacy.widening_members", parts = parts, count = count),
+    };
+
+    match (widening.members, widening.signed_out) {
+        (0, true) => lang::get!("privacy.widening_signed_out_only", parts = parts),
+        (_, true) => format!("{members} {}", lang::get!("privacy.widening_signed_out")),
+        (_, false) => members,
+    }
+}
+
+/// One part of the profile as the screen lists it.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleRow {
+    pub part: &'static str,
+    pub audience: OfferedAudience,
+    pub excluded: usize,
+    pub reach: Reach,
+}
+
+pub async fn rules(owner: u64, profile: &Profile) -> laravel::Result<Vec<RuleRow>> {
+    let exceptions = Exceptions::of(owner).await?;
+    let rules = ProfileRules::new(stored(profile)).except(&exceptions);
+    let mut rows = Vec::new();
+    for (part, audience) in ProfilePart::ALL.into_iter().zip(stored(profile)) {
+        rows.push(RuleRow {
+            part: part.key(),
+            audience: OfferedAudience::shown(audience),
+            excluded: rules.chain(part).last().map_or(0, |rule| rule.deny_members.len()),
+            reach: reach::reach(owner, &rules, part).await?,
+        });
+    }
+
+    Ok(rows)
+}
+
+/// How many people each part would reach with these audiences, before they are saved.
+pub async fn reach_of(owner: u64, audiences: [&str; 4]) -> laravel::Result<Vec<(ProfilePart, Reach)>> {
+    let rules = ProfileRules::new(audiences).except(&Exceptions::of(owner).await?);
+    let mut all = Vec::new();
+    for part in ProfilePart::ALL {
+        all.push((part, reach::reach(owner, &rules, part).await?));
+    }
+
+    Ok(all)
+}
+
+/// Somebody the owner may currently see.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Person {
+    pub name: String,
+    pub handle: String,
+    pub avatar_url: Option<String>,
+}
+
+/// One person kept out of one part. `person` is absent once they are hidden from the owner,
+/// who can still remove the entry.
+#[derive(Debug, Serialize)]
+pub struct ExceptionRow {
+    pub id: u64,
+    pub part: &'static str,
+    pub person: Option<Person>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Page {
+    pub items: Vec<ExceptionRow>,
+    pub total: u64,
+    pub previous: Option<String>,
+    pub next: Option<String>,
+}
+
+async fn visible_person(member: u64, owner: u64) -> laravel::Result<Option<Person>> {
+    let (Some(user), Some(profile)) = (User::find(member).await?, profiles::find(member).await?) else {
+        return Ok(None);
+    };
+
+    Ok(profiles::card_for(&user, &profile, Some(owner))
+        .await?
+        .map(|card| Person {
+            name: card.name,
+            handle: card.handle,
+            avatar_url: card.avatar_url,
+        }))
+}
+
+/// Who the owner keeps out of the given parts, a page at a time.
+pub async fn exceptions(owner: u64, parts: &[ProfilePart]) -> laravel::Result<Page> {
+    let subjects: Vec<&str> = parts.iter().copied().map(ProfilePart::subject_type).collect();
+    let entries: Paginator<AudienceMemberEntry> = AudienceMemberEntry::query()
+        .filter(AudienceMemberEntry::user_id.eq(owner))
+        .filter(AudienceMemberEntry::subject_type.is_in(subjects))
+        .filter(AudienceMemberEntry::subject_id.eq(0))
+        .filter(AudienceMemberEntry::ability.ne("comment"))
+        .filter(AudienceMemberEntry::effect.ne("allow"))
+        .order_by(AudienceMemberEntry::id.desc())
+        .paginate(PER_PAGE)
+        .await?
+        .with_query_string();
+    let (total, previous, next) = (entries.total(), entries.previous_page_url(), entries.next_page_url());
+    let mut items = Vec::new();
+    for entry in entries.into_items() {
+        let Some(part) = ProfilePart::of_subject(&entry.subject_type) else {
+            continue;
+        };
+        items.push(ExceptionRow {
+            id: entry.id,
+            part: part.key(),
+            person: visible_person(entry.member_id, owner).await?,
+        });
+    }
+
+    Ok(Page {
+        items,
+        total,
+        previous,
+        next,
+    })
+}
+
+/// How a change made on the screen ended.
+pub enum Outcome {
+    Done,
+    NotFound,
+    /// It would show more than now and the owner has not agreed to that.
+    Widens(Widening),
+}
+
+pub async fn set_limited_mode(owner: u64, limited: bool, confirmed: bool) -> laravel::Result<Outcome> {
+    db::transaction(async |_| {
+        if !limited
+            && !confirmed
+            && let Some(profile) = profiles::find(owner).await?
+        {
+            let mut exceptions = Exceptions::of(owner).await?;
+            let before = ProfileRules::new(stored(&profile)).except(&exceptions);
+            exceptions.limited = false;
+            let after = ProfileRules::new(stored(&profile)).except(&exceptions);
+            let has_spellings = profile.latin_name.is_some() || profile.pronunciation.is_some();
+            let widening = reach::widening(owner, &before, &after, has_spellings).await?;
+            if !widening.is_empty() {
+                return Ok(Outcome::Widens(widening));
+            }
+        }
+        match policy::settings(owner).await? {
+            Some(mut settings) => {
+                update!(settings { limited_mode: limited }).await?;
+            }
+            None => {
+                create!(PrivacySetting {
+                    user_id: owner,
+                    limited_mode: limited,
+                    friend_list_mutual_only: true,
+                    tag_review: true,
+                    discoverable_by_email: false,
+                    discoverable_by_phone: false,
+                })
+                .await?;
+            }
+        }
+
+        Ok(Outcome::Done)
+    })
+    .await
+}
+
+/// The account behind a handle, as far as `asker` may know about it. A hidden account and an
+/// unused handle look the same.
+async fn known_by_handle(asker: u64, handle: &str) -> laravel::Result<Option<(User, Profile)>> {
+    let handle = handle.trim().trim_start_matches('@').to_lowercase();
+    let Some(profile) = Profile::first_where(Profile::handle.eq(handle.as_str())).await? else {
+        return Ok(None);
+    };
+    let user = User::find_or_fail(profile.user_id).await?;
+    let known = profiles::card_for(&user, &profile, Some(asker)).await?.is_some();
+
+    Ok(known.then_some((user, profile)))
+}
+
+pub enum Exclusion {
+    Done,
+    UnknownHandle,
+    Yourself,
+}
+
+/// Keeps somebody out of a part of the owner's profile. Repeating it changes nothing.
+pub async fn exclude(owner: u64, handle: &str, part: ProfilePart) -> laravel::Result<Exclusion> {
+    let Some((member, _)) = known_by_handle(owner, handle).await? else {
+        return Ok(Exclusion::UnknownHandle);
+    };
+    if member.id == owner {
+        return Ok(Exclusion::Yourself);
+    }
+    db::transaction(async |_| {
+        let entry = AudienceMemberEntry::first_or_create(
+            AudienceMemberEntry::user_id.eq(owner)
+                & AudienceMemberEntry::member_id.eq(member.id)
+                & AudienceMemberEntry::subject_type.eq(part.subject_type())
+                & AudienceMemberEntry::subject_id.eq(0)
+                & AudienceMemberEntry::ability.eq("view"),
+            create!(AudienceMemberEntry {
+                user_id: owner,
+                member_id: member.id,
+                subject_type: part.subject_type(),
+                subject_id: 0_u64,
+                ability: "view",
+                effect: "deny",
+            }),
+        )
+        .await?;
+        // A refusal wins over an earlier permission for the same person.
+        if entry.effect != "deny" {
+            let mut entry = entry;
+            update!(entry { effect: "deny" }).await?;
+        }
+
+        Ok(Exclusion::Done)
+    })
+    .await
+}
+
+/// Lets an excluded person back in. Only the owner's own entries exist for them.
+pub async fn remove_exception(owner: u64, id: u64, confirmed: bool) -> laravel::Result<Outcome> {
+    db::transaction(async |_| {
+        let subjects = ProfilePart::ALL.map(ProfilePart::subject_type);
+        let Some(entry) = AudienceMemberEntry::first_where(
+            AudienceMemberEntry::id.eq(id)
+                & AudienceMemberEntry::user_id.eq(owner)
+                & AudienceMemberEntry::subject_type.is_in(subjects),
+        )
+        .await?
+        else {
+            return Ok(Outcome::NotFound);
+        };
+        if !confirmed && let Some(profile) = profiles::find(owner).await? {
+            let mut exceptions = Exceptions::of(owner).await?;
+            let before = ProfileRules::new(stored(&profile)).except(&exceptions);
+            exceptions.entries.retain(|kept| kept.id != id);
+            let after = ProfileRules::new(stored(&profile)).except(&exceptions);
+            let widening = reach::widening(owner, &before, &after, false).await?;
+            if !widening.is_empty() {
+                return Ok(Outcome::Widens(widening));
+            }
+        }
+        entry.delete().await?;
+
+        Ok(Outcome::Done)
+    })
+    .await
+}
+
+#[derive(Debug, Serialize)]
+pub struct PartDecision {
+    pub part: &'static str,
+    pub allowed: bool,
+    pub reason: Reason,
+}
+
+/// What one person sees of the owner's profile and why. For the owner's eyes only.
+#[derive(Debug, Serialize)]
+pub struct Explanation {
+    pub handle: String,
+    pub name: String,
+    pub parts: Vec<PartDecision>,
+}
+
+pub async fn explain(owner: u64, handle: &str) -> laravel::Result<Option<Explanation>> {
+    let Some((person, address)) = known_by_handle(owner, handle).await? else {
+        return Ok(None);
+    };
+    let Some(profile) = profiles::find(owner).await? else {
+        return Ok(None);
+    };
+    let rules = ProfileRules::of(&profile).await?;
+    let relation = relation(owner, Some(person.id)).await?;
+
+    Ok(Some(Explanation {
+        handle: address.handle,
+        name: person.name,
+        parts: ProfilePart::ALL
+            .into_iter()
+            .map(|part| {
+                let decision = rules.decide(part, &relation);
+                PartDecision {
+                    part: part.key(),
+                    allowed: decision.allowed,
+                    reason: decision.reason,
+                }
+            })
+            .collect(),
+    }))
+}
+
+/// Keeps the form's choice as stored text; an absent one leaves the stored value.
+pub fn chosen(choice: Option<OfferedAudience>, stored: &str) -> &str {
+    choice.map_or(stored, |choice| Audience::from(choice).as_str())
+}

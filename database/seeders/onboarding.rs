@@ -45,7 +45,7 @@ async fn fill(
     step: Step,
     done: bool,
 ) -> laravel::Result<()> {
-    let [card, about, born, gender] = audiences;
+    let [card, about, born, gender] = audiences.map(Audience::as_str);
     let now = laravel::now().timestamp();
     let mut draft = onboarding::draft(user.id).await?;
     update!(draft {

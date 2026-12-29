@@ -5,8 +5,8 @@ use laravel::prelude::*;
 use crate::http::middleware::require_onboarded;
 
 use crate::http::handlers::{
-    account, auth, confirmation, handle, name, onboarding, pages, passwords, profile, recovery, two_factor,
-    verification,
+    account, auth, avatar, confirmation, handle, name, onboarding, pages, passwords, privacy_reach, profile, recovery,
+    two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -16,6 +16,7 @@ pub fn routes(route: &mut Router) {
     route.get("/privacy", pages::privacy);
     route.get("/u/{handle}", onboarding::card);
     route.get("/profiles/{id}", handle::permalink);
+    route.get("/avatars/users/{file}", avatar::show);
 
     route.middleware(RedirectIfAuthenticated).group(guest);
     route.middleware(Authenticate).group(signed_in);
@@ -133,4 +134,7 @@ fn members(route: &mut Router) {
     route
         .post("/settings/handle-disputes", handle::store_dispute)
         .middleware(Throttle::per_hour(5).bucket("handle-dispute"));
+    route
+        .get("/settings/privacy/reach", privacy_reach::show)
+        .middleware(Throttle::per_minute(60).bucket("privacy-reach"));
 }

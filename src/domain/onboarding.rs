@@ -6,7 +6,9 @@ use laravel::model::{create, update};
 
 use crate::config::onboarding::OnboardingConfig;
 use crate::domain::handles;
-use crate::domain::profiles::{self, Audiences};
+use crate::domain::privacy::Relation;
+use crate::domain::privacy::profile::ProfileRules;
+use crate::domain::profiles;
 use crate::domain::registration::has_visible_character;
 use crate::models::{AccountStatus, Audience, Profile, ProfileDraft, Step, User, UserInterest};
 
@@ -48,10 +50,10 @@ pub async fn draft(user: u64) -> laravel::Result<ProfileDraft> {
     let created = create!(ProfileDraft {
         user_id: user,
         version: 1,
-        card_audience: Audience::Members,
-        bio_audience: Audience::Members,
-        birth_date_audience: Audience::OnlyMe,
-        gender_audience: Audience::OnlyMe,
+        card_audience: Audience::Members.as_str(),
+        bio_audience: Audience::Members.as_str(),
+        birth_date_audience: Audience::OnlyMe.as_str(),
+        gender_audience: Audience::OnlyMe.as_str(),
     })
     .await;
 
@@ -168,10 +170,18 @@ fn apply(draft: &mut ProfileDraft, changes: Changes) {
     if let Some(value) = changes.bio {
         draft.bio = Some(value).filter(|bio| !bio.trim().is_empty());
     }
-    draft.card_audience = changes.card_audience.unwrap_or(draft.card_audience);
-    draft.bio_audience = changes.bio_audience.unwrap_or(draft.bio_audience);
-    draft.birth_date_audience = changes.birth_date_audience.unwrap_or(draft.birth_date_audience);
-    draft.gender_audience = changes.gender_audience.unwrap_or(draft.gender_audience);
+    if let Some(value) = changes.card_audience {
+        draft.card_audience = value.as_str().to_owned();
+    }
+    if let Some(value) = changes.bio_audience {
+        draft.bio_audience = value.as_str().to_owned();
+    }
+    if let Some(value) = changes.birth_date_audience {
+        draft.birth_date_audience = value.as_str().to_owned();
+    }
+    if let Some(value) = changes.gender_audience {
+        draft.gender_audience = value.as_str().to_owned();
+    }
 }
 
 pub enum Move {
@@ -303,10 +313,10 @@ pub async fn finish(mut user: User, version: i64) -> laravel::Result<Outcome> {
             handle: handle.to_ascii_lowercase(),
             handle_display: Some(handle.clone()),
             bio: draft.bio.clone(),
-            card_audience: draft.card_audience,
-            bio_audience: draft.bio_audience,
-            birth_date_audience: draft.birth_date_audience,
-            gender_audience: draft.gender_audience,
+            card_audience: kept(&draft.card_audience),
+            bio_audience: kept(&draft.bio_audience),
+            birth_date_audience: kept(&draft.birth_date_audience),
+            gender_audience: kept(&draft.gender_audience),
         })
         .await?;
         update!(user {
@@ -379,26 +389,28 @@ pub async fn choose_interests(user: u64, mut chosen: Vec<String>) -> laravel::Re
     .await
 }
 
+/// What the profile takes over from the draft: a value nobody understands closes the part.
+fn kept(stored: &str) -> &'static str {
+    Audience::parse(stored).unwrap_or(Audience::OnlyMe).as_str()
+}
+
 /// What others will see once the draft is the profile.
-pub fn preview(user: &User, draft: &ProfileDraft, viewer: profiles::Viewer) -> Option<profiles::PublicCard> {
+pub fn preview(user: &User, draft: &ProfileDraft, relation: &Relation) -> Option<profiles::PublicCard> {
     let (first, last) = names(user, draft);
     let mut shown = user.clone();
     shown.name = User::full_name(first, last);
+    let rules = ProfileRules::new([
+        &draft.card_audience,
+        &draft.bio_audience,
+        &draft.birth_date_audience,
+        &draft.gender_audience,
+    ]);
 
     profiles::card_of(
         &shown,
         draft.handle.as_deref().unwrap_or_default(),
         draft.bio.as_deref(),
-        audiences(draft),
-        viewer,
+        &rules,
+        relation,
     )
-}
-
-pub fn audiences(draft: &ProfileDraft) -> Audiences {
-    Audiences {
-        card: draft.card_audience,
-        bio: draft.bio_audience,
-        birth_date: draft.birth_date_audience,
-        gender: draft.gender_audience,
-    }
 }

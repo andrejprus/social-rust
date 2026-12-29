@@ -3,13 +3,74 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-/// Who may see a part of a profile.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+/// Who may see something. Stored as text: a value this version does not know allows nobody.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Audience {
     Everyone,
     Members,
+    /// Confirmed friends, both ways. Following somebody is not enough.
+    Friends,
+    /// Friends the owner has pinned as close ones.
+    Close,
+    /// Only the people and lists named on the rule.
+    Custom,
     OnlyMe,
+}
+
+impl Audience {
+    pub fn parse(stored: &str) -> Option<Self> {
+        match stored {
+            "everyone" => Some(Self::Everyone),
+            "members" => Some(Self::Members),
+            "friends" => Some(Self::Friends),
+            "close" => Some(Self::Close),
+            "custom" => Some(Self::Custom),
+            "only_me" => Some(Self::OnlyMe),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Everyone => "everyone",
+            Self::Members => "members",
+            Self::Friends => "friends",
+            Self::Close => "close",
+            Self::Custom => "custom",
+            Self::OnlyMe => "only_me",
+        }
+    }
+}
+
+/// The audiences a person can choose for a part of their profile today.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum OfferedAudience {
+    Everyone,
+    Members,
+    OnlyMe,
+}
+
+impl OfferedAudience {
+    /// How a stored value is shown in a form: anything not offered reads as the closed choice.
+    pub fn shown(stored: &str) -> Self {
+        match Audience::parse(stored) {
+            Some(Audience::Everyone) => Self::Everyone,
+            Some(Audience::Members) => Self::Members,
+            _ => Self::OnlyMe,
+        }
+    }
+}
+
+impl From<OfferedAudience> for Audience {
+    fn from(offered: OfferedAudience) -> Self {
+        match offered {
+            OfferedAudience::Everyone => Self::Everyone,
+            OfferedAudience::Members => Self::Members,
+            OfferedAudience::OnlyMe => Self::OnlyMe,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -29,10 +90,10 @@ pub struct Profile {
     pub pronunciation: Option<String>,
     pub name_order: Option<NameOrder>,
     pub bio: Option<String>,
-    pub card_audience: Audience,
-    pub bio_audience: Audience,
-    pub birth_date_audience: Audience,
-    pub gender_audience: Audience,
+    pub card_audience: String,
+    pub bio_audience: String,
+    pub birth_date_audience: String,
+    pub gender_audience: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -45,10 +106,10 @@ pub struct ProfileDraft {
     pub version: i64,
     pub handle: Option<String>,
     pub bio: Option<String>,
-    pub card_audience: Audience,
-    pub bio_audience: Audience,
-    pub birth_date_audience: Audience,
-    pub gender_audience: Audience,
+    pub card_audience: String,
+    pub bio_audience: String,
+    pub birth_date_audience: String,
+    pub gender_audience: String,
     /// Where the person is; `None` is the first step.
     pub step: Option<Step>,
     /// `None` keeps the name given at registration.

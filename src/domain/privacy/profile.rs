@@ -1,0 +1,174 @@
+//! The rules of a profile: who sees the card, and each part on it.
+
+use laravel::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use super::{Decision, Relation, Rule, decide_chain, relation};
+use crate::domain::accounts;
+use crate::models::{AudienceMemberEntry, PrivacySetting, Profile, User};
+
+/// What a person can give an audience to on their profile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum ProfilePart {
+    Card,
+    Bio,
+    BirthDate,
+    Gender,
+}
+
+impl ProfilePart {
+    pub const ALL: [Self; 4] = [Self::Card, Self::Bio, Self::BirthDate, Self::Gender];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Card => "card",
+            Self::Bio => "bio",
+            Self::BirthDate => "birth_date",
+            Self::Gender => "gender",
+        }
+    }
+
+    pub fn subject_type(self) -> &'static str {
+        match self {
+            Self::Card => "profile_card",
+            Self::Bio => "profile_bio",
+            Self::BirthDate => "profile_birth_date",
+            Self::Gender => "profile_gender",
+        }
+    }
+
+    pub fn of_subject(subject_type: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|part| part.subject_type() == subject_type)
+    }
+
+    /// The translation key of its name.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Card => "audience.card",
+            Self::Bio => "field.bio",
+            Self::BirthDate => "field.birth_date",
+            Self::Gender => "field.gender",
+        }
+    }
+}
+
+/// What applies to a profile besides its four stored audiences.
+#[derive(Clone, Debug, Default)]
+pub struct Exceptions {
+    pub entries: Vec<AudienceMemberEntry>,
+    pub limited: bool,
+}
+
+impl Exceptions {
+    pub async fn of(owner: u64) -> laravel::Result<Self> {
+        let entries = AudienceMemberEntry::query()
+            .filter(AudienceMemberEntry::user_id.eq(owner))
+            .filter(AudienceMemberEntry::subject_type.is_in(ProfilePart::ALL.map(ProfilePart::subject_type)))
+            .filter(AudienceMemberEntry::subject_id.eq(0))
+            .order_by(AudienceMemberEntry::id)
+            .get()
+            .await?
+            .into_iter()
+            .collect();
+        let limited = PrivacySetting::first_where(PrivacySetting::user_id.eq(owner))
+            .await?
+            .is_some_and(|settings| settings.limited_mode);
+
+        Ok(Self { entries, limited })
+    }
+}
+
+/// The four rules of one profile, in the order of `ProfilePart::ALL`.
+#[derive(Clone, Debug)]
+pub struct ProfileRules {
+    rules: [Rule; 4],
+    limited: bool,
+}
+
+impl ProfileRules {
+    /// The rules as the four stored audiences alone give them.
+    pub fn new(stored: [&str; 4]) -> Self {
+        Self {
+            rules: stored.map(Rule::new),
+            limited: false,
+        }
+    }
+
+    pub fn except(mut self, exceptions: &Exceptions) -> Self {
+        self.limited = exceptions.limited;
+        for (part, rule) in ProfilePart::ALL.into_iter().zip(&mut self.rules) {
+            rule.limited = exceptions.limited && part != ProfilePart::Card;
+            for entry in exceptions
+                .entries
+                .iter()
+                .filter(|entry| entry.subject_type == part.subject_type())
+            {
+                rule.add_exception(entry, "view");
+            }
+        }
+        self
+    }
+
+    pub async fn of(profile: &Profile) -> laravel::Result<Self> {
+        let exceptions = Exceptions::of(profile.user_id).await?;
+
+        Ok(Self::new(stored(profile)).except(&exceptions))
+    }
+
+    /// What must allow a part: the card first, since nothing shows without it.
+    pub fn chain(&self, part: ProfilePart) -> impl Iterator<Item = &Rule> {
+        let [card, bio, birth_date, gender] = &self.rules;
+        let own = match part {
+            ProfilePart::Card => None,
+            ProfilePart::Bio => Some(bio),
+            ProfilePart::BirthDate => Some(birth_date),
+            ProfilePart::Gender => Some(gender),
+        };
+
+        std::iter::once(card).chain(own)
+    }
+
+    pub fn decide(&self, part: ProfilePart, relation: &Relation) -> Decision {
+        decide_chain(self.chain(part), relation)
+    }
+
+    /// Whether the owner is in limited mode.
+    pub fn is_limited(&self) -> bool {
+        self.limited
+    }
+
+    /// Whether limited mode keeps this visitor to name, handle and photo.
+    pub fn limits(&self, relation: &Relation) -> bool {
+        self.limited && !relation.is_owner && !relation.friend
+    }
+}
+
+pub fn stored(profile: &Profile) -> [&str; 4] {
+    [
+        &profile.card_audience,
+        &profile.bio_audience,
+        &profile.birth_date_audience,
+        &profile.gender_audience,
+    ]
+}
+
+/// Whether `visitor` may see the photo of `owner`: it follows the card. The owner is let in
+/// first, since a photo can be uploaded before there is a profile.
+pub async fn may_see_avatar(owner: &User, visitor: Option<u64>) -> laravel::Result<bool> {
+    if visitor == Some(owner.id) {
+        return Ok(true);
+    }
+    if !accounts::is_visible(owner) {
+        return Ok(false);
+    }
+    let Some(profile) = Profile::first_where(Profile::user_id.eq(owner.id)).await? else {
+        return Ok(false);
+    };
+    let relation = relation(owner.id, visitor).await?;
+
+    Ok(ProfileRules::of(&profile)
+        .await?
+        .decide(ProfilePart::Card, &relation)
+        .allowed)
+}

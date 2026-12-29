@@ -4,9 +4,10 @@ use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
 use crate::domain::onboarding::{self, Changes, Move, Outcome};
-use crate::domain::profiles::{self, Viewer};
+use crate::domain::privacy::Relation;
+use crate::domain::profiles;
 use crate::http::handlers::{handle, pages};
-use crate::models::{Audience, Step, User};
+use crate::models::{OfferedAudience, Step, User};
 
 /// The current step, or the interest selection right after finishing.
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
@@ -37,10 +38,10 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<R
                     "last_name": last_name,
                     "handle": draft.handle.as_deref().unwrap_or_default(),
                     "bio": draft.bio.as_deref().unwrap_or_default(),
-                    "card_audience": draft.card_audience,
-                    "bio_audience": draft.bio_audience,
-                    "birth_date_audience": draft.birth_date_audience,
-                    "gender_audience": draft.gender_audience,
+                    "card_audience": OfferedAudience::shown(&draft.card_audience),
+                    "bio_audience": OfferedAudience::shown(&draft.bio_audience),
+                    "birth_date_audience": OfferedAudience::shown(&draft.birth_date_audience),
+                    "gender_audience": OfferedAudience::shown(&draft.gender_audience),
                 },
             }),
             "registration" => serde_json::json!({
@@ -49,8 +50,8 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<R
                 "gender": user.gender,
             }),
             "preview" => serde_json::json!({
-                "guest": onboarding::preview(&user, &draft, Viewer::Guest),
-                "member": onboarding::preview(&user, &draft, Viewer::Member),
+                "guest": onboarding::preview(&user, &draft, &Relation::guest()),
+                "member": onboarding::preview(&user, &draft, &Relation::any_member()),
             }),
         },
     )
@@ -69,10 +70,10 @@ pub struct Draft {
     last_name: Option<String>,
     handle: Option<String>,
     bio: Option<String>,
-    card_audience: Option<Audience>,
-    bio_audience: Option<Audience>,
-    birth_date_audience: Option<Audience>,
-    gender_audience: Option<Audience>,
+    card_audience: Option<OfferedAudience>,
+    bio_audience: Option<OfferedAudience>,
+    birth_date_audience: Option<OfferedAudience>,
+    gender_audience: Option<OfferedAudience>,
 }
 
 #[laravel::input]
@@ -107,10 +108,10 @@ pub async fn update(
             ..Changes::default()
         },
         Step::Privacy => Changes {
-            card_audience: form.card_audience,
-            bio_audience: form.bio_audience,
-            birth_date_audience: form.birth_date_audience,
-            gender_audience: form.gender_audience,
+            card_audience: form.card_audience.map(Into::into),
+            bio_audience: form.bio_audience.map(Into::into),
+            birth_date_audience: form.birth_date_audience.map(Into::into),
+            gender_audience: form.gender_audience.map(Into::into),
             ..Changes::default()
         },
         Step::Summary => Changes::default(),
@@ -173,7 +174,7 @@ fn respond(outcome: Outcome) -> laravel::Result<Redirect> {
 
 pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<String>) -> laravel::Result<Response> {
     let visitor = auth.user().await?.map(|user| user.id);
-    let Some((card, viewer)) = profiles::card_by_handle(&address.to_lowercase(), visitor).await? else {
+    let Some((card, own)) = profiles::card_by_handle(&address.to_lowercase(), visitor).await? else {
         return Ok(handle::former_address(&address, visitor).await?.into_response());
     };
 
@@ -181,7 +182,7 @@ pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<Strin
         "Profile",
         props! {
             "card" => card,
-            "own" => viewer == profiles::Viewer::Owner,
+            "own" => own,
         },
     )
     .into_response())

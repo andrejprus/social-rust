@@ -123,8 +123,7 @@ pub async fn former_address(handle: &str, visitor: Option<u64>) -> laravel::Resu
 /// A visitor who may not see the card learns nothing, not even the handle.
 async fn visible_address(profile: crate::models::Profile, visitor: Option<u64>) -> laravel::Result<Redirect> {
     let owner = User::find_or_fail(profile.user_id).await?;
-    let viewer = profiles::viewer(visitor, owner.id);
-    if profiles::public_card(&owner, &profile, viewer).is_none() {
+    if profiles::card_for(&owner, &profile, visitor).await?.is_none() {
         laravel::abort!(404);
     }
 

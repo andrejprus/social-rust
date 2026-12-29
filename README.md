@@ -32,6 +32,10 @@ Reset links have the form `/reset-password/{public id}#token=...&email=...`, so 
 
 A new account confirms its address from the link in the email before it can go on. `npm run dev` also runs the queue worker, which sends these messages, and the scheduler, which once a day runs `accounts:purge-unverified` to delete registrations left unconfirmed for `UNVERIFIED_ACCOUNT_DAYS` days (7 by default). Links are built from `APP_URL`, so it must be the public address. In production run `queue:work` and `schedule:work` (or `schedule:run` from cron).
 
+## Privacy
+
+One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
+
 ## Checks
 
 `npm run verify:setup` installs the test browsers and `cargo-audit`/`cargo-deny` inside the project folder. `npm run verify` then runs everything: rustfmt, clippy, Rust tests, dependency audits, type checks, lint and format, the production and SSR builds, unit and project-rule tests, and browser tests (end-to-end with real mail links through Mailpit, visual comparison at widths from 320 to 3840 pixels in light and dark, accessibility, layout, Lighthouse budgets).
@@ -66,9 +70,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.46**
+**Current version 01.50**
 
 ### 2026-12-29
+
+#### Privacy
+
+- **01.50** · Accounts under a temporary block are no longer shown to others
+- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
+- **01.48** · The profile form shows how many people each part reaches
+- **01.47** · Profile photos are shown only to people who may see your profile card
 
 #### Setup
 

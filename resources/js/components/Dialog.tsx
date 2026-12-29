@@ -67,13 +67,14 @@ function Modal({ title, icon = 'about', onClose, children }: Omit<Props, 'open'>
     );
 }
 
-/** The question before something that cannot be undone. Cancel gets the focus. */
+/** The question before something that cannot be taken back. Cancel gets the focus. */
 export function ConfirmDialog({
     open,
     title,
     text,
     confirmLabel,
     icon = 'error',
+    variant = 'danger',
     busy = false,
     onConfirm,
     onClose,
@@ -83,6 +84,8 @@ export function ConfirmDialog({
     text: string;
     confirmLabel: string;
     icon?: IconName;
+    /** `primary` for a step that is weighty but deletes nothing. */
+    variant?: 'danger' | 'primary';
     busy?: boolean;
     onConfirm: () => void;
     onClose: () => void;
@@ -96,7 +99,7 @@ export function ConfirmDialog({
                 <Button type="button" variant="secondary" icon="clear" data-initial-focus onClick={onClose}>
                     {t('common.cancel')}
                 </Button>
-                <Button type="button" variant="danger" icon={icon} busy={busy} onClick={onConfirm}>
+                <Button type="button" variant={variant} icon={icon} busy={busy} onClick={onConfirm}>
                     {confirmLabel}
                 </Button>
             </div>

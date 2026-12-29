@@ -417,6 +417,36 @@
         @apply space-y-4 p-5;
     }
 
+    /* Room for a list to open past the edge of the panel, where the screen is tall enough. */
+    @media (min-width: 40rem) and (min-height: 36rem) {
+        .dialog:has([role='combobox']) {
+            @apply overflow-visible;
+        }
+    }
+
+    /* Lists of records, their filters and the active conditions */
+    .rows {
+        @apply divide-y divide-line;
+    }
+
+    .row {
+        @apply flex items-center gap-3 py-3;
+    }
+
+    .filter-bar,
+    .chips {
+        @apply flex flex-wrap items-center gap-2;
+    }
+
+    .chip {
+        @apply rounded-full;
+    }
+
+    /* The count under an audience keeps its line while it is fetched. */
+    .reach-line {
+        @apply mt-1 min-h-10;
+    }
+
     /* Tooltip */
     .tooltip-anchor {
         @apply relative inline-flex;

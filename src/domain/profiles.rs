@@ -4,7 +4,10 @@ use laravel::db;
 use laravel::model::update;
 use serde::Serialize;
 
-use crate::domain::handles;
+use crate::domain::privacy::profile::{Exceptions, ProfilePart, ProfileRules, stored};
+use crate::domain::privacy::reach::{self, Widening};
+use crate::domain::privacy::{self, Relation};
+use crate::domain::{accounts, handles};
 use crate::models::{AVATAR_PATH, Audience, Profile, User};
 
 /// Whether `handle` is a valid key, already lowercase. The rules live in `domain::handles`.
@@ -21,6 +24,7 @@ pub async fn find(user: u64) -> laravel::Result<Option<Profile>> {
     Profile::first_where(Profile::user_id.eq(user)).await
 }
 
+/// The audiences the owner chose for the parts of their profile.
 #[derive(Clone, Copy)]
 pub struct Audiences {
     pub card: Audience,
@@ -29,69 +33,70 @@ pub struct Audiences {
     pub gender: Audience,
 }
 
-/// Changes the owner's profile. A new handle follows `handles::rename`.
-/// Returns `false`, changing nothing, when the handle may not be taken.
-/// `also` runs in the same transaction.
+impl Audiences {
+    pub fn stored(self) -> [&'static str; 4] {
+        [self.card, self.bio, self.birth_date, self.gender].map(Audience::as_str)
+    }
+}
+
+/// How a change of the profile ended. Only `Done` changed anything.
+pub enum Change {
+    Done,
+    HandleTaken,
+    /// It would show more than now and the owner has not agreed to that.
+    Widens(Widening),
+}
+
+/// Changes the owner's profile. A new handle follows `handles::rename`. Showing anything to
+/// somebody new needs `confirmed`. `also` runs in the same transaction.
 pub async fn change(
     user: u64,
     handle: &str,
     bio: Option<String>,
     audiences: Audiences,
+    confirmed: bool,
     also: impl AsyncFnOnce() -> laravel::Result<()>,
-) -> laravel::Result<bool> {
+) -> laravel::Result<Change> {
     let changed = db::transaction(async |_| {
         let Some(mut profile) = find(user).await? else {
-            return Ok(false);
+            return Ok(Change::HandleTaken);
         };
+        if !confirmed {
+            let exceptions = Exceptions::of(user).await?;
+            let before = ProfileRules::new(stored(&profile)).except(&exceptions);
+            let after = ProfileRules::new(audiences.stored()).except(&exceptions);
+            let widening = reach::widening(user, &before, &after, false).await?;
+            if !widening.is_empty() {
+                return Ok(Change::Widens(widening));
+            }
+        }
         // The form sends the key; an unchanged one must not reset the chosen spelling.
         if profile.handle != handle {
             let Ok(wanted) = handles::parse(handle) else {
-                return Ok(false);
+                return Ok(Change::HandleTaken);
             };
             if handles::rename(&mut profile, &wanted, false).await?.is_err() {
-                return Ok(false);
+                return Ok(Change::HandleTaken);
             }
         }
+        let [card, about, born, gender] = audiences.stored();
         update!(profile {
             bio: bio,
-            card_audience: audiences.card,
-            bio_audience: audiences.bio,
-            birth_date_audience: audiences.birth_date,
-            gender_audience: audiences.gender,
+            card_audience: card,
+            bio_audience: about,
+            birth_date_audience: born,
+            gender_audience: gender,
         })
         .await?;
         also().await?;
 
-        Ok(true)
+        Ok(Change::Done)
     })
     .await;
 
     match changed {
-        Err(error) if db::is_unique_violation(&error) => Ok(false),
+        Err(error) if db::is_unique_violation(&error) => Ok(Change::HandleTaken),
         other => other,
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Viewer {
-    Guest,
-    Member,
-    Owner,
-}
-
-fn may_see(viewer: Viewer, audience: Audience) -> bool {
-    match audience {
-        Audience::Everyone => true,
-        Audience::Members => viewer != Viewer::Guest,
-        Audience::OnlyMe => viewer == Viewer::Owner,
-    }
-}
-
-pub fn viewer(visitor: Option<u64>, owner: u64) -> Viewer {
-    match visitor {
-        None => Viewer::Guest,
-        Some(id) if id == owner => Viewer::Owner,
-        Some(_) => Viewer::Member,
     }
 }
 
@@ -110,22 +115,14 @@ pub struct PublicCard {
     pub gender: Option<String>,
 }
 
-pub fn public_card(user: &User, profile: &Profile, viewer: Viewer) -> Option<PublicCard> {
-    let audiences = Audiences {
-        card: profile.card_audience,
-        bio: profile.bio_audience,
-        birth_date: profile.birth_date_audience,
-        gender: profile.gender_audience,
-    };
+pub fn public_card(user: &User, profile: &Profile, rules: &ProfileRules, relation: &Relation) -> Option<PublicCard> {
+    let card = card_of(user, &handles::shown(profile), profile.bio.as_deref(), rules, relation)?;
+    // The other spellings of the name are details, so limited mode keeps them back.
+    if rules.limits(relation) {
+        return Some(card);
+    }
 
-    card_of(
-        user,
-        &handles::shown(profile),
-        profile.bio.as_deref(),
-        audiences,
-        viewer,
-    )
-    .map(|card| PublicCard {
+    Some(PublicCard {
         latin_name: profile.latin_name.clone(),
         pronunciation: profile.pronunciation.clone(),
         ..card
@@ -137,13 +134,13 @@ pub fn card_of(
     user: &User,
     handle: &str,
     bio: Option<&str>,
-    audiences: Audiences,
-    viewer: Viewer,
+    rules: &ProfileRules,
+    relation: &Relation,
 ) -> Option<PublicCard> {
-    if !may_see(viewer, audiences.card) {
+    let visible = |part| rules.decide(part, relation).allowed;
+    if !visible(ProfilePart::Card) {
         return None;
     }
-    let visible = |audience| may_see(viewer, audience);
 
     Some(PublicCard {
         id: user.id,
@@ -152,24 +149,37 @@ pub fn card_of(
         pronunciation: None,
         handle: handle.to_owned(),
         avatar_url: avatar_url(user),
-        bio: bio.filter(|_| visible(audiences.bio)).map(str::to_owned),
+        bio: bio.filter(|_| visible(ProfilePart::Bio)).map(str::to_owned),
         birth_date: user
             .birth_date
-            .filter(|_| visible(audiences.birth_date))
+            .filter(|_| visible(ProfilePart::BirthDate))
             .map(|date| date.to_string()),
-        gender: user.gender.clone().filter(|_| visible(audiences.gender)),
+        gender: user.gender.clone().filter(|_| visible(ProfilePart::Gender)),
     })
 }
 
-/// The card behind `handle` for a visitor, or `None` when there is nothing to show them.
-pub async fn card_by_handle(handle: &str, visitor: Option<u64>) -> laravel::Result<Option<(PublicCard, Viewer)>> {
+/// What `visitor` may see of one profile, if anything.
+pub async fn card_for(user: &User, profile: &Profile, visitor: Option<u64>) -> laravel::Result<Option<PublicCard>> {
+    if visitor != Some(user.id) && !accounts::is_visible(user) {
+        return Ok(None);
+    }
+    let rules = ProfileRules::of(profile).await?;
+    let relation = privacy::relation(user.id, visitor).await?;
+
+    Ok(public_card(user, profile, &rules, &relation))
+}
+
+/// The card behind `handle` for a visitor, with whether it is their own, or `None` when
+/// there is nothing to show them.
+pub async fn card_by_handle(handle: &str, visitor: Option<u64>) -> laravel::Result<Option<(PublicCard, bool)>> {
     let Some(profile) = Profile::first_where(Profile::handle.eq(handle)).await? else {
         return Ok(None);
     };
     let user = User::find_or_fail(profile.user_id).await?;
-    let viewer = viewer(visitor, user.id);
 
-    Ok(public_card(&user, &profile, viewer).map(|card| (card, viewer)))
+    Ok(card_for(&user, &profile, visitor)
+        .await?
+        .map(|card| (card, visitor == Some(user.id))))
 }
 
 fn avatar_url(user: &User) -> Option<String> {

@@ -1,8 +1,15 @@
 # Changelog
 
-**Current version 01.46**
+**Current version 01.50**
 
 ## 2026-12-29
+
+### Privacy
+
+- **01.50** · Accounts under a temporary block are no longer shown to others
+- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
+- **01.48** · The profile form shows how many people each part reaches
+- **01.47** · Profile photos are shown only to people who may see your profile card
 
 ### Setup
 

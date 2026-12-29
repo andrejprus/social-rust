@@ -1,11 +1,13 @@
 pub mod account;
 pub mod auth;
+pub mod avatar;
 pub mod confirmation;
 pub mod handle;
 pub mod name;
 pub mod onboarding;
 pub mod pages;
 pub mod passwords;
+pub mod privacy_reach;
 pub mod profile;
 pub mod recovery;
 pub mod two_factor;

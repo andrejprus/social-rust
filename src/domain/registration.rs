@@ -116,10 +116,10 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
         create!(ProfileDraft {
             user_id: user.id,
             version: 1,
-            card_audience: Audience::Members,
-            bio_audience: Audience::Members,
-            birth_date_audience: Audience::OnlyMe,
-            gender_audience: Audience::OnlyMe,
+            card_audience: Audience::Members.as_str(),
+            bio_audience: Audience::Members.as_str(),
+            birth_date_audience: Audience::OnlyMe.as_str(),
+            gender_audience: Audience::OnlyMe.as_str(),
         })
         .await?;
         create!(ConsentRecord {

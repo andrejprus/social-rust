@@ -5,7 +5,7 @@ import { Select } from './Select';
 
 export const audiences: Audience[] = ['everyone', 'members', 'only_me'];
 
-const icons: Record<Audience, IconName> = { everyone: 'everyone', members: 'friends', only_me: 'lock' };
+export const audienceIcons: Record<Audience, IconName> = { everyone: 'everyone', members: 'groups', only_me: 'lock' };
 
 export function AudienceSelect({
     label,
@@ -24,12 +24,12 @@ export function AudienceSelect({
         <Select
             label={label}
             name={name}
-            icon={icons[value]}
+            icon={audienceIcons[value]}
             value={value}
             options={audiences.map((audience) => ({
                 value: audience,
                 label: t(`audience.${audience}`),
-                icon: icons[audience],
+                icon: audienceIcons[audience],
             }))}
             onChange={(next) => onChange(next as Audience)}
         />

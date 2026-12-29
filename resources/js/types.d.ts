@@ -17,6 +17,14 @@ export interface User {
 
 export type Audience = 'everyone' | 'members' | 'only_me';
 
+export type ProfilePart = 'card' | 'bio' | 'birth_date' | 'gender';
+
+/** How many people other than the owner see something. */
+export interface Reach {
+    members: number;
+    signedOut: boolean;
+}
+
 export interface PublicCard {
     id: number;
     name: string;

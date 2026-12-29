@@ -8,6 +8,8 @@ import { ProfileDetails } from '../../components/ProfileDetails';
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
 import { ConfirmDialog } from '../../components/Dialog';
 import { FilePicker } from '../../components/FilePicker';
+import { Pending } from '../../components/Loading';
+import { ReachText, useReach } from '../../components/Reach';
 import { Avatar, Button, Field } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import { useAction } from '../../lib/action';
@@ -42,7 +44,19 @@ export default function ProfileSettings({
         bio_audience: profile.bioAudience,
         birth_date_audience: profile.birthDateAudience,
         gender_audience: profile.genderAudience,
+        confirm_widening: false,
     });
+    const reach = useReach({
+        card: form.data.card_audience,
+        bio: form.data.bio_audience,
+        birth_date: form.data.birth_date_audience,
+        gender: form.data.gender_audience,
+    });
+    // The server refuses to show more to anybody until the owner has agreed to the numbers.
+    const save = (confirmed: boolean) => {
+        form.transform((data) => ({ ...data, confirm_widening: confirmed }));
+        form.put('/settings/profile', { preserveScroll: true });
+    };
 
     return (
         <SettingsLayout title={t('settings.profile')}>
@@ -111,9 +125,20 @@ export default function ProfileSettings({
 
             <FormCard
                 title={t('settings.profile')}
-                onSubmit={() => {
-                    form.put('/settings/profile', { preserveScroll: true });
-                }}
+                onSubmit={() => save(false)}
+                after={
+                    <ConfirmDialog
+                        open={Boolean(form.errors.confirm_widening)}
+                        title={t('privacy.widening_title')}
+                        text={form.errors.confirm_widening ?? ''}
+                        confirmLabel={t('privacy.widening_confirm')}
+                        icon="everyone"
+                        variant="primary"
+                        busy={form.processing}
+                        onClose={() => form.clearErrors('confirm_widening')}
+                        onConfirm={() => save(true)}
+                    />
+                }
             >
                 <Link href="/settings/name" className="link">
                     <AppIcon name="at" />
@@ -140,19 +165,30 @@ export default function ProfileSettings({
                     <div className="form-pair">
                         {(
                             [
-                                ['card_audience', 'audience.card'],
-                                ['bio_audience', 'field.bio'],
-                                ['birth_date_audience', 'field.birth_date'],
-                                ['gender_audience', 'field.gender'],
+                                ['card', 'card_audience', 'audience.card'],
+                                ['bio', 'bio_audience', 'field.bio'],
+                                ['birth_date', 'birth_date_audience', 'field.birth_date'],
+                                ['gender', 'gender_audience', 'field.gender'],
                             ] as const
-                        ).map(([name, label]) => (
-                            <AudienceSelect
-                                key={name}
-                                name={name}
-                                label={t(label)}
-                                value={form.data[name]}
-                                onChange={(value) => form.setData(name, value)}
-                            />
+                        ).map(([part, name, label]) => (
+                            <div key={name}>
+                                <AudienceSelect
+                                    name={name}
+                                    label={t(label)}
+                                    value={form.data[name]}
+                                    onChange={(value) => form.setData(name, value)}
+                                />
+                                <div className="reach-line">
+                                    <Pending
+                                        busy={reach.busy}
+                                        label={t('privacy.reach_checking')}
+                                        error={reach.failed ? t('privacy.reach_failed') : undefined}
+                                        onRetry={reach.retry}
+                                    >
+                                        <ReachText reach={reach.reach?.[part]} />
+                                    </Pending>
+                                </div>
+                            </div>
                         ))}
                     </div>
                 </fieldset>
