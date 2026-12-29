@@ -1,6 +1,6 @@
 # SocialRust
 
-SocialRust is a social network built with Laravel for Rust, Inertia, React, TypeScript, Tailwind CSS 4 and Font Awesome, with server-side rendering. SQLite is its only database. The project is at an early stage: the application skeleton is in place and accounts are being built.
+SocialRust is a social network built with Laravel for Rust, Inertia, React, TypeScript, Tailwind CSS 4, SCSS and Font Awesome, with server-side rendering. SQLite is its only database. The project is at an early stage: the application skeleton is in place and accounts are being built.
 
 ## Requirements
 
@@ -28,15 +28,30 @@ It needs Mailpit on `127.0.0.1:1025`/`8025` and the free ports 18170-18173.
 
 ## Styles
 
-All styling lives in `resources/css/app.css` (Tailwind CSS 4, without Sass, which Tailwind does not support). Supported browsers follow Tailwind 4: Chrome and Edge 111+, Safari 16.4+, Firefox 128+.
+All styling lives in one file, `resources/scss/app.scss`. Sass compiles it and `@tailwindcss/postcss` (Tailwind CSS 4) processes the result. Supported browsers follow Tailwind 4: Chrome and Edge 111+, Safari 16.4+, Firefox 128+.
 
-To upgrade Tailwind, run `npm install -D tailwindcss@latest @tailwindcss/vite@latest`, then `npm run build`. For a new major version run `npx @tailwindcss/upgrade` first.
+Tailwind does not officially support Sass, so after upgrading `tailwindcss`, `@tailwindcss/postcss` or `sass-embedded` run `npm run build` and `npm run verify`, and check that:
+
+- `@import 'tailwindcss' source(none)`, `@source`, `@custom-variant` and `@apply` still pass through Sass unchanged and are processed by Tailwind;
+- the built stylesheet holds no unprocessed Tailwind directive and only the utilities in use;
+- hot reload still picks up a newly used utility.
+
+Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm install -D tailwindcss@latest @tailwindcss/postcss@latest`, and for a new major version `npx @tailwindcss/upgrade` first.
 
 ## Changelog
 
-**Current version 01.21**
+**Current version 01.22**
 
 ### 2026-12-29
+
+#### Design
+
+- **01.22** · All styles now live in a single SCSS file processed by the latest Tailwind CSS.
+- **01.20** · Larger touch targets for search and select boxes on phones, and a clearer name for the account menu.
+- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
+- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
+- **01.15** · Empty states for sections that are not built yet.
+- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
 
 #### Setup
 
@@ -47,14 +62,6 @@ To upgrade Tailwind, run `npm install -D tailwindcss@latest @tailwindcss/vite@la
 - **01.04** · Fixed the continuous integration workflow file.
 - **01.01** · Switched the database to SQLite and removed the Redis and SQS features.
 - **01.00** · Created the project from the official Laravel for Rust starter application.
-
-#### Design
-
-- **01.20** · Larger touch targets for search and select boxes on phones, and a clearer name for the account menu.
-- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
-- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
-- **01.15** · Empty states for sections that are not built yet.
-- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
 
 #### Profile
 

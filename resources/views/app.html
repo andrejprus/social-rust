@@ -15,7 +15,7 @@
         </script>
 
         {{ vite_react_refresh() }}
-        {{ vite(["resources/css/app.css", "resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx"]) }}
+        {{ vite(["resources/scss/app.scss", "resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx"]) }}
         {{ inertia_head }}
     </head>
     <body>

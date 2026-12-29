@@ -1,4 +1,4 @@
-/** Names must also be listed in the glyph list in app.css. */
+/** Names must also be listed in the glyph list in app.scss. */
 export type IconName =
     | 'chevron-down'
     | 'house'

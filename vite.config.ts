@@ -1,7 +1,7 @@
 import inertia from '@inertiajs/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import tailwindcss from '@tailwindcss/vite';
+import tailwindcss from '@tailwindcss/postcss';
 import { defineConfig, lazyPlugins, loadEnv } from 'vite-plus';
 
 // Where the Vite dev server appears on the application's own host.
@@ -18,6 +18,8 @@ export default defineConfig(({ command, mode, isSsrBuild }) => {
 
     return {
         base: proxied ? `${devPath}/` : undefined,
+        // Sass compiles the single .scss file first, then Tailwind processes the result.
+        css: { postcss: { plugins: [tailwindcss()] } },
         lint: {
             ignorePatterns: [
                 'public/**',
@@ -49,13 +51,12 @@ export default defineConfig(({ command, mode, isSsrBuild }) => {
                 },
             },
             laravel({
-                input: ['resources/css/app.css', 'resources/js/app.tsx'],
+                input: ['resources/scss/app.scss', 'resources/js/app.tsx'],
                 refresh: ['resources/views/**', 'lang/**'],
                 detectTls: false,
             }),
             inertia({ ssr: { host: ssr.hostname, port: Number(ssr.port) } }),
             react(),
-            tailwindcss(),
         ]),
         ssr: isSsrBuild ? { noExternal: true } : undefined,
         server: {

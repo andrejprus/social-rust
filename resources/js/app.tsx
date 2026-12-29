@@ -5,7 +5,7 @@ const appName = import.meta.env.VITE_APP_NAME ?? '';
 
 void createInertiaApp({
     title: (title) => (title ? `${title} | ${appName}` : appName),
-    // The built-in bar injects styles; app.css draws the indicator instead.
+    // The built-in bar injects styles; app.scss draws the indicator instead.
     progress: false,
 });
 
