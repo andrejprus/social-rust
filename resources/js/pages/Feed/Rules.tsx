@@ -166,7 +166,7 @@ export default function FeedRules({
                     })}
                 </ul>
             </section>
-            <Link href="/feed" className={buttonClass('secondary')}>
+            <Link href="/feed?tab=all" className={buttonClass('secondary')}>
                 <AppIcon name="home" />
                 {t('feed.to_everything')}
             </Link>

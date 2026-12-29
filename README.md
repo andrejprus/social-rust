@@ -159,23 +159,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.65**
+**Current version 03.68**
 
 ### 2026-12-29
 
-#### Comments
-
-- **03.65** · Fixed: deep branches stop moving right, long replies are marked read, and opened replies stay open when more branches are loaded
-- **03.64** · Fixed: a sent or discarded reply no longer comes back in the form, a refused one stays in place, and your chosen order is kept while you move around the discussion
-- **03.63** · A reply can be moved to answer the post instead, branches can be stepped through with buttons, and a failed load of further branches can be tried again
-- **03.61** · New and edited replies are marked, with a jump to the next unread one and marking a whole branch read
-- **03.60** · Write replies with a picture, a quoted line, named people, without your name or for the post author only; what you type is kept and long replies can be trimmed
-- **03.59** · A post's page shows its discussion as branches with folding, a way up from deep replies, links to a single reply and a view of a conversation between two people
-- **03.58** · Every reply has a permanent link, edits are marked with an optional correction note, and demo posts come with ready discussions
-- **03.57** · Replies under posts are stored with their place in a discussion: who may read and write them follows the post, a reply can be private to the post author, and deleting one keeps the replies under it
-
 #### Feed
 
+- **03.68** · See everything opens all posts even when a set starts the home screen
+- **03.67** · A set no longer reports unreadable sources when one author is named twice
+- **03.66** · Show more on a home screen that opens on a set stays in that set
 - **03.62** · Cards say how many replies a post has, and two new orders raise posts with a friend's new reply or with lively discussion
 - **03.56** · Show new posts always shows the new posts as cards
 - **03.55** · A copy published after the list was read no longer makes a stack disappear
@@ -234,6 +226,17 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **02.98** · Feed settings: start tab, remember it per device, open where you left off and put favourites first.
 - **02.97** · A new Feed sources screen: add by address, hide for a month or for good, favourites, return dates, a review of quiet sources and bulk unfollowing.
 - **02.96** · The home screen is now a feed of your friends, followed authors and topics, with tabs, filters, new-post marks and a show more button.
+
+#### Comments
+
+- **03.65** · Fixed: deep branches stop moving right, long replies are marked read, and opened replies stay open when more branches are loaded
+- **03.64** · Fixed: a sent or discarded reply no longer comes back in the form, a refused one stays in place, and your chosen order is kept while you move around the discussion
+- **03.63** · A reply can be moved to answer the post instead, branches can be stepped through with buttons, and a failed load of further branches can be tried again
+- **03.61** · New and edited replies are marked, with a jump to the next unread one and marking a whole branch read
+- **03.60** · Write replies with a picture, a quoted line, named people, without your name or for the post author only; what you type is kept and long replies can be trimmed
+- **03.59** · A post's page shows its discussion as branches with folding, a way up from deep replies, links to a single reply and a view of a conversation between two people
+- **03.58** · Every reply has a permanent link, edits are marked with an optional correction note, and demo posts come with ready discussions
+- **03.57** · Replies under posts are stored with their place in a discussion: who may read and write them follows the post, a reply can be private to the post author, and deleting one keeps the replies under it
 
 #### Posts
 

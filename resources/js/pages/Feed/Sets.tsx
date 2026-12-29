@@ -45,7 +45,7 @@ export default function FeedSets({ sets, covers, windows, limit, today, counts }
                     <AppIcon name="compare" />
                     {t('feedsets.compare')}
                 </Link>
-                <Link href="/feed" className={buttonClass('secondary')}>
+                <Link href="/feed?tab=all" className={buttonClass('secondary')}>
                     <AppIcon name="home" />
                     {t('feed.to_everything')}
                 </Link>

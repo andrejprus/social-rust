@@ -1182,7 +1182,10 @@ pub async fn why_empty(scope: &Scope, slice: Timestamp) -> laravel::Result<windo
     let any = async |wanted: Condition| Post::query().filter(wanted).exists().await;
     let readable = || window::readable(scope.viewer, slice);
     if !any(readable() & set.sources()).await? {
-        let authors = set.all_authors();
+        // An author named twice, further in as well, is still one person.
+        let mut authors = set.all_authors();
+        authors.sort_unstable();
+        authors.dedup();
         let gone = visible(scope.viewer, &authors).await?.len() < authors.len()
             || (set.authors.is_empty() && set.topics.is_empty() && set.nested.is_empty());
 

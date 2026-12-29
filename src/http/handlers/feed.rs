@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use laravel::cookie::Cookie;
+use laravel::http::Redirect;
 use laravel::inertia::{self, ProvidesScrollMetadata, ScrollMetadata, props};
 use laravel::prelude::*;
 use laravel::session::Session;
@@ -232,7 +233,7 @@ pub async fn show(
         .then(|| request.cookie(DEVICE_TAB))
         .flatten()
         .and_then(|tab| Tab::parse(&tab));
-    let mut filters = reading.filters();
+    let filters = reading.filters();
     // After publishing the reader has to find the post here, whatever slice was kept.
     let published = super::posts::published_notice(user.id, &session).await?;
     let fresh = reading.fresh.is_some() || published.is_some();
@@ -252,12 +253,16 @@ pub async fn show(
         .all(|value| value.is_none());
     if bare {
         let today = rules::today(user.id).await?;
-        filters.set = library
+        let start = library
             .sets
             .iter()
-            .find(|set| set.starts_home && !sets::out_of_season(set, today))
-            .map(|set| set.id.to_string())
-            .unwrap_or_default();
+            .find(|set| set.starts_home && !sets::out_of_season(set, today));
+        // The address names the set, so that the pages loaded after this one are its own.
+        if let Some(set) = start {
+            let kept = request.uri().query().map(|query| format!("{query}&")).unwrap_or_default();
+
+            return Ok(Redirect::to(format!("/feed?{kept}set={}", set.id)).into_response());
+        }
     }
     let set = chosen(user.id, &filters.set).await?;
     let tab = match set {
