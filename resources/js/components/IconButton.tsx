@@ -17,6 +17,7 @@ export function IconButton({
     busy = false,
     disabled,
     align = 'center',
+    side,
     className = 'control-button',
     children,
     ...props
@@ -28,6 +29,7 @@ export function IconButton({
     busy?: boolean;
     /** Where the hint hangs, so that it stays on the screen. */
     align?: 'center' | 'start' | 'end';
+    side?: 'top' | 'bottom';
     ref?: Ref<HTMLButtonElement>;
     /** Extra marks on the button, such as a count. */
     children?: ReactNode;
@@ -35,7 +37,7 @@ export function IconButton({
     const spinning = useLatched(busy);
 
     return (
-        <Tooltip text={label} align={align}>
+        <Tooltip text={label} align={align} side={side}>
             <button
                 type="button"
                 className={className}

@@ -8,12 +8,15 @@ export function Tooltip({
     text,
     describe = false,
     align = 'center',
+    side = 'bottom',
     className = '',
     children,
 }: {
     text: string;
     describe?: boolean;
     align?: 'center' | 'start' | 'end';
+    /** `top` where there is no room below, such as at the lower edge of the screen. */
+    side?: 'top' | 'bottom';
     className?: string;
     children: ReactElement<{ 'aria-describedby'?: string }>;
 }) {
@@ -29,7 +32,7 @@ export function Tooltip({
             onBlur={() => setDismissed(false)}
         >
             {describe ? cloneElement(children, { 'aria-describedby': id }) : children}
-            <span role="tooltip" id={id} className={`tooltip tooltip-${align}`}>
+            <span role="tooltip" id={id} className={`tooltip tooltip-${align} ${side === 'top' ? 'tooltip-top' : ''}`}>
                 {text}
             </span>
         </span>

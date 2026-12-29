@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 01.72**
+**Current version 01.75**
 
 ## 2026-12-29
 
 ### Design
 
+- **01.75** · Hints at the lower edge of the screen open upward and the guest bar fits small phones
+- **01.74** · Settings and breadcrumbs list only the screens your account may open
+- **01.73** · Quick changes to pins and the side menu no longer undo each other
 - **01.72** · Home links show their name on focus, and tabs are no longer offered as pins
 - **01.71** · Help on phones opens at the topic of the current screen
 - **01.70** · A slow page can be cancelled, is given up after 30 seconds and never replaces the screen afterwards

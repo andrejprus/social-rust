@@ -3,7 +3,8 @@
 
 use laravel::db;
 use laravel::model::{create, update};
-use serde::Serialize;
+use laravel::prelude::*;
+use serde::{Deserialize, Serialize};
 
 use crate::config::navigation::NavigationConfig;
 use crate::domain::profiles::{self, Account};
@@ -386,7 +387,6 @@ pub fn known_pins<'a>(keys: impl IntoIterator<Item = &'a str>) -> Vec<&'static s
         if let Some(module) = MODULES.iter().find(|module| module.key == key)
             && !TABS.contains(&module.key)
             && !pins.contains(&module.key)
-            && pins.len() < MAX_PINS
         {
             pins.push(module.key);
         }
@@ -395,13 +395,49 @@ pub fn known_pins<'a>(keys: impl IntoIterator<Item = &'a str>) -> Vec<&'static s
     pins
 }
 
+/// What to do with one pin.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum PinAction {
+    Pin,
+    Unpin,
+    Up,
+    Down,
+}
+
+/// Applies one action to the stored pins. A pin of a switched off module is not on the screen,
+/// so it neither counts against the limit nor takes part in the order, and it stays stored.
+pub fn apply_pin(pins: &mut Vec<&'static str>, key: &str, action: PinAction, shown: impl Fn(&str) -> bool) {
+    let at = pins.iter().position(|pin| *pin == key);
+    match (action, at) {
+        (PinAction::Pin, None) if pins.iter().filter(|pin| shown(pin)).count() < MAX_PINS => {
+            pins.extend(known_pins([key]));
+        }
+        (PinAction::Unpin, Some(at)) => {
+            pins.remove(at);
+        }
+        (PinAction::Up, Some(at)) => {
+            if let Some(other) = pins[..at].iter().rposition(|pin| shown(pin)) {
+                pins.swap(at, other);
+            }
+        }
+        (PinAction::Down, Some(at)) => {
+            if let Some(other) = pins[at + 1..].iter().position(|pin| shown(pin)) {
+                pins.swap(at, at + 1 + other);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// The pins and the sidebar of one account. A pin of a module that is switched off is kept
 /// but not shown; a value nobody offers falls back to the default.
 async fn arrangement(user: u64) -> laravel::Result<(Vec<Item>, Sidebar)> {
     let Some(stored) = NavigationPreference::first_where(NavigationPreference::user_id.eq(user)).await? else {
         return Ok((Vec::new(), Sidebar::default()));
     };
-    let pins = modules(&known_pins(stored.pinned.split(',')));
+    let mut pins = modules(&known_pins(stored.pinned.split(',')));
+    pins.truncate(MAX_PINS);
     let sidebar = Sidebar {
         collapsed: stored.sidebar_collapsed,
         width: WIDTHS
@@ -413,15 +449,36 @@ async fn arrangement(user: u64) -> laravel::Result<(Vec<Item>, Sidebar)> {
     Ok((pins, sidebar))
 }
 
-/// Stores what the owner arranged. Unknown keys are dropped; an unknown width is refused.
-pub async fn arrange(user: u64, pinned: &[String], collapsed: bool, width: &str) -> laravel::Result<bool> {
-    let Some(width) = WIDTHS.into_iter().find(|offered| *offered == width) else {
-        return Ok(false);
+/// One change of the arrangement. What is left out stays as it is.
+#[derive(Debug, Default)]
+pub struct Change {
+    pub pin: Option<(String, PinAction)>,
+    pub collapsed: Option<bool>,
+    pub width: Option<String>,
+}
+
+/// Applies what the owner changed to what is stored, so that two quick changes, or two tabs,
+/// do not undo each other. Returns `false`, changing nothing, for a width nobody offers.
+pub async fn arrange(user: u64, change: &Change) -> laravel::Result<bool> {
+    let width = match &change.width {
+        Some(wanted) => match WIDTHS.into_iter().find(|offered| offered == wanted) {
+            Some(width) => Some(width),
+            None => return Ok(false),
+        },
+        None => None,
     };
-    let pinned = known_pins(pinned.iter().map(String::as_str)).join(",");
     db::transaction(async |_| {
-        match NavigationPreference::first_where(NavigationPreference::user_id.eq(user)).await? {
+        let stored = NavigationPreference::first_where(NavigationPreference::user_id.eq(user)).await?;
+        let mut pins = known_pins(stored.iter().flat_map(|stored| stored.pinned.split(',')));
+        if let Some((key, action)) = &change.pin {
+            apply_pin(&mut pins, key, *action, enabled);
+        }
+        let pinned = pins.join(",");
+        let defaults = Sidebar::default();
+        match stored {
             Some(mut stored) => {
+                let collapsed = change.collapsed.unwrap_or(stored.sidebar_collapsed);
+                let width = width.map_or_else(|| stored.sidebar_width.clone(), str::to_owned);
                 update!(stored {
                     pinned: pinned.clone(),
                     sidebar_collapsed: collapsed,
@@ -433,8 +490,8 @@ pub async fn arrange(user: u64, pinned: &[String], collapsed: bool, width: &str)
                 create!(NavigationPreference {
                     user_id: user,
                     pinned: pinned.clone(),
-                    sidebar_collapsed: collapsed,
-                    sidebar_width: width,
+                    sidebar_collapsed: change.collapsed.unwrap_or(defaults.collapsed),
+                    sidebar_width: width.unwrap_or(defaults.width),
                 })
                 .await?;
             }
@@ -445,6 +502,55 @@ pub async fn arrange(user: u64, pinned: &[String], collapsed: bool, width: &str)
     .await?;
 
     Ok(true)
+}
+
+/// The list beside the settings screens that need the finished questionnaire.
+const PERSONAL_SETTINGS: &[Link] = &[
+    Link {
+        key: "profile",
+        path: "/settings/profile",
+        icon: "user",
+    },
+    Link {
+        key: "name",
+        path: "/settings/name",
+        icon: "at",
+    },
+    Link {
+        key: "privacy",
+        path: "/settings/privacy",
+        icon: "lock",
+    },
+];
+/// The settings of the account itself, open to whoever is signed in.
+const ACCOUNT_SETTINGS: &[Link] = &[
+    Link {
+        key: "security",
+        path: "/settings/security",
+        icon: "key",
+    },
+    Link {
+        key: "two_factor",
+        path: "/settings/two-factor",
+        icon: "shield",
+    },
+    Link {
+        key: "delete_account",
+        path: "/settings/delete-account",
+        icon: "delete",
+    },
+];
+
+fn settings(access: Access) -> Vec<Item> {
+    match access {
+        Access::Member => PERSONAL_SETTINGS
+            .iter()
+            .chain(ACCOUNT_SETTINGS)
+            .map(Link::item)
+            .collect(),
+        Access::SignedIn => all(ACCOUNT_SETTINGS),
+        Access::Guest => Vec::new(),
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -465,6 +571,8 @@ pub struct Navigation {
     pub sidebar: Sidebar,
     pub create: Vec<Item>,
     pub account: Vec<Item>,
+    /// The settings screens; their words are `settings.<key>`.
+    pub settings: Vec<Item>,
     /// Who the member acts as. Organisations are not built, so this is always oneself.
     pub context: Option<Item>,
     /// What is still open on the account: real items only, so the count is never invented.
@@ -512,29 +620,36 @@ fn account_links(access: Access, account: Option<&Account>) -> Vec<Item> {
 async fn tasks(account: &Account) -> laravel::Result<Vec<Item>> {
     let bio = profiles::find(account.id).await?.and_then(|profile| profile.bio);
     let open = [
-        (account.avatar_url.is_none(), "add_photo", "/settings/profile", "photo"),
+        (
+            account.avatar_url.is_none(),
+            Link {
+                key: "add_photo",
+                path: "/settings/profile",
+                icon: "photo",
+            },
+        ),
         (
             bio.is_none_or(|bio| bio.trim().is_empty()),
-            "write_bio",
-            "/settings/profile",
-            "about",
+            Link {
+                key: "write_bio",
+                path: "/settings/profile",
+                icon: "about",
+            },
         ),
         (
             !account.two_factor,
-            "enable_two_factor",
-            "/settings/two-factor",
-            "shield",
+            Link {
+                key: "enable_two_factor",
+                path: "/settings/two-factor",
+                icon: "shield",
+            },
         ),
     ];
 
     Ok(open
         .into_iter()
-        .filter(|(missing, ..)| *missing)
-        .map(|(_, key, path, icon)| Item {
-            key,
-            path: path.to_owned(),
-            icon,
-        })
+        .filter(|(missing, _)| *missing)
+        .map(|(_, link)| link.item())
         .collect())
 }
 
@@ -554,6 +669,7 @@ pub async fn build(account: Option<&Account>) -> laravel::Result<Navigation> {
     let sections = tabs.clone();
 
     Ok(Navigation {
+        settings: settings(access),
         pinned,
         sidebar,
         service: if member { modules(&SERVICE) } else { Vec::new() },

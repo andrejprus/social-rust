@@ -13,7 +13,12 @@ export function crumbsOf(url: string, navigation: Navigation): Crumb[] {
     const member = navigation.tabs.length > 0;
     const home: Crumb = { href: member ? '/feed' : '/', label: 'nav.home' };
     if (path === '/feed' || path === '/') return [];
-    if (path.startsWith('/settings/')) return [home, { href: '/settings/profile', label: 'nav.settings' }];
+    if (path.startsWith('/settings/')) {
+        // The first screen of the settings this account may open.
+        const first = navigation.settings[0];
+
+        return first && first.path !== path ? [home, { href: first.path, label: 'nav.settings' }] : [home];
+    }
 
     const known = (address: string) => navigation.modules.find((module) => module.path === address);
     // A screen that starts something hangs under its module, and every module outside the

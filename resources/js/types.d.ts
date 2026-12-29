@@ -58,6 +58,8 @@ export interface Navigation {
     sidebar: { collapsed: boolean; width: SidebarWidth };
     create: NavItem[];
     account: NavItem[];
+    /** The settings screens; their words are `settings.<key>`. */
+    settings: NavItem[];
     /** Who the member acts as; organisations are not built, so it is oneself. */
     context: NavItem | null;
     tasks: NavItem[];

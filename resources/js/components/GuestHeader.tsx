@@ -25,27 +25,27 @@ export function GuestHeader() {
                         <span className="max-sm:hidden">{name}</span>
                     </Link>
                 </Tooltip>
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                    {!user && (
-                        <>
-                            <Link
-                                href="/login"
-                                aria-current={currentOf(url, '/login')}
-                                className={`${buttonClass('secondary')} guest-action`}
-                            >
-                                <AppIcon name="login" />
-                                {t('auth.login')}
-                            </Link>
-                            <Link
-                                href="/register"
-                                aria-current={currentOf(url, '/register')}
-                                className={`${buttonClass()} guest-action`}
-                            >
-                                <AppIcon name="user-plus" />
-                                {t('auth.create_account')}
-                            </Link>
-                        </>
-                    )}
+                {!user && (
+                    <div className="guest-actions">
+                        <Link
+                            href="/login"
+                            aria-current={currentOf(url, '/login')}
+                            className={`${buttonClass('secondary')} guest-action`}
+                        >
+                            <AppIcon name="login" />
+                            {t('auth.login')}
+                        </Link>
+                        <Link
+                            href="/register"
+                            aria-current={currentOf(url, '/register')}
+                            className={`${buttonClass()} guest-action`}
+                        >
+                            <AppIcon name="user-plus" />
+                            {t('auth.create_account')}
+                        </Link>
+                    </div>
+                )}
+                <div className="guest-theme">
                     <IconButton
                         icon="theme"
                         label={t('theme.toggle')}

@@ -2,7 +2,6 @@ import { Link, usePage } from '@inertiajs/react';
 
 import { AppIcon, type IconName } from '../components/AppIcon';
 import { PinButton } from '../components/PinButton';
-import { StatusBadge } from '../components/StatusBadge';
 import { buttonClass, EmptyState } from '../components/ui';
 import AppLayout from '../layouts/AppLayout';
 import { useT, type Key } from '../lib/i18n';
@@ -52,13 +51,10 @@ export default function SectionPage({ section }: { section: string }) {
                 title={t('section.unavailable_title')}
                 text={t(`section.${section}` as Key)}
             >
-                <div className="mt-4 flex flex-col items-center gap-3">
-                    <StatusBadge status="planned" />
-                    <Link href={action.href} className={buttonClass('secondary')}>
-                        <AppIcon name={action.icon} />
-                        {t(action.label)}
-                    </Link>
-                </div>
+                <Link href={action.href} className={`${buttonClass('secondary')} mt-4`}>
+                    <AppIcon name={action.icon} />
+                    {t(action.label)}
+                </Link>
             </EmptyState>
         </AppLayout>
     );

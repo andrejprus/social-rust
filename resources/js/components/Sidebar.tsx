@@ -2,7 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 
 import { sidebarWidths, useArrangement } from '../lib/arrangement';
 import { useT, type Key } from '../lib/i18n';
-import { currentOf } from '../lib/nav';
+import { currentOf, ownAddress } from '../lib/nav';
 import type { NavItem } from '../types';
 import { AppIcon } from './AppIcon';
 import { IconButton } from './IconButton';
@@ -45,7 +45,11 @@ export function Sidebar() {
 
     return (
         <aside className="sidebar sidebar-main lg:block" data-width={width} data-collapsed={collapsed || undefined}>
-            <Link href={user.handle ? `/profiles/${user.id}` : '/onboarding'} className="nav-row">
+            <Link
+                href={user.handle ? `/profiles/${user.id}` : '/onboarding'}
+                aria-current={currentOf(ownAddress(url, user), `/profiles/${user.id}`)}
+                className="nav-row"
+            >
                 <Avatar user={user} className="avatar-small" />
                 <span className={collapsed ? 'sr-only' : 'truncate'}>{user.name}</span>
             </Link>
@@ -62,6 +66,7 @@ export function Sidebar() {
             </nav>
             <div className="sidebar-tools">
                 <IconButton
+                    side="top"
                     icon={collapsed ? 'expand-menu' : 'collapse-menu'}
                     label={t(collapsed ? 'sidebar.expand' : 'sidebar.collapse')}
                     align="start"
@@ -72,6 +77,7 @@ export function Sidebar() {
                 {!collapsed && (
                     <>
                         <IconButton
+                            side="top"
                             icon="narrower"
                             label={t('sidebar.narrower')}
                             disabled={step === 0}
@@ -79,6 +85,7 @@ export function Sidebar() {
                             onClick={() => arrangement.resize(-1)}
                         />
                         <IconButton
+                            side="top"
                             icon="wider"
                             label={t('sidebar.wider')}
                             disabled={step === sidebarWidths.length - 1}

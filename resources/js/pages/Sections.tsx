@@ -38,15 +38,15 @@ export default function Sections() {
                                     icon="move-up"
                                     label={t('sidebar.move_up', { name: words(item.key) })}
                                     disabled={index === 0}
-                                    busy={running === `move:${item.key}:-1`}
-                                    onClick={() => move(item.key, -1)}
+                                    busy={running === `move:${item.key}:up`}
+                                    onClick={() => move(item.key, 'up')}
                                 />
                                 <IconButton
                                     icon="move-down"
                                     label={t('sidebar.move_down', { name: words(item.key) })}
                                     disabled={index === pinned.length - 1}
-                                    busy={running === `move:${item.key}:1`}
-                                    onClick={() => move(item.key, 1)}
+                                    busy={running === `move:${item.key}:down`}
+                                    onClick={() => move(item.key, 'down')}
                                 />
                                 <PinButton module={item.key} />
                             </li>

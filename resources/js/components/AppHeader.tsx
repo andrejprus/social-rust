@@ -2,7 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 
 import { helpTopicOf, helpTopics } from '../lib/help';
 import { useT, type Key } from '../lib/i18n';
-import { currentOf } from '../lib/nav';
+import { currentOf, ownAddress } from '../lib/nav';
 import { forgetOrigin } from '../lib/origin';
 import { toggleTheme } from '../lib/theme';
 import type { NavItem } from '../types';
@@ -75,7 +75,7 @@ export function AppHeader({ endless = false }: { endless?: boolean }) {
         label: label(item),
         href: item.path,
         icon: item.icon,
-        current: currentOf(url, item.path),
+        current: currentOf(ownAddress(url, user), item.path),
     });
     const has = (key: string) => navigation.modules.some((module) => module.key === key);
     const tasks = navigation.tasks;

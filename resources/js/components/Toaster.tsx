@@ -47,7 +47,13 @@ export function Toaster() {
                             {t('state.retry')}
                         </Button>
                     )}
-                    <IconButton icon="clear" label={t('toast.dismiss')} align="end" onClick={() => dismissToast(id)} />
+                    <IconButton
+                        icon="clear"
+                        label={t('toast.dismiss')}
+                        align="end"
+                        side="top"
+                        onClick={() => dismissToast(id)}
+                    />
                 </div>
             ))}
         </div>

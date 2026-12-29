@@ -473,6 +473,10 @@
         @apply pointer-events-none absolute top-full z-40 mt-1 hidden w-max max-w-56 rounded-control bg-ink px-2 py-1 text-xs font-medium text-surface shadow-lg;
     }
 
+    .tooltip-top {
+        @apply top-auto bottom-full mt-0 mb-1;
+    }
+
     .tooltip-center {
         @apply left-1/2 -translate-x-1/2;
     }
@@ -706,8 +710,21 @@
         @apply mx-auto flex min-h-14 max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-1.5;
     }
 
+    .guest-actions {
+        @apply order-last flex w-full gap-2 sm:order-none sm:ml-auto sm:w-auto;
+    }
+
     .guest-action {
-        @apply px-3 aria-[current]:font-bold aria-[current]:underline sm:px-4;
+        @apply flex-1 px-3 aria-[current]:font-bold aria-[current]:underline sm:flex-none sm:px-4;
+    }
+
+    /* Beside the account buttons from 40rem; alone at the end of the first row below it. */
+    .guest-theme {
+        @apply ml-auto flex;
+    }
+
+    .guest-actions + .guest-theme {
+        @apply sm:ml-0;
     }
 
     .guest-home {
