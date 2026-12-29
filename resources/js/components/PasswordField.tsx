@@ -94,6 +94,7 @@ export function PasswordField({
             <div className="password-control">
                 <input
                     {...input}
+                    data-autofocus={input.autoFocus || undefined}
                     ref={ref}
                     id={id}
                     className="input"

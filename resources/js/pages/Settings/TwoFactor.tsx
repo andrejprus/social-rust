@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '../../components/Dialog';
 import { Button, Field } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
+import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 
 interface Props {
@@ -17,6 +18,7 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
     const form = useForm({ code: '' });
     const [showCodes, setShowCodes] = useState(false);
     const [disabling, setDisabling] = useState(false);
+    const action = useAction<'enable' | 'cancel' | 'codes' | 'disable'>();
     const options = { preserveScroll: true };
 
     return (
@@ -29,7 +31,8 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                     <Button
                         type="button"
                         icon="shield"
-                        onClick={() => router.post('/settings/two-factor', {}, options)}
+                        busy={action.running === 'enable'}
+                        onClick={() => router.post('/settings/two-factor', {}, action.track('enable', options))}
                     >
                         {t('two_factor.enable')}
                     </Button>
@@ -69,14 +72,17 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                                 error={form.errors.code}
                             />
                             <div className="flex gap-2">
-                                <Button icon="check" disabled={form.processing}>
+                                <Button icon="check" busy={form.processing}>
                                     {t('common.confirm')}
                                 </Button>
                                 <Button
                                     type="button"
                                     variant="secondary"
                                     icon="clear"
-                                    onClick={() => router.delete('/settings/two-factor', options)}
+                                    busy={action.running === 'cancel'}
+                                    onClick={() =>
+                                        router.delete('/settings/two-factor', action.track('cancel', options))
+                                    }
                                 >
                                     {t('common.cancel')}
                                 </Button>
@@ -110,7 +116,14 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                                 type="button"
                                 variant="secondary"
                                 icon="refresh"
-                                onClick={() => router.post('/settings/two-factor/recovery-codes', {}, options)}
+                                busy={action.running === 'codes'}
+                                onClick={() =>
+                                    router.post(
+                                        '/settings/two-factor/recovery-codes',
+                                        {},
+                                        action.track('codes', options),
+                                    )
+                                }
                             >
                                 {t('two_factor.regenerate')}
                             </Button>
@@ -124,12 +137,13 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                             text={t('confirm.two_factor_text')}
                             confirmLabel={t('two_factor.disable')}
                             icon="delete"
+                            busy={action.running === 'disable'}
                             onClose={() => setDisabling(false)}
                             onConfirm={() =>
-                                router.delete('/settings/two-factor', {
-                                    ...options,
-                                    onFinish: () => setDisabling(false),
-                                })
+                                router.delete(
+                                    '/settings/two-factor',
+                                    action.track('disable', { ...options, onFinish: () => setDisabling(false) }),
+                                )
                             }
                         />
                     </>

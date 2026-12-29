@@ -97,7 +97,7 @@ export default function ResetPassword({ link, passwordPolicy }: { link: string; 
                     onChange={(value) => form.setData('password_confirmation', value)}
                     error={form.errors.password_confirmation}
                 />
-                <Button icon="key" disabled={form.processing || form.data.token === ''} className="w-full">
+                <Button icon="key" busy={form.processing} disabled={form.data.token === ''} className="w-full">
                     {t('password.reset_submit')}
                 </Button>
             </form>

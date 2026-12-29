@@ -11,15 +11,16 @@ import {
 } from 'react';
 
 import { clearControl } from '../lib/control';
+import { useLatched } from '../lib/loading';
 import type { User } from '../types';
 import { AppIcon, type IconName } from './AppIcon';
 import { ClearButton, errorId, FieldShell } from './FieldShell';
+import { Spinner } from './Loading';
 
 export { ErrorText } from './FieldShell';
 
 const variants = {
     primary: 'btn btn-primary',
-    success: 'btn btn-success',
     secondary: 'btn btn-secondary',
     danger: 'btn btn-danger',
     link: 'link cursor-pointer',
@@ -30,18 +31,32 @@ export const buttonClass = (variant: keyof typeof variants = 'primary') => varia
 export function Button({
     variant = 'primary',
     icon,
+    busy = false,
+    disabled,
     className = '',
     children,
     ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
     variant?: keyof typeof variants;
     icon?: IconName;
+    /** The action it started is running. */
+    busy?: boolean;
     ref?: Ref<HTMLButtonElement>;
 }) {
+    const spinning = useLatched(busy);
+
+    // The spinner takes the place of the icon, or covers the text, so the width stays.
     return (
-        <button type="submit" className={`${variants[variant]} ${className}`} {...props}>
-            {icon && <AppIcon name={icon} />}
+        <button
+            type="submit"
+            className={`${variants[variant]} ${spinning && !icon ? 'btn-covered' : ''} ${className}`}
+            disabled={disabled || busy}
+            aria-busy={busy || undefined}
+            {...props}
+        >
+            {icon && (spinning ? <Spinner /> : <AppIcon name={icon} />)}
             {children}
+            {spinning && !icon && <Spinner />}
         </button>
     );
 }

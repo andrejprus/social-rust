@@ -45,7 +45,7 @@ export default function ForgotPassword() {
                     onChange={(event) => form.setData('email', event.target.value)}
                     error={form.errors.email}
                 />
-                <Button icon="send" disabled={form.processing} className="w-full">
+                <Button icon="send" busy={form.processing} className="w-full">
                     {t('password.send_link')}
                 </Button>
             </form>

@@ -34,7 +34,7 @@ export default function DeleteAccount() {
                         onChange={(value) => form.setData('password', value)}
                         error={form.errors.password}
                     />
-                    <Button icon="delete" variant="danger" disabled={form.processing}>
+                    <Button icon="delete" variant="danger" busy={form.processing}>
                         {t('settings.delete_forever')}
                     </Button>
                 </form>

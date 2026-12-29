@@ -51,7 +51,7 @@ export default function Login() {
                     onChange={(event) => form.setData('remember', event.target.checked)}
                 />
                 <p className="muted">{t('auth.shared_computer')}</p>
-                <Button icon="login" disabled={form.processing} className="w-full">
+                <Button icon="login" busy={form.processing} className="w-full">
                     {t('auth.login')}
                 </Button>
             </form>

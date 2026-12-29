@@ -6,8 +6,10 @@ import { ProfileDetails } from '../components/ProfileDetails';
 import { AppIcon } from '../components/AppIcon';
 import { Checkbox } from '../components/Choice';
 import { HandleField } from '../components/HandleField';
+import { Pending } from '../components/Loading';
 import { Button, ErrorText, Field, TextArea } from '../components/ui';
 import GuestLayout from '../layouts/GuestLayout';
+import { useAction } from '../lib/action';
 import { useT, type Key } from '../lib/i18n';
 import type { Audience, PublicCard } from '../types';
 
@@ -56,6 +58,9 @@ interface Questionnaire {
 type Movement = { autosave: true } | { to?: Step };
 type Request = { step: Step; movement: Movement; skip?: boolean };
 
+/** What is being sent, so only the button that asked spins; autosave has its own status line. */
+type Sending = 'autosave' | 'next' | 'back' | 'skip' | 'finish';
+
 const focusField = (name: string) =>
     requestAnimationFrame(() =>
         document.querySelector<HTMLElement>(`[data-field="${name}"] :is(input, select, textarea, button)`)?.focus(),
@@ -68,6 +73,7 @@ const focusFirstError = (errors: Record<string, string>) => {
 
 export default function Onboarding(props: Partial<Questionnaire> & { interests?: string[] }) {
     const t = useT();
+    const action = useAction();
 
     return (
         <GuestLayout title={t('onboarding.title')} variant="focused">
@@ -76,7 +82,13 @@ export default function Onboarding(props: Partial<Questionnaire> & { interests?:
             ) : (
                 <ProfileQuestions {...(props as Questionnaire)} />
             )}
-            <Button type="button" variant="link" icon="logout" onClick={() => router.post('/logout')}>
+            <Button
+                type="button"
+                variant="link"
+                icon="logout"
+                busy={action.running !== null}
+                onClick={() => router.post('/logout', {}, action.track('logout'))}
+            >
                 {t('auth.logout')}
             </Button>
         </GuestLayout>
@@ -87,7 +99,8 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
     const t = useT();
     const { errors, locale } = usePage().props;
     const [edits, setEdits] = useState<Partial<Fields>>({});
-    const [busy, setBusy] = useState(false);
+    const [sending, setSending] = useState<Sending | null>(null);
+    const busy = sending !== null;
     const [queued, setQueued] = useState<Request | null>(null);
     const [conflict, setConflict] = useState<Request | null>(null);
     const [confirmed, setConfirmed] = useState(false);
@@ -115,7 +128,15 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
         const from = skip ? draft.fields : values;
         const sent = Object.fromEntries(stepFields[of].map((name) => [name, from[name]]));
         let saved = false;
-        setBusy(true);
+        setSending(
+            'autosave' in movement
+                ? 'autosave'
+                : skip
+                  ? 'skip'
+                  : steps.indexOf(movement.to ?? steps[steps.length - 1]) < steps.indexOf(of)
+                    ? 'back'
+                    : 'next',
+        );
         router.patch(
             `/onboarding/${of}`,
             { ...sent, ...movement, version: draft.version },
@@ -143,7 +164,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                 },
                 onFinish: () => {
                     if (!saved) refused.current = latestEdits.current;
-                    setBusy(false);
+                    setSending(null);
                 },
             },
         );
@@ -192,14 +213,14 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
         go(to);
     };
     const finish = () => {
-        setBusy(true);
+        setSending('finish');
         router.post(
             '/onboarding/finish',
             { version: draft.version, confirmed },
             {
                 preserveScroll: true,
                 onError: focusFirstError,
-                onFinish: () => setBusy(false),
+                onFinish: () => setSending(null),
             },
         );
     };
@@ -254,9 +275,11 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
             <p className="muted">
                 {t('onboarding.required_progress', { done: draft.requiredDone, total: draft.requiredTotal })}
             </p>
-            <p className="muted" role="status">
-                {busy ? t('onboarding.saving') : savedAt && t('onboarding.saved_at', { time: savedAt })}
-            </p>
+            <div className="muted">
+                <Pending busy={busy} label={t('onboarding.saving')}>
+                    <p role="status">{savedAt && t('onboarding.saved_at', { time: savedAt })}</p>
+                </Pending>
+            </div>
             {conflict && (
                 <div className="form-stack" role="alert">
                     <p className="field-error">{t('onboarding.stale')}</p>
@@ -273,7 +296,8 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                         </Button>
                         <Button
                             type="button"
-                            disabled={busy}
+                            variant="secondary"
+                            busy={busy}
                             onClick={() => {
                                 setConflict(null);
                                 send(conflict);
@@ -403,7 +427,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                         </div>
                     </>
                 )}
-                <Button disabled={busy} variant={step === 'summary' ? 'success' : 'primary'} className="w-full">
+                <Button busy={sending === 'next' || sending === 'finish'} disabled={busy} className="w-full">
                     {t(step === 'summary' ? 'onboarding.finish' : 'onboarding.next')}
                 </Button>
                 {step === 'about' && (
@@ -411,6 +435,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                         type="button"
                         variant="secondary"
                         className="w-full"
+                        busy={sending === 'skip'}
                         onClick={() => {
                             setEdits({});
                             request({ step, movement: { to: 'privacy' }, skip: true });
@@ -425,6 +450,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                         variant="secondary"
                         className="w-full"
                         icon="arrow-left"
+                        busy={sending === 'back'}
                         onClick={() => go(steps[position - 1])}
                     >
                         {t('onboarding.back')}
@@ -471,13 +497,10 @@ function Interests({ offered }: { offered: string[] }) {
     const t = useT();
     const { errors } = usePage().props;
     const [chosen, setChosen] = useState<string[]>([]);
-    const [busy, setBusy] = useState(false);
-    const save = (interests: string[]) =>
-        router.patch(
-            '/onboarding/interests',
-            { interests },
-            { onStart: () => setBusy(true), onFinish: () => setBusy(false), onError: focusFirstError },
-        );
+    const action = useAction<'save' | 'skip'>();
+    const busy = action.running !== null;
+    const save = (name: 'save' | 'skip', interests: string[]) =>
+        router.patch('/onboarding/interests', { interests }, action.track(name, { onError: focusFirstError }));
 
     return (
         <form
@@ -485,7 +508,7 @@ function Interests({ offered }: { offered: string[] }) {
             className="form-stack"
             onSubmit={(event) => {
                 event.preventDefault();
-                save(chosen);
+                save('save', chosen);
             }}
         >
             <h1 className="title-page">{t('onboarding.interests_title')}</h1>
@@ -506,10 +529,17 @@ function Interests({ offered }: { offered: string[] }) {
                 ))}
             </fieldset>
             <ErrorText>{errors.interests}</ErrorText>
-            <Button disabled={busy} className="w-full">
+            <Button busy={action.running === 'save'} disabled={busy} className="w-full">
                 {t('onboarding.interests_save')}
             </Button>
-            <Button type="button" variant="secondary" disabled={busy} className="w-full" onClick={() => save([])}>
+            <Button
+                type="button"
+                variant="secondary"
+                busy={action.running === 'skip'}
+                disabled={busy}
+                className="w-full"
+                onClick={() => save('skip', [])}
+            >
                 {t('onboarding.skip')}
             </Button>
         </form>

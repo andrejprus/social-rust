@@ -96,7 +96,7 @@ export function ConfirmDialog({
                 <Button type="button" variant="secondary" icon="clear" data-initial-focus onClick={onClose}>
                     {t('common.cancel')}
                 </Button>
-                <Button type="button" variant="danger" icon={icon} disabled={busy} onClick={onConfirm}>
+                <Button type="button" variant="danger" icon={icon} busy={busy} onClick={onConfirm}>
                     {confirmLabel}
                 </Button>
             </div>

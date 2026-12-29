@@ -1,5 +1,6 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 
+import { pageLoading } from './lib/loading';
 import { toast } from './lib/toast';
 
 // The same value on the server and in the browser, so rendering matches.
@@ -14,10 +15,22 @@ void createInertiaApp({
 if (typeof document !== 'undefined') {
     let loading: number | undefined;
 
-    router.on('start', () => {
+    // Where a failed visit was going, so retry goes there again.
+    let heading: URL | null = null;
+
+    router.on('start', (event) => {
+        const { method, url, only, except, prefetch, async } = event.detail.visit;
+        const leaving = url.pathname !== window.location.pathname;
+        heading = null;
+        if (method === 'get' && leaving && !prefetch && !async && !only.length && !except.length) {
+            heading = url;
+            pageLoading.start(url.pathname);
+        }
+        window.clearTimeout(loading);
         loading = window.setTimeout(() => document.documentElement.classList.add('is-loading'), 250);
     });
     router.on('finish', () => {
+        pageLoading.finish();
         window.clearTimeout(loading);
         document.documentElement.classList.remove('is-loading');
     });
@@ -26,7 +39,8 @@ if (typeof document !== 'undefined') {
         window.setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 50);
     });
     router.on('networkError', () => {
-        toast('error.network', 'error', () => router.reload());
+        const target = heading;
+        toast('error.network', 'error', () => (target ? router.visit(target) : router.reload()));
     });
     router.on('navigate', (event) => {
         document.documentElement.lang = String(event.detail.page.props.locale).replace('_', '-');

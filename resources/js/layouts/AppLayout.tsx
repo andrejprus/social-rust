@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { AppIcon, type IconName } from '../components/AppIcon';
 import { Logo, ThemeIcon } from '../components/icons';
+import { PageBody } from '../components/Loading';
 import { Menu } from '../components/Menu';
 import { Toaster } from '../components/Toaster';
 import { Tooltip } from '../components/Tooltip';
@@ -131,7 +132,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
 
                 <main className={sidebars ? 'feed' : 'page-wide'}>
                     <Status />
-                    {children}
+                    <PageBody>{children}</PageBody>
                 </main>
 
                 {sidebars && (

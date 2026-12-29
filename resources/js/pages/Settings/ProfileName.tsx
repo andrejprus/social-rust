@@ -5,6 +5,7 @@ import { HandleField } from '../../components/HandleField';
 import { RadioGroup, Switch } from '../../components/Choice';
 import { Button, Field, TextArea } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
+import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 
 type NameOrder = 'given_first' | 'family_first';
@@ -32,6 +33,7 @@ interface Props {
 export default function ProfileName(props: Props) {
     const t = useT();
     const { locale } = usePage().props;
+    const action = useAction<number>();
     const date = (value: string) =>
         new Intl.DateTimeFormat(locale.replace('_', '-'), { dateStyle: 'long', timeZone: 'UTC' }).format(
             new Date(value),
@@ -118,7 +120,7 @@ export default function ProfileName(props: Props) {
                         onChange={(event) => name.setData('pronunciation', event.target.value)}
                         error={name.errors.pronunciation}
                     />
-                    <Button icon="save" disabled={name.processing}>
+                    <Button icon="save" busy={name.processing}>
                         {t('common.save')}
                     </Button>
                 </form>
@@ -171,7 +173,7 @@ export default function ProfileName(props: Props) {
                         checked={handle.data.redirect}
                         onChange={(event) => handle.setData('redirect', event.target.checked)}
                     />
-                    <Button icon="save" disabled={handle.processing}>
+                    <Button icon="save" busy={handle.processing}>
                         {t('handle.save')}
                     </Button>
                 </form>
@@ -202,10 +204,12 @@ export default function ProfileName(props: Props) {
                                         <Button
                                             type="button"
                                             variant="secondary"
+                                            busy={action.running === entry.id}
                                             onClick={() =>
-                                                router.delete(`/settings/handle-redirects/${entry.id}`, {
-                                                    preserveScroll: true,
-                                                })
+                                                router.delete(
+                                                    `/settings/handle-redirects/${entry.id}`,
+                                                    action.track(entry.id, { preserveScroll: true }),
+                                                )
                                             }
                                         >
                                             {t('handle.cancel_redirect')}
@@ -257,7 +261,7 @@ export default function ProfileName(props: Props) {
                         onChange={(event) => dispute.setData('details', event.target.value)}
                         error={dispute.errors.details}
                     />
-                    <Button icon="check" disabled={dispute.processing} variant="secondary">
+                    <Button icon="check" busy={dispute.processing} variant="secondary">
                         {t('dispute.send')}
                     </Button>
                 </form>

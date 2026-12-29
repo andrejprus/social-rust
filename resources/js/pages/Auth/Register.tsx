@@ -137,7 +137,7 @@ export default function Register({
                     checked={form.data.newsletter}
                     onChange={(event) => form.setData('newsletter', event.target.checked)}
                 />
-                <Button icon="user-plus" disabled={form.processing} className="w-full">
+                <Button icon="user-plus" busy={form.processing} className="w-full">
                     {t('auth.create_account')}
                 </Button>
             </form>

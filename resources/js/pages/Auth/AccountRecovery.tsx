@@ -56,8 +56,7 @@ export default function AccountRecovery() {
                     onChange={(event) => form.setData('details', event.target.value)}
                     error={form.errors.details}
                 />
-                <Button disabled={form.processing} className="w-full">
-                    <AppIcon name="send" />
+                <Button icon="send" busy={form.processing} className="w-full">
                     {t('recovery.submit')}
                 </Button>
             </form>

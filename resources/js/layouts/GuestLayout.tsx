@@ -2,6 +2,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { Logo, ThemeIcon } from '../components/icons';
+import { PageBody } from '../components/Loading';
 import { Toaster } from '../components/Toaster';
 import { Tooltip } from '../components/Tooltip';
 import { buttonClass, Status } from '../components/ui';
@@ -32,7 +33,7 @@ export default function GuestLayout({ title, variant = 'entry', children }: Prop
     const card = (
         <div className="card-body guest-card">
             <Status />
-            {children}
+            <PageBody>{children}</PageBody>
         </div>
     );
 
@@ -78,7 +79,7 @@ export default function GuestLayout({ title, variant = 'entry', children }: Prop
                         </div>
                     </header>
                     <main className={`guest-page ${variant === 'focused' ? 'guest-focused' : ''}`}>
-                        {variant === 'focused' ? card : children}
+                        {variant === 'focused' ? card : <PageBody>{children}</PageBody>}
                     </main>
                 </>
             )}

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { AppIcon, type IconName } from '../../components/AppIcon';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
+import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 
 export interface Verification {
@@ -44,6 +45,23 @@ function useConfirmationWatch(active: boolean) {
     }, [active]);
 }
 
+function LogoutButton() {
+    const t = useT();
+    const action = useAction();
+
+    return (
+        <Button
+            type="button"
+            variant="link"
+            icon="logout"
+            busy={action.running !== null}
+            onClick={() => router.post('/logout', {}, action.track('logout'))}
+        >
+            {t('auth.logout')}
+        </Button>
+    );
+}
+
 function Resend({ wait }: { wait: number }) {
     const t = useT();
     const form = useForm({});
@@ -64,7 +82,7 @@ function Resend({ wait }: { wait: number }) {
 
     return (
         <form onSubmit={submit} noValidate>
-            <Button icon="send" disabled={form.processing || seconds > 0} className="w-full">
+            <Button icon="send" busy={form.processing} disabled={seconds > 0} className="w-full">
                 {seconds > 0 ? t('verify.resend_in', { seconds }) : t('verify.resend')}
             </Button>
         </form>
@@ -82,7 +100,7 @@ function Confirm({ token }: { token: string }) {
 
     return (
         <form onSubmit={submit} noValidate>
-            <Button icon="check" disabled={form.processing} className="w-full">
+            <Button icon="check" busy={form.processing} className="w-full">
                 {t('verify.confirm')}
             </Button>
             <ErrorText>{form.errors.token}</ErrorText>
@@ -99,7 +117,9 @@ export default function VerifyEmail({ verification }: { verification: Verificati
     useConfirmationWatch(unconfirmed);
 
     // Signing out first makes the link ask for a login and then open for its owner.
-    const switchAccount = () => router.post('/logout', {}, { onSuccess: () => router.visit(link!) });
+    const action = useAction();
+    const switchAccount = () =>
+        router.post('/logout', {}, action.track('switch', { onSuccess: () => router.visit(link!) }));
 
     return (
         <GuestLayout title={t(screen.title)} variant="focused">
@@ -115,7 +135,7 @@ export default function VerifyEmail({ verification }: { verification: Verificati
             {state === 'preview' && <Confirm token={token!} />}
             {(unconfirmed || state === 'invalid') && <Resend wait={resendIn} />}
             {state === 'mismatch' && (
-                <Button type="button" className="w-full" onClick={switchAccount}>
+                <Button type="button" className="w-full" busy={action.running !== null} onClick={switchAccount}>
                     {t('verify.switch')}
                 </Button>
             )}
@@ -133,9 +153,7 @@ export default function VerifyEmail({ verification }: { verification: Verificati
                             {t('verify.change_email')}
                         </Link>
                     )}
-                    <Button type="button" variant="link" icon="logout" onClick={() => router.post('/logout')}>
-                        {t('auth.logout')}
-                    </Button>
+                    <LogoutButton />
                 </div>
             )}
         </GuestLayout>

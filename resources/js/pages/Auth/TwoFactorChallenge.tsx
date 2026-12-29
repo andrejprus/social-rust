@@ -28,11 +28,12 @@ export default function TwoFactorChallenge() {
                     autoComplete="one-time-code"
                     required
                     autoFocus
+                    data-autofocus
                     value={form.data.code}
                     onChange={(event) => form.setData('code', event.target.value)}
                     error={form.errors.code}
                 />
-                <Button icon="login" disabled={form.processing} className="w-full">
+                <Button icon="login" busy={form.processing} className="w-full">
                     {t('auth.login')}
                 </Button>
             </form>

@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../../components/Dialog';
 import { FilePicker } from '../../components/FilePicker';
 import { Avatar, Button, Field } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
+import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import type { Audience, PublicCard } from '../../types';
 
@@ -30,6 +31,7 @@ export default function ProfileSettings({
     const t = useT();
     const user = usePage().props.user!;
     const [removing, setRemoving] = useState(false);
+    const action = useAction();
     const photo = useForm<{ avatar: File | null }>({ avatar: null });
     const form = useForm({
         birth_date: user.birthDate ?? '',
@@ -68,7 +70,7 @@ export default function ProfileSettings({
                         />
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        <Button icon="upload" disabled={photo.processing || !photo.data.avatar}>
+                        <Button icon="upload" busy={photo.processing} disabled={!photo.data.avatar}>
                             {t('settings.upload')}
                         </Button>
                         {user.avatarUrl && (
@@ -78,15 +80,27 @@ export default function ProfileSettings({
                         )}
                     </div>
                 </form>
+                {photo.progress && (
+                    <progress
+                        className="progress"
+                        max={100}
+                        value={photo.progress.percentage}
+                        aria-label={t('settings.uploading')}
+                    />
+                )}
                 <ConfirmDialog
                     open={removing}
                     title={t('confirm.remove_photo_title')}
                     text={t('confirm.remove_photo_text')}
                     confirmLabel={t('settings.remove_photo')}
                     icon="delete"
+                    busy={action.running !== null}
                     onClose={() => setRemoving(false)}
                     onConfirm={() =>
-                        router.delete('/settings/avatar', { preserveScroll: true, onFinish: () => setRemoving(false) })
+                        router.delete(
+                            '/settings/avatar',
+                            action.track('remove', { preserveScroll: true, onFinish: () => setRemoving(false) }),
+                        )
                     }
                 />
             </section>
@@ -142,7 +156,7 @@ export default function ProfileSettings({
                             ))}
                         </div>
                     </fieldset>
-                    <Button icon="save" disabled={form.processing}>
+                    <Button icon="save" busy={form.processing}>
                         {t('common.save')}
                     </Button>
                 </form>

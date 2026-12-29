@@ -528,5 +528,7 @@
     "verify.resend_in": "Send again in :seconds s",
     "verify.switch": "Switch account",
     "auth.new_here": "New to SocialRust?",
-    "settings.visibility": "Who can see this"
+    "settings.visibility": "Who can see this",
+    "handle.checking": "Checking the handle…",
+    "settings.uploading": "Uploading the photo"
 }

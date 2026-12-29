@@ -32,7 +32,7 @@ export default function ConfirmPassword() {
                     onChange={(value) => form.setData('password', value)}
                     error={form.errors.password}
                 />
-                <Button icon="check" disabled={form.processing} className="w-full">
+                <Button icon="check" busy={form.processing} className="w-full">
                     {t('common.confirm')}
                 </Button>
             </form>

@@ -36,7 +36,7 @@ export default function Security({ passwordPolicy }: { passwordPolicy: PasswordP
                         error={email.errors.email}
                     />
                     <p className="muted">{t('settings.change_email_hint')}</p>
-                    <Button icon="save" disabled={email.processing}>
+                    <Button icon="save" busy={email.processing}>
                         {t('common.save')}
                     </Button>
                 </form>
@@ -87,7 +87,7 @@ export default function Security({ passwordPolicy }: { passwordPolicy: PasswordP
                         onChange={(value) => password.setData('password_confirmation', value)}
                         error={password.errors.password_confirmation}
                     />
-                    <Button icon="save" disabled={password.processing}>
+                    <Button icon="save" busy={password.processing}>
                         {t('common.save')}
                     </Button>
                 </form>
@@ -116,7 +116,7 @@ export default function Security({ passwordPolicy }: { passwordPolicy: PasswordP
                         onChange={(value) => sessions.setData('password', value)}
                         error={sessions.errors.password}
                     />
-                    <Button icon="logout" variant="secondary" disabled={sessions.processing}>
+                    <Button icon="logout" variant="secondary" busy={sessions.processing}>
                         {t('settings.log_out_others')}
                     </Button>
                 </form>
