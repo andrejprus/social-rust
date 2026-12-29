@@ -52,9 +52,24 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.39**
+**Current version 01.40**
 
 ### 2026-12-29
+
+#### Design
+
+- **01.40** · Every drop-down, menu entry and date picker month and year has an icon
+- **01.37** · Every form has a visible heading that names it
+- **01.36** · Checking a handle and uploading a photo show their progress, with a retry when a check fails
+- **01.35** · Pages that take a moment to load show an outline of what is coming
+- **01.34** · Buttons show a spinner while their action runs and keep their width
+- **01.33** · Restyled interface with its own layouts for sign-in, single-task and reading pages, main navigation at the bottom on phones, and clearer focus and colours in both themes.
+- **01.22** · All styles now live in a single SCSS file processed by the latest Tailwind CSS.
+- **01.20** · Larger touch targets for search and select boxes on phones, and a clearer name for the account menu.
+- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
+- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
+- **01.15** · Empty states for sections that are not built yet.
+- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
 
 #### Authentication
 
@@ -68,20 +83,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **01.09** · Forgotten password reset by email.
 - **01.08** · Log in with "Remember me", log out, and rate-limited sign-in.
 - **01.07** · Registration with first and last name, optional birth date and gender, and email confirmation.
-
-#### Design
-
-- **01.37** · Every form has a visible heading that names it
-- **01.36** · Checking a handle and uploading a photo show their progress, with a retry when a check fails
-- **01.35** · Pages that take a moment to load show an outline of what is coming
-- **01.34** · Buttons show a spinner while their action runs and keep their width
-- **01.33** · Restyled interface with its own layouts for sign-in, single-task and reading pages, main navigation at the bottom on phones, and clearer focus and colours in both themes.
-- **01.22** · All styles now live in a single SCSS file processed by the latest Tailwind CSS.
-- **01.20** · Larger touch targets for search and select boxes on phones, and a clearer name for the account menu.
-- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
-- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
-- **01.15** · Empty states for sections that are not built yet.
-- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
 
 #### Profile
 

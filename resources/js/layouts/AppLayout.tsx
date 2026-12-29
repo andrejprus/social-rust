@@ -92,16 +92,17 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                         <Menu
                             label={t('nav.account_menu')}
                             triggerClass="menu-avatar"
+                            icon="arrow-down"
                             trigger={<Avatar user={user} />}
                             items={[
                                 {
                                     label: user.name,
                                     href: user.handle ? `/profiles/${user.id}` : '/onboarding',
-                                    icon: <Avatar user={user} />,
+                                    icon: 'user',
                                 },
                                 { label: t('nav.saved'), href: '/saved', icon: 'saved', className: 'lg:hidden' },
                                 { label: t('nav.settings'), href: '/settings/profile', icon: 'settings' },
-                                { label: t('theme.toggle'), onSelect: toggleTheme, icon: <ThemeIcon /> },
+                                { label: t('theme.toggle'), onSelect: toggleTheme, icon: 'theme' },
                                 { label: t('auth.logout'), onSelect: () => router.post('/logout'), icon: 'logout' },
                             ]}
                         />

@@ -385,7 +385,11 @@
     }
 
     .calendar-title {
-        @apply flex min-h-11 cursor-pointer items-center gap-1 rounded-control px-2 text-sm font-semibold hover:bg-sunken aria-pressed:bg-sunken;
+        @apply flex min-h-11 cursor-pointer items-center gap-1 rounded-control px-1.5 text-sm font-semibold hover:bg-sunken aria-pressed:bg-sunken;
+
+        .app-icon {
+            @apply size-4 shrink-0;
+        }
     }
 
     .days {
@@ -405,7 +409,11 @@
     }
 
     .cell {
-        @apply flex min-h-11 cursor-pointer items-center justify-center rounded-control text-sm hover:bg-sunken aria-[current=date]:font-bold aria-[current=date]:underline aria-pressed:bg-accent aria-pressed:text-white disabled:cursor-default disabled:opacity-35;
+        @apply flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-control text-sm hover:bg-sunken aria-[current=date]:font-bold aria-[current=date]:underline aria-pressed:bg-accent aria-pressed:text-white disabled:cursor-default disabled:opacity-35;
+
+        .app-icon {
+            @apply size-3.5 shrink-0 opacity-70;
+        }
     }
 
     /* Dialog */
@@ -721,7 +729,11 @@
     }
 
     .menu-avatar {
-        @apply flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full;
+        @apply relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full;
+
+        .menu-icon {
+            @apply absolute right-0 bottom-0 size-4 rounded-full border border-line bg-surface text-ink;
+        }
     }
 
     .shell {

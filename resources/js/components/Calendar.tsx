@@ -103,6 +103,7 @@ export function Calendar({
                         aria-pressed={view === 'months'}
                         onClick={() => open(view === 'months' ? 'days' : 'months')}
                     >
+                        <AppIcon name="calendar" />
                         {format(cursor, { month: 'long' })}
                         <AppIcon name="arrow-down" />
                     </button>
@@ -113,6 +114,7 @@ export function Calendar({
                         aria-pressed={view === 'years'}
                         onClick={() => open(view === 'years' ? 'days' : 'years')}
                     >
+                        <AppIcon name="calendar" />
                         {year}
                         <AppIcon name="arrow-down" />
                     </button>
@@ -178,6 +180,7 @@ export function Calendar({
                                     open('days');
                                 }}
                             >
+                                <AppIcon name="calendar" />
                                 {format(isoDate(year, number, 1), { month: 'short' })}
                             </button>
                         ))}
@@ -198,6 +201,7 @@ export function Calendar({
                                     open('months');
                                 }}
                             >
+                                <AppIcon name="calendar" />
                                 {number}
                             </button>
                         ))}

@@ -1,22 +1,14 @@
 import { Link } from '@inertiajs/react';
-import {
-    useCallback,
-    useEffect,
-    useId,
-    useRef,
-    useState,
-    type KeyboardEvent,
-    type ReactElement,
-    type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { useDismiss } from '../lib/control';
 import { AppIcon, type IconName } from './AppIcon';
+import { ThemeIcon } from './icons';
 
 export interface MenuItem {
     label: string;
-    /** An icon name, or a ready element such as an avatar. */
-    icon: IconName | ReactElement;
+    /** `theme` is the icon that follows the colour theme. */
+    icon: IconName | 'theme';
     href?: string;
     onSelect?: () => void;
     className?: string;
@@ -25,12 +17,14 @@ export interface MenuItem {
 /** A button that opens a list of links and actions. */
 export function Menu({
     label,
+    icon,
     trigger,
     triggerClass,
     items,
 }: {
     label: string;
-    trigger: ReactNode;
+    icon: IconName;
+    trigger?: ReactNode;
     triggerClass: string;
     items: MenuItem[];
 }) {
@@ -98,12 +92,13 @@ export function Menu({
             >
                 <span className="sr-only">{label}</span>
                 <span aria-hidden="true">{trigger}</span>
+                <AppIcon name={icon} className="menu-icon" />
             </button>
             <div ref={list} id={id} role="menu" aria-label={label} className="popover" hidden={!open}>
                 {items.map((item) => {
                     const content = (
                         <>
-                            {typeof item.icon === 'string' ? <AppIcon name={item.icon as IconName} /> : item.icon}
+                            {item.icon === 'theme' ? <ThemeIcon /> : <AppIcon name={item.icon} />}
                             <span className="truncate">{item.label}</span>
                         </>
                     );

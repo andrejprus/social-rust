@@ -8,7 +8,7 @@ import { ClearButton, errorId, FieldShell } from './FieldShell';
 export interface Option {
     value: string;
     label: string;
-    icon?: IconName;
+    icon: IconName;
 }
 
 /** A drop-down list: the button keeps the focus, the arrows move through the list. */
@@ -28,7 +28,7 @@ export function Select({
     options: Option[];
     onChange: (value: string) => void;
     error?: string;
-    icon?: IconName;
+    icon: IconName;
     disabled?: boolean;
 }) {
     const t = useT();
@@ -102,7 +102,7 @@ export function Select({
         <FieldShell id={id} label={label} error={error}>
             <div className="popup-anchor" ref={root}>
                 <div className="control">
-                    {icon && <AppIcon name={icon} className="control-icon" />}
+                    <AppIcon name={icon} className="control-icon" />
                     <button
                         ref={button}
                         id={id}
@@ -158,7 +158,7 @@ export function Select({
                             onPointerMove={() => setActive(index)}
                             onClick={() => choose(index)}
                         >
-                            {option.icon && <AppIcon name={option.icon} />}
+                            <AppIcon name={option.icon} />
                             <span className="flex-1">{option.label}</span>
                             {option.value === value && <AppIcon name="check" />}
                         </li>

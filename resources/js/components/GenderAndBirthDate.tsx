@@ -30,10 +30,10 @@ export function GenderAndBirthDate({ birthDate, gender, errors, onBirthDate, onG
                 icon="gender"
                 value={gender}
                 options={[
-                    { value: '', label: t('gender.unspecified') },
-                    { value: 'female', label: t('gender.female') },
-                    { value: 'male', label: t('gender.male') },
-                    { value: 'custom', label: t('gender.custom') },
+                    { value: '', label: t('gender.unspecified'), icon: 'genderless' },
+                    { value: 'female', label: t('gender.female'), icon: 'female' },
+                    { value: 'male', label: t('gender.male'), icon: 'male' },
+                    { value: 'custom', label: t('gender.custom'), icon: 'gender' },
                 ]}
                 onChange={onGender}
                 error={errors.gender}
