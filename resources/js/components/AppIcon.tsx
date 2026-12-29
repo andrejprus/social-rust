@@ -1,0 +1,122 @@
+import {
+    IconAlertTriangle,
+    IconArticle,
+    IconBan,
+    IconBell,
+    IconBookmark,
+    IconBuildingStore,
+    IconCake,
+    IconCalendar,
+    IconCheck,
+    IconChevronDown,
+    IconChevronLeft,
+    IconChevronRight,
+    IconCircleCheck,
+    IconClock,
+    IconDeviceFloppy,
+    IconDevices,
+    IconDeviceTv,
+    IconFilter,
+    IconGenderBigender,
+    IconHome,
+    IconInbox,
+    IconInfoCircle,
+    IconKey,
+    IconLoader2,
+    IconLock,
+    IconLogin,
+    IconLogout,
+    IconMail,
+    IconMailCheck,
+    IconMessage,
+    IconMoon,
+    IconPassword,
+    IconPencil,
+    IconPhoto,
+    IconPlus,
+    IconQrcode,
+    IconRefresh,
+    IconSearch,
+    IconSend,
+    IconSettings,
+    IconShieldLock,
+    IconSun,
+    IconTrash,
+    IconUpload,
+    IconUser,
+    IconUserPlus,
+    IconUsers,
+    IconUsersGroup,
+    IconX,
+} from '@tabler/icons-react';
+
+/** The one registry of icons: every icon in the interface is picked by one of these keys. */
+export const icons = {
+    create: IconPlus,
+    edit: IconPencil,
+    delete: IconTrash,
+    search: IconSearch,
+    clear: IconX,
+    filter: IconFilter,
+    lock: IconLock,
+    about: IconInfoCircle,
+    'arrow-down': IconChevronDown,
+    'arrow-left': IconChevronLeft,
+    'arrow-right': IconChevronRight,
+    birthday: IconCake,
+    brand: IconUsersGroup,
+    calendar: IconCalendar,
+    check: IconCheck,
+    code: IconQrcode,
+    devices: IconDevices,
+    empty: IconInbox,
+    error: IconAlertTriangle,
+    forbidden: IconBan,
+    friends: IconUsers,
+    gender: IconGenderBigender,
+    groups: IconUsersGroup,
+    home: IconHome,
+    joined: IconClock,
+    key: IconKey,
+    loading: IconLoader2,
+    login: IconLogin,
+    logout: IconLogout,
+    mail: IconMail,
+    'mail-check': IconMailCheck,
+    market: IconBuildingStore,
+    messages: IconMessage,
+    moon: IconMoon,
+    notifications: IconBell,
+    password: IconPassword,
+    photo: IconPhoto,
+    posts: IconArticle,
+    refresh: IconRefresh,
+    save: IconDeviceFloppy,
+    saved: IconBookmark,
+    send: IconSend,
+    settings: IconSettings,
+    shield: IconShieldLock,
+    success: IconCircleCheck,
+    sun: IconSun,
+    upload: IconUpload,
+    user: IconUser,
+    'user-plus': IconUserPlus,
+    videos: IconDeviceTv,
+};
+
+export type IconName = keyof typeof icons;
+
+/** Decorative unless it gets a `label`, which then is its accessible name. */
+export function AppIcon({ name, label, className = '' }: { name: IconName; label?: string; className?: string }) {
+    const Glyph = icons[name];
+
+    return (
+        <Glyph
+            className={`app-icon app-icon-${name} ${className}`}
+            role={label ? 'img' : undefined}
+            aria-label={label}
+            aria-hidden={label ? undefined : true}
+            focusable="false"
+        />
+    );
+}

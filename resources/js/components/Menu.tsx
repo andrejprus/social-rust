@@ -1,0 +1,138 @@
+import { Link } from '@inertiajs/react';
+import {
+    useCallback,
+    useEffect,
+    useId,
+    useRef,
+    useState,
+    type KeyboardEvent,
+    type ReactElement,
+    type ReactNode,
+} from 'react';
+
+import { useDismiss } from '../lib/control';
+import { AppIcon, type IconName } from './AppIcon';
+
+export interface MenuItem {
+    label: string;
+    /** An icon name, or a ready element such as an avatar. */
+    icon: IconName | ReactElement;
+    href?: string;
+    onSelect?: () => void;
+    className?: string;
+}
+
+/** A button that opens a list of links and actions. */
+export function Menu({
+    label,
+    trigger,
+    triggerClass,
+    items,
+}: {
+    label: string;
+    trigger: ReactNode;
+    triggerClass: string;
+    items: MenuItem[];
+}) {
+    const id = useId();
+    const root = useRef<HTMLDivElement>(null);
+    const button = useRef<HTMLButtonElement>(null);
+    const list = useRef<HTMLDivElement>(null);
+    const [open, setOpen] = useState<false | 'first' | 'last'>(false);
+    const close = useCallback(() => setOpen(false), []);
+    const entries = () =>
+        [...(list.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])].filter(
+            (item) => !item.checkVisibility || item.checkVisibility(),
+        );
+
+    useDismiss(root, open !== false, close);
+
+    useEffect(() => {
+        if (open)
+            entries()
+                .at(open === 'first' ? 0 : -1)
+                ?.focus();
+    }, [open]);
+
+    const onKeyDown = (event: KeyboardEvent) => {
+        if (!open) {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                setOpen(event.key === 'ArrowDown' ? 'first' : 'last');
+            }
+            return;
+        }
+
+        const all = entries();
+        const at = all.indexOf(document.activeElement as HTMLElement);
+        const next: Record<string, number> = {
+            ArrowDown: (at + 1) % all.length,
+            ArrowUp: (at - 1 + all.length) % all.length,
+            Home: 0,
+            End: all.length - 1,
+        };
+
+        if (event.key in next) {
+            event.preventDefault();
+            all[next[event.key]]?.focus();
+        } else if (event.key === 'Escape' || event.key === 'Tab') {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            close();
+            button.current?.focus();
+        }
+    };
+
+    return (
+        <div className="relative" ref={root} onKeyDown={onKeyDown}>
+            <button
+                ref={button}
+                type="button"
+                className={triggerClass}
+                aria-label={label}
+                aria-haspopup="menu"
+                aria-expanded={open !== false}
+                aria-controls={id}
+                onClick={() => setOpen(open ? false : 'first')}
+            >
+                {trigger}
+            </button>
+            <div ref={list} id={id} role="menu" aria-label={label} className="popover" hidden={!open}>
+                {items.map((item) => {
+                    const content = (
+                        <>
+                            {typeof item.icon === 'string' ? <AppIcon name={item.icon as IconName} /> : item.icon}
+                            <span className="truncate">{item.label}</span>
+                        </>
+                    );
+                    const shared = {
+                        role: 'menuitem',
+                        tabIndex: -1,
+                        className: `nav-row ${item.className ?? ''}`,
+                    };
+
+                    return item.href ? (
+                        <Link key={item.label} href={item.href} onClick={close} {...shared}>
+                            {content}
+                        </Link>
+                    ) : (
+                        <button
+                            key={item.label}
+                            type="button"
+                            onClick={() => {
+                                close();
+                                button.current?.focus();
+                                item.onSelect?.();
+                            }}
+                            {...shared}
+                        >
+                            {content}
+                        </button>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}

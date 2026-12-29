@@ -18,6 +18,7 @@
     "dependencies": {
         "@inertiajs/react": "^3.11.0",
         "@inertiajs/vite": "^3.11.0",
+        "@tabler/icons-react": "^3.64.0",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.1.1",
@@ -28,7 +29,6 @@
     },
     "devDependencies": {
         "@axe-core/playwright": "^4.14.1",
-        "@fortawesome/fontawesome-free": "^7.3.1",
         "@playwright/test": "^1.66.1",
         "@tailwindcss/postcss": "^4.3.5",
         "@testing-library/dom": "^10.4.2",
