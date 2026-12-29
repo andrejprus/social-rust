@@ -6,6 +6,7 @@ use laravel::time::{Timestamp, ToSpan};
 
 use crate::domain::follows;
 use crate::domain::friends::requests;
+use crate::domain::onboarding;
 use crate::models::{Follow, FollowPolicy, FollowStatus, FriendSettings, StarterSet, StarterSetAuthor, User};
 
 use super::Demo;
@@ -139,7 +140,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
             continue;
         }
         let topics: Vec<String> = if seeded.one_topic {
-            follows::topics_of(followed).await?.into_iter().take(1).collect()
+            onboarding::offered_interests().into_iter().take(1).collect()
         } else {
             Vec::new()
         };

@@ -10,6 +10,7 @@ use serde::Serialize;
 use super::{PersonSummary, are_friends, befriend, pair, summary};
 use crate::config::friends::FriendsConfig;
 use crate::domain::privacy::policy;
+use crate::domain::privacy::profile::may_see_card;
 use crate::domain::{accounts, blocking};
 use crate::models::{
     FriendRequest, FriendshipSource, Introduction, IntroductionStatus, RequestStatus, User, WhoCanRequest,
@@ -36,6 +37,21 @@ async fn of_pair(one: u64, other: u64) -> laravel::Result<Option<Introduction>> 
 
 async fn available(user: u64) -> laravel::Result<bool> {
     Ok(User::find(user).await?.is_some_and(|user| accounts::is_visible(&user)))
+}
+
+/// An introduction names each of the two to the other, so both must be allowed to see the
+/// other's card already, as for a request.
+async fn acquainted(one: u64, other: u64) -> laravel::Result<bool> {
+    for (owner, viewer) in [(one, other), (other, one)] {
+        let Some(user) = User::find(owner).await? else {
+            return Ok(false);
+        };
+        if !may_see_card(&user, Some(viewer)).await? {
+            return Ok(false);
+        }
+    }
+
+    Ok(true)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,6 +89,7 @@ pub async fn introduce(introducer: u64, one: u64, other: u64) -> laravel::Result
     }
     let allowed = available(one).await?
         && available(other).await?
+        && acquainted(one, other).await?
         && blocking::request_allowed(one, other).await?
         && open_to(one, other).await?
         && open_to(other, one).await?;
@@ -278,7 +295,7 @@ pub async fn waiting(user: u64) -> laravel::Result<Vec<Waiting>> {
         let first = row.first_id == user;
         let other = if first { row.second_id } else { row.first_id };
         let mine = if first { row.first_answer } else { row.second_answer };
-        let mut heard = true;
+        let mut heard = acquainted(row.first_id, row.second_id).await?;
         for person in [row.introducer_id, other] {
             heard = heard
                 && available(person).await?

@@ -17,7 +17,6 @@ use crate::models::User;
 /// What to show of the list, taken from the address as it is.
 #[laravel::query]
 pub struct Chosen {
-    topic: Option<String>,
     from: Option<String>,
     to: Option<String>,
     sort: Option<String>,
@@ -28,7 +27,6 @@ pub struct Chosen {
 impl Chosen {
     fn filters(self) -> Filters {
         Filters {
-            topic: self.topic.unwrap_or_default(),
             from: self.from.unwrap_or_default(),
             to: self.to.unwrap_or_default(),
             sort: self.sort.unwrap_or_default(),
@@ -69,7 +67,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Quer
             "friends" => list::list(user.id, &filters).await?,
             "total" => list::count(user.id, &Filters::default()).await?,
             "filters" => filters,
-            "topics" => list::topics(user.id).await?,
             "reminders" => list::reminders(user.id).await?,
             "introductions" => introductions::waiting(user.id).await?,
             "choices" => list::choices(user.id).await?,

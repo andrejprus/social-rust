@@ -12,8 +12,8 @@ use serde::Serialize;
 use crate::config::friends::FriendsConfig;
 use crate::domain::friends::{self, PersonSummary, requests};
 use crate::domain::privacy::{self, policy, profile, scope};
-use crate::domain::{accounts, blocking, day_start};
-use crate::models::{Follow, FollowPolicy, FollowStatus, User, UserInterest};
+use crate::domain::{accounts, blocking, day_start, onboarding};
+use crate::models::{Follow, FollowPolicy, FollowStatus, User};
 
 const PER_PAGE: u64 = 20;
 /// The most that one action unfollows.
@@ -259,18 +259,6 @@ pub async fn resume(viewer: u64, author: u64) -> laravel::Result<bool> {
     Ok(true)
 }
 
-/// The interests of an author that a follower can narrow to.
-pub async fn topics_of(author: u64) -> laravel::Result<Vec<String>> {
-    Ok(UserInterest::query()
-        .filter(UserInterest::user_id.eq(author))
-        .order_by(UserInterest::interest)
-        .get()
-        .await?
-        .iter()
-        .map(|row| row.interest.clone())
-        .collect())
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Preferred {
     Done,
@@ -292,8 +280,13 @@ pub async fn prefer(
     topics.sort();
     topics.dedup();
     if !topics.is_empty() {
+        // The portal's topics, never the author's own interests: those are shown to nobody.
         let readable = readable(viewer, author).await?;
-        let offered = if readable { topics_of(author).await? } else { Vec::new() };
+        let offered = if readable {
+            onboarding::offered_interests()
+        } else {
+            Vec::new()
+        };
         if topics.iter().any(|topic| !offered.contains(topic)) {
             return Ok(Preferred::UnknownTopic);
         }
@@ -483,7 +476,7 @@ pub async fn list(owner: u64, filters: &Filters) -> laravel::Result<friends::Pag
         };
         let own = !incoming && row.status == FollowStatus::Active;
         let offered = if own && open {
-            topics_of(other).await?
+            onboarding::offered_interests()
         } else {
             Vec::new()
         };

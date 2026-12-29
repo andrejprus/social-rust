@@ -1,11 +1,18 @@
 # Changelog
 
-**Current version 02.10**
+**Current version 02.17**
 
 ## 2026-12-29
 
 ### Friends
 
+- **02.17** · Switching the friends module off also removes its menu links
+- **02.16** · Refused people who are blocked no longer show in friend settings
+- **02.15** · The unfriend question also names the friend and follower lists that close
+- **02.14** · Copying the address of somebody's profile is offered only when they allow it
+- **02.13** · Friends are no longer filtered by their interests, and follow topics come from the portal's list
+- **02.12** · Mutual friend numbers are no longer shown for somebody whose friend list is closed to you
+- **02.11** · Introductions are offered and shown only between people who may see each other's profile
 - **02.10** · "Where this circle counts" lists only the rules in force
 - **02.09** · Combining circles reports a missing choice on the form
 - **02.08** · Deleting a restricted circle now asks for your agreement instead of doing nothing

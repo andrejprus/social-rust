@@ -22,6 +22,7 @@ export default function Profile({
     relationship,
     friendList = false,
     followList = false,
+    shareable = false,
 }: {
     /** Absent for somebody the visitor blocked. */
     card: PublicCard | null;
@@ -34,6 +35,8 @@ export default function Profile({
     friendList?: boolean;
     /** The reader may open the followers and followed. */
     followList?: boolean;
+    /** One's own profile, or its owner lets others pass it on. */
+    shareable?: boolean;
 }) {
     if (blocked || !card) return blocked ? <Blocked id={blocked.id} name={blocked.name} /> : null;
 
@@ -45,6 +48,7 @@ export default function Profile({
             relationship={relationship}
             friendList={friendList}
             followList={followList}
+            shareable={shareable}
         />
     );
 }
@@ -107,6 +111,7 @@ function Shown({
     relationship,
     friendList,
     followList,
+    shareable,
 }: {
     card: PublicCard;
     own: boolean;
@@ -114,6 +119,7 @@ function Shown({
     relationship?: Relationship | null;
     friendList: boolean;
     followList: boolean;
+    shareable: boolean;
 }) {
     const t = useT();
     const { user } = usePage().props;
@@ -151,7 +157,7 @@ function Shown({
                         <h1 className="text-2xl font-bold break-words">{card.name}</h1>
                         <p className="muted">@{card.handle}</p>
                     </div>
-                    <CopyLink path={`/u/${card.handle}`} />
+                    {shareable && <CopyLink path={`/u/${card.handle}`} />}
                     {friendList && (
                         <Link
                             href={own ? '/friends' : `/u/${card.handle}/friends`}

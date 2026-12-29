@@ -55,7 +55,6 @@ export default function FriendsIndex({
     friends,
     total,
     filters,
-    topics,
     reminders,
     introductions,
     choices,
@@ -63,8 +62,7 @@ export default function FriendsIndex({
 }: {
     friends: Friends;
     total: number;
-    filters: { topic: string; from: string; to: string; sort: string; circle: string };
-    topics: string[];
+    filters: { from: string; to: string; sort: string; circle: string };
     reminders: Reminder[];
     introductions: Waiting[];
     choices: PersonSummary[];
@@ -78,23 +76,6 @@ export default function FriendsIndex({
     const [introducing, setIntroducing] = useState(false);
 
     const fields: FilterField[] = [
-        ...(topics.length > 0
-            ? [
-                  {
-                      name: 'topic',
-                      label: t('friends.filter_topic'),
-                      icon: 'listing' as const,
-                      options: [
-                          { value: '', label: t('privacy.filter_any'), icon: 'list-check' as const },
-                          ...topics.map((topic) => ({
-                              value: topic,
-                              label: t(`interest.${topic}` as Key),
-                              icon: 'listing' as const,
-                          })),
-                      ],
-                  },
-              ]
-            : []),
         ...(circles.length > 0
             ? [
                   {

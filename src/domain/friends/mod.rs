@@ -12,7 +12,7 @@ use laravel::time::civil::Date;
 use serde::Serialize;
 
 use crate::domain::privacy::profile::may_see_card;
-use crate::domain::privacy::scope;
+use crate::domain::privacy::{policy, scope};
 use crate::domain::{circles, follows};
 use crate::events::{FriendshipEnded, FriendshipEstablished};
 use crate::models::{
@@ -70,6 +70,16 @@ pub async fn mutual_count(viewer: u64, other: u64) -> laravel::Result<u64> {
         .filter(shown_to("users.id", viewer))
         .count()
         .await
+}
+
+/// The same number as it may be told: none where `other` keeps the friend list from the
+/// reader, or it would say whether the reader's friends are on it.
+pub async fn told_mutual_count(viewer: u64, other: u64) -> laravel::Result<u64> {
+    if !policy::may_see_friend_list(other, Some(viewer)).await? {
+        return Ok(0);
+    }
+
+    mutual_count(viewer, other).await
 }
 
 pub async fn pref(owner: u64, other: u64) -> laravel::Result<Option<RelationshipPref>> {

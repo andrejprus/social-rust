@@ -34,6 +34,8 @@ interface Friend {
         theyLose: ProfilePart[];
         circles: string[];
         follow: 'none' | 'can_keep' | 'ends';
+        loseLists: ('friend_list' | 'follow_list')[];
+        theyLoseLists: ('friend_list' | 'follow_list')[];
     };
 }
 
@@ -46,6 +48,8 @@ export default function FriendShow({ friend, today }: { friend: Friend; today: s
     const { row, kept, removal } = friend;
     const person = row.person;
     const parts = (list: ProfilePart[]) => list.map((part) => t(profileParts[part].label)).join(', ');
+    const lists = (list: Friend['removal']['loseLists']) =>
+        list.map((key) => t(`friends.list_${key}` as Key)).join(', ');
     const consequences: [IconName, string][] = [
         ['unfriend', t('friends.remove_both')],
         ...(removal.lose.length > 0
@@ -53,6 +57,12 @@ export default function FriendShow({ friend, today }: { friend: Friend; today: s
             : []),
         ...(removal.theyLose.length > 0
             ? [['lock', t('friends.remove_they_lose', { parts: parts(removal.theyLose) })] as [IconName, string]]
+            : []),
+        ...(removal.loseLists.length > 0
+            ? [['hide', t('friends.remove_you_lose', { parts: lists(removal.loseLists) })] as [IconName, string]]
+            : []),
+        ...(removal.theyLoseLists.length > 0
+            ? [['lock', t('friends.remove_they_lose', { parts: lists(removal.theyLoseLists) })] as [IconName, string]]
             : []),
         ...(removal.circles.length > 0
             ? [['circles', t('friends.remove_circles', { circles: removal.circles.join(', ') })] as [IconName, string]]
@@ -120,7 +130,7 @@ export default function FriendShow({ friend, today }: { friend: Friend; today: s
                 <div className="form-stack">
                     <ul className="rows">
                         {consequences.map(([icon, text]) => (
-                            <li key={text} className="row">
+                            <li key={`${icon}-${text}`} className="row">
                                 <AppIcon name={icon} />
                                 <span className="min-w-0 flex-1">{text}</span>
                             </li>

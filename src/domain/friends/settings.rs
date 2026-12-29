@@ -6,7 +6,7 @@ use laravel::model::{create, update};
 use serde::Serialize;
 
 use super::{PersonSummary, summaries};
-use crate::domain::follows;
+use crate::domain::{blocking, follows};
 use crate::models::{FollowPolicy, FriendSettings, RelationshipPref, WhoCanRequest};
 
 /// The switches of one account, with the defaults for one that never saved them.
@@ -82,6 +82,7 @@ pub async fn save(user: u64, switches: Switches) -> laravel::Result<()> {
 
 /// The people the owner told not to ask again.
 pub async fn refused(user: u64) -> laravel::Result<Vec<PersonSummary>> {
+    let (blocked, blockers) = blocking::hidden_from(user);
     let rows = RelationshipPref::query()
         .filter(RelationshipPref::owner_id.eq(user) & RelationshipPref::refuses_requests.eq(true))
         .filter(
@@ -91,6 +92,9 @@ pub async fn refused(user: u64) -> laravel::Result<Vec<PersonSummary>> {
                     .filter(crate::domain::accounts::visible()),
             ),
         )
+        // A block in either direction takes them off every list.
+        .filter(!col("relationship_prefs.other_id").is_in(blocked))
+        .filter(!col("relationship_prefs.other_id").is_in(blockers))
         .order_by(RelationshipPref::id.desc())
         .get()
         .await?;

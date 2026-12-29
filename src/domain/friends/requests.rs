@@ -11,8 +11,9 @@ use laravel::time::{Timestamp, ToSpan};
 use laravel::validation::{Field, RuleError, ValidationRule};
 use serde::{Deserialize, Serialize};
 
-use super::{Page, PersonSummary, befriend, ids_condition, mutual_count, pair, summaries};
+use super::{Page, PersonSummary, befriend, ids_condition, mutual_count, pair, summaries, told_mutual_count};
 use crate::config::friends::FriendsConfig;
+use crate::domain::privacy::policy;
 use crate::domain::profiles::{self, PublicCard};
 use crate::domain::{accounts, blocking, circles, day_start, follows, friends};
 use crate::events::MassFriendRequests;
@@ -403,6 +404,28 @@ pub struct Filters {
     pub zone: String,
 }
 
+/// Of the people waiting on the other side of `user`'s requests, those whose friend list
+/// `user` may see. Whether somebody shares a friend is a fact from that list.
+async fn open_lists(user: u64) -> laravel::Result<Vec<u64>> {
+    let rows = FriendRequest::query()
+        .filter(open() & (col("friend_requests.requester_id").eq(user) | col("friend_requests.recipient_id").eq(user)))
+        .get()
+        .await?;
+    let mut shown = Vec::new();
+    for row in rows.iter() {
+        let other = if row.requester_id == user {
+            row.recipient_id
+        } else {
+            row.requester_id
+        };
+        if policy::may_see_friend_list(other, Some(user)).await? {
+            shown.push(other);
+        }
+    }
+
+    Ok(shown)
+}
+
 /// Rows whose `column` holds somebody who shares a friend with `user`, of those `user` sees.
 fn shares_a_friend(column: &str, user: u64) -> Condition {
     super::friends_of(column, |known| {
@@ -410,7 +433,7 @@ fn shares_a_friend(column: &str, user: u64) -> Condition {
     })
 }
 
-fn listed(user: u64, tab: Tab, filters: &Filters) -> Condition {
+async fn listed(user: u64, tab: Tab, filters: &Filters) -> laravel::Result<Condition> {
     let (mine, theirs) = match tab {
         Tab::Outgoing => ("friend_requests.requester_id", "friend_requests.recipient_id"),
         Tab::Incoming | Tab::Later => ("friend_requests.recipient_id", "friend_requests.requester_id"),
@@ -441,6 +464,16 @@ fn listed(user: u64, tab: Tab, filters: &Filters) -> Condition {
         };
     }
 
+    // Both filters below would otherwise tell what a hidden friend list holds.
+    if !filters.circle.is_empty() || !filters.mutual.is_empty() {
+        let shown = open_lists(user).await?;
+        wanted = if shown.is_empty() {
+            wanted & nothing()
+        } else {
+            wanted & col(theirs).is_in(shown)
+        };
+    }
+
     if !filters.circle.is_empty() {
         wanted = match filters.circle.parse() {
             Ok(circle) => {
@@ -453,16 +486,19 @@ fn listed(user: u64, tab: Tab, filters: &Filters) -> Condition {
         };
     }
 
-    match filters.mutual.as_str() {
+    Ok(match filters.mutual.as_str() {
         "" => wanted,
         "yes" => wanted & shares_a_friend(theirs, user),
         _ => wanted & nothing(),
-    }
+    })
 }
 
 /// How many requests of a tab match.
 pub async fn count(user: u64, tab: Tab, filters: &Filters) -> laravel::Result<u64> {
-    FriendRequest::query().filter(listed(user, tab, filters)).count().await
+    FriendRequest::query()
+        .filter(listed(user, tab, filters).await?)
+        .count()
+        .await
 }
 
 #[derive(Debug, Serialize)]
@@ -482,7 +518,7 @@ pub struct RequestRow {
 /// One tab of the owner's requests, newest first.
 pub async fn list(user: u64, tab: Tab, filters: &Filters) -> laravel::Result<Page<RequestRow>> {
     let rows: Paginator<FriendRequest> = FriendRequest::query()
-        .filter(listed(user, tab, filters))
+        .filter(listed(user, tab, filters).await?)
         .order_by(FriendRequest::sent_at.desc())
         .order_by(FriendRequest::id.desc())
         .paginate(PER_PAGE)
@@ -513,7 +549,7 @@ pub async fn list(user: u64, tab: Tab, filters: &Filters) -> laravel::Result<Pag
             sent_at: row.sent_at,
             expires_at: row.expires_at,
             snoozed_until: row.snoozed_until,
-            mutual: mutual_count(user, id).await?,
+            mutual: told_mutual_count(user, id).await?,
             preview,
         });
     }
@@ -593,7 +629,8 @@ pub async fn relationship(viewer: u64, owner: u64) -> laravel::Result<Relationsh
         state,
         request_id,
         conditions,
-        mutual,
+        // What decides the button above is not what may be said aloud.
+        mutual: told_mutual_count(viewer, owner).await?,
         follow: follows::state(viewer, owner).await?,
     })
 }

@@ -563,10 +563,9 @@ const ACCOUNT_SETTINGS: &[Link] = &[
 
 fn settings(access: Access) -> Vec<Item> {
     match access {
-        Access::Member => PERSONAL_SETTINGS
-            .iter()
-            .chain(ACCOUNT_SETTINGS)
-            .map(Link::item)
+        Access::Member => all(PERSONAL_SETTINGS)
+            .into_iter()
+            .chain(all(ACCOUNT_SETTINGS))
             .collect(),
         Access::SignedIn => all(ACCOUNT_SETTINGS),
         Access::Guest => Vec::new(),
@@ -619,8 +618,9 @@ fn modules(keys: &[&str]) -> Vec<Item> {
         .collect()
 }
 
+/// Every link of the list, without those of switched off modules.
 fn all(links: &[Link]) -> Vec<Item> {
-    links.iter().map(Link::item).collect()
+    links.iter().filter(|link| enabled(link.key)).map(Link::item).collect()
 }
 
 fn account_links(access: Access, account: Option<&Account>) -> Vec<Item> {

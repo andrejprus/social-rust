@@ -3,7 +3,7 @@ use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
-use crate::domain::friends::requests;
+use crate::domain::friends::{self, requests};
 use crate::domain::navigation;
 use crate::domain::onboarding::{self, Changes, Move, Outcome};
 use crate::domain::privacy::Relation;
@@ -204,6 +204,8 @@ pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<Strin
         }
         _ => None,
     };
+    // Passing somebody's profile on is for them to allow.
+    let shareable = own || friends::settings::of(owner).await?.contact_sharing;
     let closed = if own {
         profiles::closed_parts(owner).await?
     } else {
@@ -213,6 +215,7 @@ pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<Strin
     Ok(inertia::render(
         "Profile",
         props! {
+            "shareable" => shareable,
             "card" => card,
             "own" => own,
             "closed" => closed,

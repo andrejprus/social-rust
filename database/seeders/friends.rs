@@ -90,7 +90,7 @@ type Seeded = (usize, usize, usize, Option<bool>, Option<bool>, IntroductionStat
 
 const INTRODUCTIONS: [Seeded; 4] = [
     (1, 2, 4, None, None, IntroductionStatus::Open),
-    (1, 3, 10, Some(true), None, IntroductionStatus::Open),
+    (5, 2, 7, Some(true), None, IntroductionStatus::Open),
     (1, 3, 4, Some(true), Some(true), IntroductionStatus::Accepted),
     (2, 3, 5, Some(false), None, IntroductionStatus::Declined),
 ];

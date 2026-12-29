@@ -11,7 +11,7 @@ use super::{Page, PersonSummary, ids_condition, pref, pref_row, requests, shown_
 use crate::domain::privacy::profile::{ProfilePart, ProfileRules};
 use crate::domain::privacy::{self, Relation, policy};
 use crate::domain::{accounts, blocking, circles, day_start, follows, friends, profiles};
-use crate::models::{FollowPolicy, FollowStatus, FriendshipSource, RelationshipPref, User, UserInterest};
+use crate::models::{Audience, FollowPolicy, FollowStatus, FriendshipSource, RelationshipPref, User};
 
 const PER_PAGE: u64 = 20;
 /// The most that are offered in a picker of friends.
@@ -20,7 +20,6 @@ const CHOICES: u64 = 500;
 /// What to show of one's friends. A value nobody offers matches nothing.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Filters {
-    pub topic: String,
     pub from: String,
     pub to: String,
     /// `newest`, `oldest` or empty for by name. Pinned friends always come first.
@@ -63,13 +62,6 @@ fn since(owner: u64, from: Option<Timestamp>, before: Option<Timestamp>) -> Cond
 fn matching(owner: u64, filters: &Filters) -> Condition {
     let nothing = || db::any(std::iter::empty::<Condition>());
     let mut wanted = reachable(owner);
-    if !filters.topic.is_empty() {
-        wanted &= col("users.id").is_in(
-            db::table("user_interests")
-                .select(["user_id"])
-                .filter(col("user_interests.interest").eq(filters.topic.clone())),
-        );
-    }
     if !filters.circle.is_empty() {
         wanted &= match filters.circle.parse() {
             Ok(circle) => circles::in_circle("users.id", owner, circle),
@@ -90,18 +82,6 @@ fn matching(owner: u64, filters: &Filters) -> Condition {
 
 pub async fn count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
     User::query().filter(matching(owner, filters)).count().await
-}
-
-/// The interests of `owner`, offered as the "shared interest" filter.
-pub async fn topics(owner: u64) -> laravel::Result<Vec<String>> {
-    Ok(UserInterest::query()
-        .filter(UserInterest::user_id.eq(owner))
-        .order_by(UserInterest::interest)
-        .get()
-        .await?
-        .iter()
-        .map(|row| row.interest.clone())
-        .collect())
 }
 
 #[derive(Debug, Serialize)]
@@ -253,6 +233,38 @@ pub struct Removal {
     /// What becomes of the owner's follow of them.
     pub follow: FollowAfter,
     pub they_lose: Vec<&'static str>,
+    /// The friend's lists of people the owner would no longer see, and the other way round.
+    pub lose_lists: Vec<&'static str>,
+    pub they_lose_lists: Vec<&'static str>,
+}
+
+/// An ended friendship also leaves every circle.
+fn after_unfriending(now: &Relation) -> Relation {
+    Relation {
+        friend: false,
+        close: false,
+        lists: Vec::new(),
+        restricted: false,
+        ..now.clone()
+    }
+}
+
+/// The lists of people of `owner` that `viewer` sees only because of the friendship.
+async fn friends_only_lists(owner: u64, viewer: u64) -> laravel::Result<Vec<&'static str>> {
+    let now = privacy::relation(owner, Some(viewer)).await?;
+    let after = after_unfriending(&now);
+    let mut lost = Vec::new();
+    for (subject, default, label) in [
+        (policy::FRIEND_LIST, Audience::Friends, "friend_list"),
+        (policy::FOLLOW_LIST, Audience::OnlyMe, "follow_list"),
+    ] {
+        let rule = policy::stored_rule(owner, subject, "view", default).await?;
+        if privacy::decide(&rule, &now).allowed && !privacy::decide(&rule, &after).allowed {
+            lost.push(label);
+        }
+    }
+
+    Ok(lost)
 }
 
 /// The parts `viewer` sees on the card of `owner` only because they are friends.
@@ -262,11 +274,7 @@ async fn friends_only(owner: u64, viewer: u64) -> laravel::Result<Vec<&'static s
     };
     let rules = ProfileRules::of(&profile).await?;
     let now = privacy::relation(owner, Some(viewer)).await?;
-    let after = Relation {
-        friend: false,
-        close: false,
-        ..now.clone()
-    };
+    let after = after_unfriending(&now);
 
     Ok(ProfilePart::ALL
         .into_iter()
@@ -321,7 +329,7 @@ pub async fn friend(owner: u64, other: u64) -> laravel::Result<Option<Friend>> {
 
     Ok(Some(Friend {
         row,
-        mutual: friends::mutual_count(owner, other).await?,
+        mutual: friends::told_mutual_count(owner, other).await?,
         kept,
         shareable: open_to_members && friends::settings::of(other).await?.contact_sharing,
         removal: Removal {
@@ -333,6 +341,8 @@ pub async fn friend(owner: u64, other: u64) -> laravel::Result<Option<Friend>> {
             follow: follow_after(owner, other).await?,
             lose: friends_only(other, owner).await?,
             they_lose: friends_only(owner, other).await?,
+            lose_lists: friends_only_lists(other, owner).await?,
+            they_lose_lists: friends_only_lists(owner, other).await?,
         },
     }))
 }

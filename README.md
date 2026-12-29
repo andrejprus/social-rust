@@ -36,7 +36,7 @@ A new account confirms its address from the link in the email before it can go o
 
 One row per pair records a friendship, and one row per pair records a request, which whoever asks next writes over; `src/domain/friends` holds the rules. A request lapses after `FRIEND_REQUEST_EXPIRY_DAYS` (90), a declined person waits `FRIEND_REQUEST_COOLDOWN_DAYS` (30) before asking again, at most `FRIEND_REQUEST_PENDING_LIMIT` (100) may wait at once and more than `FRIEND_REQUEST_BURST_PER_HOUR` (20) attempts in an hour are refused and recorded as mass sending. A decline is never told: the sender gets the same neutral answer as for a pause, a closed setting or a block. `friends:expire-requests` runs daily to tidy lapsed requests. Parts of a profile can be shown to friends only, and ending a friendship closes them at once. No email is sent about friendships.
 
-`/friends/requests` lists what waits, was sent or was put off; a request can be asked from a profile, carries a short note without links and can be taken back, refused (with or without allowing another) or postponed to a date. `/settings/friends` holds who may ask (every member, friends of friends, nobody), a pause for all new requests, who sees the friend list, whether friends may pass one's profile on and the list of refused people. `/friends` lists friends, pinned ones first, with filters by shared interest and by when the friendship started; each friend has a private nickname, note, reminder, pin, post mute and anniversary switch, and ending the friendship shows what changes first. Two friends can be introduced: they become friends only when both agree, within `INTRODUCTION_EXPIRY_DAYS` (30). `/u/{handle}/friends` shows a friend list as far as its owner shares it. A quiet restriction (see Blocking) keeps a person's requests and introductions out of the way without telling them.
+`/friends/requests` lists what waits, was sent or was put off; a request can be asked from a profile, carries a short note without links and can be taken back, refused (with or without allowing another) or postponed to a date. `/settings/friends` holds who may ask (every member, friends of friends, nobody), a pause for all new requests, who sees the friend list, whether friends may pass one's profile on and the list of refused people. `/friends` lists friends, pinned ones first, with filters by circle and by when the friendship started; each friend has a private nickname, note, reminder, pin, post mute and anniversary switch, and ending the friendship shows what changes first. Two friends can be introduced: they become friends only when both agree, within `INTRODUCTION_EXPIRY_DAYS` (30). `/u/{handle}/friends` shows a friend list as far as its owner shares it. A quiet restriction (see Blocking) keeps a person's requests and introductions out of the way without telling them.
 
 ## Circles
 
@@ -44,7 +44,7 @@ One row per pair records a friendship, and one row per pair records a request, w
 
 ## Following
 
-Following is separate from friendship: neither starts nor ends the other. Under Settings, Friends an author lets every member follow, approves followers one by one or accepts nobody, and may let friends follow without approval. A refusal is never told. `/following` lists followed authors, followers, mutual follows and requests with filters; a follow can be paused (until a day or until resumed), narrowed to topics, reposts hidden, or ended in a batch, optionally keeping the list in the browser. These feed choices are saved for the feed that comes later. The follower lists are closed by default and can be opened to all members, friends or chosen circles; signed-out visitors never see them. `/starter-sets` holds public sets of authors that can be previewed and followed all at once or in part, with the result shown per author.
+Following is separate from friendship: neither starts nor ends the other. Under Settings, Friends an author lets every member follow, approves followers one by one or accepts nobody, and may let friends follow without approval. A refusal is never told. `/following` lists followed authors, followers, mutual follows and requests with filters; a follow can be paused (until a day or until resumed), narrowed to topics of the portal, reposts hidden, or ended in a batch, optionally keeping the list in the browser. These feed choices are saved for the feed that comes later. The follower lists are closed by default and can be opened to all members, friends or chosen circles; signed-out visitors never see them. `/starter-sets` holds public sets of authors that can be previewed and followed all at once or in part, with the result shown per author.
 
 ## Privacy
 
@@ -104,12 +104,19 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.10**
+**Current version 02.17**
 
 ### 2026-12-29
 
 #### Friends
 
+- **02.17** · Switching the friends module off also removes its menu links
+- **02.16** · Refused people who are blocked no longer show in friend settings
+- **02.15** · The unfriend question also names the friend and follower lists that close
+- **02.14** · Copying the address of somebody's profile is offered only when they allow it
+- **02.13** · Friends are no longer filtered by their interests, and follow topics come from the portal's list
+- **02.12** · Mutual friend numbers are no longer shown for somebody whose friend list is closed to you
+- **02.11** · Introductions are offered and shown only between people who may see each other's profile
 - **02.10** · "Where this circle counts" lists only the rules in force
 - **02.09** · Combining circles reports a missing choice on the form
 - **02.08** · Deleting a restricted circle now asks for your agreement instead of doing nothing
