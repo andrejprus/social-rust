@@ -11,7 +11,9 @@ use laravel::model::{create, update};
 use laravel::time::civil::Date;
 
 use crate::domain::registration::TERMS_VERSION;
-use crate::models::{AccountStatus, Audience, ConsentRecord, HandleHistory, Profile, User};
+use crate::models::{
+    AccountStatus, Audience, ConsentRecord, HandleHistory, LoginDevice, Profile, SecurityNotice, User,
+};
 
 use Audience::{Everyone, Members, OnlyMe};
 
@@ -119,8 +121,10 @@ async fn seed(email: &str, demo: &Demo) -> laravel::Result<()> {
         gender: Some(demo.gender.to_owned()),
         status: AccountStatus::Active,
         newsletter: demo.newsletter,
+        last_login_at: Some(verified_at),
     })
     .await?;
+    seed_sign_in_history(user.id).await?;
 
     let [card, bio, born, gender] = demo.audiences;
     match Profile::first_where(Profile::user_id.eq(user.id)).await? {
@@ -167,6 +171,33 @@ async fn seed(email: &str, demo: &Demo) -> laravel::Result<()> {
             user_id: user.id,
             document: "terms",
             version: TERMS_VERSION,
+        })
+        .await?;
+    }
+
+    Ok(())
+}
+
+/// One known browser and the notice about it.
+async fn seed_sign_in_history(user: u64) -> laravel::Result<()> {
+    const BROWSER: &str = "Demo browser";
+
+    if LoginDevice::first_where(LoginDevice::user_id.eq(user)).await?.is_none() {
+        create!(LoginDevice {
+            user_id: user,
+            device: laravel::str::random(40),
+            user_agent: Some(BROWSER.to_owned()),
+        })
+        .await?;
+    }
+    if SecurityNotice::first_where(SecurityNotice::user_id.eq(user))
+        .await?
+        .is_none()
+    {
+        create!(SecurityNotice {
+            user_id: user,
+            kind: "new_device",
+            user_agent: Some(BROWSER.to_owned()),
         })
         .await?;
     }
