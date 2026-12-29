@@ -2,7 +2,7 @@ import { baseKeymap, chainCommands, exitCode, toggleMark } from 'prosemirror-com
 import { history, redo, undo } from 'prosemirror-history';
 import { undoInputRule } from 'prosemirror-inputrules';
 import { keymap } from 'prosemirror-keymap';
-import { DOMParser, type Node, type Slice } from 'prosemirror-model';
+import { DOMParser, Slice, type Node } from 'prosemirror-model';
 import { EditorState, TextSelection, type Command, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -15,7 +15,7 @@ import { IconButton } from '../../IconButton';
 import { Skeleton } from '../../Loading';
 import { Select } from '../../Select';
 import { Button } from '../../ui';
-import { forSave, mapPictures, picturesOf, plainText } from '../blocks';
+import { mapPictures, mediaOf, picturesOf, plainText } from '../blocks';
 import { MentionNotes } from '../MentionNotes';
 import { PostBody } from '../PostBody';
 import type { PostBlock } from '../types';
@@ -27,7 +27,6 @@ import {
     convertRange,
     duplicateBlocks,
     emptyBlock,
-    fresh,
     indent,
     insertBlock,
     insertSpace,
@@ -37,27 +36,63 @@ import {
     listEnter,
     moveBlocks,
     moveCurrent,
+    pictureSpot,
     placeOf,
     ranges,
+    rekeyed,
     removeBlocks,
     targetOf,
     toggleCenter,
     turnInto,
+    type PictureSpot,
     type Target,
 } from './commands';
-import { toBlock, toBlocks, toDoc, toNode } from './convert';
+import { children, toBlock, toBlocks, toDoc, toNode } from './convert';
 import { mentionAt, wholeMentions } from './mentions';
 import { MentionSuggest, type Suggestion } from './MentionSuggest';
 import { defaultRules, offered, type BlockRules, type Choosable } from './palette';
-import { cleanHtml, fromPlainText, tabsToIndent, type Lost } from './paste';
+import { cleanHtml, fromPlainText, tabsToIndent, withoutHeld, type Lost } from './paste';
 import { blockTools, choose, chosen, chosenKey, keyed, keys, marking, typing } from './plugins';
-import { schema } from './schema';
+import { ownPicture, safeHref, schema } from './schema';
 
 /** Blocks on the clipboard keep their structure under this type. */
 export const BLOCKS_MIME = 'application/x-socialrust-blocks';
 
-// Also kept here, because a button can only put plain text on the clipboard.
+// Also kept here, for a browser that lets a button put only plain text on the clipboard.
 let copied: { plain: string; blocks: PostBlock[] } | null = null;
+
+/** A node from the clipboard, without addresses that are not ours to follow or to load. */
+function trusted(node: Node): Node | null {
+    if (node.isText) {
+        return node.mark(node.marks.filter((mark) => mark.type.name !== 'link' || safeHref(mark.attrs.href as string)));
+    }
+    if (node.type.name === 'image' && !ownPicture(node.attrs.url as string)) return null;
+    let attrs = node.attrs;
+    if (node.type.name === 'poll') {
+        const poll = node.attrs.poll as { options: { url?: string }[] };
+        const options = poll.options.map((option) => ({ ...option, url: ownPicture(option.url ?? null) ?? undefined }));
+        attrs = { ...attrs, poll: { ...poll, options } };
+    }
+    const inside = children(node)
+        .map(trusted)
+        .filter((child): child is Node => child !== null);
+
+    return node.type.create(attrs, inside, node.marks);
+}
+
+/** The blocks another tab or an earlier page put on the clipboard; nothing if unreadable. */
+export function readBlocks(json: string): PostBlock[] | null {
+    try {
+        const blocks = (JSON.parse(json) as PostBlock[])
+            .map((block) => trusted(toNode(block)))
+            .filter((node): node is Node => node !== null);
+        schema.node('doc', null, blocks).check();
+
+        return blocks.map(toBlock);
+    } catch {
+        return null;
+    }
+}
 
 const styles: [Target, IconName][] = [
     ['paragraph', 'paragraph'],
@@ -91,11 +126,7 @@ function pasted(blocks: PostBlock[], doc: Node): Node[] {
     const held = new Set(picturesOf(toBlocks(doc)).map((picture) => picture.media));
     const unseen = mapPictures(blocks, (picture) => (held.has(picture.media) ? null : picture));
 
-    return unseen.map((block) => {
-        const node = toNode(block);
-
-        return node.type.name === 'image' ? node.type.create({ ...node.attrs, key: '' }) : fresh(node)!;
-    });
+    return unseen.map((block) => rekeyed(toNode(block)));
 }
 
 /** What a piece of the clipboard looks like as blocks, to show it. */
@@ -134,8 +165,8 @@ export interface BlockEditorProps {
     /** Kinds of block the author uses most, first. */
     frequent?: string[];
     rules?: BlockRules;
-    /** Offers a picture in the palette; the page knows how to take one. */
-    onPicture?: () => void;
+    /** Offers a picture in the palette; the page takes one and puts it at the spot. */
+    onPicture?: (spot: PictureSpot | null) => void;
     /** Set to the writing area, to move the focus there. */
     inputRef: React.RefObject<HTMLElement | null>;
 }
@@ -159,7 +190,8 @@ export function BlockEditor({
     const grip = useRef<HTMLSpanElement>(null);
     const view = useRef<EditorView | null>(null);
     const [state, setState] = useState<EditorState | null>(null);
-    const [palette, setPalette] = useState<{ slash: boolean; where?: 'above' | 'below' } | null>(null);
+    // `beside` names the chosen block a new one goes above or below; else it goes at the caret.
+    const [palette, setPalette] = useState<{ slash: boolean; beside?: PictureSpot } | null>(null);
     const [said, setSaid] = useState('');
     const [loss, setLoss] = useState<Loss | null>(null);
     const [compare, setCompare] = useState(false);
@@ -331,14 +363,29 @@ export function BlockEditor({
 
                 return cleaned.html;
             },
-            transformPastedText: tabsToIndent,
+            // Code is kept as written, tabs and all.
+            transformPastedText: (text, _plain, current) =>
+                current.state.selection.$from.parent.type.spec.code ? text : tabsToIndent(text),
             clipboardTextParser: (text) => fromPlainText(text),
-            transformPasted(slice) {
+            transformPasted(slice, current) {
                 const lost = clipboard.current;
                 clipboard.current = null;
                 setLoss(lost && lost.length > 0 ? { lost, before: source.current, after: shown(slice) } : null);
+                // A block being dragged is still where it was: it only moves.
+                if (current.dragging) return slice;
+                const held = new Set(mediaOf(toBlocks(current.state.doc)));
+                // What the paste replaces no longer holds its pictures.
+                const { from, to } = current.state.selection;
+                current.state.doc.nodesBetween(from, to, (node, pos) => {
+                    if (node.type.name === 'image' && pos >= from && pos + node.nodeSize <= to) {
+                        held.delete(node.attrs.media as number);
+                    }
+                });
+                const content = withoutHeld(slice.content, held);
+                if (content.eq(slice.content)) return slice;
+                announce('block.pictures_not_doubled');
 
-                return slice;
+                return new Slice(content, slice.openStart, slice.openEnd);
             },
         });
         view.current = editor;
@@ -393,7 +440,7 @@ export function BlockEditor({
             const blocks = toBlocks(current.state.doc).slice(range.first, range.last + 1);
             event.preventDefault();
             event.stopPropagation();
-            event.clipboardData.setData(BLOCKS_MIME, JSON.stringify(forSave(blocks)));
+            event.clipboardData.setData(BLOCKS_MIME, JSON.stringify(blocks));
             event.clipboardData.setData('text/plain', plainText(blocks));
             copied = { plain: plainText(blocks), blocks };
             if (cut) current.dispatch(removeBlocks(current.state, range.first, range.last));
@@ -406,13 +453,17 @@ export function BlockEditor({
             if (!current || !data) return;
             const range = chosen(current.state);
             const text = data.getData('text/plain');
-            const structure = data.getData(BLOCKS_MIME) || (copied && text === copied.plain ? 'kept' : '');
-            if (!structure && !range) return;
+            // What came with the clipboard counts first; the copy kept here only stands in for
+            // it, and only for the very words it was made with.
+            const carried =
+                readBlocks(data.getData(BLOCKS_MIME)) ??
+                (copied && text !== '' && text === copied.plain ? copied.blocks : null);
+            if (!carried && !range) return;
             event.preventDefault();
             event.stopPropagation();
             let nodes: Node[];
-            if (structure && copied && text === copied.plain) {
-                nodes = pasted(copied.blocks, current.state.doc);
+            if (carried) {
+                nodes = pasted(carried, current.state.doc);
             } else if (data.getData('text/html')) {
                 const cleaned = cleanHtml(data.getData('text/html')).html;
                 const body = new window.DOMParser().parseFromString(cleaned, 'text/html').body;
@@ -621,11 +672,25 @@ export function BlockEditor({
         view.current?.focus();
     };
 
+    /** The place between blocks next to the chosen one, if a chosen one was named. */
+    const besides = (beside: PictureSpot) => {
+        const found = ranges(view.current!.state.doc).find(({ node }) => node.attrs.key === beside.key);
+
+        return found && (beside.side === 'before' ? found.from : found.to);
+    };
+
     const insert = (kind: Choosable) => {
+        const beside = palette?.beside;
         setPalette(null);
-        if (kind === 'image') return onPicture?.();
         const current = view.current!;
-        apply(insertBlock(current.state, emptyBlock(kind), palette?.where));
+        if (kind === 'image') {
+            if (beside) return onPicture?.(beside);
+            const at = pictureSpot(current.state);
+            if (at?.tr) apply(at.tr);
+
+            return onPicture?.(at?.spot ?? null);
+        }
+        apply(insertBlock(current.state, emptyBlock(kind), beside && besides(beside)));
         current.focus();
     };
 
@@ -649,7 +714,7 @@ export function BlockEditor({
 
     const place = state ? placeOf(state.selection.$from) : null;
     const range = state ? chosen(state) : null;
-    const inside = place?.container.type.name === 'column' ? 'column' : 'root';
+    const inside = !palette?.beside && place?.container.type.name === 'column' ? 'column' : 'root';
     const offer = offered(inside, frequent, rules).filter((kind) => kind.id !== 'image' || onPicture);
     const empty = !state || (state.doc.childCount === 1 && state.doc.firstChild!.content.size === 0 && !range);
 
@@ -671,14 +736,12 @@ export function BlockEditor({
         const blocks = toBlocks(current.state.doc).slice(first, last + 1);
         const found = ranges(current.state.doc);
         const into = (where: 'above' | 'below') => {
-            const at = where === 'above' ? found[first].from : found[last].to;
-            const $at = current.state.doc.resolve(at + (where === 'above' ? 0 : -1));
-            current.dispatch(
-                current.state.tr
-                    .setSelection(TextSelection.near($at, where === 'above' ? 1 : -1))
-                    .setMeta(chosenKey, { anchor: null, head: null }),
-            );
-            setPalette({ slash: false, where });
+            const node = found[where === 'above' ? first : last].node;
+            current.dispatch(current.state.tr.setMeta(chosenKey, { anchor: null, head: null }));
+            setPalette({
+                slash: false,
+                beside: { key: node.attrs.key as string, side: where === 'above' ? 'before' : 'after' },
+            });
         };
         const columns = intoColumns(current.state, first, last);
 
@@ -713,10 +776,25 @@ export function BlockEditor({
                     variant="secondary"
                     icon="copy"
                     onClick={() => {
-                        copied = { plain: plainText(blocks), blocks };
-                        void navigator.clipboard
-                            .writeText(copied.plain)
-                            .then(() => announce('block.copied', { count: blocks.length }));
+                        const kept = { plain: plainText(blocks), blocks };
+                        copied = kept;
+                        const done = () => announce('block.copied', { count: blocks.length });
+                        // Through a copy event the structure goes onto the clipboard itself, so
+                        // that another tab can paste it.
+                        let written = false;
+                        const write = (event: ClipboardEvent) => {
+                            if (!event.clipboardData) return;
+                            event.preventDefault();
+                            event.stopImmediatePropagation();
+                            event.clipboardData.setData(BLOCKS_MIME, JSON.stringify(kept.blocks));
+                            event.clipboardData.setData('text/plain', kept.plain);
+                            written = true;
+                        };
+                        window.addEventListener('copy', write, true);
+                        document.execCommand?.('copy');
+                        window.removeEventListener('copy', write, true);
+                        if (written) done();
+                        else void navigator.clipboard.writeText(kept.plain).then(done);
                     }}
                 >
                     {t('block.copy')}

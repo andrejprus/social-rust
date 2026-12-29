@@ -667,12 +667,21 @@ pub async fn purge(author: u64, public_id: &str) -> laravel::Result<bool> {
 }
 
 /// Deletes pictures taken out of a post a day ago or more, which nothing shows any more. A
-/// draft saved over its own text leaves no other trace of them.
+/// draft saved over its own text leaves no other trace of them. A picture that lost its post
+/// some other way starts its day now.
 async fn sweep_pictures() -> laravel::Result<()> {
-    let settled = now() - 24.hours();
+    let attached = || col("media_assets.id").is_in(db::table("post_attachments").select(["media_asset_id"]));
+    let unmarked = MediaAsset::query()
+        .filter(col("media_assets.loose_since").is_null())
+        .filter(!attached())
+        .get()
+        .await?;
+    let unmarked: Vec<u64> = unmarked.iter().map(|asset| asset.id).collect();
+    media::mark_loose(&unmarked, Some(now())).await?;
+
     let loose = MediaAsset::query()
-        .filter(col("media_assets.created_at").lt(settled))
-        .filter(!col("media_assets.id").is_in(db::table("post_attachments").select(["media_asset_id"])))
+        .filter(col("media_assets.loose_since").lt(now() - 24.hours()))
+        .filter(!attached())
         .get()
         .await?;
     let mut owners: BTreeMap<u64, Vec<u64>> = BTreeMap::new();

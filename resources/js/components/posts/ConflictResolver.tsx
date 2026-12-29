@@ -37,32 +37,52 @@ export function resolved(pieces: Piece[], sides: Record<string, Side>, fresh: ()
         if (piece.kind === 'clean') return [piece.block];
         const side = sides[piece.key] ?? 'both';
         const theirs = side !== 'mine' && piece.theirs ? [piece.theirs] : [];
-        let mine = side !== 'theirs' && piece.mine ? [piece.mine] : [];
-        // Kept side by side, one of the two needs a key of its own.
-        if (theirs.length > 0) mine = mine.map((block) => ({ ...block, key: fresh() }));
+        const mine = side !== 'theirs' && piece.mine ? [piece.mine] : [];
 
         return [...theirs, ...mine];
     });
-    // One picture can stand in a post once.
-    const seen = new Set<number>();
 
-    return once(blocks, seen);
+    return once(blocks, { keys: new Set(), media: new Set(), fresh });
 }
 
-function once(blocks: StoredBlock[], seen: Set<number>): StoredBlock[] {
+interface Held {
+    keys: Set<string>;
+    media: Set<number>;
+    fresh: () => string;
+}
+
+/**
+ * Kept side by side, two versions name the same blocks and pictures. A block gets a new key
+ * where its own is taken, at every depth, and a picture stands in the post once.
+ */
+function once(blocks: StoredBlock[], held: Held): StoredBlock[] {
     return blocks.flatMap((block): StoredBlock[] => {
+        if (block.type === 'image') {
+            if (held.media.has(block.media)) return [];
+            held.media.add(block.media);
+        }
+        const key = held.keys.has(block.key) ? held.fresh() : block.key;
+        held.keys.add(key);
         if (block.type === 'columns') {
             const columns = block.columns.map((column) => ({
-                blocks: once(column.blocks, seen) as PostBlock[],
+                blocks: once(column.blocks, held) as PostBlock[],
             }));
 
-            return [{ ...block, columns }];
+            return [{ ...block, key, columns }];
         }
-        if (block.type !== 'image') return [block];
-        if (seen.has(block.media)) return [];
-        seen.add(block.media);
+        if (block.type === 'poll') {
+            const options = block.options.map((option) => {
+                if (!option.media) return option;
+                if (held.media.has(option.media)) return { ...option, media: null, url: undefined };
+                held.media.add(option.media);
 
-        return [block];
+                return option;
+            });
+
+            return [{ ...block, key, options }];
+        }
+
+        return [{ ...block, key }];
     });
 }
 

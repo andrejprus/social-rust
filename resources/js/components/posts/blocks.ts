@@ -150,6 +150,31 @@ export function mapPictures(blocks: PostBlock[], change: (picture: PictureBlock)
     });
 }
 
+/** Puts a picture beside the block named by the spot; at the end if that block is gone. */
+export function placePicture(
+    blocks: PostBlock[],
+    picture: PictureBlock,
+    spot: { key: string; side: 'before' | 'after' } | undefined,
+): PostBlock[] {
+    let placed = false;
+    const into = (list: PostBlock[]): PostBlock[] =>
+        list.flatMap((block): PostBlock[] => {
+            if (!placed && block.key === spot?.key) {
+                placed = true;
+                // An empty paragraph only held the place.
+                if (block.type === 'paragraph' && block.text === '') return [picture];
+
+                return spot.side === 'before' ? [picture, block] : [block, picture];
+            }
+            if (block.type !== 'columns') return [block];
+
+            return [{ ...block, columns: block.columns.map((column) => ({ blocks: into(column.blocks) })) }];
+        });
+    const next = into(blocks);
+
+    return placed ? next : [...next, picture];
+}
+
 export interface Segment {
     start: number;
     text: string;

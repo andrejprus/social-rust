@@ -141,13 +141,15 @@ pub(crate) async fn attach(post: u64, blocks: &[Block]) -> laravel::Result<()> {
         .filter(PostAttachment::post_id.eq(post))
         .get()
         .await?;
+    let mut dropped = Vec::new();
     for row in rows.into_iter() {
         if !kept.contains(&row.media_asset_id) {
+            dropped.push(row.media_asset_id);
             row.delete().await?;
         }
     }
-
-    Ok(())
+    media::mark_loose(&dropped, Some(now())).await?;
+    media::mark_loose(&kept, None).await
 }
 
 pub(crate) async fn label(post: u64, topics: &[String]) -> laravel::Result<()> {

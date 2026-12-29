@@ -16,11 +16,13 @@ import {
     mapPictures,
     mediaOf,
     picturesOf,
+    placePicture,
     pollsOf,
     plainText,
     type SentBlock,
 } from '../../components/posts/blocks';
 import { BlockEditor } from '../../components/posts/editor/BlockEditor';
+import type { PictureSpot } from '../../components/posts/editor/commands';
 import type { BlockRules } from '../../components/posts/editor/palette';
 import { PollEditor } from '../../components/posts/PollEditor';
 import { PostArticle } from '../../components/posts/PostArticle';
@@ -216,14 +218,21 @@ export default function Compose({
 
     // Pictures that arrived with an upload join those on screen; removed ones do not return.
     const seen = useRef(new Set(mediaOf(blocks)));
+    // Where a picture chosen in the block palette goes: kept by the key it is uploaded under.
+    const spot = useRef<PictureSpot | null>(null);
+    const spots = useRef(new Map<string, PictureSpot>());
     useEffect(() => {
         const fresh = (draft?.pictures ?? []).filter((picture) => !seen.current.has(picture.media));
         if (fresh.length === 0) return;
         for (const picture of fresh) seen.current.add(picture.media);
-        setBlocks((current) => [
-            ...answered(current, fresh.filter(forAnswer)),
-            ...fresh.filter((picture) => !forAnswer(picture)),
-        ]);
+        setBlocks((current) =>
+            fresh
+                .filter((picture) => !forAnswer(picture))
+                .reduce(
+                    (all, picture) => placePicture(all, picture, spots.current.get(picture.key)),
+                    answered(current, fresh.filter(forAnswer)),
+                ),
+        );
         setFingerprint(null);
     }, [draft?.pictures]);
 
@@ -489,6 +498,9 @@ export default function Compose({
     const upload = async (picture: File | null, answer?: string) => {
         if (!answer) setFile(picture);
         if (!picture) return;
+        const key = answer ? `opt_${answer}` : `img-${Date.now().toString(36)}`;
+        if (!answer && spot.current) spots.current.set(key, spot.current);
+        spot.current = null;
         setSending(0);
         // A save still on its way does not know this picture and would take it off again.
         await running.current;
@@ -497,7 +509,7 @@ export default function Compose({
             {
                 client_id: composer,
                 post: post.current?.id,
-                key: answer ? `opt_${answer}` : `img-${Date.now().toString(36)}`,
+                key,
                 image: picture,
                 from,
             },
@@ -646,7 +658,10 @@ export default function Compose({
                             rules={blockRules}
                             onPicture={
                                 mediaOf(blocks).length < maxImages
-                                    ? () => picker.current?.querySelector('input')?.click()
+                                    ? (at) => {
+                                          spot.current = at;
+                                          picker.current?.querySelector('input')?.click();
+                                      }
                                     : undefined
                             }
                             inputRef={area}
@@ -746,7 +761,13 @@ export default function Compose({
                         </div>
                     )}
                     {mediaOf(blocks).length < maxImages && (
-                        <div ref={picker} inert={conflict !== null}>
+                        <div
+                            ref={picker}
+                            inert={conflict !== null}
+                            // Chosen here, a picture goes to the end again.
+                            onPointerDown={() => (spot.current = null)}
+                            onKeyDown={() => (spot.current = null)}
+                        >
                             <FilePicker
                                 label={t('posts.add_picture')}
                                 name="image"

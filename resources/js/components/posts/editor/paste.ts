@@ -5,7 +5,7 @@
 
 import { Fragment, Slice, type Node } from 'prosemirror-model';
 
-import { safeHref, schema } from './schema';
+import { ownPicture, safeHref, schema } from './schema';
 
 export type Lost =
     | 'colours'
@@ -35,6 +35,34 @@ const removed: [Lost | null, string][] = [
     ['embedded', 'iframe, video, audio, object, embed, button, select, textarea, input:not([type=checkbox])'],
 ];
 
+/** Attributes that carry a copy of our own blocks; the rest of the styling goes. */
+const stripped = ['style', 'class', 'id'];
+
+/** A picture copied in this editor: it names its stored file and is not an outside one. */
+const ownFigure = (element: Element) => {
+    const figure = element.closest('figure[data-media]');
+
+    return figure !== null && ownPicture(figure.getAttribute('data-url')) !== null;
+};
+
+/** Bold, italic and struck text said by styles, as some editors write it, becomes marks. */
+function marked(element: Element, page: Document) {
+    const style = (element as HTMLElement).style;
+    if (!style || element.matches('h1, h2, h3, h4, h5, h6, b, strong')) return;
+    const wrappers: string[] = [];
+    if (style.fontWeight === 'bold' || style.fontWeight === 'bolder' || Number(style.fontWeight) >= 600) {
+        wrappers.push('strong');
+    }
+    if (style.fontStyle === 'italic' && !element.matches('i, em')) wrappers.push('em');
+    const decoration = `${style.textDecoration} ${style.textDecorationLine}`;
+    if (/line-through/.test(decoration) && !element.matches('s, del, strike')) wrappers.push('s');
+    for (const tag of wrappers) {
+        const wrapper = page.createElement(tag);
+        wrapper.append(...Array.from(element.childNodes));
+        element.append(wrapper);
+    }
+}
+
 /** Lines of nested lists stand side by side, each saying how deep it was. */
 function flatten(list: Element) {
     const lines: Element[] = [];
@@ -46,7 +74,9 @@ function flatten(list: Element) {
             }
             const inner = Array.from(child.querySelectorAll(':scope > ul, :scope > ol'));
             for (const nested of inner) nested.remove();
-            child.setAttribute('data-depth', String(Math.min(depth, 3)));
+            // A line copied here is flat already and says how deep it is.
+            const own = Number(child.getAttribute('data-depth')) || 0;
+            child.setAttribute('data-depth', String(Math.min(Math.max(depth, own), 3)));
             lines.push(child);
             for (const nested of inner) walk(nested, depth + 1);
         }
@@ -67,7 +97,9 @@ function spaced(body: HTMLElement) {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) found.push(node as Text);
     for (const node of found) {
         const parent = node.parentElement!;
-        if (parent.closest('pre') || !/[\r\n]/.test(node.data)) {
+        // Code is kept as written, tabs and all.
+        if (parent.closest('pre')) continue;
+        if (!/[\r\n]/.test(node.data)) {
             node.data = tabsToIndent(node.data);
             continue;
         }
@@ -91,7 +123,8 @@ export function cleanHtml(html: string): { html: string; lost: Lost[] } {
     const lost = new Set<Lost>();
     for (const [name, selector] of removed) {
         for (const element of Array.from(page.querySelectorAll(selector))) {
-            if (name && body.contains(element)) lost.add(name);
+            // The image of a copied picture goes too, but the picture itself stays.
+            if (name && body.contains(element) && !ownFigure(element)) lost.add(name);
             element.remove();
         }
     }
@@ -102,7 +135,11 @@ export function cleanHtml(html: string): { html: string; lost: Lost[] } {
         const style = element.getAttribute('style') ?? '';
         for (const [name, pattern] of styled) if (pattern.test(style)) lost.add(name);
         // A bold tag that says it is not bold is only a wrapper.
-        if (element.matches('b') && /font-weight\s*:\s*normal/i.test(style)) element.replaceWith(...element.childNodes);
+        if (element.matches('b') && /font-weight\s*:\s*(normal|400)/i.test(style)) {
+            element.replaceWith(...element.childNodes);
+        } else {
+            marked(element, page);
+        }
     }
     for (const link of Array.from(body.querySelectorAll('a[href]'))) {
         if (!safeHref(link.getAttribute('href'))) lost.add('links');
@@ -123,12 +160,43 @@ export function cleanHtml(html: string): { html: string; lost: Lost[] } {
         if (!list.closest('li')) flatten(list);
     }
     for (const element of Array.from(body.querySelectorAll('*'))) {
-        for (const attribute of ['style', 'class', 'id']) element.removeAttribute(attribute);
+        for (const attribute of stripped) element.removeAttribute(attribute);
     }
     // A copy made in this editor holds its line breaks on purpose.
     if (!html.includes('data-pm-slice')) spaced(body);
 
     return { html: body.innerHTML, lost: [...lost] };
+}
+
+/** The pasted nodes without pictures the post already holds: a picture stands once in it. */
+export function withoutHeld(content: Fragment, held: Set<number>): Fragment {
+    const kept: Node[] = [];
+    content.forEach((node) => {
+        if (node.type.name === 'image') {
+            const media = node.attrs.media as number;
+            if (held.has(media)) return;
+            held.add(media);
+            kept.push(node);
+        } else if (node.type.name === 'poll') {
+            const poll = node.attrs.poll as { options: { media?: number | null; url?: string }[] };
+            const options = poll.options.map((option) => {
+                if (!option.media) return option;
+                if (held.has(option.media)) return { ...option, media: null, url: undefined };
+                held.add(option.media);
+
+                return option;
+            });
+            kept.push(node.type.create({ ...node.attrs, poll: { ...poll, options } }));
+        } else if (node.isText) {
+            kept.push(node);
+        } else {
+            const inside = withoutHeld(node.content, held);
+            const emptied = node.type.name === 'column' && inside.childCount === 0;
+            kept.push(node.copy(emptied ? Fragment.from(schema.node('paragraph')) : inside));
+        }
+    });
+
+    return Fragment.from(kept);
 }
 
 const listLine = /^( *)(?:([-*•])|(\d{1,4})[.)]) +(.*)$/;

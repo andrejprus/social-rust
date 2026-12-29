@@ -6,8 +6,9 @@ use std::io::Cursor;
 
 use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, imageops::FilterType};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::storage::{self, FileResponse};
+use laravel::time::Timestamp;
 
 use crate::models::{MEDIA_DISK, MediaAsset, MediaStatus};
 
@@ -109,6 +110,17 @@ pub async fn store(owner: u64, bytes: Vec<u8>) -> laravel::Result<Option<MediaAs
     }
 
     Ok(Some(stored?))
+}
+
+/// Notes since when nothing has named these pictures, or with `None` that something does.
+pub async fn mark_loose(assets: &[u64], since: Option<Timestamp>) -> laravel::Result<()> {
+    for id in assets {
+        if let Some(mut asset) = MediaAsset::find(*id).await? {
+            update!(asset { loose_since: since }).await?;
+        }
+    }
+
+    Ok(())
 }
 
 /// Removes stored files. Call after the transaction that removed their rows has committed.

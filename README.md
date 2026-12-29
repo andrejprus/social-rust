@@ -116,12 +116,17 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.72**
+**Current version 02.77**
 
 ### 2026-12-29
 
 #### Posts
 
+- **02.77** · Tabs in code pasted into a code block are kept
+- **02.76** · Copied blocks keep their structure in another tab, and new blocks and pictures land exactly where they were asked for
+- **02.75** · Cutting and pasting inside the editor keeps list levels, pictures, column settings, polls and bold or italic text from other editors
+- **02.74** · A picture just taken out of a draft stays available to undo for a day
+- **02.73** · Keeping both versions of clashing columns or polls now saves without an error
 - **02.72** · Pictures of poll answers stay visible in the editor after two versions of a draft are settled
 - **02.71** · Looking at a post through a reader's eyes no longer shows how that reader voted
 - **02.70** · Keep a poll's quorum within what can be saved

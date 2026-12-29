@@ -349,8 +349,17 @@ export function removeBlocks(state: EditorState, first: number, last: number): T
     return tidy(tr).scrollIntoView();
 }
 
-/** Copies with keys of their own. A picture stands in a post once, so it is left out. */
-export function fresh(node: Node): Node | null {
+/** The node with every key taken off, at every depth, so that each block gets one of its own. */
+export function rekeyed(node: Node): Node {
+    if (node.isText) return node;
+    const inside = children(node).map(rekeyed);
+    const attrs = 'key' in node.attrs ? { ...node.attrs, key: '' } : node.attrs;
+
+    return node.type.create(attrs, Fragment.from(inside), node.marks);
+}
+
+/** The node without pictures: a picture stands in a post once, so a second copy has none. */
+function withoutPictures(node: Node): Node | null {
     if (node.type.name === 'image') return null;
     if (node.isText) return node;
     // The answers of a copied poll come without their pictures, for the same reason.
@@ -358,15 +367,21 @@ export function fresh(node: Node): Node | null {
         const poll = node.attrs.poll as Omit<PollBlock, 'type' | 'key'>;
         const options = poll.options.map(({ key, label }) => ({ key, label }));
 
-        return node.type.create({ key: '', poll: { ...poll, options } });
+        return node.type.create({ ...node.attrs, poll: { ...poll, options } });
     }
     const inside = children(node)
-        .map(fresh)
+        .map(withoutPictures)
         .filter((child): child is Node => child !== null);
     if (node.type.name === 'column' && inside.length === 0) inside.push(schema.node('paragraph'));
-    const attrs = 'key' in node.attrs ? { ...node.attrs, key: '' } : node.attrs;
 
-    return node.type.create(attrs, Fragment.from(inside), node.marks);
+    return node.type.create(node.attrs, Fragment.from(inside), node.marks);
+}
+
+/** A second copy of a block: keys of its own and no picture twice. */
+export function fresh(node: Node): Node | null {
+    const copy = withoutPictures(node);
+
+    return copy && rekeyed(copy);
 }
 
 export function duplicateBlocks(state: EditorState, first: number, last: number): Transaction | null {
@@ -380,30 +395,33 @@ export function duplicateBlocks(state: EditorState, first: number, last: number)
 }
 
 /**
- * Where a new block goes: in place of an empty paragraph, before or after the block at the
- * caret, or between the two halves of a paragraph cut at the caret.
+ * Where a new block goes: at `at`, a place between blocks; else in place of an empty
+ * paragraph, before or after the block at the caret, or between the two halves of a
+ * paragraph cut at the caret.
  */
-export function insertBlock(state: EditorState, block: Node, where?: 'above' | 'below'): Transaction | null {
-    const place = placeOf(state.selection.$from);
-    if (!place) return null;
-    if (place.container.type.name === 'column' && !block.type.isInGroup('cell')) return null;
-    const { node, pos } = place;
-    const end = pos + node.nodeSize;
-    const { $from } = state.selection;
+export function insertBlock(state: EditorState, block: Node, at?: number): Transaction | null {
     let tr = state.tr;
-    let at: number;
-    if (!where && node.type.name === 'paragraph' && node.content.size === 0) {
-        tr = tr.replaceWith(pos, end, block);
-        at = pos;
-    } else {
-        if (where === 'above') at = pos;
-        else if (where === 'below' || !$from.parent.isTextblock || $from.parent !== node) at = end;
-        else if ($from.parentOffset === 0) at = pos;
-        else if ($from.parentOffset === node.content.size) at = end;
-        else {
-            tr = tr.split($from.pos);
-            at = $from.pos + 1;
+    if (at === undefined) {
+        const place = placeOf(state.selection.$from);
+        if (!place) return null;
+        if (place.container.type.name === 'column' && !block.type.isInGroup('cell')) return null;
+        const { node, pos } = place;
+        const end = pos + node.nodeSize;
+        const { $from } = state.selection;
+        if (node.type.name === 'paragraph' && node.content.size === 0) {
+            tr = tr.replaceWith(pos, end, block);
+            at = pos;
+        } else {
+            if (!$from.parent.isTextblock || $from.parent !== node) at = end;
+            else if ($from.parentOffset === 0) at = pos;
+            else if ($from.parentOffset === node.content.size) at = end;
+            else {
+                tr = tr.split($from.pos);
+                at = $from.pos + 1;
+            }
+            tr = tr.insert(at, block);
         }
+    } else {
         tr = tr.insert(at, block);
     }
     // Into the new block where one can write, else just behind it.
@@ -418,6 +436,34 @@ export function insertBlock(state: EditorState, block: Node, where?: 'above' | '
     }
 
     return tr.scrollIntoView();
+}
+
+/** Where a picture that is still on its way belongs: beside the block named `key`. */
+export interface PictureSpot {
+    key: string;
+    side: 'before' | 'after';
+}
+
+/**
+ * The spot at the caret for a block that arrives later. A paragraph the caret is inside is cut
+ * now, so that the spot lies between its two halves.
+ */
+export function pictureSpot(state: EditorState): { spot: PictureSpot; tr: Transaction | null } | null {
+    const place = placeOf(state.selection.$from);
+    if (!place) return null;
+    const { node, pos } = place;
+    const { $from } = state.selection;
+    const key = node.attrs.key as string;
+    const inText = $from.parent.isTextblock && $from.parent === node;
+    if (inText && $from.parentOffset === 0 && node.content.size > 0) {
+        return { spot: { key, side: 'before' }, tr: null };
+    }
+    const cut = inText && $from.parentOffset > 0 && $from.parentOffset < node.content.size;
+
+    return {
+        spot: { key, side: 'after' },
+        tr: cut ? state.tr.split(pos + 1 + $from.parentOffset) : null,
+    };
 }
 
 export type Insertable = Target | 'divider' | 'columns' | 'poll';

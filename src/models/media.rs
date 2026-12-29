@@ -30,6 +30,8 @@ pub struct MediaAsset {
     pub height: i64,
     pub bytes: i64,
     pub status: MediaStatus,
+    /// Since when no post's blocks have named it; empty while one does.
+    pub loose_since: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

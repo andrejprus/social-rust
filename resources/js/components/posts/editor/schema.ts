@@ -15,6 +15,29 @@ export const safeHref = (href: string | null) =>
 
 const ratioClass = { even: 'post-columns-even', first_wide: 'post-columns-first', last_wide: 'post-columns-last' };
 
+/**
+ * An address of a picture this application serves. A copy brings its pictures along as
+ * attributes, and nothing from outside may make the page ask another host for one.
+ */
+export const ownPicture = (url: string | null) =>
+    url && /^\/posts\/[A-Za-z0-9]+\/media\/\d+(\?share=[A-Za-z0-9_-]+)?$/.test(url) ? url : null;
+
+/** What a copied poll carries: the words, and pictures of its answers by their file. */
+function readPoll(json: string | null) {
+    try {
+        const poll = JSON.parse(json ?? '') as { question?: unknown; options?: unknown };
+        if (typeof poll.question !== 'string' || !Array.isArray(poll.options)) return false;
+        const options = (poll.options as Record<string, unknown>[]).map((option) => ({
+            ...option,
+            url: ownPicture(typeof option.url === 'string' ? option.url : null) ?? undefined,
+        }));
+
+        return { poll: { ...poll, options } };
+    } catch {
+        return false;
+    }
+}
+
 const nodes: Record<string, NodeSpec> = {
     doc: { content: 'block+' },
     paragraph: {
@@ -70,11 +93,22 @@ const nodes: Record<string, NodeSpec> = {
                             : 'bullet',
                 }),
             },
-            { tag: 'ol', getAttrs: (dom) => ({ style: 'ordered', start: Number(dom.getAttribute('start')) || 1 }) },
+            {
+                tag: 'ol',
+                getAttrs: (dom) => ({
+                    style: 'ordered',
+                    start: Number(dom.getAttribute('start')) || 1,
+                    continues: dom.getAttribute('data-continues') === 'true',
+                }),
+            },
         ],
         toDOM: (node): DOMOutputSpec => {
             const style = node.attrs.style as string;
-            const attrs = { class: `post-list post-list-${style}`, 'data-style': style };
+            const attrs = {
+                class: `post-list post-list-${style}`,
+                'data-style': style,
+                'data-continues': String(node.attrs.continues),
+            };
 
             return style === 'ordered' ? ['ol', { ...attrs, start: String(node.attrs.start) }, 0] : ['ul', attrs, 0];
         },
@@ -97,7 +131,11 @@ const nodes: Record<string, NodeSpec> = {
         ],
         toDOM: (node) => [
             'li',
-            { class: `editor-item depth-${node.attrs.depth}`, 'data-checked': String(node.attrs.checked) },
+            {
+                class: `editor-item depth-${node.attrs.depth}`,
+                'data-depth': String(node.attrs.depth),
+                'data-checked': String(node.attrs.checked),
+            },
             0,
         ],
     },
@@ -159,12 +197,26 @@ const nodes: Record<string, NodeSpec> = {
         content: 'column{2,3}',
         isolating: true,
         attrs: { ...key, ratio: { default: 'even' }, mobileOrder: { default: [] } },
-        parseDOM: [{ tag: 'div[data-columns]' }],
+        parseDOM: [
+            {
+                tag: 'div[data-columns]',
+                getAttrs: (dom) => {
+                    const ratio = dom.getAttribute('data-columns') ?? '';
+                    const order = (dom.getAttribute('data-order') ?? '').split(',').filter(Boolean).map(Number);
+                    // Kept only when it places every column exactly once.
+                    const whole =
+                        order.length >= 2 && [...order].sort((a, b) => a - b).every((place, index) => place === index);
+
+                    return { ratio: ratio in ratioClass ? ratio : 'even', mobileOrder: whole ? order : [] };
+                },
+            },
+        ],
         toDOM: (node) => [
             'div',
             {
                 class: `post-columns ${ratioClass[node.attrs.ratio as keyof typeof ratioClass]} post-columns-${node.childCount}`,
-                'data-columns': '',
+                'data-columns': node.attrs.ratio as string,
+                'data-order': (node.attrs.mobileOrder as number[]).join(','),
             },
             0,
         ],
@@ -189,10 +241,40 @@ const nodes: Record<string, NodeSpec> = {
             height: { default: 0 },
             fullWidth: { default: false },
         },
-        // Pictures come from uploads alone: nothing pasted can become one.
+        // Pictures come from uploads alone: only a copy of one, naming its stored file, is read
+        // back. The server checks that the file is the author's.
+        parseDOM: [
+            {
+                tag: 'figure[data-media]',
+                getAttrs: (dom) => {
+                    const media = Number(dom.getAttribute('data-media'));
+                    const url = ownPicture(dom.getAttribute('data-url'));
+                    if (!Number.isInteger(media) || media <= 0 || !url) return false;
+
+                    return {
+                        media,
+                        url,
+                        alt: dom.getAttribute('data-alt') ?? '',
+                        caption: dom.getAttribute('data-caption') ?? '',
+                        width: Number(dom.getAttribute('data-width')) || 0,
+                        height: Number(dom.getAttribute('data-height')) || 0,
+                        fullWidth: dom.getAttribute('data-full') === 'true',
+                    };
+                },
+            },
+        ],
         toDOM: (node) => [
             'figure',
-            { class: node.attrs.fullWidth ? 'post-cover' : '' },
+            {
+                class: node.attrs.fullWidth ? 'post-cover' : '',
+                'data-media': String(node.attrs.media),
+                'data-url': node.attrs.url as string,
+                'data-alt': node.attrs.alt as string,
+                'data-caption': node.attrs.caption as string,
+                'data-width': String(node.attrs.width),
+                'data-height': String(node.attrs.height),
+                'data-full': String(node.attrs.fullWidth),
+            },
             [
                 'img',
                 {
@@ -212,12 +294,13 @@ const nodes: Record<string, NodeSpec> = {
         atom: true,
         selectable: true,
         attrs: { ...key, poll: { default: null } },
+        parseDOM: [{ tag: 'div[data-poll]', getAttrs: (dom) => readPoll(dom.getAttribute('data-poll')) }],
         toDOM: (node) => {
             const poll = node.attrs.poll as { question?: string; options?: { label: string }[] } | null;
 
             return [
                 'div',
-                { class: 'post-poll editor-poll' },
+                { class: 'post-poll editor-poll', 'data-poll': JSON.stringify(node.attrs.poll) },
                 ['p', { class: 'font-semibold' }, poll?.question || '?'],
                 ['ul', ...(poll?.options ?? []).map((option): DOMOutputSpec => ['li', option.label || '-'])],
             ];
