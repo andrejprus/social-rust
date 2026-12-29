@@ -398,7 +398,8 @@ function Branches({
         }
         const present = (node: ReplyView): number =>
             (children.get(node.id) ?? []).reduce((sum, child) => sum + (child.gone ? 0 : 1) + present(child), 0);
-        const read = marked.includes(held.id);
+        // A muted branch draws no attention to what is new in it.
+        const read = marked.includes(held.id) || choiceOf(held.id, held.follow).muted;
         const talk = meta.between !== null;
 
         const render = (node: ReplyView): ReactNode => {

@@ -172,12 +172,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.78**
+**Current version 03.79**
 
 ### 2026-12-30
 
 #### Comments
 
+- **03.79** · A muted branch no longer marks what is new in it
 - **03.78** · Make a separate post from a useful branch once everybody who wrote in it agrees
 - **03.77** · Follow a discussion or a branch, mute a branch, stop following once a question is solved and see what is new since your last visit
 - **03.76** · Find replies across discussions on the new Discussions page, with filters by post, branch, writer, questions, links, mentions and more
