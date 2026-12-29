@@ -16,7 +16,7 @@ import FriendsLayout from '../../layouts/FriendsLayout';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
-import type { PersonSummary } from '../../types';
+import type { CircleSummary, PersonSummary } from '../../types';
 
 export type FriendshipSource = 'profile' | 'mutual_friends' | 'introduction';
 
@@ -59,14 +59,16 @@ export default function FriendsIndex({
     reminders,
     introductions,
     choices,
+    circles,
 }: {
     friends: Friends;
     total: number;
-    filters: { topic: string; from: string; to: string; sort: string };
+    filters: { topic: string; from: string; to: string; sort: string; circle: string };
     topics: string[];
     reminders: Reminder[];
     introductions: Waiting[];
     choices: PersonSummary[];
+    circles: CircleSummary[];
 }) {
     const t = useT();
     const id = useId();
@@ -88,6 +90,23 @@ export default function FriendsIndex({
                               value: topic,
                               label: t(`interest.${topic}` as Key),
                               icon: 'listing' as const,
+                          })),
+                      ],
+                  },
+              ]
+            : []),
+        ...(circles.length > 0
+            ? [
+                  {
+                      name: 'circle',
+                      label: t('circles.filter_circle'),
+                      icon: 'circles' as const,
+                      options: [
+                          { value: '', label: t('privacy.filter_any'), icon: 'list-check' as const },
+                          ...circles.map((circle) => ({
+                              value: String(circle.id),
+                              label: circle.name,
+                              icon: 'circles' as const,
                           })),
                       ],
                   },

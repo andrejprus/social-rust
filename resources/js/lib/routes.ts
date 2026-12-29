@@ -24,6 +24,9 @@ export const routeIcons: Record<string, IconName> = {
     '/feed': 'home',
     '/people': 'friends',
     '/friends': 'friends',
+    '/circles': 'circles',
+    '/circles/compare': 'compare',
+    '/circles/{id}': 'circles',
     '/friends/{id}': 'user',
     '/friends/requests': 'user-plus',
     '/u/{handle}/friends': 'friends',
@@ -94,6 +97,7 @@ export const dataRoutes = [
     '/settings/blocks/count',
     '/friends/requests/count',
     '/friends/count',
+    '/circles/count',
 ];
 
 const patterns = Object.entries(routeIcons).map(

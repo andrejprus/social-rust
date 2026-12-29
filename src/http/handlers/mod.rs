@@ -2,6 +2,7 @@ pub mod account;
 pub mod auth;
 pub mod avatar;
 pub mod blocks;
+pub mod circles;
 pub mod confirmation;
 pub mod friend_requests;
 pub mod friend_settings;

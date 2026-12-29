@@ -19,7 +19,7 @@ import { useAction } from '../../lib/action';
 import { addDays } from '../../lib/date';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
-import type { PersonSummary, PublicCard } from '../../types';
+import type { CircleSummary, PersonSummary, PublicCard } from '../../types';
 
 export type RequestTab = 'incoming' | 'later' | 'outgoing';
 
@@ -47,12 +47,14 @@ export default function FriendRequests({
     filters,
     counts,
     today,
+    circles,
 }: {
     tab: RequestTab;
     requests: Requests;
-    filters: { from: string; to: string; mutual: string };
+    filters: { from: string; to: string; mutual: string; circle: string };
     counts: Record<RequestTab, number>;
     today: string;
+    circles: CircleSummary[];
 }) {
     const t = useT();
     const id = useId();
@@ -79,6 +81,23 @@ export default function FriendRequests({
                 { value: 'yes', label: t('requests.filter_has_mutual'), icon: 'friends' },
             ],
         },
+        ...(circles.length > 0
+            ? [
+                  {
+                      name: 'circle',
+                      label: t('requests.filter_circle'),
+                      icon: 'circles' as const,
+                      options: [
+                          { value: '', label: t('privacy.filter_any'), icon: 'list-check' as const },
+                          ...circles.map((circle) => ({
+                              value: String(circle.id),
+                              label: circle.name,
+                              icon: 'circles' as const,
+                          })),
+                      ],
+                  },
+              ]
+            : []),
     ];
     const visit = (to: RequestTab, values: FilterValues) =>
         router.get(

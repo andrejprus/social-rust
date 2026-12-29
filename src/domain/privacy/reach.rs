@@ -6,7 +6,7 @@ use laravel::db::{self, col};
 
 use super::profile::{ProfilePart, ProfileRules};
 use super::{Relation, Rule, decide};
-use crate::domain::{accounts, blocking, friends};
+use crate::domain::{accounts, blocking, circles, friends};
 use crate::models::{Audience, User};
 
 /// Whom the owner counts as what.
@@ -18,14 +18,21 @@ pub struct Known {
 
 impl Known {
     pub async fn of(owner: u64) -> laravel::Result<Self> {
+        // Members of a restricted circle count as no friends at all.
+        let restricted = circles::restricted_members(owner).await?;
         let friends = User::query()
             .filter(friends::ids_condition("users.id", owner))
             .get()
             .await?
             .iter()
             .map(|user| user.id)
+            .filter(|id| !restricted.contains(id))
             .collect();
-        let close = friends::close_ids(owner).await?.into_iter().collect();
+        let close = friends::close_ids(owner)
+            .await?
+            .into_iter()
+            .filter(|id| !restricted.contains(id))
+            .collect();
 
         Ok(Self { friends, close })
     }

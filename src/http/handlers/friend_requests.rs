@@ -7,6 +7,7 @@ use laravel::time::civil::Date;
 use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
+use crate::domain::circles;
 use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::friends::requests::{self, Answer, Filters, NoLinks, Sent, Snooze, Tab};
 use crate::domain::registration::VisibleText;
@@ -20,6 +21,7 @@ pub struct Chosen {
     from: Option<String>,
     to: Option<String>,
     mutual: Option<String>,
+    circle: Option<String>,
     zone: Option<String>,
 }
 
@@ -34,6 +36,7 @@ impl Chosen {
             from: self.from.unwrap_or_default(),
             to: self.to.unwrap_or_default(),
             mutual: self.mutual.unwrap_or_default(),
+            circle: self.circle.unwrap_or_default(),
             zone: self.zone.unwrap_or_default(),
         };
 
@@ -87,6 +90,8 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Quer
                 "outgoing": requests::count(user.id, Tab::Outgoing, &all).await?,
             }),
             "today" => requests::today(),
+            "circles" => circles::choices(user.id).await?,
+            "pinned" => circles::pinned(user.id).await?,
         },
     ))
 }

@@ -31,6 +31,22 @@ export interface PersonSummary {
     avatarUrl: string | null;
 }
 
+export type CircleColor = 'blue' | 'green' | 'teal' | 'violet' | 'red' | 'amber';
+
+export type CircleSymbol = 'friends' | 'star' | 'heart' | 'home' | 'briefcase' | 'school';
+
+/** One of the reader's own circles. */
+export interface CircleSummary {
+    id: number;
+    name: string;
+    color: CircleColor;
+    symbol: CircleSymbol;
+    restricted: boolean;
+    includeNewFriends: boolean;
+    pinned: boolean;
+    count: number;
+}
+
 export type WhoCanRequest = 'members' | 'friends_of_friends' | 'nobody';
 
 /** How the signed-in member stands to the owner of a profile. */

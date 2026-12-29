@@ -66,6 +66,23 @@ pub struct AudienceMemberEntry {
     pub updated_at: laravel::time::Timestamp,
 }
 
+/// One circle let in or kept out of one subject of `user_id`.
+#[model]
+pub struct AudienceListEntry {
+    pub id: u64,
+    pub user_id: u64,
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+    pub list_id: u64,
+    pub subject_type: String,
+    #[default]
+    pub subject_id: u64,
+    pub ability: String,
+    pub effect: String,
+    pub created_at: laravel::time::Timestamp,
+    pub updated_at: laravel::time::Timestamp,
+}
+
 #[factory(PrivacySetting)]
 pub struct PrivacySettingFactory;
 

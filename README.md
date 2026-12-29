@@ -38,6 +38,10 @@ One row per pair records a friendship, and one row per pair records a request, w
 
 `/friends/requests` lists what waits, was sent or was put off; a request can be asked from a profile, carries a short note without links and can be taken back, refused (with or without allowing another) or postponed to a date. `/settings/friends` holds who may ask (every member, friends of friends, nobody), a pause for all new requests, who sees the friend list, whether friends may pass one's profile on and the list of refused people. `/friends` lists friends, pinned ones first, with filters by shared interest and by when the friendship started; each friend has a private nickname, note, reminder, pin, post mute and anniversary switch, and ending the friendship shows what changes first. Two friends can be introduced: they become friends only when both agree, within `INTRODUCTION_EXPIRY_DAYS` (30). `/u/{handle}/friends` shows a friend list as far as its owner shares it. A quiet restriction (see Blocking) keeps a person's requests and introductions out of the way without telling them.
 
+## Circles
+
+`/circles` holds private lists of friends: a name, a color, a symbol, batches of members, moves between circles, the friends in none, a comparison, new circles made from two, a membership history and undo of the last change. Only the owner ever learns of a circle. A restricted circle limits its members to what is open to everyone or to all members; a circle can take every new friend. Anything that would show somebody more asks for agreement first. When a circle is deleted, rules naming it use a chosen replacement or lose its permission while keeping its exclusions.
+
 ## Privacy
 
 One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
@@ -96,23 +100,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.99**
+**Current version 02.02**
 
 ### 2026-12-29
 
-#### Safety
-
-- **01.99** · The date filters of blocked people, friend requests and friends count days in your own time zone
-- **01.98** · Removing an exclusion or limited mode also asks for confirmation when the only person who would gain access is one you block for now
-- **01.95** · Quiet restriction can now be chosen; it keeps a person's requests and introductions out of sight
-- **01.82** · Unblocking from a profile leads to the list of blocked people, so it never ends on a missing page
-- **01.81** · Somebody whose profile you cannot open can be blocked by their handle
-- **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
-- **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note
-- **01.78** · Two people kept apart by a block no longer see each other's profile or photo
-
 #### Friends
 
+- **02.02** · Filter friends and friend requests by circle
+- **02.01** · Restricted circles limit their members to public information, and a circle can take every new friend
+- **02.00** · Private circles of friends with a color, symbol and quick access, batch changes, comparison, combining, history and undo
 - **01.97** · Reminder and postponed dates are written in your own date format, and the anniversary line reads correctly for one year
 - **01.96** · Switching the friends module off now also closes its pages
 - **01.94** · Friend settings: who may ask, pause new requests, list visibility, contact sharing and refused people
@@ -124,6 +120,17 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **01.88** · Friend requests: ask from a profile with a short note, accept, decline, postpone or take back, on a new Requests screen
 - **01.87** · Demo accounts have friendships, friend requests in every state and private notes
 - **01.86** · Any part of your profile can be shown to friends only, with a preview of what friends see
+
+#### Safety
+
+- **01.99** · The date filters of blocked people, friend requests and friends count days in your own time zone
+- **01.98** · Removing an exclusion or limited mode also asks for confirmation when the only person who would gain access is one you block for now
+- **01.95** · Quiet restriction can now be chosen; it keeps a person's requests and introductions out of sight
+- **01.82** · Unblocking from a profile leads to the list of blocked people, so it never ends on a missing page
+- **01.81** · Somebody whose profile you cannot open can be blocked by their handle
+- **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
+- **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note
+- **01.78** · Two people kept apart by a block no longer see each other's profile or photo
 
 #### Design
 

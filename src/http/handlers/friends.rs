@@ -7,6 +7,7 @@ use laravel::time::civil::Date;
 use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
+use crate::domain::circles;
 use crate::domain::friends::list::{self, Filters, Kept, Saved};
 use crate::domain::friends::{self, introductions, requests};
 use crate::domain::profiles::{self, Seen};
@@ -20,6 +21,7 @@ pub struct Chosen {
     from: Option<String>,
     to: Option<String>,
     sort: Option<String>,
+    circle: Option<String>,
     zone: Option<String>,
 }
 
@@ -30,6 +32,7 @@ impl Chosen {
             from: self.from.unwrap_or_default(),
             to: self.to.unwrap_or_default(),
             sort: self.sort.unwrap_or_default(),
+            circle: self.circle.unwrap_or_default(),
             zone: self.zone.unwrap_or_default(),
         }
     }
@@ -70,6 +73,8 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Quer
             "reminders" => list::reminders(user.id).await?,
             "introductions" => introductions::waiting(user.id).await?,
             "choices" => list::choices(user.id).await?,
+            "circles" => circles::choices(user.id).await?,
+            "pinned" => circles::pinned(user.id).await?,
         },
     ))
 }

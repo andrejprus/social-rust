@@ -10,7 +10,7 @@ use serde::Serialize;
 use super::{Page, PersonSummary, ids_condition, pref, pref_row, requests, shown_to, summaries};
 use crate::domain::privacy::profile::{ProfilePart, ProfileRules};
 use crate::domain::privacy::{self, Relation, policy};
-use crate::domain::{accounts, blocking, day_start, friends, profiles};
+use crate::domain::{accounts, blocking, circles, day_start, friends, profiles};
 use crate::models::{FriendshipSource, RelationshipPref, User, UserInterest};
 
 const PER_PAGE: u64 = 20;
@@ -25,6 +25,8 @@ pub struct Filters {
     pub to: String,
     /// `newest`, `oldest` or empty for by name. Pinned friends always come first.
     pub sort: String,
+    /// One of the owner's circles.
+    pub circle: String,
     /// The reader's time zone, for the two days.
     pub zone: String,
 }
@@ -67,6 +69,12 @@ fn matching(owner: u64, filters: &Filters) -> Condition {
                 .select(["user_id"])
                 .filter(col("user_interests.interest").eq(filters.topic.clone())),
         );
+    }
+    if !filters.circle.is_empty() {
+        wanted &= match filters.circle.parse() {
+            Ok(circle) => circles::in_circle("users.id", owner, circle),
+            Err(_) => nothing(),
+        };
     }
     let bound = |date: &str, days: i64| (!date.is_empty()).then(|| day_start(date, days, &filters.zone));
     let (from, to) = (bound(&filters.from, 0), bound(&filters.to, 1));

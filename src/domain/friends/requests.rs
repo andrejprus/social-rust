@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use super::{Page, PersonSummary, befriend, ids_condition, mutual_count, pair, summaries};
 use crate::config::friends::FriendsConfig;
 use crate::domain::profiles::{self, PublicCard};
-use crate::domain::{accounts, blocking, day_start, friends};
+use crate::domain::{accounts, blocking, circles, day_start, friends};
 use crate::events::MassFriendRequests;
 use crate::models::{FriendRequest, FriendshipSource, Profile, RequestStatus, User, WhoCanRequest};
 
@@ -397,6 +397,8 @@ pub struct Filters {
     pub from: String,
     pub to: String,
     pub mutual: String,
+    /// One of the recipient's circles: senders who share a friend from it.
+    pub circle: String,
     /// The reader's time zone, for the two days.
     pub zone: String,
 }
@@ -436,6 +438,18 @@ fn listed(user: u64, tab: Tab, filters: &Filters) -> Condition {
         wanted = match day_start(&filters.to, 1, &filters.zone) {
             Some(end) => wanted & col("friend_requests.sent_at").lt(end),
             None => wanted & nothing(),
+        };
+    }
+
+    if !filters.circle.is_empty() {
+        wanted = match filters.circle.parse() {
+            Ok(circle) => {
+                wanted
+                    & super::friends_of(theirs, |known| {
+                        ids_condition(known, user) & circles::in_circle(known, user, circle)
+                    })
+            }
+            Err(_) => wanted & nothing(),
         };
     }
 

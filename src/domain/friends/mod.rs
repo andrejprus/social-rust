@@ -11,6 +11,7 @@ use laravel::model::{create, update};
 use laravel::time::civil::Date;
 use serde::Serialize;
 
+use crate::domain::circles;
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::privacy::scope;
 use crate::events::{FriendshipEnded, FriendshipEstablished};
@@ -135,6 +136,7 @@ pub(crate) async fn befriend(one: u64, other: u64, source: FriendshipSource) -> 
     }
     // Nothing left to introduce them into.
     introductions::cancel_between(one, other).await?;
+    circles::on_friendship_started(one, other).await?;
 
     FriendshipEstablished {
         first: min,
@@ -162,6 +164,7 @@ pub(crate) async fn end(one: u64, other: u64) -> laravel::Result<bool> {
         }
     }
     introductions::cancel_of(one, other).await?;
+    circles::on_friendship_ended(one, other).await?;
     let (first, second) = pair(one, other);
     FriendshipEnded { first, second }.dispatch().await?;
 

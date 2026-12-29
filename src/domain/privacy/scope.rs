@@ -4,7 +4,7 @@
 
 use laravel::db::{self, Condition, col};
 
-use crate::domain::{accounts, blocking, friends};
+use crate::domain::{accounts, blocking, circles, friends};
 use crate::models::Audience;
 
 /// What each row's owner counts the viewer as. The modules that know pass their own
@@ -44,9 +44,12 @@ impl Memberships {
     /// What the owners in `column` count this viewer as. Lists and exclusions are added by
     /// the module whose items are asked about.
     pub fn of(column: &str, viewer: u64) -> Self {
+        // A restricted circle takes back what friendship would open.
+        let friend = || friends::ids_condition(column, viewer) & !circles::restricting(column, viewer);
+
         Self {
-            friend: friends::ids_condition(column, viewer),
-            close: friends::ids_condition(column, viewer) & pinned_by(column, viewer),
+            friend: friend(),
+            close: friend() & pinned_by(column, viewer),
             ..Self::default()
         }
     }
@@ -85,7 +88,7 @@ pub fn audience_condition(owner: &str, audience: &str, viewer: Option<u64>, is: 
     let others = is_one_of(&[Audience::Everyone, Audience::Members])
         | (is_one_of(&[Audience::Friends]) & is.friend.clone())
         | (is_one_of(&[Audience::Close]) & is.close)
-        | (is_one_of(&[Audience::Custom]) & is.listed);
+        | (is_one_of(&[Audience::Custom]) & is.listed & !circles::restricting(owner, viewer));
 
     let open = (!limited_owner(owner) | is.friend) & !is.denied;
 
@@ -114,7 +117,9 @@ pub fn readable_profiles(viewer: Option<u64>) -> Condition {
         | card(Audience::Members)
         | (card(Audience::Friends) & is.friend)
         | (card(Audience::Close) & is.close)
-        | (card(Audience::Custom) & db::exists(mine().filter(allows))))
+        | (card(Audience::Custom)
+            & db::exists(mine().filter(allows))
+            & !circles::restricting("profiles.user_id", viewer)))
         & !db::exists(mine().filter(keeps_out));
 
     col("profiles.user_id").eq(viewer)

@@ -6,9 +6,9 @@ use laravel::prelude::*;
 use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, confirmation, friend_requests, friend_settings, friends, handle, introductions,
-    name, navigation_preferences, onboarding, pages, passwords, privacy, privacy_check, privacy_exceptions,
-    privacy_reach, profile, recovery, two_factor, verification,
+    account, auth, avatar, blocks, circles, confirmation, friend_requests, friend_settings, friends, handle,
+    introductions, name, navigation_preferences, onboarding, pages, passwords, privacy, privacy_check,
+    privacy_exceptions, privacy_reach, profile, recovery, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -158,6 +158,7 @@ fn members(route: &mut Router) {
     route.group(privacy_settings);
     route.group(blocking_settings);
     route.middleware(require_friends_module).group(friend_pages);
+    route.middleware(require_friends_module).group(circle_pages);
 }
 
 /// The modules that are not built yet, one honest screen each.
@@ -272,4 +273,27 @@ fn friend_pages(route: &mut Router) {
     route.get("/settings/friends", friend_settings::edit);
     route.put("/settings/friends", friend_settings::update);
     route.delete("/settings/friends/refusals/{id}", friend_settings::destroy_refusal);
+}
+
+/// Circles belong to their owner alone: every id is checked against the reader, and the fixed
+/// addresses come before `{id}`.
+fn circle_pages(route: &mut Router) {
+    route.get("/circles", circles::index);
+    route
+        .get("/circles/count", circles::count)
+        .middleware(Throttle::per_minute(60).bucket("circle-count"));
+    route.get("/circles/compare", circles::compare);
+    route
+        .post("/circles", circles::store)
+        .middleware(Throttle::per_minute(20).bucket("circle-create"));
+    route
+        .post("/circles/combinations", circles::combine)
+        .middleware(Throttle::per_minute(20).bucket("circle-create"));
+    route.get("/circles/{id}", circles::show);
+    route.put("/circles/{id}", circles::update);
+    route.delete("/circles/{id}", circles::destroy);
+    route.post("/circles/{id}/members", circles::add_members);
+    route.delete("/circles/{id}/members", circles::remove_members);
+    route.post("/circles/{id}/transfers", circles::transfer);
+    route.post("/circles/{id}/reversal", circles::reverse);
 }

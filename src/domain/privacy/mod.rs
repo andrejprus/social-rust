@@ -6,6 +6,7 @@
 //! then the audience lets somebody in. So a refusal beats a permission wherever they overlap.
 
 pub mod center;
+pub mod lists;
 pub mod policy;
 pub mod profile;
 pub mod reach;
@@ -13,11 +14,11 @@ pub mod scope;
 
 use serde::Serialize;
 
-use crate::domain::{blocking, friends};
-use crate::models::{Audience, AudienceMemberEntry};
+use crate::domain::{blocking, circles, friends};
+use crate::models::{Audience, AudienceListEntry, AudienceMemberEntry};
 
-/// How one visitor stands to the owner. Lists and groups arrive with their modules; until
-/// then there are none.
+/// How one visitor stands to the owner. Groups arrive with their module; until then there are
+/// none.
 #[derive(Clone, Debug, Default)]
 pub struct Relation {
     /// `None` is a signed-out visitor.
@@ -29,8 +30,10 @@ pub struct Relation {
     pub friend: bool,
     /// A friend the owner has pinned as a close one.
     pub close: bool,
-    /// The owner's lists the visitor is on.
+    /// The owner's circles the visitor is in.
     pub lists: Vec<u64>,
+    /// One of those circles is a restricted one: the visitor sees only what is open to all.
+    pub restricted: bool,
     /// The groups the visitor belongs to now.
     pub groups: Vec<u64>,
 }
@@ -67,13 +70,17 @@ impl Relation {
 }
 
 /// How `viewer` stands to `owner` right now. Read on every request and never cached, so a
-/// block, a lost friendship or a left group counts at once. Lists and groups are filled in
-/// here when their modules exist.
+/// block, a lost friendship, a changed circle or a left group counts at once. Groups are
+/// filled in here when their module exists.
 pub async fn relation(owner: u64, viewer: Option<u64>) -> laravel::Result<Relation> {
     let mut relation = Relation::between(owner, viewer);
     if let Some(viewer) = viewer.filter(|viewer| *viewer != owner) {
         relation.blocked = blocking::between(owner, viewer).await?;
-        relation.friend = !relation.blocked && friends::are_friends(owner, viewer).await?;
+        for circle in circles::containing(owner, viewer).await? {
+            relation.lists.push(circle.id);
+            relation.restricted |= circle.restricted;
+        }
+        relation.friend = !relation.blocked && !relation.restricted && friends::are_friends(owner, viewer).await?;
         // A pin left behind by an ended friendship grants nothing.
         relation.close = relation.friend && friends::is_close(owner, viewer).await?;
     }
@@ -120,6 +127,19 @@ impl Rule {
         }
     }
 
+    /// The same for a circle.
+    pub fn add_list_exception(&mut self, entry: &AudienceListEntry, ability: &str) {
+        let other = if ability == "view" { "comment" } else { "view" };
+        if entry.ability == other {
+            return;
+        }
+        if entry.ability == ability && entry.effect == "allow" {
+            self.allow_lists.push(entry.list_id);
+        } else {
+            self.deny_lists.push(entry.list_id);
+        }
+    }
+
     fn has_exclusions(&self) -> bool {
         !self.deny_members.is_empty() || !self.deny_lists.is_empty()
     }
@@ -141,6 +161,8 @@ pub enum Reason {
     GuestWithExclusions,
     LeftGroup,
     LimitedMode,
+    /// In a restricted circle of the owner.
+    Restricted,
     OnlyMe,
     NotSignedIn,
     NotFriend,
@@ -189,6 +211,9 @@ pub fn decide(rule: &Rule, relation: &Relation) -> Decision {
     }
     if rule.limited && !relation.friend {
         return deny(Reason::LimitedMode);
+    }
+    if relation.restricted && matches!(audience, Audience::Friends | Audience::Close | Audience::Custom) {
+        return deny(Reason::Restricted);
     }
 
     match audience {

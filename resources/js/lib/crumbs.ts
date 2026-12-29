@@ -22,6 +22,13 @@ export function crumbsOf(url: string, navigation: Navigation): Crumb[] {
 
     // Screens below the friend list hang under it.
     if (path.startsWith('/friends/')) return [home, { href: '/friends', label: 'nav.friends' }];
+    if (/^\/(circles|following|starter-sets)(\/|$)/.test(path)) {
+        const trail: Crumb[] = [home, { href: '/friends', label: 'nav.friends' }];
+        if (path.startsWith('/circles/')) trail.push({ href: '/circles', label: 'nav.circles' });
+        if (path.startsWith('/starter-sets/')) trail.push({ href: '/starter-sets', label: 'nav.starter_sets' });
+
+        return trail;
+    }
 
     const known = (address: string) => navigation.modules.find((module) => module.path === address);
     // A screen that starts something hangs under its module, and every module outside the

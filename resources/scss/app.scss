@@ -32,6 +32,12 @@
     --ok: #12643b;
     --ok-soft: #e3f4ea;
     --warn: #8a4b00;
+    --circle-blue: #1f4e99;
+    --circle-green: #12643b;
+    --circle-teal: #0f5f66;
+    --circle-violet: #5b3a9e;
+    --circle-red: #b3261e;
+    --circle-amber: #8a4b00;
 }
 
 :root.dark {
@@ -53,6 +59,12 @@
     --ok: #7fd6a4;
     --ok-soft: #122f21;
     --warn: #f5c265;
+    --circle-blue: #9dc1ff;
+    --circle-green: #7fd6a4;
+    --circle-teal: #7fd3d8;
+    --circle-violet: #c9b0ff;
+    --circle-red: #ff9a90;
+    --circle-amber: #f5c265;
 }
 
 @theme inline {
@@ -442,6 +454,35 @@
     }
 
     /* Lists of records, their filters and the active conditions */
+    /* The color of a circle's sign; its name is always written beside it. */
+    .circle-blue {
+        color: var(--circle-blue);
+    }
+
+    .circle-green {
+        color: var(--circle-green);
+    }
+
+    .circle-teal {
+        color: var(--circle-teal);
+    }
+
+    .circle-violet {
+        color: var(--circle-violet);
+    }
+
+    .circle-red {
+        color: var(--circle-red);
+    }
+
+    .circle-amber {
+        color: var(--circle-amber);
+    }
+
+    .pick-list {
+        @apply max-h-72 overflow-y-auto;
+    }
+
     .rows {
         @apply divide-y divide-line;
     }

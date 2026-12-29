@@ -6,7 +6,7 @@ use super::profile::may_see_card;
 use super::{Decision, Relation, Rule, decide, decide_chain, relation};
 use crate::domain::accounts;
 use crate::domain::registration::normalize_email;
-use crate::models::{Audience, AudienceMemberEntry, AudienceRule, PrivacySetting, User};
+use crate::models::{Audience, AudienceListEntry, AudienceMemberEntry, AudienceRule, PrivacySetting, User};
 
 pub const DEFAULT_POST: &str = "default_post";
 pub const MENTION: &str = "mention";
@@ -50,6 +50,15 @@ pub async fn stored_rule(owner: u64, subject_type: &str, ability: &str, default:
         .await?;
     for entry in entries.iter() {
         rule.add_exception(entry, ability);
+    }
+    let circles = AudienceListEntry::query()
+        .filter(AudienceListEntry::user_id.eq(owner))
+        .filter(AudienceListEntry::subject_type.eq(subject_type))
+        .filter(AudienceListEntry::subject_id.eq(0))
+        .get()
+        .await?;
+    for entry in circles.iter() {
+        rule.add_list_exception(entry, ability);
     }
     rule.limited = limited(owner).await?;
 

@@ -1,4 +1,5 @@
 mod block;
+mod circle;
 mod friendship;
 mod login;
 mod navigation;
@@ -8,6 +9,9 @@ mod profile;
 mod user;
 
 pub use block::{BlockMode, UserBlock, UserBlockFactory};
+pub use circle::{
+    Circle, CircleAction, CircleChange, CircleColor, CircleFactory, CircleMember, CircleMemberFactory, CircleSymbol,
+};
 pub use friendship::{
     FriendRequest, FriendRequestFactory, FriendSettings, FriendSettingsFactory, Friendship, FriendshipFactory,
     FriendshipSource, Introduction, IntroductionFactory, IntroductionStatus, RelationshipPref, RelationshipPrefFactory,
@@ -17,8 +21,8 @@ pub use login::{LoginDevice, SecurityNotice};
 pub use navigation::{NavigationPreference, NavigationPreferenceFactory};
 pub use password_reset::{PasswordReset, PasswordResetFactory, RecoveryRequest, RecoveryRequestFactory};
 pub use privacy::{
-    AudienceMemberEntry, AudienceMemberEntryFactory, AudienceRule, AudienceRuleFactory, PrivacySetting,
-    PrivacySettingFactory,
+    AudienceListEntry, AudienceMemberEntry, AudienceMemberEntryFactory, AudienceRule, AudienceRuleFactory,
+    PrivacySetting, PrivacySettingFactory,
 };
 pub use profile::{
     Audience, ConsentRecord, HandleDispute, HandleHistory, HandleHold, NameOrder, OfferedAudience, Profile,
