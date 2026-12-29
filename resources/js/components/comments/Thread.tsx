@@ -111,7 +111,17 @@ function Thread({ post }: { post: string }) {
     const t = useT();
     const { thread, roots } = usePage<ThreadProps>().props;
     const [retrying, setRetrying] = useState(false);
+    // What had happened while the reader was away is noted once, as the thread arrives: what
+    // they read during this visit must not make a first visit look like a return.
+    const [away, setAway] = useState<Away | null | undefined>(undefined);
     const address = `/posts/${post}`;
+    if (away === undefined && thread) {
+        setAway(
+            thread.returning && thread.unread > 0
+                ? { new: thread.unreadNew, edited: thread.unread - thread.unreadNew }
+                : null,
+        );
+    }
 
     if (!thread || !roots) {
         return (
@@ -131,18 +141,26 @@ function Thread({ post }: { post: string }) {
         );
     }
 
-    return <Branches post={post} address={address} meta={thread} branches={roots.data} />;
+    return <Branches post={post} address={address} meta={thread} branches={roots.data} away={away ?? null} />;
+}
+
+/** What was new and edited when a reader came back to the thread. */
+interface Away {
+    new: number;
+    edited: number;
 }
 
 function Branches({
     post,
     address,
     meta,
+    away,
     branches,
 }: {
     post: string;
     address: string;
     meta: ThreadMeta;
+    away: Away | null;
     branches: Branch[];
 }) {
     const t = useT();
@@ -841,9 +859,9 @@ function Branches({
                         </Button>
                     </div>
                 )}
-                {meta.returning && meta.unread > 0 && (
+                {away && (
                     <p role="status" className="alert-info">
-                        {t('comments.away', { new: meta.unreadNew, edited: meta.unread - meta.unreadNew })}
+                        {t('comments.away', { new: away.new, edited: away.edited })}
                     </p>
                 )}
                 {meta.pinned && (

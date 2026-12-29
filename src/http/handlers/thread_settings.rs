@@ -19,8 +19,11 @@ pub struct Change {
     opens_time: Option<String>,
     closes_date: Option<String>,
     closes_time: Option<String>,
+    /// Each moment carries the zone it was entered in.
     #[validate(max_length(64))]
-    zone: Option<String>,
+    opens_zone: Option<String>,
+    #[validate(max_length(64))]
+    closes_zone: Option<String>,
     note: Option<String>,
     policy: Option<String>,
     /// Nought keeps no branch open.
@@ -29,17 +32,23 @@ pub struct Change {
 }
 
 /// The moment a day and a time of day stand for in the writer's zone.
-fn moment(field: &str, date: &str, time: &str, zone: &str) -> laravel::Result<Option<laravel::time::Timestamp>> {
+fn moment(
+    which: &str,
+    date: &str,
+    time: Option<&str>,
+    zone: Option<&str>,
+) -> laravel::Result<Option<laravel::time::Timestamp>> {
+    let time = time.unwrap_or_default();
     if date.is_empty() && time.is_empty() {
         return Ok(None);
     }
-    let wrong = || invalid(field, lang::get!("comments.bad_moment"));
+    let wrong = || invalid(&format!("{which}_date"), lang::get!("comments.bad_moment"));
     let date: civil::Date = date.parse().map_err(|_| wrong())?;
     let time: civil::Time = time.parse().map_err(|_| wrong())?;
 
-    match schedule::moment(date, time, zone, Some(Fold::Earlier)) {
+    match schedule::moment(date, time, zone.unwrap_or("UTC"), Some(Fold::Earlier)) {
         Moment::At(at) => Ok(Some(at)),
-        Moment::UnknownZone => Err(invalid("zone", lang::get!("comments.bad_moment"))),
+        Moment::UnknownZone => Err(invalid(&format!("{which}_zone"), lang::get!("comments.bad_moment"))),
         Moment::Twice(..) | Moment::Never => Err(wrong()),
     }
 }
@@ -54,14 +63,11 @@ pub async fn update(
     };
     laravel::abort_unless(access.post.author_id == user.id, 403)?;
     let mut wanted = controls::settings(access.post.id).await?;
-    let zone = form.zone.as_deref().unwrap_or("UTC");
     if let Some(date) = &form.opens_date {
-        let time = form.opens_time.as_deref().unwrap_or_default();
-        wanted.opens_at = moment("opens_date", date, time, zone)?;
+        wanted.opens_at = moment("opens", date, form.opens_time.as_deref(), form.opens_zone.as_deref())?;
     }
     if let Some(date) = &form.closes_date {
-        let time = form.closes_time.as_deref().unwrap_or_default();
-        wanted.closes_at = moment("closes_date", date, time, zone)?;
+        wanted.closes_at = moment("closes", date, form.closes_time.as_deref(), form.closes_zone.as_deref())?;
     }
     if let Some(note) = &form.note {
         wanted.note = Some(note.clone());

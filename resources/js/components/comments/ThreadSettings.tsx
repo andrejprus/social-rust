@@ -83,7 +83,8 @@ function SettingsForm({
                         opens_time: opens.time,
                         closes_date: closes.date,
                         closes_time: closes.time,
-                        zone: opens.date ? opens.zone : closes.zone,
+                        opens_zone: opens.zone,
+                        closes_zone: closes.zone,
                         note,
                         policy,
                         multiple,
@@ -105,7 +106,7 @@ function SettingsForm({
                     <MomentFields
                         value={value}
                         onChange={change}
-                        errors={{ date: errors[`${name}_date`], zone: errors.zone }}
+                        errors={{ date: errors[`${name}_date`], zone: errors[`${name}_zone`] }}
                     />
                     {(value.date || value.time) && (
                         <Button type="button" variant="link" icon="clear" onClick={() => change(wall(null))}>

@@ -61,8 +61,8 @@ export function PromotionPanel({ promotion, onAnswered }: { promotion: Promotion
     }
     const state = promotion.declined
         ? t('comments.consent_declined')
-        : promotion.waiting > 0
-          ? t('comments.consent_waiting', { count: promotion.waiting })
+        : promotion.waiting
+          ? t('comments.consent_waiting')
           : promotion.agreed
             ? t('comments.consent_given')
             : null;

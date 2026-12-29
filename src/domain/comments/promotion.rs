@@ -128,6 +128,47 @@ fn length(blocks: &[Block]) -> usize {
         .sum()
 }
 
+/// Brings the questions in line with the branch as it now is: the post author agrees by
+/// asking, an answer about other words is asked for again, a new writer is asked and one who
+/// no longer writes in it is not. A refusal stands until the author asks `again`.
+async fn resync(manager: &Access, root: u64, found: &Words, again: bool) -> laravel::Result<()> {
+    let held = requests(root).await?;
+    let writers = found.writers();
+    for writer in writers.iter().copied() {
+        let status = if writer == manager.viewer { ACCEPTED } else { PENDING };
+        match held.iter().find(|row| row.participant_id == writer) {
+            Some(row) if row.status == DECLINED && !again => {}
+            Some(row) if row.status != DECLINED && row.words == found.mark => {}
+            Some(row) => {
+                let mut row = row.clone();
+                update!(row {
+                    status: status.to_owned(),
+                    words: found.mark.clone(),
+                    requested_by: Some(manager.viewer),
+                })
+                .await?;
+            }
+            None => {
+                create!(PromotionRequest {
+                    root_id: root,
+                    participant_id: writer,
+                    requested_by: Some(manager.viewer),
+                    status: status.to_owned(),
+                    words: found.mark.clone(),
+                })
+                .await?;
+            }
+        }
+    }
+    for row in held {
+        if !writers.contains(&row.participant_id) {
+            row.delete().await?;
+        }
+    }
+
+    Ok(())
+}
+
 /// Asks everybody who wrote in the branch. Asking again renews the question for those who
 /// declined or whose answer is about older words.
 pub async fn ask(access: &Access, root: u64) -> Outcome {
@@ -141,41 +182,10 @@ pub async fn ask(access: &Access, root: u64) -> Outcome {
     if length(&blocks(&found).await?) > limit {
         return Ok(Err(Refused::TooLong));
     }
-    let held = requests(root).await?;
-    if held.iter().any(|row| row.new_post_id.is_some()) {
+    if requests(root).await?.iter().any(|row| row.new_post_id.is_some()) {
         return Ok(Ok(()));
     }
-    let writers = found.writers();
-    for writer in writers.iter().copied() {
-        let status = if writer == access.viewer { ACCEPTED } else { PENDING };
-        match held.iter().find(|row| row.participant_id == writer) {
-            Some(row) if row.status == ACCEPTED && row.words == found.mark => {}
-            Some(row) => {
-                let mut row = row.clone();
-                update!(row {
-                    status: status.to_owned(),
-                    words: found.mark.clone(),
-                    requested_by: Some(access.viewer),
-                })
-                .await?;
-            }
-            None => {
-                create!(PromotionRequest {
-                    root_id: root,
-                    participant_id: writer,
-                    requested_by: Some(access.viewer),
-                    status: status.to_owned(),
-                    words: found.mark.clone(),
-                })
-                .await?;
-            }
-        }
-    }
-    for row in held {
-        if !writers.contains(&row.participant_id) {
-            row.delete().await?;
-        }
-    }
+    resync(access, root, &found, true).await?;
     finish(access, root).await?;
 
     Ok(Ok(()))
@@ -187,6 +197,10 @@ pub async fn answer(viewer: u64, request: u64, accept: bool) -> Outcome {
     let Some(mut row) = found.filter(|row| row.participant_id == viewer && row.new_post_id.is_none()) else {
         return Ok(Err(Refused::Forbidden));
     };
+    // One refusal ends the question for everybody.
+    if requests(row.root_id).await?.iter().any(|held| held.status == DECLINED) {
+        return Ok(Err(Refused::Forbidden));
+    }
     let Some((_, root)) = super::find(viewer, row.root_id).await? else {
         return Ok(Err(Refused::Gone));
     };
@@ -208,11 +222,7 @@ pub async fn answer(viewer: u64, request: u64, accept: bool) -> Outcome {
         return Ok(Err(Refused::Gone));
     };
     if row.words != current.mark {
-        update!(row {
-            status: PENDING.to_owned(),
-            words: current.mark,
-        })
-        .await?;
+        resync(&manager, row.root_id, &current, false).await?;
 
         return Ok(Err(Refused::Changed));
     }
@@ -293,8 +303,9 @@ pub struct Standing {
     pub request: Option<u64>,
     /// The reader has agreed.
     pub agreed: bool,
-    /// For the post author: how many have not answered, whether one declined, and the draft.
-    pub waiting: u64,
+    /// For the post author: whether an answer is still missing, whether somebody declined,
+    /// and the draft. How many are missing is not told: it could show who wrote unsigned.
+    pub waiting: bool,
     pub declined: bool,
     pub draft: Option<String>,
 }
@@ -309,17 +320,27 @@ pub async fn standing(access: &Access, root: u64) -> laravel::Result<Option<Stan
     if mine.is_none() && !manages {
         return Ok(None);
     }
+    let declined = held.iter().any(|row| row.status == DECLINED);
     let mut standing = Standing {
-        request: mine.filter(|row| row.status == PENDING).map(|row| row.id),
-        agreed: !manages && mine.is_some_and(|row| row.status == ACCEPTED),
+        request: mine.filter(|row| !declined && row.status == PENDING).map(|row| row.id),
+        agreed: !manages && !declined && mine.is_some_and(|row| row.status == ACCEPTED),
         ..Standing::default()
     };
-    if manages {
-        standing.waiting = held.iter().filter(|row| row.status == PENDING).count() as u64;
-        standing.declined = held.iter().any(|row| row.status == DECLINED);
-        if let Some(id) = held.iter().find_map(|row| row.new_post_id) {
-            standing.draft = Post::find(id).await?.map(|post| post.public_id);
-        }
+    if !manages {
+        return Ok(Some(standing));
+    }
+    if let Some(id) = held.iter().find_map(|row| row.new_post_id) {
+        standing.draft = Post::find(id).await?.map(|post| post.public_id);
+
+        return Ok(Some(standing));
+    }
+    standing.declined = declined;
+    if !declined && let Some(found) = words(access, root).await? {
+        let agreed = |writer: u64| {
+            held.iter()
+                .any(|row| row.participant_id == writer && row.status == ACCEPTED && row.words == found.mark)
+        };
+        standing.waiting = !found.writers().into_iter().all(agreed);
     }
 
     Ok(Some(standing))
@@ -327,12 +348,20 @@ pub async fn standing(access: &Access, root: u64) -> laravel::Result<Option<Stan
 
 /// The first branch of this post where the reader is still to answer.
 pub async fn asked(access: &Access, roots: &[u64]) -> laravel::Result<Option<u64>> {
-    Ok(PromotionRequest::query()
+    let pending: Vec<PromotionRequest> = PromotionRequest::query()
         .filter(PromotionRequest::participant_id.eq(access.viewer))
         .filter(PromotionRequest::status.eq(PENDING))
         .filter(PromotionRequest::root_id.is_in(roots.to_vec()))
         .order_by(PromotionRequest::id)
-        .first()
+        .get()
         .await?
-        .map(|row| row.root_id))
+        .into_iter()
+        .collect();
+    for row in pending {
+        if requests(row.root_id).await?.iter().all(|held| held.status != DECLINED) {
+            return Ok(Some(row.root_id));
+        }
+    }
+
+    Ok(None)
 }

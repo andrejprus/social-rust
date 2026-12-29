@@ -2864,7 +2864,7 @@
     "comments.consent_accept": "Include my replies",
     "comments.consent_decline": "Do not include them",
     "comments.consent_show": "Show the branch",
-    "comments.consent_waiting": "Waiting for consent: :count",
+    "comments.consent_waiting": "Waiting for consent.",
     "comments.consent_declined": "Somebody declined, so no post was made.",
     "comments.consent_given": "You agreed to include your replies.",
     "comments.draft_made": "Open the draft made from this branch",

@@ -172,12 +172,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.79**
+**Current version 03.82**
 
 ### 2026-12-30
 
 #### Comments
 
+- **03.82** · The summary of new replies shows only when you come back to a discussion
+- **03.81** · Opening and closing times of a discussion keep their own time zones
+- **03.80** · Consent to make a post from a branch is asked again when the branch changes, one refusal ends the question, and the author no longer sees how many answers are missing
 - **03.79** · A muted branch no longer marks what is new in it
 - **03.78** · Make a separate post from a useful branch once everybody who wrote in it agrees
 - **03.77** · Follow a discussion or a branch, mute a branch, stop following once a question is solved and see what is new since your last visit

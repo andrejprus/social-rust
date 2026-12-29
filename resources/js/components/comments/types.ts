@@ -95,7 +95,7 @@ export interface Promotion {
     request: number | null;
     agreed: boolean;
     /** For the post author. */
-    waiting: number;
+    waiting: boolean;
     declined: boolean;
     draft: string | null;
 }
