@@ -1,6 +1,6 @@
 //! Blocking somebody from their profile or by handle, and the list of what one restricted.
 
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Inertia, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
@@ -157,6 +157,7 @@ pub async fn create_by_handle(
 
 pub async fn store(
     Authenticated(user): Authenticated<User>,
+    inertia: Inertia,
     Valid(form): Valid<StoreBlock>,
 ) -> laravel::Result<Redirect> {
     let mode = form.mode.unwrap_or(BlockMode::Block);
@@ -176,6 +177,8 @@ pub async fn store(
 
     match blocking::block(user.id, target, new).await? {
         Outcome::Done => {
+            // Going back must not show what was seen of them before.
+            inertia.clear_history();
             let status = match mode {
                 BlockMode::Block => lang::get!("flash.block_added"),
                 BlockMode::Quiet => lang::get!("flash.block_quiet"),

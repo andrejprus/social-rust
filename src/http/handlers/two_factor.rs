@@ -1,6 +1,6 @@
 use laravel::auth::TwoFactor;
 use laravel::hash::Password;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Inertia, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::invalid;
@@ -33,7 +33,7 @@ pub async fn show_challenge(two_factor: TwoFactor<User>) -> laravel::Result<Resp
     Ok(inertia::render("Auth/TwoFactorChallenge", props! {}).into_response())
 }
 
-pub async fn challenge(two_factor: TwoFactor<User>, request: Request) -> laravel::Result<Redirect> {
+pub async fn challenge(two_factor: TwoFactor<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {
     let form: Challenge = request.validate().await?;
     // A freeze may have started after the password was checked.
     if let Some(until) = two_factor
@@ -44,6 +44,7 @@ pub async fn challenge(two_factor: TwoFactor<User>, request: Request) -> laravel
         invalid!(code => sign_in::frozen_message(until));
     }
     let user = two_factor.challenge(&form.code).await?;
+    inertia.clear_history();
 
     sign_in::complete(&user, &request).await
 }

@@ -64,7 +64,7 @@ pub async fn root(auth: Auth<User>) -> laravel::Result<Response> {
     Ok(inertia::render("Auth/Login", props! {}).into_response())
 }
 
-pub async fn login(auth: Auth<User>, request: Request) -> laravel::Result<Redirect> {
+pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {
     let form: Login = request.validate().await?;
     let mut user = match sign_in::check(&auth, &form.email, &form.password, request.ip()).await? {
         Ok(user) => user,
@@ -74,6 +74,8 @@ pub async fn login(auth: Auth<User>, request: Request) -> laravel::Result<Redire
         sign_in::retire_remember_token(&mut user).await?;
     }
     auth.login(&user).with_two_factor().remember(form.remember).await?;
+    // Pages another account left in this browser's history are not to be read back.
+    inertia.clear_history();
 
     sign_in::complete(&user, &request).await
 }

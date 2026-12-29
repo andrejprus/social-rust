@@ -132,7 +132,7 @@ The server builds the navigation for each visitor (`src/domain/navigation.rs`), 
 
 Each account keeps up to eight pinned sections in its own order, and a side menu that folds to icons and has three widths; `/sections` lists everything the account may open.
 
-Changing a filter or acting on a list asks the server only for what can have changed (partial reloads). Words typed and not sent, such as a reply being edited, a friend request, private notes about a friend, a block reason or a new circle, come back when you return to the page; the browser's history is encrypted and cleared on logout.
+Changing a filter or acting on a list asks the server only for what can have changed (partial reloads). Words typed and not sent, such as a reply being edited, a friend request, private notes about a friend, a block reason or a new circle, come back when you return to the page; the browser's history is encrypted, and cleared on sign-in, on logout and when somebody is blocked.
 
 Only the public pages of fixed text (About, Help, Terms, Privacy, Community rules, Cookies) are fetched ahead when a link to them is pointed at; fetched pages are dropped when the account changes. A picture of a post shows how far its upload is, can be cancelled, and can be sent again if it did not get through.
 
@@ -182,9 +182,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.95**
+**Current version 03.96**
 
 ### 2026-12-30
+
+#### Blocking
+
+- **03.96** · After blocking somebody, or signing in, going back in the browser no longer shows pages saved before
 
 #### Design
 

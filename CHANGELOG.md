@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 03.95**
+**Current version 03.96**
 
 ## 2026-12-30
+
+### Blocking
+
+- **03.96** · After blocking somebody, or signing in, going back in the browser no longer shows pages saved before
 
 ### Design
 
