@@ -10,7 +10,7 @@ export default function SectionPage({ section }: { section: Section }) {
 
     return (
         <AppLayout title={title}>
-            <h1 className="text-2xl font-bold">{title}</h1>
+            <h1 className="title-page">{title}</h1>
             <EmptyState title={t('section.unavailable_title')} text={t(`section.${section}`)} />
         </AppLayout>
     );

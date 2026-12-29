@@ -1,7 +1,7 @@
 import { useId } from 'react';
 
 import { useT } from '../lib/i18n';
-import { ErrorText, Field, inputClass } from './ui';
+import { ErrorText, Field } from './ui';
 
 interface Props {
     birthDate: string;
@@ -16,7 +16,7 @@ export function GenderAndBirthDate({ birthDate, gender, errors, onBirthDate, onG
     const id = useId();
 
     return (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="form-pair">
             <Field
                 label={t('field.birth_date_optional')}
                 type="date"
@@ -27,15 +27,10 @@ export function GenderAndBirthDate({ birthDate, gender, errors, onBirthDate, onG
                 error={errors.birth_date}
             />
             <div>
-                <label htmlFor={id} className="mb-1 block text-sm font-medium">
+                <label htmlFor={id} className="label">
                     {t('field.gender_optional')}
                 </label>
-                <select
-                    id={id}
-                    className={inputClass}
-                    value={gender}
-                    onChange={(event) => onGender(event.target.value)}
-                >
+                <select id={id} className="input" value={gender} onChange={(event) => onGender(event.target.value)}>
                     <option value="">{t('gender.unspecified')}</option>
                     <option value="female">{t('gender.female')}</option>
                     <option value="male">{t('gender.male')}</option>

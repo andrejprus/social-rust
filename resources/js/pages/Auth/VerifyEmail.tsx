@@ -1,6 +1,6 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 
-import { Button, linkClass, mutedClass } from '../../components/ui';
+import { Button } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
 
@@ -12,7 +12,7 @@ export default function VerifyEmail() {
     return (
         <GuestLayout title={t('verify.title')}>
             <h1 className="text-xl font-bold">{t('verify.title')}</h1>
-            <p className={`break-words ${mutedClass}`}>{t('verify.text', { email: user.email })}</p>
+            <p className="muted break-words">{t('verify.text', { email: user.email })}</p>
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
@@ -24,10 +24,10 @@ export default function VerifyEmail() {
                 </Button>
             </form>
             <div className="flex flex-wrap justify-between gap-2">
-                <Link href="/settings/security" className={`min-h-11 content-center ${linkClass}`}>
+                <Link href="/settings/security" className="link">
                     {t('verify.change_email')}
                 </Link>
-                <button type="button" onClick={() => router.post('/logout')} className={`min-h-11 ${linkClass}`}>
+                <button type="button" onClick={() => router.post('/logout')} className="link">
                     {t('auth.logout')}
                 </button>
             </div>

@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 
 import { Logo } from '../components/icons';
-import { buttonClass, mutedClass } from '../components/ui';
+import { buttonClass } from '../components/ui';
 import { useT, type Key } from '../lib/i18n';
 
 const known: Record<number, Key> = {
@@ -18,11 +18,11 @@ export default function Error({ error }: { error: { status: number; message: str
     const text = t(known[error.status] ?? 'error.generic');
 
     return (
-        <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 px-6 text-center text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+        <main className="error-page">
             <Head title={text} />
-            <Logo className="h-14 w-14" />
+            <Logo large />
             <h1 className="text-3xl font-bold">{error.status}</h1>
-            <p className={mutedClass}>{text}</p>
+            <p className="muted">{text}</p>
             <Link href="/" className={buttonClass()}>
                 {t('nav.home')}
             </Link>

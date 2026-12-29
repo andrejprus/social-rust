@@ -1,18 +1,385 @@
-@import 'tailwindcss';
+/* The only hand-written stylesheet of the application (see AGENTS.md). */
+@import 'tailwindcss' source(none);
 
 @source '../js';
-
-@source not '../../src';
-@source not '../../storage';
-@source not '../../target';
+@source '../views';
 
 /* The theme follows the class on <html>, so the user can switch it. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-html {
-    color-scheme: light;
+/* Icons: the Font Awesome solid font, bundled locally, with only the glyphs used. */
+@font-face {
+    font-family: 'Font Awesome 7 Free';
+    font-style: normal;
+    font-weight: 900;
+    font-display: block;
+    src: url('@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2') format('woff2');
 }
 
-html.dark {
-    color-scheme: dark;
+@layer base {
+    html {
+        color-scheme: light;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+    }
+
+    html.dark {
+        color-scheme: dark;
+    }
+
+    /* Very wide screens: everything is sized in rem, so it grows together. */
+    @media (min-width: 1920px) {
+        html {
+            font-size: 112.5%;
+        }
+    }
+
+    @media (min-width: 2560px) {
+        html {
+            font-size: 137.5%;
+        }
+    }
+
+    @media (min-width: 3840px) {
+        html {
+            font-size: 200%;
+        }
+    }
+
+    body {
+        @apply bg-zinc-100 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+
+    /* Page loading indicator: the app switches `is-loading` on <html>. */
+    html.is-loading::before {
+        @apply fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-orange-600;
+        content: '';
+    }
+}
+
+@layer components {
+    /* Surfaces */
+    .card,
+    .card-body,
+    .guest-card,
+    .empty {
+        @apply rounded-xl bg-white shadow-sm ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/10;
+    }
+
+    .card-body {
+        @apply p-4;
+    }
+
+    .popover {
+        @apply absolute right-0 z-30 mt-2 max-h-[75vh] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl bg-white p-2 shadow-xl ring-1 ring-black/10 dark:bg-zinc-900 dark:ring-white/10;
+    }
+
+    .divider {
+        @apply my-2 border-black/10 dark:border-white/10;
+    }
+
+    /* Text */
+    .title-page {
+        @apply text-2xl font-bold;
+    }
+
+    .title-card {
+        @apply mb-3 font-semibold;
+    }
+
+    .muted {
+        @apply text-sm text-zinc-600 dark:text-zinc-400;
+    }
+
+    .link {
+        @apply inline-flex min-h-11 items-center text-sm font-medium text-orange-700 hover:underline dark:text-orange-400;
+    }
+
+    .alert-success {
+        @apply rounded-lg bg-emerald-100 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200;
+    }
+
+    /* Forms */
+    .form-stack {
+        @apply space-y-3;
+    }
+
+    .form-pair {
+        @apply grid gap-3 sm:grid-cols-2;
+    }
+
+    .label {
+        @apply mb-1 block text-sm font-medium;
+    }
+
+    .input {
+        @apply min-h-11 w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 outline-none focus:border-orange-600 focus:ring-2 focus:ring-orange-600/30 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100;
+    }
+
+    .field-error {
+        @apply mt-1 text-sm text-red-700 dark:text-red-400;
+    }
+
+    .check {
+        @apply flex min-h-11 items-center gap-2 text-sm;
+
+        input {
+            @apply h-5 w-5 accent-orange-700;
+        }
+    }
+
+    .file-input {
+        @apply max-w-full text-sm file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-zinc-200 file:px-4 file:font-semibold dark:file:bg-zinc-700 dark:file:text-zinc-100;
+    }
+
+    /* Buttons */
+    .btn {
+        @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold cursor-pointer transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-60;
+    }
+
+    .btn-primary {
+        @apply bg-orange-700 text-white hover:bg-orange-800;
+    }
+
+    .btn-success {
+        @apply bg-emerald-700 text-white hover:bg-emerald-800;
+    }
+
+    .btn-secondary {
+        @apply bg-zinc-200 text-zinc-900 hover:bg-zinc-300 dark:bg-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-600;
+    }
+
+    .btn-danger {
+        @apply bg-red-700 text-white hover:bg-red-800;
+    }
+
+    .btn-round {
+        @apply flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-zinc-200 text-lg hover:bg-zinc-300 dark:bg-zinc-800 dark:hover:bg-zinc-700;
+    }
+
+    /* Identity */
+    .logo {
+        @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-700 text-xl text-white;
+    }
+
+    .logo-large {
+        @apply h-14 w-14 text-2xl lg:h-16 lg:w-16 lg:text-3xl;
+    }
+
+    .avatar {
+        @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-200 object-cover text-sm font-bold text-orange-900;
+    }
+
+    .avatar-small {
+        @apply h-9 w-9 text-xs;
+    }
+
+    .avatar-large {
+        @apply h-20 w-20 text-2xl;
+    }
+
+    .avatar-profile {
+        @apply -mt-16 h-32 w-32 text-4xl ring-4 ring-white dark:ring-zinc-900;
+    }
+
+    /* Guest screens */
+    .guest {
+        @apply mx-auto grid min-h-screen max-w-5xl content-center items-center gap-8 px-4 py-16 lg:grid-cols-[minmax(0,1fr)_26rem];
+        min-height: 100dvh;
+    }
+
+    .guest-card {
+        @apply w-full max-w-md justify-self-center space-y-4 p-5;
+    }
+
+    .guest-corner {
+        @apply absolute top-3 right-3;
+    }
+
+    /* Application shell */
+    .topbar {
+        @apply sticky top-0 z-20 border-b border-black/10 bg-white dark:border-white/10 dark:bg-zinc-900;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    }
+
+    .topbar-grid {
+        @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 lg:h-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)_minmax(0,1fr)];
+    }
+
+    .search {
+        @apply relative w-full max-w-60;
+
+        .fa-solid {
+            @apply pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500;
+        }
+
+        input {
+            @apply h-10 w-full cursor-not-allowed rounded-full bg-zinc-100 pr-2 pl-10 text-base dark:bg-zinc-800;
+        }
+    }
+
+    .tab-nav {
+        @apply order-last col-span-2 grid grid-cols-5 lg:order-none lg:col-span-1 lg:h-full;
+    }
+
+    .tab {
+        @apply flex min-h-12 items-center justify-center border-b-3 border-transparent text-xl text-zinc-500 hover:bg-black/5 aria-[current=page]:border-orange-700 aria-[current=page]:text-orange-700 lg:h-full dark:text-zinc-400 dark:hover:bg-white/10 dark:aria-[current=page]:text-orange-500;
+    }
+
+    .shell {
+        @apply mx-auto flex max-w-7xl justify-center gap-6 px-3 py-4;
+        padding-left: max(0.75rem, env(safe-area-inset-left));
+        padding-right: max(0.75rem, env(safe-area-inset-right));
+    }
+
+    .sidebar {
+        @apply sticky top-[4.5rem] hidden w-64 shrink-0 self-start;
+    }
+
+    .feed {
+        @apply w-full min-w-0 max-w-xl space-y-4;
+    }
+
+    .page-wide {
+        @apply w-full min-w-0 max-w-4xl space-y-4;
+    }
+
+    .nav-row {
+        @apply flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-2 text-left text-sm font-medium hover:bg-black/5 aria-[current=page]:bg-black/5 dark:hover:bg-white/10 dark:aria-[current=page]:bg-white/10;
+    }
+
+    .nav-icon {
+        @apply text-xl text-orange-700 dark:text-orange-500;
+    }
+
+    /* Settings */
+    .settings-grid {
+        @apply grid items-start gap-4 md:grid-cols-[14rem_minmax(0,1fr)];
+    }
+
+    .settings-nav {
+        @apply flex flex-wrap gap-1 md:flex-col;
+    }
+
+    .settings-link {
+        @apply flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-black/5 aria-[current=page]:bg-orange-100 aria-[current=page]:text-orange-900 dark:hover:bg-white/10 dark:aria-[current=page]:bg-orange-950 dark:aria-[current=page]:text-orange-200;
+    }
+
+    .qr {
+        @apply h-48 w-48 rounded-lg bg-white p-2;
+    }
+
+    .codes {
+        @apply grid gap-1 break-all rounded-lg bg-zinc-100 p-3 font-mono text-sm sm:grid-cols-2 dark:bg-zinc-800;
+    }
+
+    /* Profile */
+    .cover {
+        @apply h-36 bg-linear-to-r from-orange-700 via-orange-500 to-amber-300 sm:h-56;
+    }
+
+    .profile-head {
+        @apply flex flex-col items-center gap-3 px-4 sm:flex-row sm:items-end;
+    }
+
+    .profile-tabs {
+        @apply mt-3 flex overflow-x-auto border-t border-black/10 px-2 dark:border-white/10;
+    }
+
+    .profile-tab {
+        @apply min-h-12 cursor-pointer border-b-3 border-transparent px-4 text-sm font-semibold text-zinc-600 aria-selected:border-orange-700 aria-selected:text-orange-700 dark:text-zinc-400 dark:aria-selected:text-orange-400;
+    }
+
+    .detail {
+        @apply grid gap-1 sm:grid-cols-[10rem_minmax(0,1fr)];
+    }
+
+    /* Full-page messages */
+    .empty {
+        @apply px-4 py-10 text-center;
+    }
+
+    .error-page {
+        @apply flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center;
+    }
+
+    /* Icon glyphs; the names are also typed in components/icons.tsx. */
+    .fa-solid {
+        display: inline-block;
+        width: 1.25em;
+        flex-shrink: 0;
+        font-family: 'Font Awesome 7 Free';
+        font-style: normal;
+        font-weight: 900;
+        line-height: 1;
+        text-align: center;
+        -moz-osx-font-smoothing: grayscale;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    .fa-house::before {
+        content: '\f015';
+    }
+
+    .fa-user-group::before {
+        content: '\f500';
+    }
+
+    .fa-tv::before {
+        content: '\f26c';
+    }
+
+    .fa-store::before {
+        content: '\f54e';
+    }
+
+    .fa-users::before {
+        content: '\f0c0';
+    }
+
+    .fa-comment-dots::before {
+        content: '\f4ad';
+    }
+
+    .fa-bell::before {
+        content: '\f0f3';
+    }
+
+    .fa-bookmark::before {
+        content: '\f02e';
+    }
+
+    .fa-magnifying-glass::before {
+        content: '\f002';
+    }
+
+    .fa-gear::before {
+        content: '\f013';
+    }
+
+    .fa-moon::before {
+        content: '\f186';
+    }
+
+    .fa-sun::before {
+        content: '\f185';
+    }
+
+    .fa-right-from-bracket::before {
+        content: '\f2f5';
+    }
+
+    .fa-people-group::before {
+        content: '\e533';
+    }
 }

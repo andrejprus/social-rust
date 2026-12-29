@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ page.props.locale|replace('_', '-') }}">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="application-name" content="{{ page.props.name }}">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <script>
@@ -15,10 +15,10 @@
         </script>
 
         {{ vite_react_refresh() }}
-        {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx") }}
+        {{ vite(["resources/css/app.css", "resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx"]) }}
         {{ inertia_head }}
     </head>
-    <body class="bg-zinc-100 antialiased dark:bg-zinc-950">
+    <body>
         {{ inertia }}
     </body>
 </html>

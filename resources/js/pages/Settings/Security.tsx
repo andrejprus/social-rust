@@ -1,6 +1,6 @@
 import { useForm, usePage } from '@inertiajs/react';
 
-import { Button, Card, Field, mutedClass } from '../../components/ui';
+import { Button, Field } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import { useT } from '../../lib/i18n';
 
@@ -13,14 +13,14 @@ export default function Security() {
 
     return (
         <SettingsLayout title={t('settings.security')}>
-            <Card>
-                <h2 className="mb-3 font-semibold">{t('settings.change_email')}</h2>
+            <section className="card-body">
+                <h2 className="title-card">{t('settings.change_email')}</h2>
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
                         email.put('/settings/email', { preserveScroll: true });
                     }}
-                    className="space-y-3"
+                    className="form-stack"
                 >
                     <Field
                         label={t('field.email')}
@@ -32,13 +32,13 @@ export default function Security() {
                         onChange={(event) => email.setData('email', event.target.value)}
                         error={email.errors.email}
                     />
-                    <p className={mutedClass}>{t('settings.change_email_hint')}</p>
+                    <p className="muted">{t('settings.change_email_hint')}</p>
                     <Button disabled={email.processing}>{t('common.save')}</Button>
                 </form>
-            </Card>
+            </section>
 
-            <Card>
-                <h2 className="mb-3 font-semibold">{t('settings.change_password')}</h2>
+            <section className="card-body">
+                <h2 className="title-card">{t('settings.change_password')}</h2>
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
@@ -48,7 +48,7 @@ export default function Security() {
                             onError: () => password.reset('password', 'password_confirmation'),
                         });
                     }}
-                    className="space-y-3"
+                    className="form-stack"
                 >
                     <Field
                         label={t('field.current_password')}
@@ -81,11 +81,11 @@ export default function Security() {
                     />
                     <Button disabled={password.processing}>{t('common.save')}</Button>
                 </form>
-            </Card>
+            </section>
 
-            <Card>
-                <h2 className="mb-1 font-semibold">{t('settings.other_sessions')}</h2>
-                <p className={`mb-3 ${mutedClass}`}>{t('settings.other_sessions_text')}</p>
+            <section className="card-body">
+                <h2 className="font-semibold">{t('settings.other_sessions')}</h2>
+                <p className="muted mb-3">{t('settings.other_sessions_text')}</p>
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
@@ -94,7 +94,7 @@ export default function Security() {
                             onFinish: () => sessions.reset(),
                         });
                     }}
-                    className="space-y-3"
+                    className="form-stack"
                 >
                     <Field
                         label={t('field.password')}
@@ -110,7 +110,7 @@ export default function Security() {
                         {t('settings.log_out_others')}
                     </Button>
                 </form>
-            </Card>
+            </section>
         </SettingsLayout>
     );
 }

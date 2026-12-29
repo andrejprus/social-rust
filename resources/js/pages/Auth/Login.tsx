@@ -1,6 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
 
-import { Button, buttonClass, Field, linkClass } from '../../components/ui';
+import { Button, buttonClass, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
 
@@ -15,7 +15,7 @@ export default function Login() {
                     event.preventDefault();
                     form.post('/login', { onFinish: () => form.reset('password') });
                 }}
-                className="space-y-3"
+                className="form-stack"
             >
                 <Field
                     label={t('field.email')}
@@ -39,11 +39,10 @@ export default function Login() {
                     onChange={(event) => form.setData('password', event.target.value)}
                     error={form.errors.password}
                 />
-                <label className="flex min-h-11 items-center gap-2 text-sm">
+                <label className="check">
                     <input
                         type="checkbox"
                         name="remember"
-                        className="h-4 w-4 accent-orange-700"
                         checked={form.data.remember}
                         onChange={(event) => form.setData('remember', event.target.checked)}
                     />
@@ -54,11 +53,11 @@ export default function Login() {
                 </Button>
             </form>
             <p className="text-center">
-                <Link href="/forgot-password" className={linkClass}>
+                <Link href="/forgot-password" className="link">
                     {t('auth.forgot_password')}
                 </Link>
             </p>
-            <hr className="border-black/10 dark:border-white/10" />
+            <hr className="divider" />
             <p className="text-center">
                 <Link href="/register" className={buttonClass('success')}>
                     {t('auth.create_account')}

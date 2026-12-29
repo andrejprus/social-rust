@@ -17,15 +17,15 @@ export default function SettingsLayout({ title, children }: { title: string; chi
 
     return (
         <AppLayout title={title} sidebars={false}>
-            <h1 className="text-2xl font-bold">{t('settings.title')}</h1>
-            <div className="grid items-start gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
-                <nav aria-label={t('settings.title')} className="flex flex-wrap gap-1 md:flex-col">
+            <h1 className="title-page">{t('settings.title')}</h1>
+            <div className="settings-grid">
+                <nav aria-label={t('settings.title')} className="settings-nav">
                     {links.map((link) => (
                         <Link
                             key={link.href}
                             href={link.href}
                             aria-current={url === link.href ? 'page' : undefined}
-                            className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-black/5 aria-[current=page]:bg-orange-100 aria-[current=page]:text-orange-900 dark:hover:bg-white/10 dark:aria-[current=page]:bg-orange-950 dark:aria-[current=page]:text-orange-200"
+                            className="settings-link"
                         >
                             {t(link.label)}
                         </Link>

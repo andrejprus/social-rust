@@ -1,6 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
 
-import { Button, Field, linkClass, mutedClass } from '../../components/ui';
+import { Button, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
 
@@ -11,13 +11,13 @@ export default function ConfirmPassword() {
     return (
         <GuestLayout title={t('confirm.title')}>
             <h1 className="text-xl font-bold">{t('confirm.title')}</h1>
-            <p className={mutedClass}>{t('confirm.text')}</p>
+            <p className="muted">{t('confirm.text')}</p>
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
                     form.post('/confirm-password', { onFinish: () => form.reset() });
                 }}
-                className="space-y-3"
+                className="form-stack"
             >
                 <Field
                     label={t('field.password')}
@@ -35,7 +35,7 @@ export default function ConfirmPassword() {
                 </Button>
             </form>
             <p className="text-center">
-                <Link href="/" className={linkClass}>
+                <Link href="/" className="link">
                     {t('common.cancel')}
                 </Link>
             </p>

@@ -2,7 +2,7 @@ import { router, useForm, usePage } from '@inertiajs/react';
 import { useId } from 'react';
 
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
-import { Avatar, Button, Card, ErrorText, Field } from '../../components/ui';
+import { Avatar, Button, ErrorText, Field } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import { useT } from '../../lib/i18n';
 
@@ -20,8 +20,8 @@ export default function ProfileSettings() {
 
     return (
         <SettingsLayout title={t('settings.profile')}>
-            <Card>
-                <h2 className="mb-3 font-semibold">{t('field.avatar')}</h2>
+            <section className="card-body">
+                <h2 className="title-card">{t('field.avatar')}</h2>
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
@@ -36,7 +36,7 @@ export default function ProfileSettings() {
                     }}
                     className="flex flex-wrap items-center gap-3"
                 >
-                    <Avatar user={user} className="h-20 w-20 text-2xl" />
+                    <Avatar user={user} className="avatar-large" />
                     <div className="min-w-0">
                         <label htmlFor={fileId} className="mb-1 block text-sm">
                             {t('settings.avatar_hint')}
@@ -48,7 +48,7 @@ export default function ProfileSettings() {
                             accept="image/jpeg,image/png,image/webp"
                             required
                             onChange={(event) => photo.setData('avatar', event.target.files?.[0] ?? null)}
-                            className="max-w-full text-sm file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-zinc-200 file:px-4 file:font-semibold dark:file:bg-zinc-700 dark:file:text-zinc-100"
+                            className="file-input"
                         />
                         <ErrorText>{photo.errors.avatar}</ErrorText>
                     </div>
@@ -65,18 +65,18 @@ export default function ProfileSettings() {
                         )}
                     </div>
                 </form>
-            </Card>
+            </section>
 
-            <Card>
-                <h2 className="mb-3 font-semibold">{t('settings.profile')}</h2>
+            <section className="card-body">
+                <h2 className="title-card">{t('settings.profile')}</h2>
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
                         form.put('/settings/profile', { preserveScroll: true });
                     }}
-                    className="space-y-3"
+                    className="form-stack"
                 >
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="form-pair">
                         <Field
                             label={t('field.first_name')}
                             name="first_name"
@@ -107,7 +107,7 @@ export default function ProfileSettings() {
                     />
                     <Button disabled={form.processing}>{t('common.save')}</Button>
                 </form>
-            </Card>
+            </section>
         </SettingsLayout>
     );
 }

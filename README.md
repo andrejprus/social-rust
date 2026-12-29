@@ -1,6 +1,6 @@
 # SocialRust
 
-SocialRust is a social network built with Laravel for Rust, Inertia, React, TypeScript and Tailwind CSS. SQLite is its only database. The project is at an early stage: the application skeleton is in place and accounts are being built.
+SocialRust is a social network built with Laravel for Rust, Inertia, React, TypeScript, Tailwind CSS 4 and Font Awesome, with server-side rendering. SQLite is its only database. The project is at an early stage: the application skeleton is in place and accounts are being built.
 
 ## Requirements
 
@@ -18,16 +18,32 @@ cargo run -- migrate
 npm run dev
 ```
 
-The application listens on `127.0.0.1:3010` and Vite on port `5273`. Set `APP_URL` in `.env` to the address you open in the browser.
+The application listens on `127.0.0.1:3010` (change `SERVER_PORT` in `.env`) and Vite on `127.0.0.1:5273`. Set `APP_URL` in `.env` to the address you open in the browser. When it is an HTTPS address served by a local proxy, forward `/__vite` (including WebSocket upgrades) on that host to port `5273`, so assets and hot reload come from the same origin.
+
+## Styles
+
+All styling lives in `resources/css/app.css` (Tailwind CSS 4, without Sass, which Tailwind does not support). Supported browsers follow Tailwind 4: Chrome and Edge 111+, Safari 16.4+, Firefox 128+.
+
+To upgrade Tailwind, run `npm install -D tailwindcss@latest @tailwindcss/vite@latest`, then `npm run build`, and commit `package.json` with `package-lock.json`. For a new major version run `npx @tailwindcss/upgrade` first.
 
 ## Changelog
 
-**Current version 01.15**
+**Current version 01.18**
 
 ### 2026-12-29
 
+#### Setup
+
+- **01.18** · The development server is served from the site's own address, so the browser contacts no other host.
+- **01.05** · The Vite development server now uses port 5273.
+- **01.04** · Fixed the continuous integration workflow file.
+- **01.01** · Switched the database to SQLite and removed the Redis and SQS features.
+- **01.00** · Created the project from the official Laravel for Rust starter application.
+
 #### Design
 
+- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
+- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
 - **01.15** · Empty states for sections that are not built yet.
 - **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
 
@@ -47,13 +63,6 @@ The application listens on `127.0.0.1:3010` and Vite on port `5273`. Set `APP_UR
 #### Localization
 
 - **01.06** · The interface is in English, and every text lives in one translation file per language.
-
-#### Setup
-
-- **01.05** · The Vite development server now uses port 5273.
-- **01.04** · Fixed the continuous integration workflow file.
-- **01.01** · Switched the database to SQLite and removed the Redis and SQS features.
-- **01.00** · Created the project from the official Laravel for Rust starter application.
 
 #### Documentation
 

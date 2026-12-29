@@ -1,7 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
-import { Button, Field, linkClass } from '../../components/ui';
+import { Button, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
 
@@ -25,9 +25,9 @@ export default function Register() {
                     event.preventDefault();
                     form.post('/register', { onError: () => form.reset('password', 'password_confirmation') });
                 }}
-                className="space-y-3"
+                className="form-stack"
             >
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="form-pair">
                     <Field
                         label={t('field.first_name')}
                         name="first_name"
@@ -90,7 +90,7 @@ export default function Register() {
                 </Button>
             </form>
             <p className="text-center">
-                <Link href="/login" className={linkClass}>
+                <Link href="/login" className="link">
                     {t('auth.have_account')}
                 </Link>
             </p>

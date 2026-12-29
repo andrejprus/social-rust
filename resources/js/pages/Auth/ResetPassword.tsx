@@ -16,7 +16,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                     event.preventDefault();
                     form.post('/reset-password', { onError: () => form.reset('password', 'password_confirmation') });
                 }}
-                className="space-y-3"
+                className="form-stack"
             >
                 <Field
                     label={t('field.email')}

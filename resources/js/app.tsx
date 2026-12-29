@@ -1,28 +1,32 @@
-import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 
-// The Vite plugin also evaluates this module on the server, where there is no document.
-const appName =
-    typeof document === 'undefined'
-        ? ''
-        : (document.querySelector<HTMLMetaElement>('meta[name="application-name"]')?.content ?? '');
+// The same value on the server and in the browser, so rendering matches.
+const appName = import.meta.env.VITE_APP_NAME ?? '';
 
 void createInertiaApp({
     title: (title) => (title ? `${title} | ${appName}` : appName),
-    progress: {
-        color: '#c2410c',
-    },
+    // The built-in bar injects styles; app.css draws the indicator instead.
+    progress: false,
 });
 
 if (typeof document !== 'undefined') {
+    let loading: number | undefined;
+
+    router.on('start', () => {
+        loading = window.setTimeout(() => document.documentElement.classList.add('is-loading'), 250);
+    });
+    router.on('finish', () => {
+        window.clearTimeout(loading);
+        document.documentElement.classList.remove('is-loading');
+    });
     router.on('navigate', (event) => {
         document.documentElement.lang = String(event.detail.page.props.locale).replace('_', '-');
     });
-}
 
-if (import.meta.env.DEV && typeof document !== 'undefined') {
-    document.addEventListener('laravel:restarted', (event) => {
-        event.preventDefault();
-        router.reload();
-    });
+    if (import.meta.env.DEV) {
+        document.addEventListener('laravel:restarted', (event) => {
+            event.preventDefault();
+            router.reload();
+        });
+    }
 }
