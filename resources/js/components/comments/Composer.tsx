@@ -20,6 +20,7 @@ export interface Draft {
     body: string;
     anonymous: boolean;
     private: boolean;
+    question: boolean;
     handles: string;
     alt: string;
     quote: Picked | null;
@@ -27,7 +28,16 @@ export interface Draft {
     token: string;
 }
 
-const empty: Draft = { body: '', anonymous: false, private: false, handles: '', alt: '', quote: null, token: '' };
+const empty: Draft = {
+    body: '',
+    anonymous: false,
+    private: false,
+    question: false,
+    handles: '',
+    alt: '',
+    quote: null,
+    token: '',
+};
 
 const newToken = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
@@ -180,6 +190,7 @@ export function Composer({
                 ...(answered ? { parent: answered.id } : {}),
                 private: draft.private,
                 anonymous: draft.anonymous,
+                question: !answered && draft.question,
                 handles: draft.handles,
                 ...(draft.quote
                     ? {
@@ -349,6 +360,14 @@ export function Composer({
                     onChange={(event) => change({ handles: event.target.value })}
                 />
                 <p className="muted">{t('comments.also_hint')}</p>
+                {!answered && (
+                    <Checkbox
+                        label={t('comments.ask')}
+                        icon="unknown"
+                        checked={draft.question}
+                        onChange={(event) => change({ question: event.target.checked })}
+                    />
+                )}
                 <Checkbox
                     label={t('comments.anonymous')}
                     icon="hide"

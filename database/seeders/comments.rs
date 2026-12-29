@@ -6,8 +6,9 @@ use super::Demo;
 use super::posts::picture;
 use crate::domain::comments::controls::{self, Settings};
 use crate::domain::comments::write::{self, Draft, Picked};
-use crate::domain::comments::{self, Closed, quote, reads};
-use crate::models::{Comment, CommentSetting, Post, User};
+use crate::domain::comments::{self, Access, Closed, curation, quote, reads};
+use crate::models::{Comment, CommentMark, CommentSetting, Post, User};
+use laravel::model::update;
 use laravel::time::ToSpan;
 
 /// What is said under one post, in the order it is said.
@@ -187,6 +188,49 @@ async fn discuss(demos: &[Demo], ids: &[u64], index: usize, post: &Post) -> lara
     ])
 }
 
+/// A pinned reply, a question and its answer, notes and a link between two branches. Kept
+/// as they are once anything was marked under the post.
+async fn curate(access: &Access, index: usize, said: &[u64]) -> laravel::Result<()> {
+    let marked = CommentMark::query()
+        .filter(CommentMark::post_id.eq(access.post.id))
+        .exists()
+        .await?;
+    let [opening, thanks, follow_up, _, _, quoted, _, welcome, .., pictured] = *said else {
+        return Ok(());
+    };
+    if marked {
+        return Ok(());
+    }
+    let refused = |_| laravel::abort_with(422, "A demo mark was refused.");
+    let held = |id: u64| async move { Comment::find_or_fail(id).await };
+    curation::pin(access, &held(welcome).await?).await?.map_err(refused)?;
+    curation::annotate(access, &held(pictured).await?, "A picture added for context.")
+        .await?
+        .map_err(refused)?;
+    curation::link(access, &held(quoted).await?, &held(opening).await?)
+        .await?
+        .map_err(refused)?;
+    // The openings that ask something.
+    let talk = index % TALKS.len();
+    if !TALKS[talk].opening.ends_with('?') {
+        return Ok(());
+    }
+    let mut root = held(opening).await?;
+    update!(root { is_question: true }).await?;
+    curation::clarify(access, &held(follow_up).await?, true)
+        .await?
+        .map_err(refused)?;
+    curation::justify(access, &held(thanks).await?, "Measured over the last three attempts.")
+        .await?
+        .map_err(refused)?;
+    // One of the questions is left open.
+    if talk != 2 {
+        curation::solve(access, &held(thanks).await?).await?.map_err(refused)?;
+    }
+
+    Ok(())
+}
+
 /// The post the account published under this key.
 async fn demo_post(author: u64, client: &str) -> laravel::Result<Option<Post>> {
     Post::query()
@@ -256,6 +300,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         let Some(access) = comments::access_to(author, post).await? else {
             continue;
         };
+        curate(&access, index, &said).await?;
         // The author has seen all but the newest, and left the first branch open.
         if let Some((_, seen)) = said.split_last() {
             reads::mark(&access, seen).await?;

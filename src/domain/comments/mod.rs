@@ -6,6 +6,8 @@
 
 pub mod controls;
 pub mod counts;
+pub mod curation;
+pub mod follows;
 pub mod quote;
 pub mod reads;
 pub mod thread;

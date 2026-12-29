@@ -15,9 +15,19 @@ import { Button } from '../ui';
 import { When } from '../When';
 import { Composer, selectionWithin } from './Composer';
 import { EditReply } from './EditReply';
+import { LinkDialog } from './LinkDialog';
+import { NoteDialog, type Noting } from './NoteDialog';
 import { Reply } from './Reply';
 import { ThreadSettings } from './ThreadSettings';
-import { anchorOf, type Branch, type Picked, type ReplyView, type ThreadMeta, type ThreadProps } from './types';
+import {
+    anchorOf,
+    type Branch,
+    type Mark,
+    type Picked,
+    type ReplyView,
+    type ThreadMeta,
+    type ThreadProps,
+} from './types';
 
 const PROPS = ['thread', 'roots'];
 /** Replies read are reported together, this long after the last one. */
@@ -144,6 +154,8 @@ function Branches({
     const [picked, setPicked] = useState<Picked | null>(null);
     const [editing, setEditing] = useState<number | null>(null);
     const [configuring, setConfiguring] = useState(false);
+    const [noting, setNoting] = useState<Noting | null>(null);
+    const [linking, setLinking] = useState<number | null>(null);
     const [doomed, setDoomed] = useState<number | null>(null);
     const [deleting, setDeleting] = useState(false);
     const [looking, setLooking] = useState(false);
@@ -279,6 +291,18 @@ function Branches({
             onError: () => toast('comments.state_failed', 'error'),
         });
 
+    /** A change of what is said about a reply; the thread is read again with it. */
+    const curate = (method: 'put' | 'delete' | 'post', url: string, data?: Record<string, number>) =>
+        router.visit(url, {
+            method,
+            data,
+            preserveScroll: true,
+            preserveState: true,
+            only: ['thread'],
+            onSuccess: () => reload(),
+            onError: () => toast('comments.state_failed', 'error'),
+        });
+
     const copy = (id: number) => {
         const url = new URL(`/comments/${id}`, window.location.origin).href;
         Promise.resolve()
@@ -404,6 +428,57 @@ function Branches({
                     onSelect: () => markBranch(held.id),
                 });
             }
+            const marked = (kind: Mark['kind']) => node.marks.some((mark) => mark.kind === kind && !mark.earlier);
+            const root = known.get(held.id);
+            // Who asked a question looks after its answers, as the post author does.
+            const asks = meta.postAuthor || root?.own === true;
+            if (meta.postAuthor && node.own && !node.anonymous) {
+                const pinned = marked('pinned');
+                items.push({
+                    label: t(pinned ? 'comments.unpin' : 'comments.pin'),
+                    icon: pinned ? 'unpin' : 'pin',
+                    onSelect: () => curate(pinned ? 'delete' : 'put', `/comments/${node.id}/pin`),
+                });
+            }
+            if (root?.question && !isRoot && asks) {
+                const solution = marked('solution');
+                items.push({
+                    label: t(solution ? 'comments.unsolve' : 'comments.solve'),
+                    icon: 'success',
+                    onSelect: () => curate(solution ? 'delete' : 'put', `/comments/${node.id}/solution`),
+                });
+                const clear = marked('clarification');
+                items.push({
+                    label: t(clear ? 'comments.unclarify' : 'comments.clarify'),
+                    icon: 'about',
+                    onSelect: () => curate(clear ? 'delete' : 'put', `/comments/${node.id}/clarification`),
+                });
+            }
+            if (isRoot && node.question && node.solved && asks) {
+                items.push({
+                    label: t('comments.reopen'),
+                    icon: 'undo',
+                    onSelect: () => curate('delete', `/comments/${node.id}/solution`),
+                });
+            }
+            if (root?.question && !isRoot && node.own) {
+                items.push({
+                    label: t('comments.justify'),
+                    icon: 'edit',
+                    onSelect: () => setNoting({ comment: node.id, kind: 'justification', note: '' }),
+                });
+            }
+            if (meta.editor) {
+                const note = node.marks.find((mark) => mark.kind === 'editorial')?.note ?? '';
+                items.push({
+                    label: t('comments.editorial'),
+                    icon: 'rules',
+                    onSelect: () => setNoting({ comment: node.id, kind: 'editorial', note }),
+                });
+            }
+            if (isRoot && meta.postAuthor && branches.length > 1) {
+                items.push({ label: t('comments.link'), icon: 'link', onSelect: () => setLinking(node.id) });
+            }
             if (isRoot && meta.settings) {
                 const kept = meta.settings.openRoot === held.id;
                 items.push({
@@ -428,6 +503,12 @@ function Branches({
                         canReply={answerable}
                         onReply={() => open(node.id)}
                         onSeen={report}
+                        onJump={jump}
+                        onUnlink={
+                            meta.postAuthor
+                                ? (other) => curate('delete', `/comment-links/${node.id}/${other}`)
+                                : undefined
+                        }
                         onSource={() => {
                             if (node.quote?.source) return jump(node.quote.source);
 
@@ -640,6 +721,14 @@ function Branches({
                         <When text="comments.closes_at" at={meta.closesAt} time />
                     </p>
                 )}
+                {meta.pinned && (
+                    <div className="reply-pinned">
+                        <Button type="button" variant="link" icon="pin" onClick={() => jump(meta.pinned!.id)}>
+                            {t('comments.pinned_by', { name: meta.pinned.name ?? t('comments.anonymous_name') })}
+                        </Button>
+                        <p className="muted break-words">{meta.pinned.excerpt}</p>
+                    </div>
+                )}
                 {meta.closingNote && <p className="alert-info break-words">{meta.closingNote}</p>}
                 {meta.openRoot !== null && <p className="muted">{t('comments.one_open')}</p>}
                 {meta.closed !== null ? (
@@ -716,6 +805,23 @@ function Branches({
                     <ul className="stack">{list.map(branch)}</ul>
                 </InfiniteScroll>
             </div>
+            <NoteDialog
+                noting={noting}
+                onClose={() => setNoting(null)}
+                onSaved={() => {
+                    setNoting(null);
+                    reload();
+                }}
+            />
+            <LinkDialog
+                from={linking}
+                branches={branches}
+                onClose={() => setLinking(null)}
+                onPick={(to) => {
+                    curate('post', '/comment-links', { from: linking!, to });
+                    setLinking(null);
+                }}
+            />
             {meta.settings && (
                 <ThreadSettings
                     post={post}

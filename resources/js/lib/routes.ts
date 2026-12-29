@@ -149,6 +149,13 @@ export const dataRoutes = [
     '/comments/{id}/branch',
     '/reactions/{type}/{id}/people',
     '/posts/{post}/thread-settings',
+    '/comments/{id}/pin',
+    '/comments/{id}/solution',
+    '/comments/{id}/clarification',
+    '/comments/{id}/editorial-note',
+    '/comments/{id}/justifications',
+    '/comment-links',
+    '/comment-links/{from}/{to}',
 ];
 
 const patterns = Object.entries(routeIcons).map(

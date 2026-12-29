@@ -6,8 +6,8 @@ use laravel::prelude::*;
 use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, circles, comments, confirmation, feed, feed_choices, feed_reads, feed_rules,
-    feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources, follows, friend_requests,
+    account, auth, avatar, blocks, circles, comment_marks, comments, confirmation, feed, feed_choices, feed_reads,
+    feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources, follows, friend_requests,
     friend_settings, friends, handle, introductions, name, navigation_preferences, onboarding, pages, passwords,
     post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
     post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
@@ -161,6 +161,7 @@ fn members(route: &mut Router) {
         .middleware(Throttle::per_hour(5).bucket("handle-dispute"));
     route.group(writing_posts);
     route.group(discussing);
+    route.group(curating);
     route.group(privacy_settings);
     route.group(blocking_settings);
     route.middleware(require_friends_module).group(friend_pages);
@@ -423,6 +424,40 @@ fn discussing(route: &mut Router) {
     route
         .put("/settings/reactions", reaction_settings::update)
         .middleware(Throttle::per_minute(30).bucket("reaction-settings"));
+}
+
+fn curating(route: &mut Router) {
+    let limit = || Throttle::per_minute(30).bucket("comment-curate");
+    route
+        .put("/comments/{id}/pin", comment_marks::pin::update)
+        .middleware(limit());
+    route
+        .delete("/comments/{id}/pin", comment_marks::pin::destroy)
+        .middleware(limit());
+    route
+        .put("/comments/{id}/solution", comment_marks::solution::update)
+        .middleware(limit());
+    route
+        .delete("/comments/{id}/solution", comment_marks::solution::destroy)
+        .middleware(limit());
+    route
+        .put("/comments/{id}/clarification", comment_marks::clarification::update)
+        .middleware(limit());
+    route
+        .delete("/comments/{id}/clarification", comment_marks::clarification::destroy)
+        .middleware(limit());
+    route
+        .put("/comments/{id}/editorial-note", comment_marks::editorial::update)
+        .middleware(limit());
+    route
+        .post("/comments/{id}/justifications", comment_marks::justification::store)
+        .middleware(limit());
+    route
+        .post("/comment-links", comment_marks::link::store)
+        .middleware(limit());
+    route
+        .delete("/comment-links/{from}/{to}", comment_marks::link::destroy)
+        .middleware(limit());
 }
 
 fn reading_posts(route: &mut Router) {

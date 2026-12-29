@@ -97,6 +97,8 @@ pub struct NewComment {
     private: bool,
     #[serde(default)]
     anonymous: bool,
+    #[serde(default)]
+    question: bool,
     /// Handles named besides those in the text, one after another.
     #[validate(max_length(400))]
     handles: Option<String>,
@@ -180,6 +182,7 @@ pub async fn store(
         parent: form.parent,
         private: form.private,
         anonymous: form.anonymous,
+        question: form.question,
         handles: form
             .handles
             .as_deref()

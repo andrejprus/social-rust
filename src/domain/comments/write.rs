@@ -7,7 +7,7 @@ use laravel::model::{create, update};
 use laravel::storage;
 use laravel::time::Timestamp;
 
-use super::{Access, Closed, MAX_BODY, MAX_HANDLES, find, handles_in, quote};
+use super::{Access, Closed, MAX_BODY, MAX_HANDLES, curation, find, handles_in, quote};
 use crate::domain::feed::sync;
 use crate::domain::posts::{audience, mentions};
 use crate::domain::privacy::policy;
@@ -37,6 +37,8 @@ pub struct Draft {
     /// Only the post author is to read it.
     pub private: bool,
     pub anonymous: bool,
+    /// Asks something; for a reply to the post itself.
+    pub question: bool,
     /// People named besides those in the text.
     pub handles: Vec<String>,
     pub quote: Option<Picked>,
@@ -207,6 +209,7 @@ pub async fn create(access: &Access, draft: Draft) -> laravel::Result<Result<u64
             visibility: visibility.to_owned(),
             private_to_id: private_to,
             anonymous: draft.anonymous,
+            is_question: draft.question && parent.is_none(),
             quote_source_id: quoted.as_ref().and_then(|(source, _)| *source),
             quote_text: quoted.as_ref().map(|(_, text)| text.clone()),
             image_path: picture.as_ref().map(|(path, _, _)| path.clone()),
@@ -335,6 +338,7 @@ async fn empty(mut comment: Comment) -> laravel::Result<Option<String>> {
         .delete()
         .await?;
     reactions::forget(reactions::COMMENT, &[comment.id]).await?;
+    curation::forget(&comment).await?;
     let number = i64::try_from(comment.id).unwrap_or_default();
     let quoting = Comment::query()
         .filter(col("comments.quote_source_id").eq(number))

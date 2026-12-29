@@ -10,6 +10,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 
 use super::controls::{self, Settings};
+use super::curation;
 use super::tree::{self, Tree};
 use super::{Access, Closed, MAX_BODY, hidden_handles, quote, without_handles};
 use crate::domain::feed::prefs;
@@ -17,7 +18,8 @@ use crate::domain::posts::mentions;
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::reactions;
 use crate::models::{
-    AVATAR_PATH, Comment, CommentAddressee, CommentRead, MENTION, POST_AUTHOR_ONLY, Profile, ThreadState, User,
+    AVATAR_PATH, Comment, CommentAddressee, CommentLink, CommentMark, CommentRead, MENTION, MarkKind, POST_AUTHOR_ONLY,
+    Profile, ThreadState, User,
 };
 
 pub const ROOTS_PER_PAGE: usize = 20;
@@ -139,6 +141,29 @@ pub struct View {
     /// `new`, or `edited` since the reader saw it.
     pub unread: Option<&'static str>,
     pub reactions: Option<reactions::Summary>,
+    /// Asks something; on the first reply of a branch.
+    pub question: bool,
+    pub solved: bool,
+    pub marks: Vec<Marked>,
+    /// Other branches the post author linked to this reply.
+    pub related: Vec<Related>,
+}
+
+/// A mark as a page shows it. Who made it is not told.
+#[derive(Debug, Serialize)]
+pub struct Marked {
+    pub kind: MarkKind,
+    pub note: Option<String>,
+    /// Another has taken its place; said of solutions.
+    pub earlier: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Related {
+    pub id: u64,
+    /// Nothing for an anonymous reply.
+    pub name: Option<String>,
+    pub excerpt: String,
 }
 
 /// One branch.
@@ -181,6 +206,10 @@ pub struct Meta {
     pub closing_note: Option<String>,
     /// What the post author may change, for them alone.
     pub settings: Option<Settings>,
+    /// The reply its author put first.
+    pub pinned: Option<Related>,
+    /// The reader may add editorial notes.
+    pub editor: bool,
     /// `chronological` or `newest_first`.
     pub order: &'static str,
     /// The first reply the post author put their name to.
@@ -296,6 +325,16 @@ impl People {
     }
 }
 
+/// The first words of a reply, to say which one is meant.
+fn excerpt(text: &str) -> String {
+    const MOST_CHARS: usize = 80;
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    match line.char_indices().nth(MOST_CHARS) {
+        Some((end, _)) => format!("{}…", &line[..end]),
+        None => line,
+    }
+}
+
 /// The replies `ids` as the reader gets them, in that order.
 async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result<Vec<View>> {
     let viewer = access.viewer;
@@ -362,6 +401,49 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
     };
     let words = |row: &Comment| without_handles(&row.body, &hidden, &someone);
     let numbers: Vec<u64> = found.iter().map(|row| row.id).collect();
+    let marks: Vec<CommentMark> = CommentMark::query()
+        .filter(CommentMark::comment_id.is_in(numbers.clone()))
+        .order_by(CommentMark::id)
+        .get()
+        .await?
+        .into_iter()
+        .collect();
+    let links: Vec<CommentLink> = CommentLink::query()
+        .filter(CommentLink::from_id.is_in(numbers.clone()) | CommentLink::to_id.is_in(numbers.clone()))
+        .order_by(CommentLink::id)
+        .get()
+        .await?
+        .into_iter()
+        .collect();
+    // The other end of each link, where this reader is shown it.
+    let ends: Vec<&Comment> = links
+        .iter()
+        .flat_map(|link| [link.from_id, link.to_id])
+        .filter(|id| shown(*id))
+        .filter_map(|id| loaded.rows.get(&id))
+        .collect();
+    let end_authors = People::of(viewer, ends.iter().filter_map(|row| row.author_id).collect()).await?;
+    let end_texts: Vec<&str> = ends.iter().map(|row| row.body.as_str()).collect();
+    let end_hidden = hidden_handles(access, &end_texts).await?;
+    let related = |id: u64| -> Vec<Related> {
+        links
+            .iter()
+            .filter_map(|link| match id {
+                id if id == link.from_id => Some(link.to_id),
+                id if id == link.to_id => Some(link.from_id),
+                _ => None,
+            })
+            .filter_map(|other| ends.iter().find(|row| row.id == other))
+            .map(|row| Related {
+                id: row.id,
+                name: row
+                    .author_id
+                    .filter(|_| !row.anonymous)
+                    .and_then(|author| end_authors.name(author)),
+                excerpt: excerpt(&without_handles(&row.body, &end_hidden, &someone)),
+            })
+            .collect()
+    };
     let several = match reactions::multiple(access.post.id).await? {
         true => numbers.iter().copied().collect(),
         false => HashSet::new(),
@@ -466,6 +548,20 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
                 }),
                 unread: unread(viewer, row, read.get(&row.id).copied()),
                 reactions: reacted.remove(&row.id),
+                question: row.is_question && row.parent_id.is_none(),
+                solved: row.resolved_at.is_some(),
+                marks: marks
+                    .iter()
+                    .filter(|mark| mark.comment_id == row.id)
+                    // Only solutions are shown once replaced.
+                    .filter(|mark| mark.replaced_at.is_none() || mark.kind == MarkKind::Solution)
+                    .map(|mark| Marked {
+                        kind: mark.kind,
+                        note: mark.note.clone(),
+                        earlier: mark.replaced_at.is_some(),
+                    })
+                    .collect(),
+                related: related(row.id),
                 ..empty
             })
         })
@@ -515,8 +611,35 @@ pub async fn meta(access: &Access, wanted: Wanted) -> laravel::Result<Meta> {
         _ => None,
     };
     let own = access.viewer == access.post.author_id;
+    let pin = CommentMark::query()
+        .filter(CommentMark::post_id.eq(access.post.id))
+        .filter(CommentMark::kind.eq(MarkKind::Pinned))
+        .filter(col("comment_marks.replaced_at").is_null())
+        .first()
+        .await?;
+    let pinned = match pin.and_then(|pin| listed.iter().find(|row| row.id == pin.comment_id)) {
+        Some(row) => {
+            let people = People::of(access.viewer, row.author_id.into_iter().collect()).await?;
+            let hidden = hidden_handles(access, &[row.body.as_str()]).await?;
+            Some(Related {
+                id: row.id,
+                name: row
+                    .author_id
+                    .filter(|_| !row.anonymous)
+                    .and_then(|author| people.name(author)),
+                excerpt: excerpt(&without_handles(
+                    &row.body,
+                    &hidden,
+                    &lang::get!("posts.mention_someone"),
+                )),
+            })
+        }
+        None => None,
+    };
 
     Ok(Meta {
+        pinned,
+        editor: curation::edits(access).await?,
         total: listed.len() as u64,
         unread: listed
             .iter()

@@ -39,6 +39,25 @@ export interface ReplyView {
     image: { url: string; width: number; height: number; alt: string } | null;
     unread: 'new' | 'edited' | null;
     reactions: ReactionSummary | null;
+    /** Asks something; on the first reply of a branch. */
+    question: boolean;
+    solved: boolean;
+    marks: Mark[];
+    related: Related[];
+}
+
+export interface Mark {
+    kind: 'pinned' | 'solution' | 'editorial' | 'clarification' | 'justification';
+    note: string | null;
+    /** Another solution has taken its place. */
+    earlier: boolean;
+}
+
+/** A reply named beside another. */
+export interface Related {
+    id: number;
+    name: string | null;
+    excerpt: string;
 }
 
 export interface Branch {
@@ -70,6 +89,9 @@ export interface ThreadMeta {
     closesAt: string | null;
     closingNote: string | null;
     settings: DiscussionSettings | null;
+    pinned: Related | null;
+    /** The reader may add editorial notes. */
+    editor: boolean;
     order: 'chronological' | 'newest_first';
     authorFirst: number | null;
     focus: number | null;

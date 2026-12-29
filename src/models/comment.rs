@@ -1,5 +1,7 @@
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
+use serde::{Deserialize, Serialize};
 
 use crate::models::{Post, User};
 
@@ -37,6 +39,10 @@ pub struct Comment {
     pub private_to_id: Option<u64>,
     #[default]
     pub anonymous: bool,
+    /// The first reply of a branch that asks something.
+    #[default]
+    pub is_question: bool,
+    pub resolved_at: Option<Timestamp>,
     pub edited_at: Option<Timestamp>,
     pub deleted_at: Option<Timestamp>,
     pub correction_note: Option<String>,
@@ -78,6 +84,42 @@ pub struct ThreadState {
     pub root_id: u64,
     pub view: String,
     pub position_comment_id: i64,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// What a mark says about a reply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum MarkKind {
+    Pinned,
+    Solution,
+    Editorial,
+    Clarification,
+    Justification,
+}
+
+/// A mark on a reply. One that was replaced is kept and says when.
+#[model]
+pub struct CommentMark {
+    pub id: u64,
+    pub post_id: u64,
+    pub comment_id: u64,
+    pub kind: MarkKind,
+    pub note: Option<String>,
+    pub created_by: Option<u64>,
+    pub replaced_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// Two branches that speak of the same thing.
+#[model]
+pub struct CommentLink {
+    pub id: u64,
+    pub from_id: u64,
+    pub to_id: u64,
+    pub created_by: Option<u64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -156,5 +198,9 @@ impl CommentFactory {
 
     pub fn anonymous(self) -> Self {
         self.state(|comment, _| comment.anonymous(true))
+    }
+
+    pub fn question(self) -> Self {
+        self.state(|comment, _| comment.is_question(true))
     }
 }

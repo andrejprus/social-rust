@@ -5,6 +5,7 @@ use laravel::time::ToSpan;
 use laravel::{Application, inertia, model};
 
 use crate::config::blocking::BlockingConfig;
+use crate::config::discussions::DiscussionsConfig;
 use crate::config::friends::FriendsConfig;
 use crate::config::handles::HandleConfig;
 use crate::config::navigation::NavigationConfig;
@@ -51,6 +52,9 @@ pub fn configure() -> ApplicationBuilder {
                 expiry_warning_hours: env.get("POST_EXPIRY_WARNING_HOURS").unwrap_or(24),
                 link_previews: env.get("LINK_PREVIEWS_ENABLED").unwrap_or(false),
             });
+            config.set(DiscussionsConfig::new(
+                env.get::<String>("DISCUSSION_EDITORS").as_deref(),
+            ));
             config.set(HandleConfig {
                 cooldown_days: env.get("HANDLE_COOLDOWN_DAYS").unwrap_or(30),
                 reservation_days: env.get("HANDLE_RESERVATION_DAYS").unwrap_or(90),

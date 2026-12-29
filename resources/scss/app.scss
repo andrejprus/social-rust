@@ -1901,6 +1901,15 @@
         @apply border-t border-line;
     }
 
+    .reply-note,
+    .reply-pinned {
+        @apply rounded-control border border-line bg-sunken px-3 py-2 text-sm;
+    }
+
+    .reply-related {
+        @apply flex flex-wrap items-center gap-x-2 text-sm;
+    }
+
     .reply-quote {
         @apply space-y-1 rounded-control border-l-4 border-accent bg-accent-soft px-3 py-2 text-sm;
     }

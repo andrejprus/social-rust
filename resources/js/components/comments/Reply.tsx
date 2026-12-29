@@ -1,14 +1,15 @@
 import { Link } from '@inertiajs/react';
 import { useEffect, useRef, type ReactNode } from 'react';
 
-import { useT } from '../../lib/i18n';
+import { useT, type Key } from '../../lib/i18n';
 import { halfSeen } from '../../lib/seen';
-import { AppIcon } from '../AppIcon';
+import { AppIcon, type IconName } from '../AppIcon';
+import { IconButton } from '../IconButton';
 import { Menu, type MenuItem } from '../Menu';
 import { ReactionBar } from '../reactions/ReactionBar';
 import { Avatar, Button } from '../ui';
 import { When } from '../When';
-import { anchorOf, type ReplyView } from './types';
+import { anchorOf, type Mark, type ReplyView } from './types';
 
 /** How long a new reply stands on the screen before it counts as read. */
 const SEEN_AFTER = 1000;
@@ -48,6 +49,13 @@ function useSeenReply(id: number, unread: boolean, onSeen: (id: number) => void)
     return element;
 }
 
+/** The marks that stand beside the name; notes are written out below the words. */
+const badges: Partial<Record<Mark['kind'], { icon: IconName; label: Key }>> = {
+    pinned: { icon: 'pin', label: 'comments.mark_pinned' },
+    solution: { icon: 'success', label: 'comments.mark_solution' },
+    clarification: { icon: 'about', label: 'comments.mark_clarification' },
+};
+
 export function Reply({
     reply,
     unread,
@@ -56,6 +64,8 @@ export function Reply({
     onReply,
     onSeen,
     onSource,
+    onJump,
+    onUnlink,
     children,
 }: {
     reply: ReplyView;
@@ -68,6 +78,10 @@ export function Reply({
     onSeen: (id: number) => void;
     /** Takes the reader to the words that were quoted. */
     onSource: () => void;
+    /** Takes the reader to a reply named beside this one. */
+    onJump: (id: number) => void;
+    /** For the post author: takes a link between two branches off. */
+    onUnlink?: (other: number) => void;
     /** The text, or the form that changes it. */
     children?: ReactNode;
 }) {
@@ -113,6 +127,27 @@ export function Reply({
                         {t('comments.private_mark')}
                     </span>
                 )}
+                {reply.question && (
+                    <span className="status status-quiet">
+                        <AppIcon name="unknown" />
+                        {t(reply.solved ? 'comments.solved' : 'comments.question')}
+                    </span>
+                )}
+                {reply.marks.map((mark, index) => {
+                    const badge = badges[mark.kind];
+
+                    return (
+                        badge && (
+                            <span
+                                key={index}
+                                className={`status ${mark.kind === 'solution' && !mark.earlier ? 'status-ok' : 'status-quiet'}`}
+                            >
+                                <AppIcon name={badge.icon} />
+                                {t(mark.earlier ? 'comments.mark_earlier' : badge.label)}
+                            </span>
+                        )
+                    );
+                })}
                 {unread && (
                     <span className="status unread-mark">
                         <span aria-hidden="true" className="unread-dot" />
@@ -166,6 +201,31 @@ export function Reply({
                 </figure>
             )}
             {children}
+            {reply.marks
+                .filter((mark) => mark.kind === 'editorial' || mark.kind === 'justification')
+                .map((mark, index) => (
+                    <p key={`${mark.kind}-${index}`} className="reply-note break-words">
+                        <span className="font-semibold">
+                            {t(mark.kind === 'editorial' ? 'comments.editorial_note' : 'comments.justification_note')}
+                        </span>{' '}
+                        {mark.note}
+                    </p>
+                ))}
+            {reply.related.map((other) => (
+                <p key={other.id} className="reply-related">
+                    <Button type="button" variant="link" icon="link" onClick={() => onJump(other.id)}>
+                        {t('comments.related', { name: other.name ?? t('comments.anonymous_name') })}
+                    </Button>
+                    <span className="muted break-words">{other.excerpt}</span>
+                    {onUnlink && (
+                        <IconButton
+                            icon="clear"
+                            label={t('comments.unlink', { name: other.name ?? t('comments.anonymous_name') })}
+                            onClick={() => onUnlink(other.id)}
+                        />
+                    )}
+                </p>
+            ))}
             {reply.image && (
                 <img
                     src={reply.image.url}
