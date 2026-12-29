@@ -1,6 +1,10 @@
 # Laravel for Rust Application
 
-This is a full-stack Laravel for Rust application with an Inertia + React + TypeScript + Tailwind frontend.
+This is a full-stack Laravel for Rust application with an Inertia + React + TypeScript + Tailwind frontend. The product is SocialRust; the UI language is Russian.
+
+## Database rule (binding)
+
+Database: SQLite only. Never use any other database or datastore (no PostgreSQL, MySQL/MariaDB, pgrust, MongoDB, Redis), now or in the future. Sessions, cache, queue and locks use SQLite (the `database` drivers) or files. Tests use SQLite too.
 
 ## Project Layout
 

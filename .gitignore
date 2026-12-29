@@ -18,3 +18,6 @@
 /storage/framework/sessions/
 /target
 Thumbs.db
+*.sqlite
+*.sqlite-*
+/storage/app/avatars/
