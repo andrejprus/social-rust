@@ -68,16 +68,15 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
 
                     <nav aria-label={t('nav.main')} className="tab-nav">
                         {tabs.map((tab) => (
-                            <Tooltip key={tab.href} text={t(tab.label)} className="tab-slot">
-                                <Link
-                                    href={tab.href}
-                                    aria-label={t(tab.label)}
-                                    aria-current={current(tab.href) ? 'page' : undefined}
-                                    className="tab"
-                                >
-                                    <AppIcon name={tab.icon} />
-                                </Link>
-                            </Tooltip>
+                            <Link
+                                key={tab.href}
+                                href={tab.href}
+                                aria-current={current(tab.href) ? 'page' : undefined}
+                                className="tab"
+                            >
+                                <AppIcon name={tab.icon} />
+                                <span className="tab-label">{t(tab.label)}</span>
+                            </Link>
                         ))}
                     </nav>
 
@@ -119,6 +118,10 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                             <Avatar user={user} className="avatar-small" />
                             <span className="truncate">{user.name}</span>
                         </Link>
+                        <Link href="/home" aria-current={current('/home') ? 'page' : undefined} className="nav-row">
+                            <AppIcon name="home" className="nav-icon" />
+                            {t('nav.home')}
+                        </Link>
                         {shortcuts.map((item) => (
                             <Link
                                 key={item.href}
@@ -140,7 +143,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
 
                 {sidebars && (
                     <aside className="sidebar xl:block">
-                        <h2 className="flex items-center gap-2 px-2 font-semibold text-zinc-600 dark:text-zinc-400">
+                        <h2 className="rail-title">
                             <AppIcon name="friends" />
                             {t('contacts.title')}
                         </h2>
