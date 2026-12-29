@@ -2,6 +2,7 @@ use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
+use crate::config::ssr::SsrConfig;
 use crate::http::middleware::HandleInertiaRequests;
 use crate::mail::smtp::{SmtpConfig, SmtpTransport};
 use crate::models::User;
@@ -19,6 +20,9 @@ pub fn configure() -> ApplicationBuilder {
                 port: env.get("SMTP_PORT").unwrap_or(1025),
             });
             config.mail.add_mailer("smtp", MailerConfig::custom("smtp"));
+            config.set(SsrConfig {
+                url: env.get("INERTIA_SSR_URL").unwrap_or_else(|| SsrConfig::DEFAULT_URL.to_owned()),
+            });
         })
         .with_services(|app| {
             app.mail().extend("smtp", async |app, _mailer| {

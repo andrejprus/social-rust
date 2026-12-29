@@ -11,7 +11,9 @@ const devPort = 5273;
 export default defineConfig(({ command, mode, isSsrBuild }) => {
     // Behind an HTTPS proxy the dev server is served from the same origin as the app,
     // so the browser never talks to another host.
-    const appUrl = new URL(loadEnv(mode, process.cwd(), 'APP_').APP_URL ?? 'http://localhost');
+    const env = loadEnv(mode, process.cwd(), ['APP_', 'INERTIA_']);
+    const appUrl = new URL(env.APP_URL ?? 'http://localhost');
+    const ssr = new URL(env.INERTIA_SSR_URL ?? 'http://127.0.0.1:13715');
     const proxied = command === 'serve' && appUrl.protocol === 'https:';
 
     return {
@@ -43,7 +45,7 @@ export default defineConfig(({ command, mode, isSsrBuild }) => {
                 refresh: ['resources/views/**', 'lang/**'],
                 detectTls: false,
             }),
-            inertia(),
+            inertia({ ssr: { host: ssr.hostname, port: Number(ssr.port) } }),
             react(),
             tailwindcss(),
         ]),

@@ -1,6 +1,8 @@
+use ::inertia::ssr::HttpGateway;
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
+use crate::config::ssr::SsrConfig;
 use crate::models::User;
 use crate::translations;
 
@@ -23,7 +25,20 @@ impl inertia::Middleware for HandleInertiaRequests {
     }
 
     fn configure(&self, config: inertia::Config) -> inertia::Config {
-        config.encrypt_history(true)
+        let settings = laravel::config();
+        let config = config.encrypt_history(true);
+
+        if !settings.inertia.ssr {
+            return config;
+        }
+
+        config.ssr(
+            HttpGateway::new()
+                .url(&settings.section::<SsrConfig>().url)
+                .hot_file(settings.app.public_path("hot"))
+                .bundle(settings.app.base_path.join("bootstrap/ssr/app.js"))
+                .watch(settings.app.debug),
+        )
     }
 
     fn error_page(&self) -> Option<&str> {
