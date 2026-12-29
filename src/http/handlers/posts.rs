@@ -104,6 +104,8 @@ pub struct Compose {
     fingerprint: Option<String>,
     /// The text as it was before a large paste or a clearing.
     before: Option<Vec<Value>>,
+    /// The text the composer last had acknowledged, to merge a late save from.
+    base: Option<Vec<Value>>,
     #[validate(max_length(500))]
     from: Option<String>,
 }
@@ -119,6 +121,10 @@ impl Compose {
 
     pub(super) fn blocks(&self) -> laravel::Result<Vec<Block>> {
         blocks_of(&self.blocks)
+    }
+
+    pub(super) fn base(&self) -> laravel::Result<Option<Vec<Block>>> {
+        self.base.as_deref().map(blocks_of).transpose()
     }
 
     /// What is to be written, publishing or not.
@@ -528,13 +534,31 @@ async fn reading(post: &Post, viewer: Option<u64>, token: Option<&str>) -> larav
             "shared" => token.is_some(),
             "undoUntil" => own.then_some(post.announce_at).flatten().filter(|_| write::can_undo(post)),
             "audience" => own.then(|| post.audience.clone()),
-            "version" => post.version,
+            "version" => own.then_some(post.version),
             "pinned" => life::is_pinned(post),
             "pins" => if own { life::pinned(post.author_id).await? } else { Vec::new() },
             "maxPins" => laravel::config().section::<PostsConfig>().max_pins,
             "serverTime" => laravel::now().timestamp(),
         },
     ))
+}
+
+fn unavailable(reason: Option<&str>) -> Response {
+    inertia::render("Posts/Unavailable", props! { "reason" => reason })
+        .into_response()
+        .with_status(410)
+        .with_header("cache-control", "private, no-store")
+        .with_header("x-robots-tag", "noindex")
+}
+
+/// The answer for a post that is not to be opened: whoever could read it is told that it was
+/// put away or deleted, and everybody else gets the page of an address never used.
+pub(super) async fn missing(post: &Post, viewer: Option<u64>) -> laravel::Result<Response> {
+    let Some(why) = life::gone(post, viewer).await? else {
+        laravel::abort!(404);
+    };
+
+    Ok(unavailable(Some(why.as_str())))
 }
 
 /// The permanent address. A post one may not read answers as one that does not exist.
@@ -544,7 +568,7 @@ pub async fn show(auth: Auth<User>, Params(id): Params<String>) -> laravel::Resu
         laravel::abort!(404);
     };
     if !audience::can_read(&post, viewer).await? {
-        laravel::abort!(404);
+        return missing(&post, viewer).await;
     }
     let page = reading(&post, viewer, None).await?;
 
@@ -557,13 +581,7 @@ pub async fn shared(auth: Auth<User>, Params(token): Params<String>) -> laravel:
     let post = match share::open(&token, viewer).await? {
         Opened::Post(post) => post,
         // A link that once worked says only that there is nothing to see any more.
-        Opened::Gone => {
-            return Ok(inertia::render("Posts/Unavailable", props! {})
-                .into_response()
-                .with_status(410)
-                .with_header("cache-control", "private, no-store")
-                .with_header("x-robots-tag", "noindex"));
-        }
+        Opened::Gone => return Ok(unavailable(None)),
         Opened::Unknown => laravel::abort!(404),
     };
     let page = reading(&post, viewer, Some(&token)).await?;

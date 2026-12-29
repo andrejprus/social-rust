@@ -173,6 +173,8 @@ export default function Compose({
     // names what somebody else saved, and writing on from there would overwrite it.
     const adopted = (page: { props: unknown }) => (page.props as { draft?: Draft | null }).draft ?? null;
 
+    // The text the server last acknowledged: a save that arrives late is merged from it.
+    const acknowledged = useRef<PostBlock[]>(draft?.blocks ?? []);
     // The text before a large paste or a clearing, until a save has taken it along.
     const before = useRef<SentBlock[] | null>(null);
     const [saving, setSaving] = useState<Saving>('idle');
@@ -220,6 +222,7 @@ export default function Compose({
     latest.current = snapshot;
     const autosave = () => {
         const sent = snapshot;
+        const written = blocks;
         const carried = before.current;
         const [sentChoice, kept] = [choice, keepMembers];
         const run = async () => {
@@ -234,7 +237,10 @@ export default function Compose({
                         errors?: Record<string, string[]>;
                         choice?: Choice;
                     }
-                >(at ? 'PUT' : 'POST', at ? `/posts/${at.id}/draft` : '/posts/autosave', payload());
+                >(at ? 'PUT' : 'POST', at ? `/posts/${at.id}/draft` : '/posts/autosave', {
+                    ...payload(),
+                    base: forSave(acknowledged.current),
+                });
                 if (status === 409 && data?.conflict && latest.current !== sent) {
                     // Written on meanwhile: ask again, so that the merge holds what is on screen.
                     keep({ id: data.id, version: post.current?.version ?? 0 });
@@ -245,6 +251,7 @@ export default function Compose({
                 }
                 if (status === 200 && data) {
                     keep({ id: data.id, version: data.version });
+                    acknowledged.current = written;
                     if (kept && data.choice) {
                         const next = JSON.parse(sent) as unknown[];
                         next[1] = data.choice;
@@ -347,6 +354,7 @@ export default function Compose({
         if (JSON.stringify(chosen) === JSON.stringify(lastTopics)) setChosen(conflict.topics);
         setFingerprint(null);
         keep({ id: post.current!.id, version: conflict.version });
+        acknowledged.current = conflict.theirs;
         // What the server holds is not what is on screen now, whatever was chosen.
         setSaved(JSON.stringify([null, conflict.choice, conflict.language, conflict.topics]));
         failed.current = null;
@@ -390,6 +398,7 @@ export default function Compose({
         await running.current;
         const publish = name === 'publish';
         const sent = snapshot;
+        const written = blocks;
         const [sentChoice, kept] = [choice, keepMembers];
         const data = {
             ...payload(),
@@ -413,6 +422,7 @@ export default function Compose({
                 }
                 unsaved.current = false;
                 before.current = null;
+                acknowledged.current = written;
                 setSaving('saved');
                 setProblem(null);
                 setQuestion(null);
@@ -641,7 +651,7 @@ export default function Compose({
                     </div>
 
                     {pictures.length > 0 && (
-                        <ul className="rows" aria-label={t('posts.pictures')}>
+                        <ul className="rows" aria-label={t('posts.pictures')} inert={conflict !== null}>
                             {pictures.map((picture, index) => (
                                 <li key={picture.media} className="form-stack py-3">
                                     <img
@@ -687,7 +697,7 @@ export default function Compose({
                         </ul>
                     )}
                     {pictures.length < maxImages && (
-                        <div ref={picker}>
+                        <div ref={picker} inert={conflict !== null}>
                             <FilePicker
                                 label={t('posts.add_picture')}
                                 name="image"
@@ -791,7 +801,7 @@ export default function Compose({
                             type="button"
                             variant="secondary"
                             icon="clear"
-                            disabled={blocks.length === 0}
+                            disabled={blocks.length === 0 || conflict !== null}
                             onClick={() => setQuestion({ kind: 'clear' })}
                         >
                             {t('posts.clear')}

@@ -211,6 +211,10 @@ fn reading_posts(route: &mut Router) {
     route.get("/posts/{post}/embed", posts::embed);
     route.get("/posts/{post}/media/{attachment}", posts::picture);
     route.get("/posts/{post}/history", post_life::history);
+    route.get(
+        "/posts/{post}/history/{number}/media/{asset}",
+        post_life::history_picture,
+    );
 }
 
 /// One's own posts: every id is checked against the reader.

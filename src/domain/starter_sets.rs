@@ -193,12 +193,26 @@ pub async fn save(
             None => Vec::new(),
         };
         allowed.extend(held.iter().map(|row: &StarterSetAuthor| row.author_id));
-        let mut chosen: Vec<u64> = wanted.iter().copied().filter(|id| allowed.contains(id)).collect();
+        // The form lists only the authors the curator can see now. One who is out of sight
+        // for the time being was not left out: they stay, and keep their place in the set.
+        let seen: Vec<u64> = match &existing {
+            Some(set) => authors(curator, set.id).await?.iter().map(|person| person.id).collect(),
+            None => Vec::new(),
+        };
+        let hidden: Vec<u64> = held
+            .iter()
+            .map(|row: &StarterSetAuthor| row.author_id)
+            .filter(|author| !seen.contains(author))
+            .collect();
+        let mut chosen: Vec<u64> = wanted
+            .iter()
+            .copied()
+            .filter(|id| allowed.contains(id) && !hidden.contains(id))
+            .collect();
         chosen.sort_unstable();
         chosen.dedup();
-        chosen.truncate(MAX_AUTHORS);
+        chosen.truncate(MAX_AUTHORS.saturating_sub(hidden.len()));
 
-        let existing_id = existing.as_ref().map(|set| set.id);
         let set = match existing {
             Some(mut set) => {
                 update!(set {
@@ -217,15 +231,9 @@ pub async fn save(
                 .await?
             }
         };
-        // The form lists only the authors the curator can see now. One who is out of sight
-        // for the time being was not left out, and stays.
-        let seen: Vec<u64> = match &existing_id {
-            Some(set) => authors(curator, *set).await?.iter().map(|person| person.id).collect(),
-            None => Vec::new(),
-        };
         let mut kept = Vec::new();
         for row in held {
-            if chosen.contains(&row.author_id) || !seen.contains(&row.author_id) {
+            if chosen.contains(&row.author_id) || hidden.contains(&row.author_id) {
                 kept.push(row.author_id);
             } else {
                 row.delete().await?;

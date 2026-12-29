@@ -25,8 +25,8 @@ const PER_PAGE: u64 = 20;
 pub const ABANDONED_DAYS: i64 = 30;
 /// The most drafts that branch from one.
 const MAX_BRANCHES: u64 = 10;
-/// The most kept points a screen lists.
-const MAX_POINTS: u64 = 30;
+/// Kept points on one screen.
+const POINTS_PER_PAGE: u64 = 20;
 pub const MAX_PURPOSE: usize = 200;
 pub const MAX_NAME: usize = 100;
 
@@ -87,18 +87,32 @@ pub struct Conflict {
     pub choice: Choice,
     /// The pictures attached now, with their addresses.
     pub pictures: Vec<ViewBlock>,
+    /// The stored text, which the next save starts from once this is settled.
+    pub theirs: Vec<Block>,
 }
 
-/// Merges `mine`, written from the version `seen`, with what was saved since.
-pub async fn conflict(author: u64, public_id: &str, seen: i64, mine: Vec<Block>) -> laravel::Result<Option<Conflict>> {
+/// Merges `mine`, written from the version `seen`, with what was saved since. `base` is the
+/// text the composer last had acknowledged; without any it has only its first save behind it,
+/// whose answer may never have arrived.
+pub async fn conflict(
+    author: u64,
+    public_id: &str,
+    seen: i64,
+    base: Option<Vec<Block>>,
+    mine: Vec<Block>,
+) -> laravel::Result<Option<Conflict>> {
     let Some(post) = owned(author, public_id).await?.filter(editable) else {
         return Ok(None);
     };
-    let base = revisions::at(&post, seen).await?.unwrap_or_default();
+    let base = match base {
+        _ if seen == 0 => revisions::first(&post).await?,
+        Some(base) => Some(content::normalize(base)),
+        None => revisions::at(&post, seen).await?,
+    };
     let theirs = revisions::blocks_of(&post).await?;
 
     let mine = content::normalize(mine);
-    let pieces = merge::merge(&base, &mine, &theirs);
+    let pieces = merge::merge(base.as_deref(), &mine, &theirs);
     // Both revisions of a clash stay to go back to, however the author settles it.
     if pieces.iter().any(|piece| matches!(piece, Piece::Conflict { .. })) {
         let config = laravel::config();
@@ -118,6 +132,7 @@ pub async fn conflict(author: u64, public_id: &str, seen: i64, mine: Vec<Block>)
         topics: topics_of(post.id).await?,
         choice: audience::stored(&post).await?,
         pictures: view::pictures(&post, None).await?,
+        theirs,
     }))
 }
 
@@ -353,23 +368,34 @@ pub struct Point {
     pub at: Timestamp,
 }
 
-pub async fn points(post: &Post) -> laravel::Result<Vec<Point>> {
-    Ok(PostRevision::query()
+/// The kept states of a draft, newest first, a page at a time: every named one stays listed.
+pub async fn points(post: &Post) -> laravel::Result<Page<Point>> {
+    let rows: Paginator<PostRevision> = PostRevision::query()
         .filter(PostRevision::post_id.eq(post.id))
         .filter(col("post_revisions.kind").eq("checkpoint"))
         .order_by(PostRevision::number.desc())
-        .limit(MAX_POINTS)
-        .get()
+        .paginate(POINTS_PER_PAGE)
         .await?
-        .iter()
+        .with_query_string();
+    let (total, previous, next) = (rows.total(), rows.previous_page_url(), rows.next_page_url());
+    let items = rows
+        .into_items()
+        .into_iter()
         .map(|revision| Point {
             id: revision.id,
             name: revision.checkpoint_name.clone(),
             excerpt: excerpt(&revision.plain_text),
-            pictures: content::media_of(&revisions::parse(revision)).len(),
+            pictures: content::media_of(&revisions::parse(&revision)).len(),
             at: revision.created_at,
         })
-        .collect())
+        .collect();
+
+    Ok(Page {
+        items,
+        total,
+        previous,
+        next,
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

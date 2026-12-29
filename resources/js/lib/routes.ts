@@ -118,6 +118,7 @@ export const dataRoutes = [
     '/posts/drafts/count',
     '/posts/audience/preview',
     '/posts/{post}/media/{attachment}',
+    '/posts/{post}/history/{number}/media/{asset}',
     '/settings/privacy/bulk',
 ];
 

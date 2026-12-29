@@ -25,6 +25,8 @@ export interface Conflict {
     topics: string[];
     choice: Choice;
     pictures: PictureBlock[];
+    /** The text the server holds. */
+    theirs: PostBlock[];
 }
 
 type Side = 'mine' | 'theirs' | 'both';

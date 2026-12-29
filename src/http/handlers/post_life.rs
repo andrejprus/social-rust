@@ -10,9 +10,10 @@ use crate::config::posts::PostsConfig;
 use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::login::internal_path;
 use crate::domain::onboarding;
+use crate::domain::media;
 use crate::domain::posts::life::{self, Back, Corrected, Correction, Pinned, Thrown};
-use crate::domain::posts::{self, blocks, view};
-use crate::models::{Post, User};
+use crate::domain::posts::{self, blocks, content, view};
+use crate::models::{MediaAsset, Post, User};
 
 /// The screen that corrects a published post.
 pub(super) async fn correcting(post: &Post) -> laravel::Result<Response> {
@@ -88,7 +89,7 @@ pub async fn history(auth: Auth<User>, Params(id): Params<String>) -> laravel::R
         laravel::abort!(404);
     };
     let Some(versions) = life::history(&post, viewer).await? else {
-        laravel::abort!(404);
+        return super::posts::missing(&post, viewer).await;
     };
 
     Ok(inertia::render(
@@ -103,6 +104,32 @@ pub async fn history(auth: Auth<User>, Params(id): Params<String>) -> laravel::R
     .into_response()
     .with_header("cache-control", "private, no-store")
     .with_header("x-robots-tag", "noindex"))
+}
+
+/// A picture as one version of the post had it, to whoever may see that version.
+pub async fn history_picture(
+    auth: Auth<User>,
+    Params((id, number, asset)): Params<(String, i64, u64)>,
+) -> laravel::Result<Response> {
+    let viewer = auth.user().await?.map(|user| user.id);
+    let Some(post) = posts::find(&id).await? else {
+        laravel::abort!(404);
+    };
+    let named = life::history(&post, viewer)
+        .await?
+        .unwrap_or_default()
+        .iter()
+        .find(|version| version.number == number)
+        .is_some_and(|version| content::media_of(&version.blocks).contains(&asset));
+    if !named {
+        laravel::abort!(404);
+    }
+    let Some(asset) = MediaAsset::find(asset).await? else {
+        laravel::abort!(404);
+    };
+    Ok(media::file(&asset)?
+        .with_header("cache-control", "private, no-cache")
+        .into_response())
 }
 
 #[laravel::input]

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AppIcon } from '../../components/AppIcon';
 import { ConfirmDialog } from '../../components/Dialog';
 import { FormCard } from '../../components/Form';
+import { Pager } from '../../components/Pager';
 import type { PostStage } from '../../components/posts/types';
 import { Button, buttonClass, ErrorText, Field } from '../../components/ui';
 import { When } from '../../components/When';
@@ -36,7 +37,7 @@ export default function Versions({
     maxPurpose,
 }: {
     draft: Sibling;
-    points: Point[];
+    points: { items: Point[]; total: number; previous: string | null; next: string | null };
     branches: Sibling[];
     maxName: number;
     maxPurpose: number;
@@ -87,11 +88,11 @@ export default function Versions({
                     <AppIcon name="history" />
                     {t('posts.points')}
                 </h2>
-                {points.length === 0 ? (
+                {points.items.length === 0 ? (
                     <p className="muted">{t('posts.no_points')}</p>
                 ) : (
                     <ul className="rows">
-                        {points.map((point) => (
+                        {points.items.map((point) => (
                             <li key={point.id} className="form-stack py-3">
                                 <h3 className="font-semibold break-words">{point.name ?? t('posts.checkpoint')}</h3>
                                 <p className="break-words">{point.excerpt || t('posts.no_words')}</p>
@@ -113,6 +114,7 @@ export default function Versions({
                         ))}
                     </ul>
                 )}
+                <Pager label={t('posts.points')} previous={points.previous} next={points.next} />
             </section>
 
             <FormCard

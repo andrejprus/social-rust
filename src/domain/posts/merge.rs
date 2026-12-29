@@ -45,9 +45,12 @@ fn woven<'a>(first: &'a [Block], second: &'a [Block]) -> Vec<&'a str> {
 }
 
 /// The changes made to `base` by two sides. Independent changes, insertions included, are
-/// taken together; a block both sides changed is left for a person to decide.
-pub fn merge(base: &[Block], mine: &[Block], theirs: &[Block]) -> Vec<Piece> {
-    let (before, ours, others) = (by_key(base), by_key(mine), by_key(theirs));
+/// taken together; a block both sides changed is left for a person to decide. Without the
+/// version both started from, nothing tells an addition from a removal, so every block the
+/// two do not share is left to that person.
+pub fn merge(base: Option<&[Block]>, mine: &[Block], theirs: &[Block]) -> Vec<Piece> {
+    let known = base.is_some();
+    let (before, ours, others) = (by_key(base.unwrap_or_default()), by_key(mine), by_key(theirs));
     woven(theirs, mine)
         .into_iter()
         .filter_map(|key| {
@@ -56,9 +59,9 @@ pub fn merge(base: &[Block], mine: &[Block], theirs: &[Block]) -> Vec<Piece> {
                 ours.get(key).copied(),
                 others.get(key).copied(),
             );
-            let chosen = if mine == theirs || mine == old {
+            let chosen = if mine == theirs || (known && mine == old) {
                 theirs
-            } else if theirs == old {
+            } else if known && theirs == old {
                 mine
             } else {
                 return Some(Piece::Conflict {

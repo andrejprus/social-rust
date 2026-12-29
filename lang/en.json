@@ -1654,6 +1654,8 @@
     "posts.take_chosen": "Take chosen changes (:count)",
     "posts.gone_title": "This post is no longer available",
     "posts.gone_text": "There is nothing to show at this link any more.",
+    "posts.gone_archived": "The author has put this post away.",
+    "posts.gone_deleted": "The author has deleted this post.",
     "posts.history": "History of corrections",
     "posts.history_is_public": "Readers of the post can see this history, from the last change of its audience on.",
     "posts.history_is_private": "Only you can see this history.",

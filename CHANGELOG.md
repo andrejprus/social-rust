@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 02.58**
+**Current version 02.60**
 
 ## 2026-12-29
 
 ### Posts
 
+- **02.60** · Readers of a post that was put away or deleted are told so, without anything of its content
+- **02.59** · Saving an old tab no longer brings back removed paragraphs, and the history of corrections shows removed pictures
 - **02.58** · Code is shown as written, without joined characters, and nothing is rewritten while typing inside it
 - **02.57** · Code is coloured by its language, can show line numbers and is copied without them
 - **02.56** · Pasted text keeps its structure and links, loses outside styles and shows what was removed

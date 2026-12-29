@@ -10,16 +10,18 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
 use super::audience::{self, Reach};
-use super::content::{self, Block, ContentError};
+use super::content::{self, Block, ContentError, PictureFile};
 use super::revisions::{self, About};
 use super::share;
 use super::view::{self, View, ViewBlock};
 use super::{LANGUAGES, advance, list::excerpt, owned, owned_or_deleted, write};
 use crate::config::posts::PostsConfig;
-use crate::domain::{media, onboarding};
+use crate::domain::privacy::{self, decide};
+use crate::domain::{accounts, media, onboarding};
 use crate::events::{PostChanged, PostWithdrawn};
 use crate::models::{
     EditKind, MediaAsset, Post, PostAttachment, PostAudienceChange, PostRevision, PostStage, PostTopic, RevisionKind,
+    User,
 };
 
 pub const MAX_NOTE: usize = 300;
@@ -190,7 +192,7 @@ pub async fn history(post: &Post, viewer: Option<u64>) -> laravel::Result<Option
         }
         versions.push(Version {
             number: revision.number,
-            blocks: view::shown(revisions::parse(revision), view::pictures(post, None).await?),
+            blocks: as_it_stood(post, revision).await?,
             edit_kind: revision.edit_kind.clone(),
             note: revision.note.clone(),
             at: revision.created_at,
@@ -199,6 +201,77 @@ pub async fn history(post: &Post, viewer: Option<u64>) -> laravel::Result<Option
     }
 
     Ok(Some(versions))
+}
+
+/// The blocks of one stored version with the pictures it named, also those a later
+/// correction took out. Each is addressed through that version, which checks the reader anew.
+async fn as_it_stood(post: &Post, revision: &PostRevision) -> laravel::Result<Vec<ViewBlock>> {
+    let blocks = revisions::parse(revision);
+    let mut pictures = Vec::new();
+    for media in content::media_of(&blocks) {
+        let Some(asset) = MediaAsset::find(media)
+            .await?
+            .filter(|asset| asset.owner_id == post.author_id)
+        else {
+            continue;
+        };
+        pictures.push(Block::Image {
+            key: String::new(),
+            media,
+            alt: String::new(),
+            caption: None,
+            full_width: false,
+            file: Some(PictureFile {
+                url: format!("/posts/{}/history/{}/media/{media}", post.public_id, revision.number),
+                width: asset.width,
+                height: asset.height,
+            }),
+        });
+    }
+
+    Ok(view::shown(blocks, pictures))
+}
+
+/// Why a post that once could be read is not there now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gone {
+    Archived,
+    Deleted,
+}
+
+impl Gone {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Archived => "archived",
+            Self::Deleted => "deleted",
+        }
+    }
+}
+
+/// What to tell `viewer` about a post they cannot open: only somebody its audience would let
+/// in learns that it was put away or deleted, and nothing else. For everybody else, and for a
+/// post that was never published, this is `None`: the address answers as one never used.
+pub async fn gone(post: &Post, viewer: Option<u64>) -> laravel::Result<Option<Gone>> {
+    let why = match post.stage {
+        PostStage::Archived => Gone::Archived,
+        PostStage::Trashed => Gone::Deleted,
+        _ => return Ok(None),
+    };
+    if post.published_at.is_none() {
+        return Ok(None);
+    }
+    if viewer == Some(post.author_id) {
+        return Ok(Some(why));
+    }
+    let visible = User::find(post.author_id)
+        .await?
+        .is_some_and(|author| accounts::is_visible(&author));
+    if !visible {
+        return Ok(None);
+    }
+    let relation = privacy::relation(post.author_id, viewer).await?;
+
+    Ok(decide(&audience::rule(post).await?, &relation).allowed.then_some(why))
 }
 
 /// Posts whose pin still holds.

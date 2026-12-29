@@ -38,7 +38,7 @@ impl ListQuery {
 /// How a save made while writing ended. The page stays, so the answer is data.
 async fn autosave(user: &User, target: Target, form: Compose) -> laravel::Result<Response> {
     ensure_can_publish(user)?;
-    let (seen, mine) = (form.version(), form.blocks()?);
+    let (seen, mine, base) = (form.version(), form.blocks()?, form.base()?);
     let known = match &target {
         Target::New(client_id) => {
             Post::first_where(Post::author_id.eq(user.id) & Post::client_id.eq(client_id.as_str()))
@@ -67,7 +67,7 @@ async fn autosave(user: &User, target: Target, form: Compose) -> laravel::Result
             let Some(id) = known else {
                 laravel::abort!(404);
             };
-            let Some(conflict) = drafts::conflict(user.id, &id, seen, mine).await? else {
+            let Some(conflict) = drafts::conflict(user.id, &id, seen, base, mine).await? else {
                 laravel::abort!(404);
             };
             Ok(Json(json!({ "id": id, "conflict": conflict }))
