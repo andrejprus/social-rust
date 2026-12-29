@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 02.86**
+**Current version 02.88**
 
 ## 2026-12-29
 
 ### Posts
 
+- **02.88** · The link card form keeps what you saved, the card stays when tracking tags are removed and names the page's language
+- **02.87** · A co-author's approval now covers the link card too, and a waiting scheduled post says why
 - **02.86** · Demo accounts show co-authors, posts with an end and link cards
 - **02.85** · Filter your posts by those with a link card
 - **02.84** · Remove tracking tags from links before publishing, and see where a link goes when its words name another site

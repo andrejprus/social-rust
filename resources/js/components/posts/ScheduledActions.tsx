@@ -16,6 +16,8 @@ export function ScheduledActions({ post, version, planned }: { post: string; ver
     const { errors } = usePage().props;
     const action = useAction<'release' | 'unschedule'>();
     const [asking, setAsking] = useState<'move' | 'release' | null>(null);
+    // Errors are shared by the page; only the post that asked shows them.
+    const [refused, setRefused] = useState(false);
 
     return (
         <div className="form-stack">
@@ -53,7 +55,7 @@ export function ScheduledActions({ post, version, planned }: { post: string; ver
                     {t('schedule.unschedule')}
                 </Button>
             </div>
-            <ErrorText>{errors.publication}</ErrorText>
+            <ErrorText>{refused ? errors.publication : undefined}</ErrorText>
             <ScheduleDialog
                 open={asking === 'move'}
                 post={post}
@@ -69,13 +71,19 @@ export function ScheduledActions({ post, version, planned }: { post: string; ver
                 icon="send"
                 variant="primary"
                 busy={action.running === 'release'}
-                onConfirm={() =>
+                onConfirm={() => {
+                    setRefused(false);
                     router.post(
                         `/posts/${post}/publication`,
                         {},
-                        action.track('release', { preserveScroll: true, onFinish: () => setAsking(null) }),
-                    )
-                }
+                        action.track('release', {
+                            preserveScroll: true,
+                            preserveState: true,
+                            onError: () => setRefused(true),
+                            onFinish: () => setAsking(null),
+                        }),
+                    );
+                }}
                 onClose={() => setAsking(null)}
             />
         </div>

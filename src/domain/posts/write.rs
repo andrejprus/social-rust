@@ -291,7 +291,7 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
             if super::expiry::ended(post) {
                 return Ok(Saved::Ended);
             }
-            let mark = super::coauthors::mark(&blocks, &choice).await?;
+            let mark = super::coauthors::mark(post.id, &blocks, &choice).await?;
             if super::coauthors::pending(post.id, &mark).await? {
                 return Ok(Saved::AwaitingCoauthors);
             }

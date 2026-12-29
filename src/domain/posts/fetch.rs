@@ -368,7 +368,7 @@ pub struct FetchLinkCard {
 }
 
 // One at a time for one address, and a failure waits for somebody to ask again.
-#[job(tries = 1, unique)]
+#[job(tries = 1, unique_for = 10.minutes())]
 impl FetchLinkCard {
     fn unique_id(&self) -> String {
         self.url_key.clone()

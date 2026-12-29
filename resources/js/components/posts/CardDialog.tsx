@@ -38,7 +38,7 @@ export function CardDialog({ post, open, onClose }: { post: string; open: boolea
 
 function CardLoader({ post }: { post: string }) {
     const t = useT();
-    const [state, setState] = useState<{ editing: Editing | null } | 'loading' | 'failed'>('loading');
+    const [state, setState] = useState<{ editing: Editing | null; loaded: number } | 'loading' | 'failed'>('loading');
     const [version, setVersion] = useState(0);
     const reload = useCallback(() => setVersion((value) => value + 1), []);
 
@@ -50,7 +50,7 @@ function CardLoader({ post }: { post: string }) {
             signal: stop.signal,
         })
             .then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error())))
-            .then((editing: Editing | null) => setState({ editing }))
+            .then((editing: Editing | null) => setState({ editing, loaded: version }))
             .catch(() => {
                 if (!stop.signal.aborted) setState('failed');
             });
@@ -79,7 +79,8 @@ function CardLoader({ post }: { post: string }) {
     }
     if (!state.editing) return <p className="muted">{t('link_card.no_address')}</p>;
 
-    return <CardForm key={version} post={post} editing={state.editing} reload={reload} />;
+    // Keyed by the fetch it shows: the fields start again only once the new values are here.
+    return <CardForm key={state.loaded} post={post} editing={state.editing} reload={reload} />;
 }
 
 function CardForm({ post, editing, reload }: { post: string; editing: Editing; reload: () => void }) {

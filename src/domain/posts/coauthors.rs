@@ -9,24 +9,30 @@ use sha2::{Digest, Sha256};
 
 use super::audience;
 use super::content::{self, Block};
-use super::{list, owned, revisions};
+use super::{cards, list, owned, revisions};
 use crate::config::posts::PostsConfig;
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::{accounts, blocking};
 use crate::models::{CoauthorStatus, Post, PostCoauthor, PostStage, User};
 
-/// What an approval covers: the words, pictures and readers. Moving the time changes none.
-pub(crate) async fn mark(blocks: &[Block], choice: &audience::Choice) -> laravel::Result<String> {
+/// What an approval covers: the words, pictures, readers and the link card. Moving the time
+/// changes none of them.
+pub(crate) async fn mark(post: u64, blocks: &[Block], choice: &audience::Choice) -> laravel::Result<String> {
     let mut blocks = content::normalize(blocks.to_vec());
     content::merge_duplicates(&mut blocks);
-    let seen = serde_json::to_string(&(blocks, choice))?;
+    let seen = serde_json::to_string(&(blocks, choice.clone().tidied(), cards::signed(post).await?))?;
 
     Ok(audience::hex(&Sha256::digest(seen.as_bytes())))
 }
 
 async fn stored_mark(post: &Post) -> laravel::Result<String> {
-    mark(&revisions::blocks_of(post).await?, &audience::stored(post).await?).await
+    mark(
+        post.id,
+        &revisions::blocks_of(post).await?,
+        &audience::stored(post).await?,
+    )
+    .await
 }
 
 async fn rows(post: u64) -> laravel::Result<Vec<PostCoauthor>> {

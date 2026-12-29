@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::io::Cursor;
 
 use image::{ImageFormat, Rgb, RgbImage};
-use laravel::db::{self, seeder};
+use laravel::db::{self, col, seeder};
 use laravel::model::{create, update};
 use laravel::storage;
 use laravel::time::{Timestamp, ToSpan};
@@ -978,7 +978,7 @@ const SIGNERS: [usize; 10] = [10, 5, 1, 3, 4, 7, 6, 9, 8, 2];
 /// A friend signs the first post, is asked about the unfinished one and approved an earlier
 /// text of the scheduled one.
 async fn signed(author: u64, friend: u64, shown: &Post) -> laravel::Result<()> {
-    let number = shown.client_id.trim_end_matches("-1").to_owned();
+    let number = shown.client_id.strip_suffix("-1").unwrap_or(&shown.client_id);
     let asked = [
         (format!("{number}-1"), CoauthorStatus::Approved, Some("first")),
         (format!("{number}-3"), CoauthorStatus::Invited, None),
@@ -989,6 +989,12 @@ async fn signed(author: u64, friend: u64, shown: &Post) -> laravel::Result<()> {
             continue;
         };
         let mark = seen.map(|seen| audience::hex(&Sha256::digest(seen.as_bytes())));
+        // The demo posts are signed by the one account chosen here.
+        PostCoauthor::query()
+            .filter(PostCoauthor::post_id.eq(post.id))
+            .filter(col("post_coauthors.user_id").ne(friend))
+            .delete()
+            .await?;
         PostCoauthor::first_or_create(
             PostCoauthor::post_id.eq(post.id) & PostCoauthor::user_id.eq(friend),
             create!(PostCoauthor {
@@ -1043,9 +1049,14 @@ async fn ending(author: u64, number: usize, shown: &Post, topics: &[String], age
     Ok(())
 }
 
-async fn card_picture(number: usize) -> laravel::Result<String> {
-    let path = format!("card-demo-{number}.png");
-    storage::disk(MEDIA_DISK)?.put(&path, picture(number)?).await?;
+async fn card_picture(number: usize, kind: &str) -> laravel::Result<String> {
+    let path = format!("card-demo-{number}-{kind}.png");
+    let shade = match kind {
+        "image" => 1,
+        "cover" => 2,
+        _ => 0,
+    };
+    storage::disk(MEDIA_DISK)?.put(&path, picture(number + shade)?).await?;
 
     Ok(path)
 }
@@ -1058,7 +1069,7 @@ async fn carded(author: u64, number: usize, topics: &[String], age: i64) -> lara
         ..Choice::default()
     };
     let text = format!("Our neighbourhood letter for this month is here: {address}");
-    let shown = post(
+    let mut shown = post(
         author,
         &format!("demo-post-{number}-14"),
         PostStage::Published,
@@ -1069,44 +1080,51 @@ async fn carded(author: u64, number: usize, topics: &[String], age: i64) -> lara
     )
     .await?;
     let url_key = audience::hex(&Sha256::digest(address.as_bytes()));
-    let card = LinkCard::first_or_create(
+    let mut card = LinkCard::first_or_create(
         LinkCard::url_key.eq(url_key.clone()),
         create!(LinkCard {
             url_key: url_key,
             url: address.clone(),
             domain: "example.com",
-            final_url: Some(address.clone()),
-            title: Some(format!("Neighbourhood letter, issue {number}")),
-            description: Some("Dates, small news and who lends what this month.".to_owned()),
-            publisher: Some("Example Street".to_owned()),
-            lang: Some("en".to_owned()),
-            icon_path: Some(card_picture(number + 1).await?),
-            image_path: Some(card_picture(number + 2).await?),
             status: LinkStatus::Ready,
-            fetched_at: Some(days_ago(age)),
         }),
     )
     .await?;
-    let cover = match PostLinkCard::first_where(PostLinkCard::post_id.eq(shown.id)).await? {
-        Some(kept) => kept.cover_path.clone(),
-        None => Some(card_picture(number + 3).await?),
-    };
-    PostLinkCard::first_or_create(
+    update!(card {
+        final_url: Some(address.clone()),
+        title: Some(format!("Neighbourhood letter, issue {number}")),
+        description: Some("Dates, small news and who lends what this month.".to_owned()),
+        publisher: Some("Example Street".to_owned()),
+        lang: Some("en".to_owned()),
+        icon_path: Some(card_picture(number, "icon").await?),
+        image_path: Some(card_picture(number, "image").await?),
+        status: LinkStatus::Ready,
+        fetched_at: Some(days_ago(age)),
+    })
+    .await?;
+    let variant = if number.is_multiple_of(2) { "narrow" } else { "wide" };
+    let mut row = PostLinkCard::first_or_create(
         PostLinkCard::post_id.eq(shown.id),
         create!(PostLinkCard {
             post_id: shown.id,
             link_card_id: card.id,
-            title: Some("This month's letter".to_owned()),
-            description: Some("Read it before Saturday.".to_owned()),
             enabled: true,
-            variant: if number.is_multiple_of(2) { "narrow" } else { "wide" },
+            variant: variant,
             position: "below",
-            cover_path: cover,
-            cover_alt: Some("A plain colour study of an evening sky".to_owned()),
         }),
     )
     .await?;
-    let mut shown = shown;
+    update!(row {
+        link_card_id: card.id,
+        title: Some("This month's letter".to_owned()),
+        description: Some("Read it before Saturday.".to_owned()),
+        enabled: true,
+        variant: variant.to_owned(),
+        position: "below".to_owned(),
+        cover_path: Some(card_picture(number, "cover").await?),
+        cover_alt: Some("A plain colour study of an evening sky".to_owned()),
+    })
+    .await?;
     update!(shown {
         canonical_url: Some(address)
     })

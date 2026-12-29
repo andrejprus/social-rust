@@ -67,6 +67,40 @@ pub fn web(url: &str) -> Option<Url> {
     plain.then_some(url)
 }
 
+/// The address without the tags that follow who clicked; unchanged if it has none.
+pub fn without_tracking(url: &str) -> String {
+    let (rest, hash) = url.split_at(url.find('#').unwrap_or(url.len()));
+    let Some((path, query)) = rest.split_once('?') else {
+        return url.to_owned();
+    };
+    let tracking = |pair: &&str| {
+        let name = pair.split('=').next().unwrap_or_default().to_ascii_lowercase();
+        name.starts_with("utm_") || name == "fbclid" || name == "gclid"
+    };
+    let kept: Vec<&str> = query.split('&').filter(|pair| !tracking(pair)).collect();
+    if kept.len() == query.split('&').count() {
+        return url.to_owned();
+    }
+    let query = if kept.is_empty() {
+        String::new()
+    } else {
+        format!("?{}", kept.join("&"))
+    };
+
+    format!("{path}{query}{hash}")
+}
+
+/// The address as the post writes it now, if it still names the one a card was made for.
+pub fn named(blocks: &[Block], address: &str) -> Option<String> {
+    let found = of(blocks);
+    if found.iter().any(|url| url == address) {
+        return Some(address.to_owned());
+    }
+    let plain = without_tracking(address);
+
+    found.into_iter().find(|url| without_tracking(url) == plain)
+}
+
 /// Every web address of a post, links of words and written ones, in reading order.
 pub fn of(blocks: &[Block]) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();

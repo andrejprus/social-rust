@@ -63,8 +63,7 @@ pub(crate) async fn sync(post: &Post, blocks: &[Block]) -> laravel::Result<()> {
     let shown = match row(post.id).await? {
         Some(row) if row.enabled => LinkCard::find(row.link_card_id)
             .await?
-            .map(|card| card.url)
-            .filter(|url| links::of(blocks).contains(url)),
+            .and_then(|card| links::named(blocks, &card.url)),
         _ => None,
     };
     if shown != post.canonical_url {
@@ -73,6 +72,27 @@ pub(crate) async fn sync(post: &Post, blocks: &[Block]) -> laravel::Result<()> {
     }
 
     Ok(())
+}
+
+/// What of the card a co-author approves.
+pub(crate) async fn signed(post: u64) -> laravel::Result<Option<String>> {
+    let Some(row) = row(post).await? else {
+        return Ok(None);
+    };
+    let Some(card) = LinkCard::find(row.link_card_id).await? else {
+        return Ok(None);
+    };
+
+    Ok(Some(serde_json::to_string(&(
+        links::without_tracking(&card.url),
+        row.title,
+        row.description,
+        row.enabled,
+        row.variant,
+        row.position,
+        row.cover_path,
+        row.cover_alt,
+    ))?))
 }
 
 /// Chooses the address the card is about and how it looks.
@@ -284,6 +304,9 @@ pub async fn remove_cover(author: u64, public_id: &str) -> laravel::Result<bool>
 #[serde(rename_all = "camelCase")]
 pub struct CardView {
     pub url: String,
+    /// Written by the author and not by the page, so not in the page's language.
+    pub own_title: bool,
+    pub own_description: bool,
     pub domain: String,
     pub title: Option<String>,
     pub description: Option<String>,
@@ -303,9 +326,9 @@ pub async fn view(post: &Post, blocks: &[Block], share: Option<&str>) -> laravel
     let Some(card) = LinkCard::find(row.link_card_id).await? else {
         return Ok(None);
     };
-    if !links::of(blocks).contains(&card.url) {
+    let Some(url) = links::named(blocks, &card.url) else {
         return Ok(None);
-    }
+    };
     let query = share.map(|token| format!("?share={token}")).unwrap_or_default();
     let file = |kind: &str| format!("/posts/{}/link-card/{kind}{query}", post.public_id);
     let cover = if row.cover_path.is_some() {
@@ -317,7 +340,9 @@ pub async fn view(post: &Post, blocks: &[Block], share: Option<&str>) -> laravel
     let (cover_url, cover_alt) = cover.map_or((None, None), |(url, alt)| (Some(url), alt));
 
     Ok(Some(CardView {
-        url: card.url,
+        url,
+        own_title: row.title.is_some(),
+        own_description: row.description.is_some(),
         domain: card.domain,
         title: row.title.or(card.title),
         description: row.description.or(card.description),
@@ -371,7 +396,8 @@ pub async fn editing(post: &Post) -> laravel::Result<Option<Editing>> {
     if !editable(post.stage) {
         return Ok(None);
     }
-    let addresses = links::of(&revisions::blocks_of(post).await?);
+    let blocks = revisions::blocks_of(post).await?;
+    let addresses = links::of(&blocks);
     let row = row(post.id).await?;
     if addresses.is_empty() && row.is_none() {
         return Ok(None);
@@ -386,7 +412,9 @@ pub async fn editing(post: &Post) -> laravel::Result<Option<Editing>> {
     }
 
     Ok(Some(Editing {
-        url: card.as_ref().map(|card| card.url.clone()),
+        url: card
+            .as_ref()
+            .map(|card| links::named(&blocks, &card.url).unwrap_or_else(|| card.url.clone())),
         status: card.as_ref().map(|card| card.status),
         previews: laravel::config().section::<PostsConfig>().link_previews,
         addresses,

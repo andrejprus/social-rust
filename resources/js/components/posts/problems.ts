@@ -9,6 +9,8 @@ const problems: Record<string, Key> = {
     overdue: 'schedule.problem_overdue',
     failed: 'schedule.problem_failed',
     stuck: 'schedule.problem_stuck',
+    coauthor: 'schedule.problem_coauthor',
+    ended: 'schedule.problem_ended',
 };
 
 export const scheduleProblem = (problem: string): Key => problems[problem] ?? 'schedule.problem_failed';
