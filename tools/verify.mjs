@@ -41,7 +41,7 @@ step('Rust tests', 'cargo', ['test']);
 if (existsSync('.tools/bin/cargo-audit')) step('cargo audit', '.tools/bin/cargo-audit', ['audit']);
 else skip('cargo audit', 'run node tools/verify.mjs --setup');
 if (existsSync('.tools/bin/cargo-deny') && tests) {
-    step('cargo deny', '.tools/bin/cargo-deny', ['check', '--config', 'tests/deny.toml', 'bans', 'sources']);
+    step('cargo deny', '.tools/bin/cargo-deny', ['--config', 'tests/deny.toml', 'check', 'bans', 'sources']);
 } else skip('cargo deny', 'needs tests/ and node tools/verify.mjs --setup');
 step('npm audit', 'npm', ['audit']);
 step('TypeScript', bin('tsc'), ['--noEmit']);
