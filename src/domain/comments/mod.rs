@@ -10,6 +10,7 @@ pub mod curation;
 pub mod follows;
 pub mod quote;
 pub mod reads;
+pub mod search;
 pub mod thread;
 pub mod tree;
 pub mod write;
@@ -238,6 +239,16 @@ pub async fn reach(viewer: u64, id: u64) -> laravel::Result<Option<(Access, Comm
     Ok(access_to(viewer, post).await?.map(|access| (access, row)))
 }
 
+/// The first words of a text, to say which one is meant.
+pub(crate) fn excerpt(text: &str) -> String {
+    const MOST_CHARS: usize = 80;
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    match line.char_indices().nth(MOST_CHARS) {
+        Some((end, _)) => format!("{}…", &line[..end]),
+        None => line,
+    }
+}
+
 /// The handles written in a text with `@`, in order and without repeats.
 pub fn handles_in(text: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
@@ -289,7 +300,11 @@ pub fn without_handles(text: &str, hidden: &HashSet<String>, stand_in: &str) -> 
 
 /// The handles among `texts` that name somebody with a block between them and the reader.
 pub(crate) async fn hidden_handles(access: &Access, texts: &[&str]) -> laravel::Result<HashSet<String>> {
-    if access.blocked.is_empty() {
+    hidden_among(&access.blocked, texts).await
+}
+
+pub(crate) async fn hidden_among(blocked: &HashSet<u64>, texts: &[&str]) -> laravel::Result<HashSet<String>> {
+    if blocked.is_empty() {
         return Ok(HashSet::new());
     }
     let named: HashSet<String> = texts.iter().flat_map(|text| handles_in(text)).collect();
@@ -303,7 +318,7 @@ pub(crate) async fn hidden_handles(access: &Access, texts: &[&str]) -> laravel::
 
     Ok(profiles
         .into_iter()
-        .filter(|(user, _)| access.blocked.contains(user))
+        .filter(|(user, _)| blocked.contains(user))
         .map(|(_, handle)| handle)
         .collect())
 }

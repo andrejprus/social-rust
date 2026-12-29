@@ -112,6 +112,11 @@ const MODULES: &[Link] = &[
         icon: "forum",
     },
     Link {
+        key: "discussions",
+        path: "/discussions",
+        icon: "discussions",
+    },
+    Link {
         key: "wiki",
         path: "/wiki",
         icon: "wiki",

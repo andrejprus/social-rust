@@ -1,4 +1,4 @@
-import { InfiniteScroll, router, usePage, useRemember, WhenVisible } from '@inertiajs/react';
+import { InfiniteScroll, Link, router, usePage, useRemember, WhenVisible } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { useT } from '../../lib/i18n';
@@ -11,7 +11,7 @@ import { ConfirmDialog } from '../Dialog';
 import { Pending, Skeleton } from '../Loading';
 import { Menu, type MenuItem } from '../Menu';
 import { ErrorState } from '../States';
-import { Button } from '../ui';
+import { Button, buttonClass } from '../ui';
 import { When } from '../When';
 import { Composer, selectionWithin } from './Composer';
 import { EditReply } from './EditReply';
@@ -476,6 +476,20 @@ function Branches({
                     onSelect: () => setNoting({ comment: node.id, kind: 'editorial', note }),
                 });
             }
+            if (isRoot) {
+                items.push({
+                    label: t('discussions.this_branch'),
+                    icon: 'search',
+                    href: `/discussions?post=${post}&root=${held.id}`,
+                });
+            }
+            if (node.author?.handle && !node.anonymous) {
+                items.push({
+                    label: t('discussions.this_writer'),
+                    icon: 'user',
+                    href: `/discussions?post=${post}&by=${node.author.handle}`,
+                });
+            }
             if (isRoot && meta.postAuthor && branches.length > 1) {
                 items.push({ label: t('comments.link'), icon: 'link', onSelect: () => setLinking(node.id) });
             }
@@ -721,6 +735,12 @@ function Branches({
                         <When text="comments.closes_at" at={meta.closesAt} time />
                     </p>
                 )}
+                <div>
+                    <Link href={`/discussions?post=${post}`} className={buttonClass('secondary')}>
+                        <AppIcon name="filter" />
+                        {t('discussions.filter_replies')}
+                    </Link>
+                </div>
                 {meta.pinned && (
                     <div className="reply-pinned">
                         <Button type="button" variant="link" icon="pin" onClick={() => jump(meta.pinned!.id)}>

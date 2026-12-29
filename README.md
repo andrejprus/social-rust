@@ -101,6 +101,7 @@ Signed-in members reply to a post and to each other. A reply follows the post: i
 - A reply can be private: only the post author and the person who started that branch read it.
 - Between two people with a block, neither sees the other's replies. A removed or hidden reply that has replies under it stays as an empty place.
 - `/comments/{id}` is the permanent address of a reply.
+- `/discussions` lists the replies you can read, filtered by post, branch, writer, whose replies, who sees them, questions, links, your unanswered mentions, replies after an edit, or branches the post author has not answered.
 - A reply to the post can ask a question; its asker or the post author marks a solution, which keeps earlier ones, and can reopen it. The author pins one of their own replies, links related branches and adds editorial notes; writers can add reasoning to their own answers.
 - The post author decides when replies open and close, what is said on closing, whether only people named in the post may reply, one branch that stays open, and whether readers may give several reactions.
 - Deleting a reply removes its words, picture and quotes of it; the replies under it stay. Deleting an account does the same for all of its replies.
@@ -169,12 +170,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.75**
+**Current version 03.76**
 
 ### 2026-12-30
 
 #### Comments
 
+- **03.76** · Find replies across discussions on the new Discussions page, with filters by post, branch, writer, questions, links, mentions and more
 - **03.75** · Pin your own reply, link related branches and add editorial notes to the discussion under your post
 - **03.74** · Ask a question under a post, mark its solution and reopen it, and add reasoning to your own answer
 

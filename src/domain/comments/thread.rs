@@ -12,7 +12,7 @@ use serde::Serialize;
 use super::controls::{self, Settings};
 use super::curation;
 use super::tree::{self, Tree};
-use super::{Access, Closed, MAX_BODY, hidden_handles, quote, without_handles};
+use super::{Access, Closed, MAX_BODY, excerpt, hidden_handles, quote, without_handles};
 use crate::domain::feed::prefs;
 use crate::domain::posts::mentions;
 use crate::domain::privacy::profile::may_see_card;
@@ -322,16 +322,6 @@ impl People {
                 .filter(|_| shown)
                 .map(|path| format!("{AVATAR_PATH}/{path}")),
         })
-    }
-}
-
-/// The first words of a reply, to say which one is meant.
-fn excerpt(text: &str) -> String {
-    const MOST_CHARS: usize = 80;
-    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    match line.char_indices().nth(MOST_CHARS) {
-        Some((end, _)) => format!("{}…", &line[..end]),
-        None => line,
     }
 }
 

@@ -6,6 +6,7 @@ pub mod circles;
 pub mod comment_marks;
 pub mod comments;
 pub mod confirmation;
+pub mod discussions;
 pub mod feed;
 pub mod feed_choices;
 pub mod feed_reads;

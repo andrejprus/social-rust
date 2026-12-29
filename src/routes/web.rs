@@ -6,12 +6,12 @@ use laravel::prelude::*;
 use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, circles, comment_marks, comments, confirmation, feed, feed_choices, feed_reads,
-    feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources, follows, friend_requests,
-    friend_settings, friends, handle, introductions, name, navigation_preferences, onboarding, pages, passwords,
-    post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
-    post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
-    reaction_settings, reactions, recovery, starter_sets, thread_settings, two_factor, verification,
+    account, auth, avatar, blocks, circles, comment_marks, comments, confirmation, discussions, feed, feed_choices,
+    feed_reads, feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources, follows,
+    friend_requests, friend_settings, friends, handle, introductions, name, navigation_preferences, onboarding, pages,
+    passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions,
+    post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach,
+    profile, reaction_settings, reactions, recovery, starter_sets, thread_settings, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -260,6 +260,10 @@ fn feeds(route: &mut Router) {
     route
         .delete("/feed/choices/{id}", feed_choices::destroy)
         .middleware(Throttle::per_minute(60).bucket("feed-choice"));
+    route.get("/discussions", discussions::index);
+    route
+        .get("/discussions/count", discussions::count)
+        .middleware(Throttle::per_minute(60).bucket("discussion-count"));
     route.get("/feed/history", feed_reads::history);
     route
         .delete("/feed/history/{post}", feed_reads::forget)

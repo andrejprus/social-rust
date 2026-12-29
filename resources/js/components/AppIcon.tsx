@@ -302,6 +302,7 @@ export const sectionIcons = {
     events: IconCalendarEvent,
     pages: IconFlag,
     forum: IconMessages,
+    discussions: IconMessages,
     wiki: IconBook,
     places: IconMapPin,
     trips: IconPlane,
