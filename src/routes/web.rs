@@ -57,13 +57,16 @@ fn signed_in(route: &mut Router) {
         .post("/confirm-password", confirmation::confirm)
         .middleware(Throttle::per_minute(5).bucket("confirm-password"));
 
-    route.get("/verify-email", verification::notice);
+    route.get("/email/verify", verification::notice);
     route
-        .post("/verify-email", verification::resend)
+        .post("/email/resend", verification::resend)
         .middleware(Throttle::per_minute(6).bucket("verification-resend"));
     route
-        .get("/verify-email/{id}/{hash}", verification::verify)
-        .middleware(Throttle::per_minute(6).bucket("verification-verify"));
+        .get("/email/verify/{id}/{hash}", verification::preview)
+        .middleware(Throttle::per_minute(20).bucket("verification-preview"));
+    route
+        .post("/email/confirm", verification::confirm)
+        .middleware(Throttle::per_minute(10).bucket("verification-confirm"));
 
     route.post("/settings/avatar", profile::update_avatar);
     route.delete("/settings/avatar", profile::destroy_avatar);

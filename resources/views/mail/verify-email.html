@@ -1,0 +1,15 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ __("mail.verify_subject") }}</h1>
+    <p>{{ __("mail.verify_text", app=app_name) }}</p>
+
+    {{ mail.button(__("mail.verify_button"), url) }}
+
+    <p>{{ __("mail.verify_lifetime", minutes=minutes) }}</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}{{ __("mail.verify_paste") }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

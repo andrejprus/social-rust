@@ -1,5 +1,5 @@
+use laravel::auth::Auth;
 use laravel::auth::events::Registered;
-use laravel::auth::{Auth, EmailVerification};
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::mail::{self, Message};
@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::{db, lang};
 
+use crate::domain::email_verification;
 use crate::domain::registration::{self, MinimumAge, NewAccount, VisibleText, mask_email, normalize_email};
 use crate::http::handlers::pages;
 use crate::models::User;
@@ -71,10 +72,7 @@ pub async fn show_register() -> Page {
 }
 
 /// Answers the same whether the address is new or taken, so accounts cannot be probed.
-pub async fn register(
-    verification: EmailVerification<User>,
-    Valid(form): Valid<Register>,
-) -> laravel::Result<Redirect> {
+pub async fn register(Valid(form): Valid<Register>) -> laravel::Result<Redirect> {
     // `required` above guarantees the date.
     let Some(birth_date) = form.birth_date else {
         laravel::abort!(422);
@@ -92,7 +90,7 @@ pub async fn register(
     match registration::register(account).await {
         Ok(user) => {
             laravel::event::dispatch(Registered { user: user.clone() }).await?;
-            verification.send_link(&user).await?;
+            email_verification::register(&user).await?;
         }
         Err(error) if db::is_unique_violation(&error) => {
             let text = lang::get!("mail.account_exists_text", url = laravel::url::to("/login"));
