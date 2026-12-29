@@ -1,5 +1,5 @@
 import { Link, useRemember } from '@inertiajs/react';
-import { useId, useRef, type PointerEvent, type ReactNode } from 'react';
+import { useId, useRef, type PointerEvent } from 'react';
 
 import { useT, type Key } from '../../lib/i18n';
 import { sendJson } from '../../lib/send';
@@ -12,6 +12,7 @@ import type { PostView } from '../posts/types';
 import { Avatar, Button, buttonClass } from '../ui';
 import { flatBlocks, headline, readingMinutes, swiped, teaser, usualDisplay, type FeedDisplay } from './display';
 import { FeedDate } from './FeedDate';
+import { FeedStack } from './FeedStack';
 import type { FeedItem } from './types';
 
 /** What the reader can say about how far they have read, on one card. */
@@ -122,8 +123,6 @@ export interface FeedCardProps {
     onRead?: () => void;
     /** Passes it over for now. */
     onSkip?: () => void;
-    /** What stands under the card, such as its other versions. */
-    children?: ReactNode;
 }
 
 /** One post of a feed, with what marks it out and the ways to deal with it. */
@@ -138,7 +137,6 @@ export function FeedCard({
     position,
     onRead,
     onSkip,
-    children,
 }: FeedCardProps) {
     const t = useT();
     const id = useId();
@@ -295,7 +293,7 @@ export function FeedCard({
                     {foot}
                 </PostArticle>
             )}
-            {children}
+            {item.stack && <FeedStack id={item.id} stack={item.stack} />}
         </div>
     );
 }

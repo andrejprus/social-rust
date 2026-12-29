@@ -8,6 +8,26 @@ export const orderIcons: Record<FeedOrder, IconName> = { newest: 'clock', faves:
 
 export const tabIcons: Record<FeedTab, IconName> = { all: 'home', following: 'rss', close: 'heart', faves: 'star' };
 
+/** One of the posts that say the same thing. */
+export interface Version {
+    id: string;
+    author: { id: number; name: string; handle: string; avatarUrl: string | null };
+    publishedAt: string | null;
+    /** What its author wrote beside the link or the pictures. */
+    note: string;
+    /** The earliest of them. */
+    original: boolean;
+    /** The one on the card. */
+    shown: boolean;
+    own: boolean;
+}
+
+export interface Stacked {
+    versions: Version[];
+    people: number;
+    expanded: boolean;
+}
+
 export interface FeedItem {
     id: string;
     post: PostView;
@@ -24,6 +44,8 @@ export interface FeedItem {
     topic?: string | null;
     /** Its author said a correction changed much. */
     corrected?: boolean;
+    /** The repeats folded under it. */
+    stack?: Stacked | null;
 }
 
 export type EmptyReason = 'filtered' | 'no_sources' | 'muted' | 'quiet' | 'rules';

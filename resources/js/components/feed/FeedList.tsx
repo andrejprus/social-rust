@@ -142,6 +142,17 @@ export function FeedList({
     const [reading, setReading] = useState<string | null>(null);
     const [skipped, setSkipped] = useRemember<string[]>([], `feed-skipped:${remember}`);
     const shown = (item: FeedItem) => changes.patched[item.id] ?? item.post;
+    /** A stacked copy that was withdrawn leaves the stack. */
+    const standing = (item: FeedItem): FeedItem =>
+        item.stack
+            ? {
+                  ...item,
+                  stack: {
+                      ...item.stack,
+                      versions: item.stack.versions.filter((version) => !(version.id in changes.gone)),
+                  },
+              }
+            : item;
     const read = all.find((item) => item.id === reading && !(item.id in changes.gone));
     // One line, below the last post that is new: what the reader wrote is neither new nor old.
     const visit = days ? all.map((item) => item.newSinceVisit).lastIndexOf(true) + 1 : 0;
@@ -314,7 +325,7 @@ export function FeedList({
                                 />
                             ) : (
                                 <FeedCard
-                                    item={item}
+                                    item={standing(item)}
                                     post={changes.patched[item.id]}
                                     unread={marks.unread(item)}
                                     updated={item.id in changes.waiting ? () => changes.update(item.id) : undefined}

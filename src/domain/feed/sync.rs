@@ -179,7 +179,7 @@ pub async fn check(scope: &Scope, check: Check) -> laravel::Result<Delta> {
         let arrangement = Arrangement {
             previous_visit: previous,
         };
-        items = Some(window::items(scope, check.tab, newest, arrangement).await?);
+        items = Some(window::items(scope, check.tab, newest, arrangement, &check.filters).await?);
     }
     let mut tabs = Vec::new();
     for tab in Tab::EVERY {

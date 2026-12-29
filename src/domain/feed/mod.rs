@@ -5,6 +5,7 @@
 pub mod audit;
 pub mod display;
 pub mod manage;
+pub mod merge;
 pub mod prefs;
 pub mod rank;
 pub mod ranked;

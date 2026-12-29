@@ -11,6 +11,7 @@ use laravel::storage::{self, FileResponse};
 use laravel::time::Timestamp;
 
 use crate::models::{MEDIA_DISK, MediaAsset, MediaStatus};
+use sha2::{Digest, Sha256};
 
 /// The longest side that is kept.
 const MAX_SIDE: u32 = 2560;
@@ -79,6 +80,10 @@ pub fn reencode(bytes: &[u8]) -> Option<Encoded> {
     })
 }
 
+pub fn content_hash(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 /// Stores an upload as a new picture of `owner`; `None` if it is not a picture that can be
 /// kept. Call outside a transaction: it works on files.
 pub async fn store(owner: u64, bytes: Vec<u8>) -> laravel::Result<Option<MediaAsset>> {
@@ -91,6 +96,7 @@ pub async fn store(owner: u64, bytes: Vec<u8>) -> laravel::Result<Option<MediaAs
     let public_id = laravel::str::random(24);
     let path = format!("{public_id}.{}", encoded.extension);
     let size = i64::try_from(encoded.bytes.len()).unwrap_or(i64::MAX);
+    let hash = content_hash(&encoded.bytes);
     storage::disk(MEDIA_DISK)?.put(&path, encoded.bytes).await?;
 
     let stored = create!(MediaAsset {
@@ -102,6 +108,7 @@ pub async fn store(owner: u64, bytes: Vec<u8>) -> laravel::Result<Option<MediaAs
         height: i64::from(encoded.height),
         bytes: size,
         status: MediaStatus::Ready,
+        content_hash: Some(hash),
     })
     .await;
     // A row that could not be written must not leave a file behind.

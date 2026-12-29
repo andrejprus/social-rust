@@ -206,6 +206,44 @@ impl FeedRuleFactory {
     }
 }
 
+/// What a reader decided about a stack of repeats.
+#[model]
+pub struct FeedChoice {
+    pub id: u64,
+    pub user_id: u64,
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+    /// `split`, `prefer`, `allow_copies`, `expanded` or `hide_shell`.
+    pub kind: String,
+    /// What the repeats share, or `author:<id>`.
+    pub cluster_key: String,
+    pub post_id: u64,
+    #[belongs_to]
+    pub post: BelongsTo<Post>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(FeedChoice)]
+pub struct FeedChoiceFactory;
+
+/// A stack left open, unless a state says otherwise.
+impl FeedChoiceFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<FeedChoice> {
+        create!(FeedChoice {
+            user: User::factory(),
+            post: Post::factory(),
+            kind: "expanded".to_owned(),
+            cluster_key: "en|link:example.com".to_owned(),
+        })
+    }
+
+    /// A copy kept out of the feed.
+    pub fn hidden(self) -> Self {
+        self.state(|choice, _| choice.kind("hide_shell".to_owned()))
+    }
+}
+
 /// One change of one post, numbered in the order it happened.
 #[model]
 pub struct FeedChange {

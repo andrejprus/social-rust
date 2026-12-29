@@ -5,6 +5,7 @@ pub mod blocks;
 pub mod circles;
 pub mod confirmation;
 pub mod feed;
+pub mod feed_choices;
 pub mod feed_reads;
 pub mod feed_rules;
 pub mod feed_settings;

@@ -285,7 +285,7 @@ pub async fn page(
         found.extend(ids.iter().filter_map(|id| posts.remove(id)));
         at = next;
     }
-    let items = window::items(scope, tab, found, arrangement).await?;
+    let items = window::items(scope, tab, found, arrangement, filters).await?;
 
     let below: Vec<u64> = held[at.min(held.len())..].iter().map(|entry| entry.id).collect();
     let remaining = match to {

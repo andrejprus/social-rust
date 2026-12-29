@@ -7,6 +7,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
 use crate::domain::feed::display::{self, Display};
+use crate::domain::feed::merge;
 use crate::domain::feed::prefs::{self, Settings};
 use crate::domain::feed::rank::{self, Ranking};
 use crate::domain::feed::ranked;
@@ -17,12 +18,16 @@ use crate::models::User;
 const SAMPLES: usize = 8;
 
 pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+    let viewer = user.id;
+
     Ok(inertia::render(
         "Settings/Feed",
         props! {
             "settings" => prefs::settings(user.id).await?,
             "display" => display::of(user.id).await?,
             "teasers" => display::TEASERS,
+            // Below the forms, so asked for when it comes into view.
+            "choices" => inertia::optional(async move || merge::decisions(viewer).await).rescue(),
             "shares" => rank::SHARES,
             "sessionLimits" => prefs::SESSION_LIMITS,
             "historyDays" => prefs::HISTORY_DAYS,

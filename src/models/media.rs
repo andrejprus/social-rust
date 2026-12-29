@@ -32,6 +32,8 @@ pub struct MediaAsset {
     pub status: MediaStatus,
     /// Since when no post's blocks have named it; empty while one does.
     pub loose_since: Option<Timestamp>,
+    /// Digest of the stored file: the same picture uploaded twice has the same one.
+    pub content_hash: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

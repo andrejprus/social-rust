@@ -19,7 +19,7 @@ pub use circle::{
     Circle, CircleAction, CircleChange, CircleColor, CircleFactory, CircleMember, CircleMemberFactory, CircleSymbol,
 };
 pub use feed::{
-    FeedChange, FeedChangeFactory, FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedRuleFactory,
+    FeedChange, FeedChangeFactory, FeedChoice, FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedRuleFactory,
     FeedSubscription, FeedSubscriptionFactory, FeedWindow, Mute, MuteFactory,
 };
 pub use follow::{Follow, FollowFactory, FollowPolicy, FollowStatus, StarterSet, StarterSetAuthor, StarterSetFactory};

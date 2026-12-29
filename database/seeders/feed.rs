@@ -7,9 +7,12 @@ use laravel::time::ToSpan;
 
 use crate::domain::feed::EVERY_TAB;
 use crate::domain::feed::display::Display;
+use crate::domain::feed::merge;
 use crate::domain::onboarding;
 use crate::domain::posts::audience;
-use crate::models::{FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedSubscription, Follow, Mute, Post, User};
+use crate::models::{
+    FeedChoice, FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedSubscription, Follow, Mute, Post, User,
+};
 
 use super::Demo;
 
@@ -229,6 +232,31 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
             to_at: to,
         })
         .await?;
+
+        // A stack left open and a preferred copy of the letter passed on.
+        let letter = Post::first_where(
+            Post::author_id.eq(ids[(number + 1) % ids.len()])
+                & Post::client_id.eq(format!("demo-post-{}-14", (number + 1) % ids.len() + 1)),
+        )
+        .await?;
+        if let Some(letter) = letter
+            && let Some(key) = merge::keys(std::slice::from_ref(&letter)).await?.remove(&letter.id)
+        {
+            for kind in [merge::EXPANDED, merge::PREFER] {
+                FeedChoice::first_or_create(
+                    FeedChoice::user_id.eq(user)
+                        & col("feed_choices.kind").eq(kind)
+                        & col("feed_choices.cluster_key").eq(key.clone()),
+                    create!(FeedChoice {
+                        user_id: user,
+                        kind: kind.to_owned(),
+                        cluster_key: key.clone(),
+                        post_id: letter.id,
+                    }),
+                )
+                .await?;
+            }
+        }
 
         let (tab, open_at, remember_tab, auto_refresh, order_by, fave_share) = HABITS[number % HABITS.len()];
         let mut preference = FeedPreference::first_or_create(

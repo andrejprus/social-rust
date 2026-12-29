@@ -6,11 +6,11 @@ use laravel::prelude::*;
 use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, circles, confirmation, feed, feed_reads, feed_rules, feed_settings, feed_sources,
-    follows, friend_requests, friend_settings, friends, handle, introductions, name, navigation_preferences,
-    onboarding, pages, passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards,
-    post_mentions, post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts,
-    privacy_reach, profile, recovery, starter_sets, two_factor, verification,
+    account, auth, avatar, blocks, circles, confirmation, feed, feed_choices, feed_reads, feed_rules, feed_settings,
+    feed_sources, follows, friend_requests, friend_settings, friends, handle, introductions, name,
+    navigation_preferences, onboarding, pages, passwords, post_audience, post_coauthors, post_drafts, post_expiry,
+    post_life, post_link_cards, post_mentions, post_polls, post_schedule, posts, privacy, privacy_check,
+    privacy_exceptions, privacy_posts, privacy_reach, profile, recovery, starter_sets, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -188,6 +188,12 @@ fn feeds(route: &mut Router) {
     route
         .delete("/feed/reads/{post}", feed_reads::unread)
         .middleware(Throttle::per_minute(60).bucket("feed-mark"));
+    route
+        .put("/feed/choices", feed_choices::store)
+        .middleware(Throttle::per_minute(60).bucket("feed-choice"));
+    route
+        .delete("/feed/choices/{id}", feed_choices::destroy)
+        .middleware(Throttle::per_minute(60).bucket("feed-choice"));
     route.get("/feed/history", feed_reads::history);
     route
         .delete("/feed/history/{post}", feed_reads::forget)

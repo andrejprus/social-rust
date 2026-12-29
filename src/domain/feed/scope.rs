@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use laravel::db::{self, Condition, col};
 
+use super::merge::{self, Choices, Stack};
 use super::reads::Marks;
 use super::rules::{self, Rule, Skip};
 use super::{EVERY_TAB, Tab, window};
@@ -29,6 +30,10 @@ pub struct Scope {
     pub rules: Vec<Rule>,
     /// What those rules keep out of each feed.
     skipped: [Vec<Skip>; 4],
+    /// What the reader decided about stacks of repeats.
+    pub choices: Choices,
+    /// The stacks of each feed.
+    stacks: [Vec<Stack>; 4],
 }
 
 /// Mutes without an end, or whose end is still ahead.
@@ -94,6 +99,8 @@ impl Scope {
                 false => Vec::new(),
             },
             skipped: Default::default(),
+            choices: Choices::of(viewer).await?,
+            stacks: Default::default(),
         };
         let now = laravel::now().timestamp();
         // Every tab holds a part of the common one, so one look covers them all.
@@ -101,8 +108,29 @@ impl Scope {
             window::readable(viewer, now) & scope.sources(Tab::All) & col("posts.author_id").ne(viewer)
         })
         .await?;
+        scope.stacks = merge::of_feeds(&scope, &scope.choices).await?;
 
         Ok(scope)
+    }
+
+    /// The stack whose card `post` is in `tab`.
+    pub fn stack(&self, tab: Tab, post: u64) -> Option<&Stack> {
+        self.stacks[tab as usize].iter().find(|stack| stack.lead == post)
+    }
+
+    /// What does not stand on its own in `tab`: the copies the reader hid, and, unless the
+    /// list is narrowed, those stacked under another post.
+    pub fn unfolded(&self, tab: Tab, narrowed: bool) -> Condition {
+        let mut folded: Vec<u64> = self.choices.hidden.iter().copied().collect();
+        if !narrowed {
+            folded.extend(
+                self.stacks[tab as usize]
+                    .iter()
+                    .flat_map(|stack| stack.folded.iter().copied()),
+            );
+        }
+
+        !col("posts.id").is_in(folded)
     }
 
     /// What the reader's rules keep out of `tab`, the newest first.

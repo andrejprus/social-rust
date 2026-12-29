@@ -8,7 +8,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
 use super::scope::{Scope, of_topics};
-use super::{Tab, ranked};
+use super::{Tab, merge, ranked};
 use crate::domain::day_start;
 use crate::domain::follows::{self, State};
 use crate::domain::friends::{self, PersonSummary};
@@ -111,6 +111,14 @@ pub struct Filters {
 }
 
 impl Filters {
+    /// Whether posts are chosen by what they are; repeats are then not stacked, or asking
+    /// for one author would lose what was stacked under another.
+    pub fn narrows(&self) -> bool {
+        [&self.source, &self.format, &self.period, &self.language]
+            .iter()
+            .any(|value| !value.is_empty())
+    }
+
     pub fn active(&self) -> bool {
         [&self.source, &self.format, &self.period, &self.read, &self.language]
             .iter()
@@ -138,7 +146,7 @@ pub(super) fn readable(viewer: u64, as_of: Timestamp) -> Condition {
 
 /// What `tab` holds for the reader after its filters, as of the moment the reading began.
 pub(super) fn wanted(scope: &Scope, tab: Tab, filters: &Filters, slice: Timestamp) -> Condition {
-    held(scope, tab, slice) & narrowed(scope, tab, filters)
+    held(scope, tab, filters, slice) & narrowed(scope, tab, filters)
 }
 
 /// The topics of these posts.
@@ -156,9 +164,9 @@ pub(super) async fn marked_with(posts: &[u64]) -> laravel::Result<HashMap<u64, V
     Ok(found)
 }
 
-/// Everything `tab` holds for the reader.
-fn held(scope: &Scope, tab: Tab, as_of: Timestamp) -> Condition {
-    readable(scope.viewer, as_of) & scope.sources(tab) & scope.allowed(tab)
+/// Everything `tab` holds for the reader, repeats stacked as these filters leave them.
+fn held(scope: &Scope, tab: Tab, filters: &Filters, as_of: Timestamp) -> Condition {
+    readable(scope.viewer, as_of) & scope.sources(tab) & scope.allowed(tab) & scope.unfolded(tab, filters.narrows())
 }
 
 /// The first moment of the period, in the reader's zone.
@@ -218,7 +226,7 @@ pub const FORMATS: [PostFormat; 4] = [PostFormat::Text, PostFormat::Image, PostF
 /// How many posts these filters leave in `tab`, counted after everything that hides one.
 pub async fn count(scope: &Scope, tab: Tab, filters: &Filters) -> laravel::Result<u64> {
     Post::query()
-        .filter(held(scope, tab, now()) & narrowed(scope, tab, filters))
+        .filter(held(scope, tab, filters, now()) & narrowed(scope, tab, filters))
         .count()
         .await
 }
@@ -244,6 +252,8 @@ pub struct Item {
     pub topic: Option<String>,
     /// Its author said a correction changed much.
     pub corrected: bool,
+    /// The repeats folded under it.
+    pub stack: Option<merge::Stacked>,
 }
 
 #[derive(Debug)]
@@ -289,6 +299,7 @@ pub(super) async fn items(
     tab: Tab,
     found: Vec<Post>,
     arrangement: Arrangement,
+    filters: &Filters,
 ) -> laravel::Result<Vec<Item>> {
     let marks = marks_of(scope.viewer, &found).await?;
     let faves = scope.faves();
@@ -311,7 +322,12 @@ pub(super) async fn items(
         let mark = marks.get(&post.id);
         let marked = topics.get(&post.id).map_or(&[][..], Vec::as_slice);
         let from = ranked::source_of(scope, &post, marked);
+        let stack = match scope.stack(tab, post.id).filter(|_| !filters.narrows()) {
+            Some(stack) => merge::told(scope, stack).await?,
+            None => None,
+        };
         items.push(Item {
+            stack,
             id: post.public_id.clone(),
             post: view,
             unread: scope.marks.is_unread(tab, &post, mark),
@@ -354,7 +370,7 @@ pub async fn page(
     cursor: Cursor,
     arrangement: Arrangement,
 ) -> laravel::Result<Page> {
-    let slice = || held(scope, tab, cursor.slice) & narrowed(scope, tab, filters);
+    let slice = || held(scope, tab, filters, cursor.slice) & narrowed(scope, tab, filters);
     let newer = cursor.newer;
     let mut from = cursor.after;
     let mut found: Vec<Post> = Vec::new();
@@ -373,7 +389,7 @@ pub async fn page(
         };
         let batch: Vec<Post> = query.limit(PER_PAGE as u64 + 1).get().await?.into_iter().collect();
         let last = batch.len() <= PER_PAGE;
-        let cards = items(scope, tab, batch.clone(), arrangement).await?;
+        let cards = items(scope, tab, batch.clone(), arrangement, filters).await?;
         let mut cards: HashMap<String, Item> = cards.into_iter().map(|item| (item.id.clone(), item)).collect();
         for post in batch {
             from = post.published_at.map(|at| (at, post.id));
@@ -452,7 +468,7 @@ pub(super) async fn fresh(
         | (col("posts.announce_at").is_null() & col("posts.published_at").gt(since)))
         & col("posts.author_id").ne(scope.viewer);
     let wanted = || {
-        held(scope, tab, until)
+        held(scope, tab, filters, until)
             & narrowed(scope, tab, filters)
             & announced_in.clone()
             & !col("posts.public_id").is_in(shown.to_vec())
@@ -483,7 +499,7 @@ pub async fn nearest_day(
     let (Some(start), Some(end)) = (day_start(date, 0, zone), day_start(date, 1, zone)) else {
         return Ok(None);
     };
-    let slice = || held(scope, tab, now()) & narrowed(scope, tab, filters);
+    let slice = || held(scope, tab, filters, now()) & narrowed(scope, tab, filters);
     let older = Post::query()
         .filter(slice() & col("posts.published_at").lt(end))
         .order_by(Post::published_at.desc())
@@ -580,7 +596,7 @@ pub async fn has_new(scope: &Scope, tab: Tab, visit: Timestamp) -> laravel::Resu
         col("posts.announce_at").gt(visit) | (col("posts.announce_at").is_null() & col("posts.published_at").gt(visit));
 
     Post::query()
-        .filter(held(scope, tab, now()) & later & scope.marks.unread(tab))
+        .filter(held(scope, tab, &Filters::default(), now()) & later & scope.marks.unread(tab))
         .exists()
         .await
 }

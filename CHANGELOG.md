@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 03.37**
+**Current version 03.39**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.39** · Prefer a version, keep a post apart, show all copies from someone or hide one copy, and undo any of it in feed settings
+- **03.38** · Posts with the same link or pictures are stacked into one card with all versions under it
 - **03.37** · Cards are numbered for screen readers and long posts open from the keyboard
 - **03.36** · Read a post on its own with a chosen line width, turning it screen by screen
 - **03.35** · Choose how your feed looks: cards, two columns, image tiles or a text list, preview length, dates, avatars, card actions and a swipe to skip

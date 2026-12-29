@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 
 import { RadioGroup, Switch } from '../../components/Choice';
 import type { FeedDisplay } from '../../components/feed/display';
+import { FeedChoices, type Decision } from '../../components/feed/FeedChoices';
 import { FeedDisplayForm } from '../../components/feed/FeedDisplayForm';
 import { FormCard } from '../../components/Form';
 import { FeedTune, type Priorities } from '../../components/feed/FeedTune';
@@ -35,6 +36,7 @@ export default function FeedSettings({
     topicCaps,
     display,
     teasers,
+    choices,
 }: {
     settings: FeedSettingsValues;
     shares: number[];
@@ -46,6 +48,7 @@ export default function FeedSettings({
     topicCaps: number[];
     display: FeedDisplay;
     teasers: number[];
+    choices?: Decision[];
 }) {
     const t = useT();
     const form = useForm({
@@ -187,6 +190,7 @@ export default function FeedSettings({
                 topicCaps={topicCaps}
                 applies={settings.orderBy !== 'newest'}
             />
+            <FeedChoices choices={choices} />
         </SettingsLayout>
     );
 }

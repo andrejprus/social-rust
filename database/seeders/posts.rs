@@ -588,7 +588,28 @@ async fn attach_picture(post: &Post, number: usize, alt: &str) -> laravel::Resul
     Ok(())
 }
 
+/// Pictures stored before their digest was kept get one.
+async fn digest_pictures() -> laravel::Result<()> {
+    let bare = MediaAsset::query()
+        .filter(col("media_assets.content_hash").is_null())
+        .get()
+        .await?;
+    for mut asset in bare.into_iter() {
+        // A picture without a file, as some demo states are, matches nothing.
+        let Ok(bytes) = storage::disk(MEDIA_DISK)?.get(&asset.path).await else {
+            continue;
+        };
+        update!(asset {
+            content_hash: Some(media::content_hash(&bytes))
+        })
+        .await?;
+    }
+
+    Ok(())
+}
+
 pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
+    digest_pictures().await?;
     let mut ids = Vec::new();
     for number in 1..=demos.len() {
         let email = format!("user{number}@example.com");
@@ -734,6 +755,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         waiting(author, index, &topics).await?;
         signed(author, ids[SIGNERS[index % SIGNERS.len()] - 1], &shown).await?;
         carded(author, number, &topics, age).await?;
+        echoed(author, number, number % ids.len() + 1, &topics, age).await?;
         ending(author, number, &shown, &topics, age).await?;
 
         // A temporary link on every other open post; its token is known to nobody.
@@ -1128,6 +1150,29 @@ async fn carded(author: u64, number: usize, topics: &[String], age: i64) -> lara
     update!(shown {
         canonical_url: Some(address)
     })
+    .await?;
+
+    Ok(())
+}
+
+/// The next account's letter passed on, so that the two stand as one stack where both reach
+/// a reader.
+async fn echoed(author: u64, number: usize, of: usize, topics: &[String], age: i64) -> laravel::Result<()> {
+    let choice = Choice {
+        audience: Audience::Members,
+        ..Choice::default()
+    };
+    let text =
+        format!("Worth reading before the weekend: https://www.example.com/newsletter/{of}?utm_source=neighbour");
+    post(
+        author,
+        &format!("demo-post-{number}-19"),
+        PostStage::Published,
+        &choice,
+        &[paragraph("letter", &text)],
+        topics,
+        age,
+    )
     .await?;
 
     Ok(())
