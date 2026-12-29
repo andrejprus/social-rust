@@ -61,7 +61,8 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
     Ok(inertia::render(
         "Settings/ProfileName",
         props! {
-            "name" => json!({
+            // Not `name`: every page already has one, the name of the application.
+            "fullName" => json!({
                 "firstName": user.first_name,
                 "lastName": user.last_name,
                 "latinName": profile.latin_name,

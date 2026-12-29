@@ -13,7 +13,7 @@ import { inSettings } from '../../layouts/frames';
 type NameOrder = 'given_first' | 'family_first';
 
 interface Props {
-    name: {
+    fullName: {
         firstName: string;
         lastName: string;
         latinName: string | null;
@@ -41,11 +41,11 @@ export default function ProfileName(props: Props) {
             new Date(value),
         );
     const name = useForm('put', '/settings/name', {
-        first_name: props.name.firstName,
-        last_name: props.name.lastName,
-        latin_name: props.name.latinName ?? '',
-        pronunciation: props.name.pronunciation ?? '',
-        name_order: props.name.order,
+        first_name: props.fullName.firstName,
+        last_name: props.fullName.lastName,
+        latin_name: props.fullName.latinName ?? '',
+        pronunciation: props.fullName.pronunciation ?? '',
+        name_order: props.fullName.order,
     });
     const handle = useForm({ handle: props.handle, redirect: false });
     const dispute = useForm({ handle: '', brand: '', details: '' });
