@@ -147,12 +147,19 @@ pub async fn of_profile(
         return Ok(Redirect::to("/friends").into_response());
     }
 
+    let shown = list::visitor_list(owner, user.id).await?;
+    // Nothing about a list that is not shared, not even how much of it the reader would know.
+    let mutual = match &shown {
+        Some(_) => friends::mutual_count(user.id, owner).await?,
+        None => 0,
+    };
+
     Ok(inertia::render(
         "Friends/OfProfile",
         props! {
             "owner" => json!({ "name": card.name, "handle": card.handle }),
-            "friends" => list::visitor_list(owner, user.id).await?,
-            "mutual" => friends::mutual_count(user.id, owner).await?,
+            "friends" => shown,
+            "mutual" => mutual,
         },
     )
     .into_response())

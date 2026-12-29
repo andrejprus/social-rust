@@ -193,7 +193,9 @@ export default function FriendsIndex({
                                     </Button>
                                 }
                             >
-                                <p className="muted">{t('friends.write_since', { date: reminder.date })}</p>
+                                <p className="muted">
+                                    <When text="friends.write_since" at={reminder.date} day />
+                                </p>
                             </PersonRow>
                         ))}
                     </ul>

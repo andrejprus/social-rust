@@ -245,7 +245,7 @@ export default function FriendRequests({
                                         </p>
                                         {row.snoozedUntil && (
                                             <p className="muted">
-                                                {t('requests.postponed_until', { date: row.snoozedUntil })}
+                                                <When text="requests.postponed_until" at={row.snoozedUntil} day />
                                             </p>
                                         )}
                                         {row.mutual > 0 && (

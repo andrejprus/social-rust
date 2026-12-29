@@ -253,7 +253,7 @@
     "friends.all": "All friends",
     "friends.allow_again": "Allow again",
     "friends.allow_again_label": "Allow :name to ask again",
-    "friends.anniversary": "Friends for :years years today",
+    "friends.anniversary": "Years of friendship today: :years",
     "friends.back_to_profile": "Back to the profile",
     "friends.choose_friend": "Choose a friend",
     "friends.contact_sharing": "Let friends copy the link to my profile to pass it on",

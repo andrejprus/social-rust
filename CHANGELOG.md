@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 01.96**
+**Current version 01.97**
 
 ## 2026-12-29
 
 ### Friends
 
+- **01.97** · Reminder and postponed dates are written in your own date format, and the anniversary line reads correctly for one year
 - **01.96** · Switching the friends module off now also closes its pages
 - **01.94** · Friend settings: who may ask, pause new requests, list visibility, contact sharing and refused people
 - **01.93** · Friend lists on profiles, shown as far as their owner shares them
