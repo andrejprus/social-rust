@@ -24,6 +24,7 @@ export function FeedCard({
     unread = item.unread,
     updated,
     marking,
+    onExplain,
 }: {
     item: FeedItem;
     /** The post as it is now, where it changed since the list was loaded. */
@@ -32,6 +33,8 @@ export function FeedCard({
     /** Shows the corrected words, where some are waiting. */
     updated?: () => void;
     marking?: Marking;
+    /** Asks why the post stands where it does. */
+    onExplain?: () => void;
 }) {
     const t = useT();
 
@@ -44,6 +47,12 @@ export function FeedCard({
                         <span className="status status-warn">
                             <AppIcon name="pending" />
                             {t(item.seen ? 'feed.not_read' : 'feed.unread')}
+                        </span>
+                    )}
+                    {item.outside && (
+                        <span className="status status-quiet">
+                            <AppIcon name="friends" />
+                            {t('feed.outside')}
                         </span>
                     )}
                     {item.fave && (
@@ -73,6 +82,9 @@ export function FeedCard({
                                       onSelect: () => marking.mark(item.id, false),
                                   },
                             { label: t('feed.mark_until'), icon: 'list-check', onSelect: () => marking.until(item.id) },
+                            ...(onExplain
+                                ? [{ label: t('feed.why'), icon: 'about' as const, onSelect: onExplain }]
+                                : []),
                         ]}
                     />
                 )}

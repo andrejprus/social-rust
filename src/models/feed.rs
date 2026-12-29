@@ -52,9 +52,16 @@ pub struct FeedPreference {
     pub open_at: String,
     pub remember_tab: bool,
     pub auto_refresh: bool,
-    /// `newest` or `faves`.
+    /// `newest`, `faves` or `weighted`.
     pub order_by: String,
     pub fave_share: i64,
+    /// The priorities of the reader's own order, as JSON.
+    #[default]
+    pub ranking: String,
+    /// The ones before the last change, for taking it back.
+    pub ranking_previous: Option<String>,
+    /// A second set to compare with.
+    pub ranking_alt: Option<String>,
     pub welcome_seen: bool,
     pub slice_at: Option<Timestamp>,
     pub last_visit_at: Option<Timestamp>,
@@ -112,6 +119,26 @@ pub struct FeedReadRange {
     pub tab: String,
     pub from_at: Timestamp,
     pub to_at: Timestamp,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// The order of one reading of a feed, kept so that positions stay.
+#[model]
+pub struct FeedWindow {
+    pub id: u64,
+    pub user_id: u64,
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+    pub token: String,
+    pub list_key: String,
+    /// The posts in order, each with why it stands there, as JSON.
+    pub entries: String,
+    /// Where the next stretch of older posts starts.
+    pub rest_at: Option<Timestamp>,
+    pub rest_id: Option<i64>,
+    pub slice_at: Timestamp,
+    pub expires_at: Timestamp,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

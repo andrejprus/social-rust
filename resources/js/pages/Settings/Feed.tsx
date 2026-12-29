@@ -2,7 +2,8 @@ import { useForm } from '@inertiajs/react';
 
 import { RadioGroup, Switch } from '../../components/Choice';
 import { FormCard } from '../../components/Form';
-import { tabIcons, type FeedTab } from '../../components/feed/types';
+import { FeedTune, type Priorities } from '../../components/feed/FeedTune';
+import { orderIcons, tabIcons, type FeedOrder, type FeedTab } from '../../components/feed/types';
 import { Select } from '../../components/Select';
 import { Button } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
@@ -13,7 +14,7 @@ interface FeedSettingsValues {
     openAt: 'top' | 'resume';
     rememberTab: boolean;
     autoRefresh: boolean;
-    orderBy: 'newest' | 'faves';
+    orderBy: FeedOrder;
     faveShare: number;
     sessionLimit: number;
     historyPrivate: boolean;
@@ -26,11 +27,19 @@ export default function FeedSettings({
     shares,
     sessionLimits,
     historyDays,
+    priorities,
+    levels,
+    gaps,
+    topicCaps,
 }: {
     settings: FeedSettingsValues;
     shares: number[];
     sessionLimits: number[];
     historyDays: number[];
+    priorities: Priorities;
+    levels: number[];
+    gaps: number[];
+    topicCaps: number[];
 }) {
     const t = useT();
     const form = useForm({
@@ -96,10 +105,11 @@ export default function FeedSettings({
                     label={t('feed.order')}
                     name="order_by"
                     value={form.data.order_by}
-                    options={[
-                        { value: 'newest', label: t('feed.order_newest'), icon: 'clock' },
-                        { value: 'faves', label: t('feed.order_faves'), icon: 'star' },
-                    ]}
+                    options={(Object.keys(orderIcons) as FeedOrder[]).map((order) => ({
+                        value: order,
+                        label: t(`feed.order_${order}`),
+                        icon: orderIcons[order],
+                    }))}
                     onChange={(order) => form.setData('order_by', order as FeedSettingsValues['orderBy'])}
                     error={form.errors.order_by}
                 />
@@ -116,6 +126,7 @@ export default function FeedSettings({
                     onChange={(share) => form.setData('fave_share', Number(share))}
                     error={form.errors.fave_share}
                 />
+                <p className="muted">{t('feed.fave_share_hint')}</p>
                 <Select
                     label={t('feed.session_setting')}
                     name="session_limit"
@@ -162,6 +173,13 @@ export default function FeedSettings({
                     {t('common.save')}
                 </Button>
             </FormCard>
+            <FeedTune
+                priorities={priorities}
+                levels={levels}
+                gaps={gaps}
+                topicCaps={topicCaps}
+                applies={settings.orderBy !== 'newest'}
+            />
         </SettingsLayout>
     );
 }

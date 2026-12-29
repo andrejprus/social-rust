@@ -5,6 +5,7 @@ use laravel::model::{create, update};
 use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
+use super::rank::Ranking;
 use super::{Tab, rank};
 use crate::models::FeedPreference;
 
@@ -186,6 +187,85 @@ pub async fn visit(user: u64, fresh: bool) -> laravel::Result<Visit> {
             slice,
             last_post,
         })
+    })
+    .await
+}
+
+fn read(stored: &str) -> Ranking {
+    serde_json::from_str(stored).unwrap_or_default()
+}
+
+/// The priorities the reader saved, the ones before them and the second set.
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct Priorities {
+    pub saved: Ranking,
+    pub previous: Option<Ranking>,
+    pub alternative: Option<Ranking>,
+}
+
+pub async fn priorities(user: u64) -> laravel::Result<Priorities> {
+    Ok(find(user).await?.map_or_else(Priorities::default, |row| Priorities {
+        saved: read(&row.ranking),
+        previous: row.ranking_previous.as_deref().map(read),
+        alternative: row.ranking_alt.as_deref().map(read),
+    }))
+}
+
+/// Saves new priorities, keeping the ones they replace. `false` where a value is not offered.
+pub async fn prioritise(user: u64, chosen: Ranking) -> laravel::Result<bool> {
+    if !chosen.offered() {
+        return Ok(false);
+    }
+    db::transaction(async |_| {
+        let mut row = row(user).await?;
+        if read(&row.ranking) == chosen {
+            return Ok(true);
+        }
+        let held = row.ranking.clone();
+        let chosen = serde_json::to_string(&chosen)?;
+        update!(row {
+            ranking: chosen,
+            ranking_previous: Some(held),
+        })
+        .await?;
+
+        Ok(true)
+    })
+    .await
+}
+
+/// Takes the last change back, once. `false` where there is none to take back.
+pub async fn undo_priorities(user: u64) -> laravel::Result<bool> {
+    db::transaction(async |_| {
+        let mut row = row(user).await?;
+        let Some(previous) = row.ranking_previous.clone() else {
+            return Ok(false);
+        };
+        update!(row {
+            ranking: previous,
+            ranking_previous: None,
+        })
+        .await?;
+
+        Ok(true)
+    })
+    .await
+}
+
+/// Keeps a second set of priorities to compare the saved one with.
+pub async fn keep_alternative(user: u64, chosen: Ranking) -> laravel::Result<bool> {
+    if !chosen.offered() {
+        return Ok(false);
+    }
+    db::transaction(async |_| {
+        let mut row = row(user).await?;
+        let chosen = serde_json::to_string(&chosen)?;
+        update!(row {
+            ranking_alt: Some(chosen)
+        })
+        .await?;
+
+        Ok(true)
     })
     .await
 }

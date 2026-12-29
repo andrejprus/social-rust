@@ -8,7 +8,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
 use super::scope::{Scope, of_topics};
-use super::{Tab, rank};
+use super::{Tab, ranked};
 use crate::domain::day_start;
 use crate::domain::follows::{self, State};
 use crate::domain::friends::{self, PersonSummary};
@@ -136,6 +136,26 @@ pub(super) fn readable(viewer: u64, as_of: Timestamp) -> Condition {
     audience::readable_by(Some(viewer)) & out(viewer, as_of)
 }
 
+/// What `tab` holds for the reader after its filters, as of the moment the reading began.
+pub(super) fn wanted(scope: &Scope, tab: Tab, filters: &Filters, slice: Timestamp) -> Condition {
+    held(scope, tab, slice) & narrowed(scope, tab, filters)
+}
+
+/// The topics of these posts.
+pub(super) async fn marked_with(posts: &[u64]) -> laravel::Result<HashMap<u64, Vec<String>>> {
+    let mut found: HashMap<u64, Vec<String>> = HashMap::new();
+    for row in PostTopic::query()
+        .filter(PostTopic::post_id.is_in(posts.to_vec()))
+        .get()
+        .await?
+        .iter()
+    {
+        found.entry(row.post_id).or_default().push(row.topic.clone());
+    }
+
+    Ok(found)
+}
+
 /// Everything `tab` holds for the reader.
 fn held(scope: &Scope, tab: Tab, as_of: Timestamp) -> Condition {
     readable(scope.viewer, as_of) & scope.sources(tab) & scope.allowed(tab)
@@ -216,6 +236,8 @@ pub struct Item {
     /// Came out after the reader's previous visit.
     pub new_since_visit: bool,
     pub fave: bool,
+    /// Not from anything the reader subscribed to: a friend's.
+    pub outside: bool,
 }
 
 #[derive(Debug)]
@@ -235,8 +257,6 @@ pub struct Page {
 /// How the reader wants a page arranged.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Arrangement {
-    pub faves_first: bool,
-    pub fave_share: i64,
     /// When the reader was here before.
     pub previous_visit: Option<Timestamp>,
 }
@@ -266,6 +286,7 @@ pub(super) async fn items(
 ) -> laravel::Result<Vec<Item>> {
     let marks = marks_of(scope.viewer, &found).await?;
     let faves = scope.faves();
+    let topics = marked_with(&found.iter().map(|post| post.id).collect::<Vec<_>>()).await?;
     let mut items = Vec::new();
     for post in found {
         let Some(view) = view::view(&post, Some(scope.viewer), None).await? else {
@@ -283,6 +304,8 @@ pub(super) async fn items(
                     .previous_visit
                     .is_some_and(|visit| announced(&post).is_some_and(|at| at > visit)),
             fave: faves.contains_key(&post.author_id),
+            outside: ranked::source_of(scope, &post, topics.get(&post.id).map_or(&[][..], Vec::as_slice))
+                == ranked::From::Friend,
         });
     }
 
@@ -290,7 +313,7 @@ pub(super) async fn items(
 }
 
 /// Posts further on from `(at, id)` in the given direction.
-fn beyond(at: Timestamp, id: u64, newer: bool) -> Condition {
+pub(super) fn beyond(at: Timestamp, id: u64, newer: bool) -> Condition {
     let (time, row) = (col("posts.published_at"), col("posts.id"));
     if newer {
         time.gt(at) | (col("posts.published_at").eq(at) & row.gt(id))
@@ -299,7 +322,7 @@ fn beyond(at: Timestamp, id: u64, newer: bool) -> Condition {
     }
 }
 
-async fn counted(wanted: Condition) -> laravel::Result<u64> {
+pub(super) async fn counted(wanted: Condition) -> laravel::Result<u64> {
     Post::query().filter(wanted).count().await
 }
 
@@ -383,19 +406,6 @@ pub async fn page(
             .await?
             .and_then(|post| post.published_at),
     };
-
-    if arrangement.faves_first {
-        let faves = scope.faves();
-        let rank: HashMap<String, i64> = found
-            .iter()
-            .map(|post| (post.public_id.clone(), faves.get(&post.author_id).copied().unwrap_or(0)))
-            .collect();
-        items_found = rank::faves_first(
-            items_found,
-            |item| rank.get(&item.id).copied().unwrap_or(0),
-            arrangement.fave_share,
-        );
-    }
 
     Ok(Page {
         items: items_found,

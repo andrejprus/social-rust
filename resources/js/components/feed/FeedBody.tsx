@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useT } from '../../lib/i18n';
 import { AppIcon } from '../AppIcon';
+import { filled } from '../LiveCount';
 import { ForbiddenState } from '../States';
 import { Avatar, Button, buttonClass } from '../ui';
 import type { PostView } from '../posts/types';
@@ -30,6 +31,7 @@ export function FeedBody({
     onNewest,
     onTabs,
     empty,
+    ordered,
 }: {
     tab: FeedTab;
     filters: FeedFilters;
@@ -45,6 +47,8 @@ export function FeedBody({
     onTabs: (tabs: FeedTab[]) => void;
     /** What to show where there is no post. */
     empty: ReactNode;
+    /** The list is not by time: what is new has no place above it. */
+    ordered: boolean;
 }) {
     const t = useT();
     const cards = useRef<HTMLDivElement>(null);
@@ -66,7 +70,7 @@ export function FeedBody({
         if (posts.above !== undefined) setAbove(posts.above);
     }, [posts.above, setAbove]);
     const reveal = () => {
-        if (above > 0 || posts.data.length === 0) return onNewest();
+        if (ordered || above > 0 || posts.data.length === 0) return onNewest();
         setAsking('reveal');
         void sync
             .check(true)
@@ -158,6 +162,11 @@ export function FeedBody({
                     above={posts.above}
                     oldest={posts.oldest}
                     onNewest={onNewest}
+                    explainQuery={new URLSearchParams({
+                        tab,
+                        ...filled({ ...filters }),
+                        ...(slice.list ? { window: slice.list } : {}),
+                    }).toString()}
                 />
             )}
             {tab !== 'all' && posts.data.length > 0 && (

@@ -178,7 +178,6 @@ pub async fn check(scope: &Scope, check: Check) -> laravel::Result<Delta> {
         let previous = prefs::find(scope.viewer).await?.and_then(|row| row.previous_visit_at);
         let arrangement = Arrangement {
             previous_visit: previous,
-            ..Arrangement::default()
         };
         items = Some(window::items(scope, check.tab, newest, arrangement).await?);
     }

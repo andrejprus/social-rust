@@ -20,7 +20,7 @@ pub use circle::{
 };
 pub use feed::{
     FeedChange, FeedChangeFactory, FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedRuleFactory,
-    FeedSubscription, FeedSubscriptionFactory, Mute, MuteFactory,
+    FeedSubscription, FeedSubscriptionFactory, FeedWindow, Mute, MuteFactory,
 };
 pub use follow::{Follow, FollowFactory, FollowPolicy, FollowStatus, StarterSet, StarterSetAuthor, StarterSetFactory};
 pub use friendship::{

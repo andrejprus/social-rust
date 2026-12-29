@@ -2,6 +2,9 @@ import type { IconName } from '../AppIcon';
 import type { PostView } from '../posts/types';
 
 export type FeedTab = 'all' | 'following' | 'close' | 'faves';
+export type FeedOrder = 'newest' | 'faves' | 'weighted';
+
+export const orderIcons: Record<FeedOrder, IconName> = { newest: 'clock', faves: 'star', weighted: 'filter' };
 
 export const tabIcons: Record<FeedTab, IconName> = { all: 'home', following: 'rss', close: 'heart', faves: 'star' };
 
@@ -14,6 +17,8 @@ export interface FeedItem {
     seen: boolean;
     newSinceVisit: boolean;
     fave: boolean;
+    /** A friend's, not from anything subscribed to. */
+    outside: boolean;
 }
 
 export type EmptyReason = 'filtered' | 'no_sources' | 'muted' | 'quiet' | 'rules';
@@ -34,6 +39,9 @@ export interface FeedWindow {
     seq: number;
     /** A plain chronology, so that a stretch read through can be noted as one. */
     ranged: boolean;
+    /** The kept list of an order that is not by time, and whether its positions are pinned. */
+    list?: string | null;
+    pinned?: boolean;
 }
 
 export interface FeedFilters {

@@ -12,6 +12,7 @@ import { ErrorState } from '../States';
 import { Button } from '../ui';
 import { When } from '../When';
 import { dayIn, dayName } from './days';
+import { FeedExplain } from '../FeedExplain';
 import { FeedCard, GoneCard } from './FeedCard';
 import { useCardKeys, useKeptPlace, useSteadyCards } from './scroll';
 import type { PostView } from '../posts/types';
@@ -90,6 +91,7 @@ export function FeedList({
     above,
     oldest,
     onNewest,
+    explainQuery,
 }: {
     items: FeedItem[];
     /** Posts slipped in above since the list was loaded. */
@@ -109,6 +111,8 @@ export function FeedList({
     above?: number;
     oldest?: string | null;
     onNewest?: () => void;
+    /** The list an explanation is asked about; none offers no explanation. */
+    explainQuery?: string;
 }) {
     const t = useT();
     const { props, rescuedProps } = usePage();
@@ -120,6 +124,7 @@ export function FeedList({
     useSteadyCards(list, signature);
     useCardKeys(list, keys);
     const marks = useMarks(all);
+    const [explaining, setExplaining] = useState<string | null>(null);
     // One line, below the last post that is new: what the reader wrote is neither new nor old.
     const visit = days ? all.map((item) => item.newSinceVisit).lastIndexOf(true) + 1 : 0;
     const [refused, setRefused] = useState(false);
@@ -283,12 +288,14 @@ export function FeedList({
                                     unread={marks.unread(item)}
                                     updated={item.id in changes.waiting ? () => changes.update(item.id) : undefined}
                                     marking={marks.marking}
+                                    onExplain={explainQuery === undefined ? undefined : () => setExplaining(item.id)}
                                 />
                             )}
                         </Fragment>
                     ))}
                 </div>
             </InfiniteScroll>
+            <FeedExplain post={explaining} query={explainQuery ?? ''} onClose={() => setExplaining(null)} />
             <ConfirmDialog
                 open={marks.boundary !== null}
                 title={t('feed.mark_until_title')}

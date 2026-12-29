@@ -210,6 +210,15 @@ fn feeds(route: &mut Router) {
         .middleware(Throttle::per_minute(30).bucket("feed-mute"));
     route.put("/feed/mutes/{id}", feed_sources::extend);
     route.delete("/feed/mutes/{id}", feed_sources::resume);
+    route
+        .get("/feed/explain/{post}", feed::explain)
+        .middleware(Throttle::per_minute(60).bucket("feed-explain"));
+    route
+        .put("/feed/pin", feed::pin)
+        .middleware(Throttle::per_minute(30).bucket("feed-pin"));
+    route
+        .delete("/feed/pin", feed::unpin)
+        .middleware(Throttle::per_minute(30).bucket("feed-pin"));
     route.get("/feed/rules", feed_rules::index);
     route
         .post("/feed/rules", feed_rules::store)
@@ -237,6 +246,24 @@ fn feeds(route: &mut Router) {
         .middleware(Throttle::per_minute(30).bucket("feed-rule"));
     route.get("/settings/feed", feed_settings::edit);
     route.put("/settings/feed", feed_settings::update);
+    route
+        .put("/settings/feed/weights", feed_settings::weights)
+        .middleware(Throttle::per_minute(30).bucket("feed-weights"));
+    route
+        .put("/settings/feed/weights/alternative", feed_settings::alternative)
+        .middleware(Throttle::per_minute(30).bucket("feed-weights"));
+    route
+        .post("/settings/feed/weights/preview", feed_settings::preview)
+        .middleware(Throttle::per_minute(30).bucket("feed-weights-preview"));
+    route
+        .post("/settings/feed/weights/compare", feed_settings::compare)
+        .middleware(Throttle::per_minute(30).bucket("feed-weights-preview"));
+    route
+        .post("/settings/feed/weights/undo", feed_settings::undo)
+        .middleware(Throttle::per_minute(30).bucket("feed-weights"));
+    route
+        .post("/settings/feed/weights/reset", feed_settings::reset)
+        .middleware(Throttle::per_minute(30).bucket("feed-weights"));
 }
 
 /// The modules that are not built yet, one honest screen each.

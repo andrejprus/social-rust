@@ -9,8 +9,10 @@ import { FeedFailed } from '../../components/feed/FeedList';
 import { FeedWelcome } from '../../components/feed/FeedWelcome';
 import { topCard } from '../../components/feed/scroll';
 import {
+    orderIcons,
     tabIcons,
     type FeedFilters,
+    type FeedOrder,
     type FeedPosts,
     type FeedTab,
     type FeedWindow,
@@ -36,7 +38,7 @@ interface Props {
     filters: FeedFilters;
     sources: SourceChoice[];
     languages: string[];
-    order: 'newest' | 'faves';
+    order: FeedOrder;
     welcome: { first: boolean; starting: boolean };
     resumed: boolean;
     /** What the reader's own rules keep out here, and whether they are set aside. */
@@ -107,7 +109,7 @@ export default function Feed({
     const t = useT();
     const { locale } = usePage().props;
     const user = usePage().props.user!;
-    const action = useAction<'refresh' | 'filters' | 'day' | 'rules'>();
+    const action = useAction<'refresh' | 'filters' | 'day' | 'rules' | 'pin'>();
     // Days are cut where the reader's own clock cuts them, known once the page is in the browser.
     const [zone, setZone] = useState(cut);
     useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone || cut), [cut]);
@@ -242,7 +244,7 @@ export default function Feed({
             <header className={held ? 'feed-head is-held' : 'feed-head'}>
                 <h1 className="title-page">{t('nav.home')}</h1>
                 <p className="status status-quiet">
-                    <AppIcon name={order === 'faves' ? 'star' : 'clock'} />
+                    <AppIcon name={orderIcons[order]} />
                     {t(`feed.order_${order}`)}
                 </p>
                 <div className="ml-auto flex flex-wrap gap-2">
@@ -417,6 +419,23 @@ export default function Feed({
                     </Link>
                 </div>
             )}
+            {slice.list && (
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        icon={slice.pinned ? 'unpin' : 'pin'}
+                        busy={action.running === 'pin'}
+                        onClick={() => {
+                            const options = action.track('pin', { preserveScroll: true, preserveState: true });
+                            if (slice.pinned) router.delete('/feed/pin', options);
+                            else router.put('/feed/pin', { window: slice.list! }, options);
+                        }}
+                    >
+                        {t(slice.pinned ? 'feed.unpin' : 'feed.pin')}
+                    </Button>
+                </div>
+            )}
             {historyPrivate && (
                 <p className="muted label-icon">
                     <AppIcon name="hide" />
@@ -437,7 +456,8 @@ export default function Feed({
                     posts={posts}
                     linked={linked}
                     zone={zone}
-                    days={order !== 'faves'}
+                    days={order === 'newest'}
+                    ordered={order !== 'newest'}
                     keys={keys}
                     silent={historyPrivate}
                     sessionLimit={sessionLimit}

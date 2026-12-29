@@ -58,6 +58,8 @@ Shown is not read: a post counts as read when it stays on the screen or is opene
 
 `/feed/rules` holds a member's own rules for what stays out: words or phrases (with letter case, whole words and quoted text as options, in the whole text or the title), galleries above a chosen number of pictures, any attached picture, or links to a site and its subdomains. A rule can spare one author, end on a day and rest for single feeds; rules are tried in order and may also keep a post despite the ones below. Repeating or contradicting rules are pointed out, word rules can be merged, and a rule can be tried on recent posts with the matches marked before it is saved. Rules apply before anything is counted or paged; the feed says how many posts they keep out, can show one, and all filtering can be undone for the current visit.
 
+The feed is read newest first, with favourite authors first, or in one's own order. Favourites first holds no more than the chosen share of favourites on a page. Under Settings, Feed the own order can raise favourites and long texts, lower posts that link elsewhere, count old news for less, space out one author, limit one topic, keep a place for authors followed lately and never push rare writers down; samples show the effect before saving, two profiles can be compared, the last change undone and everything set back to neutral. These orders are worked out over a stretch of the newest posts and kept, so positions stay while reading and can be pinned for the visit. Every post can say why it is where it is.
+
 ## Privacy
 
 One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
@@ -136,12 +138,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.23**
+**Current version 03.27**
 
 ### 2026-12-29
 
 #### Feed
 
+- **03.27** · Ask any post why it is where it is, see which posts are not from your subscriptions and keep positions for the visit
+- **03.26** · Favourites first now keeps the share of favourites on every page
+- **03.25** · Try priorities on samples, compare two profiles, undo the last change or return to neutral
+- **03.24** · A new order by your own priorities: raise favourites or long texts, lower outside links, let old news count for less and spread out authors and topics
 - **03.23** · See how many posts your rules keep out, show one of them once, or undo all filtering for the visit
 - **03.22** · Try a rule on recent posts and see the matching words marked before saving it
 - **03.21** · Rules are tried in your order, repeats and conflicts are pointed out and word rules can be merged

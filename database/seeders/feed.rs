@@ -31,10 +31,17 @@ const HABITS: [(&str, &str, bool, bool, &str, i64); 10] = [
     ("close", "top", true, true, "newest", 100),
     ("all", "top", false, false, "faves", 25),
     ("following", "top", true, true, "newest", 100),
-    ("all", "top", true, true, "newest", 100),
+    ("all", "top", true, true, "weighted", 100),
     ("all", "resume", true, false, "faves", 75),
     ("faves", "top", false, true, "faves", 50),
     ("all", "top", false, true, "newest", 100),
+];
+
+/// Priorities of one's own order: saved, the ones before and a second set.
+const PRIORITIES: [&str; 3] = [
+    r#"{"favourites":2,"longTexts":1,"externalLinks":1,"oldDecay":0,"authorGap":1,"topicCap":5,"newAuthors":true,"rareSources":true}"#,
+    r#"{"favourites":1,"longTexts":0,"externalLinks":0,"oldDecay":0,"authorGap":0,"topicCap":0,"newAuthors":false,"rareSources":false}"#,
+    r#"{"favourites":0,"longTexts":2,"externalLinks":2,"oldDecay":2,"authorGap":2,"topicCap":3,"newAuthors":false,"rareSources":true}"#,
 ];
 
 /// Days the history is kept, the posts before the feed asks to go on, and the keys.
@@ -237,6 +244,9 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
             auto_refresh: auto_refresh,
             order_by: order_by.to_owned(),
             fave_share: fave_share,
+            ranking: PRIORITIES[0].to_owned(),
+            ranking_previous: Some(PRIORITIES[1].to_owned()),
+            ranking_alt: Some(PRIORITIES[2].to_owned()),
             welcome_seen: true,
             slice_at: Some(now - 2.hours()),
             last_visit_at: Some(now - 2.hours()),

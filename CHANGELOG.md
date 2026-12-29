@@ -1,11 +1,15 @@
 # Changelog
 
-**Current version 03.23**
+**Current version 03.27**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.27** · Ask any post why it is where it is, see which posts are not from your subscriptions and keep positions for the visit
+- **03.26** · Favourites first now keeps the share of favourites on every page
+- **03.25** · Try priorities on samples, compare two profiles, undo the last change or return to neutral
+- **03.24** · A new order by your own priorities: raise favourites or long texts, lower outside links, let old news count for less and spread out authors and topics
 - **03.23** · See how many posts your rules keep out, show one of them once, or undo all filtering for the visit
 - **03.22** · Try a rule on recent posts and see the matching words marked before saving it
 - **03.21** · Rules are tried in your order, repeats and conflicts are pointed out and word rules can be merged

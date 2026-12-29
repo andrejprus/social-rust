@@ -6,6 +6,7 @@ pub mod audit;
 pub mod manage;
 pub mod prefs;
 pub mod rank;
+pub mod ranked;
 pub mod reads;
 pub mod rules;
 pub mod scope;

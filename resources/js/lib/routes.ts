@@ -25,6 +25,7 @@ export const routeIcons: Record<string, IconName> = {
     '/feed/sources': 'rss',
     '/feed/history': 'history',
     '/feed/rules': 'filter',
+    '/feed/explain/{post}': 'about',
     '/settings/feed': 'feed',
     '/people': 'friends',
     '/friends': 'friends',
