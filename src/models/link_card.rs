@@ -29,6 +29,8 @@ pub struct LinkCard {
     pub url_key: String,
     pub url: String,
     pub final_url: Option<String>,
+    /// The address the page says is its own, where it is on the same site.
+    pub declared_url: Option<String>,
     pub domain: String,
     pub title: Option<String>,
     pub description: Option<String>,

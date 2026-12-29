@@ -1,11 +1,16 @@
 # Changelog
 
-**Current version 03.51**
+**Current version 03.56**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.56** · Show new posts always shows the new posts as cards
+- **03.55** · A copy published after the list was read no longer makes a stack disappear
+- **03.54** · Long posts laid out in columns show the start of their text
+- **03.53** · Two ways to one page stack when the page declares the same address for both
+- **03.52** · Posts that link through words now stack with other copies of the same address
 - **03.51** · An open set shows its number of new posts on the home tabs, explains why it is empty and leads to its sources, and leaving a source out of sharing shows only once saved.
 - **03.50** · Compare two sets by what only one has, shared authors, reach and posts per day.
 - **03.49** · Share a set's composition by link without your private sources, take a copy and apply the original's later changes.

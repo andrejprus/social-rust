@@ -169,7 +169,9 @@ pub async fn keys(posts: &[Post]) -> laravel::Result<HashMap<u64, String>> {
                     .and_then(|id| by_id.get(id))
                     .or_else(|| by_key.get(url_key(address).as_str()));
 
-                card.and_then(|card| card.final_url.as_deref()).unwrap_or(address)
+                // What the page declares as its own address counts over where a request ended.
+                card.and_then(|card| card.declared_url.as_deref().or(card.final_url.as_deref()))
+                    .unwrap_or(address)
             });
             let pictures = pictures.get(&post.id).map_or(&[][..], Vec::as_slice);
 
@@ -295,15 +297,24 @@ pub fn stacks(mut copies: Vec<Copy>, choices: &Choices, viewer: u64) -> Vec<Stac
 pub(super) async fn of_feeds(scope: &Scope, choices: &Choices) -> laravel::Result<[Vec<Stack>; 4]> {
     let mut found: [Vec<Stack>; 4] = Default::default();
     let viewer = scope.viewer;
+    // As of the moment the list is read at: a copy that came out after it must neither lead
+    // a stack nor be offered under one.
+    let as_of = scope.as_of;
     let recent: Vec<Post> = Post::query()
         .filter(
-            window::readable(viewer, now())
+            window::readable(viewer, as_of)
                 & scope.sources(Tab::All)
                 & scope.allowed(Tab::All)
-                & col("posts.published_at").gt(now() - (LOOKED_DAYS * 24).hours())
+                & col("posts.published_at").gt(as_of - (LOOKED_DAYS * 24).hours())
                 & (col("posts.canonical_url").is_not_null()
                     | col("posts.format").is_in(vec!["image", "mixed"])
-                    | col("posts.plain_text").contains("http")),
+                    | col("posts.current_revision_id").is_in(
+                        // The stored blocks, so that an address behind words counts as a
+                        // written one does.
+                        db::table("post_revisions")
+                            .select(["id"])
+                            .filter(col("post_revisions.blocks").contains("http")),
+                    )),
         )
         .order_by(Post::published_at.desc())
         .order_by(Post::id.desc())
@@ -403,10 +414,10 @@ fn note(words: &str) -> String {
 }
 
 /// What the card of `stack` tells of the posts in it; each is read under the reader's rights
-/// of this moment.
+/// of this moment, out of those that were out when the list was read.
 pub(super) async fn told(scope: &Scope, stack: &Stack) -> laravel::Result<Option<Stacked>> {
     let held: Vec<Post> = Post::query()
-        .filter(col("posts.id").is_in(stack.members.clone()) & window::readable(scope.viewer, now()))
+        .filter(col("posts.id").is_in(stack.members.clone()) & window::readable(scope.viewer, scope.as_of))
         .order_by(Post::published_at)
         .order_by(Post::id)
         .get()

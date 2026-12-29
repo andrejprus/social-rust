@@ -179,6 +179,8 @@ pub struct Described {
     pub lang: Option<String>,
     pub icon: Option<String>,
     pub image: Option<String>,
+    /// The address it says is its own.
+    pub canonical: Option<String>,
     /// It asks not to be quoted.
     pub refused: bool,
 }
@@ -216,6 +218,7 @@ pub fn describe(html: &str) -> Described {
         lang: short(attribute(&page, "html", "lang"), 20),
         icon: attribute(&page, r#"link[rel~="icon"]"#, "href"),
         image: meta(r#"meta[property="og:image"]"#),
+        canonical: attribute(&page, r#"link[rel~="canonical"]"#, "href").or_else(|| meta(r#"meta[property="og:url"]"#)),
         refused: meta(r#"meta[name="robots"]"#).is_some_and(|value| value.to_ascii_lowercase().contains("nosnippet")),
     }
 }
@@ -268,6 +271,17 @@ async fn keep(base: &reqwest::Url, address: Option<String>) -> laravel::Result<P
     Ok(Picture::Kept(path))
 }
 
+/// The address a page declares as its own, taken only where it names the same host: a page
+/// must not be able to pass itself off as another site's. Nothing is asked of it.
+pub fn declared(base: &reqwest::Url, address: Option<&str>) -> Option<String> {
+    let url = base.join(address?).ok()?;
+    let host = |url: &reqwest::Url| url.host_str().map(|host| host.trim_start_matches("www.").to_owned());
+
+    links::web(url.as_str())
+        .filter(|url| host(url) == host(base))
+        .map(|url| url.to_string())
+}
+
 /// Takes back what was kept of a page.
 async fn clear(mut card: LinkCard, status: LinkStatus) -> laravel::Result<()> {
     let files: Vec<String> = [card.icon_path.clone(), card.image_path.clone()]
@@ -282,6 +296,7 @@ async fn clear(mut card: LinkCard, status: LinkStatus) -> laravel::Result<()> {
         lang: None::<String>,
         icon_path: None::<String>,
         image_path: None::<String>,
+        declared_url: None::<String>,
         fetched_at: Some(laravel::now().timestamp()),
     })
     .await?;
@@ -340,6 +355,7 @@ pub async fn refresh(card: u64) -> laravel::Result<()> {
     update!(card {
         status: LinkStatus::Ready,
         final_url: Some(got.url.to_string()),
+        declared_url: declared(&got.url, said.canonical.as_deref()),
         title: said.title,
         description: said.description,
         publisher: said.publisher,

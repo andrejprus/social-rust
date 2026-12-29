@@ -142,14 +142,16 @@ export function FeedList({
     // Posts the reader has had in front of them one by one are not summed up later, when a
     // further page brings more of the same kind, nor after coming back to the list.
     const [loose, setLoose] = useRemember({ zone, ids: [] as string[] }, `feed-loose:${remember}`);
-    const alone = new Set(loose.zone === zone ? loose.ids : []);
+    const stood = new Set(loose.zone === zone ? loose.ids : []);
+    // What was just asked for with "Show new posts" is shown as cards, never inside a summary.
+    const alone = new Set([...stood, ...revealed.map((item) => item.id)]);
     const rows: Row[] = folding
         ? rollups(all, zone, { night: display.nightRollup, day: display.dayRollup }, alone)
         : all.map((item) => ({ item }));
     useEffect(() => {
         if (!folding) return;
-        const added = rows.flatMap((row) => ('item' in row && !alone.has(row.item.id) ? [row.item.id] : []));
-        if (added.length > 0) setLoose({ zone, ids: [...alone, ...added] });
+        const added = rows.flatMap((row) => ('item' in row && !stood.has(row.item.id) ? [row.item.id] : []));
+        if (added.length > 0) setLoose({ zone, ids: [...stood, ...added] });
     });
     // Which cards are on the page: the watchers of the list start over when it changes.
     const signature = [...all.map((item) => item.id), ...opened, ...skipped].join(' ');

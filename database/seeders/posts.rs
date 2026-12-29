@@ -1114,6 +1114,7 @@ async fn carded(author: u64, number: usize, topics: &[String], age: i64) -> lara
     .await?;
     update!(card {
         final_url: Some(address.clone()),
+        declared_url: Some(address.clone()),
         title: Some(format!("Neighbourhood letter, issue {number}")),
         description: Some("Dates, small news and who lends what this month.".to_owned()),
         publisher: Some("Example Street".to_owned()),

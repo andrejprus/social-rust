@@ -88,6 +88,13 @@ const SLACK = 80;
  */
 export function teaser(blocks: PostBlock[], max: number): { blocks: PostBlock[]; cut: boolean } {
     if (max <= 0 || length(blocks) <= max + SLACK) return { blocks, cut: false };
+    const { kept, cut } = take(blocks, max);
+
+    return { blocks: kept, cut };
+}
+
+/** The blocks that fit in `max` characters, the last of them cut short where it can be. */
+function take(blocks: PostBlock[], max: number): { kept: PostBlock[]; left: number; cut: boolean } {
     const kept: PostBlock[] = [];
     let left = max;
     for (const block of blocks) {
@@ -106,16 +113,26 @@ export function teaser(blocks: PostBlock[], max: number): { blocks: PostBlock[];
                 left -= item.text.length;
             }
             kept.push({ ...block, items });
+        } else if (left > 0 && block.type === 'columns') {
+            // Read column by column, as `flatBlocks` counts them; an emptied column goes.
+            const columns = [];
+            for (const column of block.columns) {
+                if (left <= 0) break;
+                const part = take(column.blocks, left);
+                if (part.kept.length > 0) columns.push({ ...column, blocks: part.kept });
+                left = part.left;
+            }
+            if (columns.length > 0) kept.push({ ...block, columns });
         } else if (left > 0 && 'text' in block) {
             const text = clip(block.text, left);
             const marks = 'marks' in block ? within(block.marks, text.length - 1) : undefined;
             kept.push({ ...block, text, ...(marks ? { marks } : {}) } as PostBlock);
         }
 
-        return { blocks: kept, cut: true };
+        return { kept, left: 0, cut: true };
     }
 
-    return { blocks: kept, cut: false };
+    return { kept, left, cut: false };
 }
 
 /** The line a row or a tile shows of a post: its heading, or else its first words. */

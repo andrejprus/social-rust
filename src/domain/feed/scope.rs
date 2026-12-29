@@ -38,6 +38,8 @@ pub struct Scope {
     pub set: Option<Resolved>,
     /// What the reader decided about stacks of repeats.
     pub choices: Choices,
+    /// The moment the list being read was taken at.
+    pub as_of: Timestamp,
     /// The stacks of each feed.
     stacks: [Vec<Stack>; 4],
 }
@@ -112,12 +114,24 @@ impl Scope {
             verdicts: None,
             set,
             choices: Choices::of(viewer).await?,
+            as_of: laravel::now().timestamp(),
             stacks: Default::default(),
         };
         scope.sift().await?;
         scope.stacks = merge::of_feeds(&scope, &scope.choices).await?;
 
         Ok(scope)
+    }
+
+    /// Stacks the repeats as they stood at `as_of`, where a list taken then is read.
+    pub async fn read_at(&mut self, as_of: Timestamp) -> laravel::Result<()> {
+        if as_of == self.as_of {
+            return Ok(());
+        }
+        self.as_of = as_of;
+        self.stacks = merge::of_feeds(self, &self.choices).await?;
+
+        Ok(())
     }
 
     /// Puts another of the reader's sets in the place of the one read, for counting.

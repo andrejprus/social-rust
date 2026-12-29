@@ -295,7 +295,8 @@ pub async fn show(
     let mut cursor = paging.unwrap_or_else(|| Cursor::start(visit.slice));
     let mut resumed = false;
     let rules = rules_apply(&session);
-    let scope = Arc::new(Scope::reading(user.id, rules, set.clone()).await?);
+    let mut scope = Scope::reading(user.id, rules, set.clone()).await?;
+    scope.read_at(cursor.slice).await?;
     // What is new in a set is counted from when it was last opened.
     if let Some(set) = &set
         && paging.is_none()
@@ -398,7 +399,9 @@ pub async fn show(
     // A kept list is read at its own moment.
     if let Some(window) = &window_kept {
         cursor.slice = window.slice_at;
+        scope.read_at(cursor.slice).await?;
     }
+    let scope = Arc::new(scope);
     let place = place.unwrap_or((from, None));
     let token = window_kept.as_ref().map(|window| window.token.clone());
     let pinned = pinned.is_some() && pinned == token;
