@@ -10,6 +10,7 @@ use serde::Serialize;
 use super::audience::{self, Reach};
 use super::content::{self, Block, ContentError};
 use super::revisions::{self, About};
+use super::share;
 use super::view::{self, View, ViewBlock};
 use super::{LANGUAGES, advance, list::excerpt, owned, owned_or_deleted, write};
 use crate::config::posts::PostsConfig;
@@ -616,6 +617,12 @@ pub struct Wall {
     pub total: u64,
     pub previous: Option<String>,
     pub next: Option<String>,
+    /// Something listed is not for signed-out visitors, so the page may not be kept.
+    #[serde(skip)]
+    pub private: bool,
+    /// Something listed was not offered to search engines by its author.
+    #[serde(skip)]
+    pub unlisted: bool,
 }
 
 /// Pinned posts first, then the rest in order of publication. Only what the reader may read
@@ -644,7 +651,10 @@ pub async fn wall(owner: u64, viewer: Option<u64>, first_page: bool) -> laravel:
     let (previous, next) = (rows.previous_page_url(), rows.next_page_url());
     posts.extend(rows.into_items().into_iter().map(|post| (post, false)));
     let mut items = Vec::new();
+    let (mut private, mut unlisted) = (false, false);
     for (post, pinned) in posts {
+        private |= !audience::can_read(&post, None).await?;
+        unlisted |= !share::indexable(&post).await?;
         if let Some(post) = view::view(&post, viewer, None).await? {
             items.push(Entry { post, pinned });
         }
@@ -655,5 +665,7 @@ pub async fn wall(owner: u64, viewer: Option<u64>, first_page: bool) -> laravel:
         total,
         previous,
         next,
+        private,
+        unlisted,
     })
 }

@@ -10,10 +10,11 @@ use serde::Serialize;
 
 use super::audience::{self, Choice};
 use super::content::{self, Block};
+use super::list::{excerpt, pointed};
 use super::merge::{self, Difference, Piece};
 use super::revisions::{self, About};
 use super::view::{self, ViewBlock};
-use super::{advance, list::excerpt, owned, write};
+use super::{advance, owned, write};
 use crate::config::posts::PostsConfig;
 use crate::domain::friends::Page;
 use crate::domain::media;
@@ -96,9 +97,23 @@ pub async fn conflict(author: u64, public_id: &str, seen: i64, mine: Vec<Block>)
     let base = revisions::at(&post, seen).await?.unwrap_or_default();
     let theirs = revisions::blocks_of(&post).await?;
 
+    let mine = content::normalize(mine);
+    let pieces = merge::merge(&base, &mine, &theirs);
+    // Both revisions of a clash stay to go back to, however the author settles it.
+    if pieces.iter().any(|piece| matches!(piece, Piece::Conflict { .. })) {
+        let config = laravel::config();
+        let limits = config.section::<PostsConfig>();
+        revisions::keep(&post, author, &theirs, None).await?;
+        if content::check(&mine, limits.max_chars, limits.max_images).is_ok()
+            && write::pictures_usable(author, &mine).await?
+        {
+            revisions::keep(&post, author, &mine, None).await?;
+        }
+    }
+
     Ok(Some(Conflict {
         version: post.version,
-        pieces: merge::merge(&base, &content::normalize(mine), &theirs),
+        pieces,
         language: post.language.clone(),
         topics: topics_of(post.id).await?,
         choice: audience::stored(&post).await?,
@@ -447,7 +462,9 @@ pub struct Filters {
 fn holding(author: u64) -> Condition {
     col("posts.author_id").eq(author)
         & (col("posts.stage").eq("draft") | col("posts.stage").eq("shelved"))
-        & (col("posts.plain_text").ne("") | col("posts.id").is_in(db::table("post_attachments").select(["post_id"])))
+        & (col("posts.plain_text").ne("")
+            | col("posts.id").is_in(db::table("post_attachments").select(["post_id"]))
+            | pointed())
 }
 
 fn abandoned_before() -> Timestamp {

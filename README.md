@@ -112,12 +112,17 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.40**
+**Current version 02.45**
 
 ### 2026-12-29
 
 #### Posts
 
+- **02.45** · Profiles ask search engines not to list posts their authors did not offer
+- **02.44** · Text taken back within the undo time never appears in a later history of corrections
+- **02.43** · A correction made in another tab is never overwritten by an older one
+- **02.42** · Both versions of a clashing draft are kept to go back to
+- **02.41** · A cleared draft stays in the list, so its text can be had back
 - **02.40** · Profiles list the posts each visitor may read
 - **02.39** · Pin posts to your profile, move them to an archive or delete them with time to undo
 - **02.38** · Published posts can be corrected at the same address, with a note and an optional public history

@@ -25,13 +25,24 @@ pub struct Filters {
     pub zone: String,
 }
 
+/// Posts with a kept point. A draft whose text was cleared holds nothing else, and has to
+/// stay within reach for the text to be had back.
+pub(crate) fn pointed() -> Condition {
+    col("posts.id").is_in(
+        db::table("post_revisions")
+            .select(["post_id"])
+            .filter(col("post_revisions.kind").eq("checkpoint")),
+    )
+}
+
 /// The author's posts that are worth a row: a draft that only just came to be and holds
 /// nothing is not.
 fn holding(author: u64) -> Condition {
     col("posts.author_id").eq(author)
         & (col("posts.stage").ne("draft")
             | col("posts.plain_text").ne("")
-            | col("posts.id").is_in(db::table("post_attachments").select(["post_id"])))
+            | col("posts.id").is_in(db::table("post_attachments").select(["post_id"]))
+            | pointed())
 }
 
 /// Every post of the author, wherever it is.

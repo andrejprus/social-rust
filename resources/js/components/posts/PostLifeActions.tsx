@@ -175,7 +175,10 @@ export function PostLifeActions({
                 icon="delete"
                 busy={action.running === 'delete'}
                 onConfirm={() =>
-                    router.delete(`/posts/${post}`, action.track('delete', { onSuccess: () => setAsking(null) }))
+                    router.delete(
+                        `/posts/${post}`,
+                        action.track('delete', { data: { from: null }, onSuccess: () => setAsking(null) }),
+                    )
                 }
                 onClose={() => setAsking(null)}
             />

@@ -223,7 +223,10 @@ pub async fn card(
         Vec::new()
     };
 
-    Ok(inertia::render(
+    let posts = life::wall(owner, visitor, wall.page.unwrap_or(1) <= 1).await?;
+    // The same care as on the address of a post itself.
+    let (private, unlisted) = (posts.private, posts.unlisted);
+    let mut response = inertia::render(
         "Profile",
         props! {
             "shareable" => shareable,
@@ -233,8 +236,16 @@ pub async fn card(
             "relationship" => relationship,
             "friendList" => friend_list,
             "followList" => follow_list,
-            "wall" => life::wall(owner, visitor, wall.page.unwrap_or(1) <= 1).await?,
+            "wall" => posts,
         },
     )
-    .into_response())
+    .into_response();
+    if private {
+        response = response.with_header("cache-control", "private, no-store");
+    }
+    if unlisted {
+        response = response.with_header("x-robots-tag", "noindex");
+    }
+
+    Ok(response)
 }

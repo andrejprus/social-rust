@@ -1617,5 +1617,6 @@
     "posts.is_shelved": "This draft is put aside. Nobody but you can see it.",
     "posts.is_archived": "This post is in your archive. Nobody but you can see it.",
     "posts.wall": "Posts (:count)",
-    "posts.wall_empty": "No posts to show."
+    "posts.wall_empty": "No posts to show.",
+    "posts.load_current": "Discard my text and load the current one"
 }

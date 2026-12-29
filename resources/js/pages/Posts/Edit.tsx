@@ -17,7 +17,7 @@ import { blocksOf } from './Compose';
 /** Corrections of a published post: its address, date and readers stay as they are. */
 export default function Edit({
     post,
-    version,
+    version: current,
     topics,
     languages,
     maxChars,
@@ -33,6 +33,9 @@ export default function Edit({
     const t = useT();
     const { errors } = usePage().props;
     const action = useAction<'save'>();
+    // The version the text on screen was written from. A refused save reloads the page's data
+    // with somebody else's newer one, and sending that would overwrite their correction.
+    const [version] = useState(current);
     const textarea = useRef<HTMLTextAreaElement>(null);
     const original = useRef<Paragraph[]>(
         post.blocks.flatMap((block) => (block.type === 'paragraph' ? [{ key: block.key, text: block.text }] : [])),
@@ -87,6 +90,16 @@ export default function Edit({
                         {t('posts.characters', { count: length, max: maxChars })}
                     </p>
                     <ErrorText>{errors.version}</ErrorText>
+                    {version !== current && (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            icon="refresh"
+                            onClick={() => router.get(`/posts/${post.id}/edit`)}
+                        >
+                            {t('posts.load_current')}
+                        </Button>
+                    )}
                     {pictures.length > 0 && (
                         <ul className="rows" aria-label={t('posts.pictures')}>
                             {pictures.map((picture, index) => (

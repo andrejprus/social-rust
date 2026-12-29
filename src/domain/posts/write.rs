@@ -8,11 +8,11 @@ use super::audience::{self, Choice, ChoiceError, Reach};
 use super::content::{self, Block, ContentError};
 use super::jobs::AnnouncePost;
 use super::revisions::{self, About};
-use super::{LANGUAGES, advance, drafts, owned};
+use super::{LANGUAGES, advance, drafts, list, owned};
 use crate::config::posts::PostsConfig;
 use crate::domain::{media, onboarding};
 use crate::events::PostWithdrawn;
-use crate::models::{MediaAsset, MediaStatus, Post, PostAttachment, PostStage, PostTopic, RevisionKind};
+use crate::models::{MediaAsset, MediaStatus, Post, PostAttachment, PostRevision, PostStage, PostTopic, RevisionKind};
 
 fn now() -> Timestamp {
     laravel::now().timestamp()
@@ -377,9 +377,17 @@ pub async fn undo(author: u64, public_id: &str) -> laravel::Result<Undone> {
             pinned_at: None::<Timestamp>,
             pinned_until: None::<Timestamp>,
             pin_position: None::<i64>,
+            edited_at: None::<Timestamp>,
+            edit_note: None::<String>,
         })
         .await?;
-        if let Some(mut revision) = revisions::latest(&post).await? {
+        // Nothing of what was taken back may turn up in the history of a later publication.
+        let out = PostRevision::query()
+            .filter(PostRevision::post_id.eq(post.id))
+            .filter(col("post_revisions.kind").eq("published") | col("post_revisions.kind").eq("edited"))
+            .get()
+            .await?;
+        for mut revision in out.into_iter() {
             update!(revision {
                 kind: RevisionKind::Draft
             })
@@ -399,7 +407,9 @@ pub async fn latest_draft(author: u64) -> laravel::Result<Option<Post>> {
         .filter(Post::author_id.eq(author))
         .filter(col("posts.stage").eq("draft"))
         .filter(
-            col("posts.plain_text").ne("") | col("posts.id").is_in(db::table("post_attachments").select(["post_id"])),
+            col("posts.plain_text").ne("")
+                | col("posts.id").is_in(db::table("post_attachments").select(["post_id"]))
+                | list::pointed(),
         )
         .order_by(Post::updated_at.desc())
         .order_by(Post::id.desc())
