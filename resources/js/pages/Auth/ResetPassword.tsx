@@ -29,8 +29,8 @@ export default function ResetPassword({ link, passwordPolicy }: { link: string; 
 
     if (read && form.data.token === '') {
         return (
-            <GuestLayout title={t('password.reset_title')}>
-                <h1 className="label-icon text-xl font-bold">
+            <GuestLayout title={t('password.reset_title')} variant="focused">
+                <h1 className="title-page label-icon">
                     <AppIcon name="mail-forward" />
                     {t('password.reset_title')}
                 </h1>
@@ -46,8 +46,8 @@ export default function ResetPassword({ link, passwordPolicy }: { link: string; 
     const clear = () => clearSecrets(form, 'password', 'password_confirmation');
 
     return (
-        <GuestLayout title={t('password.reset_title')}>
-            <h1 className="label-icon text-xl font-bold">
+        <GuestLayout title={t('password.reset_title')} variant="focused">
+            <h1 className="title-page label-icon">
                 <AppIcon name="mail-forward" />
                 {t('password.reset_title')}
             </h1>

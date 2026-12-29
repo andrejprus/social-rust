@@ -102,10 +102,10 @@ export default function VerifyEmail({ verification }: { verification: Verificati
     const switchAccount = () => router.post('/logout', {}, { onSuccess: () => router.visit(link!) });
 
     return (
-        <GuestLayout title={t(screen.title)}>
+        <GuestLayout title={t(screen.title)} variant="focused">
             <div className="text-center">
                 <AppIcon name={screen.icon} className="mx-auto h-10 w-10" />
-                <h1 className="mt-2 text-xl font-bold">{t(screen.title)}</h1>
+                <h1 className="title-page mt-2">{t(screen.title)}</h1>
             </div>
             <p className="muted break-words">{t(screen.text, { email })}</p>
 

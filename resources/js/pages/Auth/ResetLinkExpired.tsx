@@ -10,8 +10,8 @@ export default function ResetLinkExpired({ used = false }: { used?: boolean }) {
     const title = t(used ? 'password.used_title' : 'password.expired_title');
 
     return (
-        <GuestLayout title={title}>
-            <h1 className="label-icon text-xl font-bold">
+        <GuestLayout title={title} variant="focused">
+            <h1 className="title-page label-icon">
                 <AppIcon name="mail-forward" />
                 {title}
             </h1>

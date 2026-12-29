@@ -31,7 +31,7 @@ export default function Register({
 
     return (
         <GuestLayout title={t('auth.create_account')}>
-            <h1 className="text-xl font-bold">{t('auth.create_account')}</h1>
+            <h1 className="title-page">{t('auth.create_account')}</h1>
             <form
                 noValidate
                 onSubmit={(event) => {
@@ -112,31 +112,33 @@ export default function Register({
                     onBirthDate={(value) => form.setData('birth_date', value)}
                     onGender={(value) => form.setData('gender', value)}
                 />
-                <Checkbox
-                    label={t('auth.accept_terms')}
-                    name="terms"
-                    checked={form.data.terms}
-                    onChange={(event) => form.setData('terms', event.target.checked)}
-                    error={form.errors.terms}
-                />
-                <p className="flex flex-wrap gap-x-4">
-                    <a href="/terms" target="_blank" rel="noreferrer" className="link">
-                        <AppIcon name="about" />
-                        {t('document.terms')}
-                    </a>
-                    <a href="/privacy" target="_blank" rel="noreferrer" className="link">
-                        <AppIcon name="shield" />
-                        {t('document.privacy')}
-                    </a>
-                </p>
+                <div>
+                    <Checkbox
+                        label={t('auth.accept_terms')}
+                        name="terms"
+                        checked={form.data.terms}
+                        onChange={(event) => form.setData('terms', event.target.checked)}
+                        error={form.errors.terms}
+                    />
+                    <p className="consent-links">
+                        <a href="/terms" target="_blank" rel="noreferrer" className="link">
+                            <AppIcon name="about" />
+                            {t('document.terms')}
+                        </a>
+                        <a href="/privacy" target="_blank" rel="noreferrer" className="link">
+                            <AppIcon name="shield" />
+                            {t('document.privacy')}
+                        </a>
+                    </p>
+                </div>
                 <Checkbox
                     label={t('auth.newsletter')}
                     name="newsletter"
                     checked={form.data.newsletter}
                     onChange={(event) => form.setData('newsletter', event.target.checked)}
                 />
-                <Button icon="user-plus" variant="success" disabled={form.processing} className="w-full">
-                    {t('auth.register')}
+                <Button icon="user-plus" disabled={form.processing} className="w-full">
+                    {t('auth.create_account')}
                 </Button>
             </form>
             <p className="text-center">

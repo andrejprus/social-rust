@@ -70,7 +70,7 @@ export default function Onboarding(props: Partial<Questionnaire> & { interests?:
     const t = useT();
 
     return (
-        <GuestLayout title={t('onboarding.title')}>
+        <GuestLayout title={t('onboarding.title')} variant="focused">
             {props.interests ? (
                 <Interests offered={props.interests} />
             ) : (
@@ -240,7 +240,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
 
     return (
         <>
-            <h1 className="label-icon text-xl font-bold">
+            <h1 className="title-page label-icon">
                 <AppIcon name="list-check" />
                 {t('onboarding.title')}
             </h1>
@@ -488,7 +488,7 @@ function Interests({ offered }: { offered: string[] }) {
                 save(chosen);
             }}
         >
-            <h1 className="text-xl font-bold">{t('onboarding.interests_title')}</h1>
+            <h1 className="title-page">{t('onboarding.interests_title')}</h1>
             <p className="muted">{t('onboarding.purpose_interests')}</p>
             <fieldset data-field="interests" className="grid grid-cols-2 gap-x-3">
                 <legend className="sr-only">{t('onboarding.interests_title')}</legend>

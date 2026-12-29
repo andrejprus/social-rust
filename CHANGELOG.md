@@ -1,8 +1,18 @@
 # Changelog
 
-**Current version 01.32**
+**Current version 01.33**
 
 ## 2026-12-29
+
+### Design
+
+- **01.33** · Restyled interface with its own layouts for sign-in, single-task and reading pages, main navigation at the bottom on phones, and clearer focus and colours in both themes.
+- **01.22** · All styles now live in a single SCSS file processed by the latest Tailwind CSS.
+- **01.20** · Larger touch targets for search and select boxes on phones, and a clearer name for the account menu.
+- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
+- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
+- **01.15** · Empty states for sections that are not built yet.
+- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
 
 ### Authentication
 
@@ -41,15 +51,6 @@
 ### Registration
 
 - **01.23** · Accounts now need a birth date (13 or older) and accepted terms, get the same answer whether or not the address is taken, and are stored together with a draft profile.
-
-### Design
-
-- **01.22** · All styles now live in a single SCSS file processed by the latest Tailwind CSS.
-- **01.20** · Larger touch targets for search and select boxes on phones, and a clearer name for the account menu.
-- **01.17** · Very wide screens get larger text, and phones keep clear of notches.
-- **01.16** · Pages are rendered on the server, and styling now uses the latest Tailwind CSS with a single style file and locally bundled Font Awesome icons.
-- **01.15** · Empty states for sections that are not built yet.
-- **01.14** · Top bar, side columns and feed layout with light and dark themes, usable on phones.
 
 ### Setup
 

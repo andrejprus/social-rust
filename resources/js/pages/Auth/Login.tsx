@@ -13,6 +13,7 @@ export default function Login() {
 
     return (
         <GuestLayout title={t('auth.login')}>
+            <h1 className="title-page">{t('auth.login')}</h1>
             <form
                 noValidate
                 onSubmit={(event) => {
@@ -23,7 +24,6 @@ export default function Login() {
             >
                 <Field
                     label={t('field.login')}
-                    hideLabel
                     type="text"
                     autoCapitalize="none"
                     spellCheck={false}
@@ -37,7 +37,6 @@ export default function Login() {
                 />
                 <PasswordField
                     label={t('field.password')}
-                    hideLabel
                     name="password"
                     autoComplete="current-password"
                     required
@@ -71,12 +70,13 @@ export default function Login() {
                 </Link>
             </p>
             <hr className="divider" />
-            <p className="text-center">
-                <Link href="/register" className={buttonClass('success')}>
+            <div className="space-y-2 text-center">
+                <p className="muted">{t('auth.new_here')}</p>
+                <Link href="/register" className={`${buttonClass('secondary')} w-full`}>
                     <AppIcon name="user-plus" />
                     {t('auth.create_account')}
                 </Link>
-            </p>
+            </div>
         </GuestLayout>
     );
 }

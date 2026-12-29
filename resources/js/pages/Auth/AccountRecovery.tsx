@@ -10,8 +10,8 @@ export default function AccountRecovery() {
     const form = useForm({ account_email: '', contact_email: '', details: '' });
 
     return (
-        <GuestLayout title={t('recovery.title')}>
-            <h1 className="label-icon text-xl font-bold">
+        <GuestLayout title={t('recovery.title')} variant="focused">
+            <h1 className="title-page label-icon">
                 <AppIcon name="mail-forward" />
                 {t('recovery.title')}
             </h1>
