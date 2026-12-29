@@ -16,10 +16,14 @@ export function HandleField({
     value,
     onChange,
     error,
+    label,
+    required,
 }: {
     value: string;
     onChange: (value: string) => void;
     error?: string;
+    label?: string;
+    required?: boolean;
 }) {
     const t = useT();
     const [answer, setAnswer] = useState<(Answer & { asked: string }) | 'failed' | null>(null);
@@ -50,7 +54,9 @@ export function HandleField({
     return (
         <div>
             <Field
-                label={t('field.handle')}
+                label={label ?? t('field.handle')}
+                icon="at"
+                aria-required={required}
                 name="handle"
                 autoComplete="nickname"
                 autoCapitalize="none"

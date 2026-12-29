@@ -3,27 +3,54 @@ use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
-use crate::domain::profiles::{self, Audiences, Finish, Step};
+use crate::domain::onboarding::{self, Changes, Move, Outcome};
+use crate::domain::profiles::{self, Viewer};
 use crate::http::handlers::{handle, pages};
-use crate::models::{Audience, User};
+use crate::models::{Audience, Step, User};
 
+/// The current step, or the interest selection right after finishing.
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
     if profiles::find(user.id).await?.is_some() {
-        return Ok(redirect!(pages::feed).into_response());
+        if !onboarding::awaits_interests(user.id).await? {
+            return Ok(redirect!(pages::feed).into_response());
+        }
+        return Ok(
+            inertia::render("Onboarding", props! { "interests" => onboarding::offered_interests() }).into_response(),
+        );
     }
-    let draft = profiles::draft(user.id).await?;
+    let draft = onboarding::draft(user.id).await?;
+    let (first_name, last_name) = onboarding::names(&user, &draft);
+    let required = onboarding::required_items(&user, &draft).await?;
+    let step = onboarding::current_step(&user, &draft).await?;
 
     Ok(inertia::render(
         "Onboarding",
         props! {
             "draft" => serde_json::json!({
                 "version": draft.version,
-                "handle": draft.handle,
-                "bio": draft.bio,
-                "cardAudience": draft.card_audience,
-                "bioAudience": draft.bio_audience,
-                "birthDateAudience": draft.birth_date_audience,
-                "genderAudience": draft.gender_audience,
+                "step": step,
+                "savedAt": draft.updated_at,
+                "requiredDone": required.iter().filter(|(_, done)| *done).count(),
+                "requiredTotal": required.len(),
+                "fields": {
+                    "first_name": first_name,
+                    "last_name": last_name,
+                    "handle": draft.handle.as_deref().unwrap_or_default(),
+                    "bio": draft.bio.as_deref().unwrap_or_default(),
+                    "card_audience": draft.card_audience,
+                    "bio_audience": draft.bio_audience,
+                    "birth_date_audience": draft.birth_date_audience,
+                    "gender_audience": draft.gender_audience,
+                },
+            }),
+            "registration" => serde_json::json!({
+                "email": user.email,
+                "birthDate": user.birth_date.map(|date| date.to_string()),
+                "gender": user.gender,
+            }),
+            "preview" => serde_json::json!({
+                "guest": onboarding::preview(&user, &draft, Viewer::Guest),
+                "member": onboarding::preview(&user, &draft, Viewer::Member),
             }),
         },
     )
@@ -35,14 +62,24 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<R
 pub struct Draft {
     #[validate(required)]
     version: i64,
-    #[transform(lowercase)]
+    #[serde(default)]
+    autosave: bool,
+    to: Option<Step>,
+    first_name: Option<String>,
+    last_name: Option<String>,
     handle: Option<String>,
-    #[validate(max_length(500), label = "attribute.bio")]
     bio: Option<String>,
     card_audience: Option<Audience>,
     bio_audience: Option<Audience>,
     birth_date_audience: Option<Audience>,
     gender_audience: Option<Audience>,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Interests {
+    #[serde(default)]
+    interests: Vec<String>,
 }
 
 pub async fn update(
@@ -51,53 +88,87 @@ pub async fn update(
     Valid(form): Valid<Draft>,
 ) -> laravel::Result<Redirect> {
     let step = match step.as_str() {
-        "about" => {
-            let handle = form.handle.unwrap_or_default();
-            if !profiles::handle_is_well_formed(&handle) {
-                return Err(invalid("handle", lang::get!("validation_rule.handle_format")));
-            }
-            if !profiles::handle_is_free(&handle, user.id).await? {
-                return Err(invalid("handle", lang::get!("validation_rule.handle_taken")));
-            }
-            Step::About { handle, bio: form.bio }
-        }
-        "privacy" => {
-            let (Some(card), Some(bio), Some(birth_date), Some(gender)) = (
-                form.card_audience,
-                form.bio_audience,
-                form.birth_date_audience,
-                form.gender_audience,
-            ) else {
-                return Ok(Redirect::back().with("status", lang::get!("onboarding.incomplete")));
-            };
-            Step::Privacy(Audiences {
-                card,
-                bio,
-                birth_date,
-                gender,
-            })
-        }
+        "basics" => Step::Basics,
+        "about" => Step::About,
+        "privacy" => Step::Privacy,
+        "summary" => Step::Summary,
         _ => laravel::abort!(404),
     };
+    // A request carries every field of its step: an empty one arrives as absent.
+    let changes = match step {
+        Step::Basics => Changes {
+            first_name: Some(form.first_name.unwrap_or_default()),
+            last_name: Some(form.last_name.unwrap_or_default()),
+            handle: Some(form.handle.unwrap_or_default()),
+            ..Changes::default()
+        },
+        Step::About => Changes {
+            bio: Some(form.bio.unwrap_or_default()),
+            ..Changes::default()
+        },
+        Step::Privacy => Changes {
+            card_audience: form.card_audience,
+            bio_audience: form.bio_audience,
+            birth_date_audience: form.birth_date_audience,
+            gender_audience: form.gender_audience,
+            ..Changes::default()
+        },
+        Step::Summary => Changes::default(),
+    };
+    let movement = if form.autosave {
+        Move::Autosave
+    } else {
+        Move::To(form.to)
+    };
 
-    if !profiles::save_step(user.id, form.version, step).await? {
-        return Err(invalid("version", lang::get!("onboarding.stale")));
+    respond(onboarding::save(&user, step, form.version, changes, movement).await?)
+}
+
+pub async fn interests(
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<Interests>,
+) -> laravel::Result<Redirect> {
+    Ok(match onboarding::choose_interests(user.id, form.interests).await? {
+        Outcome::Saved | Outcome::Closed => redirect!(pages::feed),
+        outcome => respond(outcome)?,
+    })
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Finish {
+    #[validate(required)]
+    version: i64,
+    #[serde(default)]
+    confirmed: bool,
+}
+
+pub async fn finish(Authenticated(user): Authenticated<User>, Valid(form): Valid<Finish>) -> laravel::Result<Redirect> {
+    if !form.confirmed {
+        let message = lang::get!("onboarding.confirm_required");
+        return respond(Outcome::Invalid(vec![("confirmed", message)]));
     }
 
-    Ok(Redirect::back().with("status", lang::get!("onboarding.saved")))
-}
-
-fn invalid(field: &str, message: String) -> laravel::Error {
-    let mut errors = InvalidInput::new();
-    errors.add(field, message);
-    errors.into()
-}
-
-pub async fn finish(Authenticated(user): Authenticated<User>) -> laravel::Result<Redirect> {
-    Ok(match profiles::finish(user).await? {
-        Finish::Done => redirect!(pages::feed),
-        Finish::NeedsHandle => Redirect::to("/onboarding").with("status", lang::get!("onboarding.incomplete")),
+    Ok(match onboarding::finish(user, form.version).await? {
+        // The questionnaire page goes on to the interests, or to the feed.
+        Outcome::Saved | Outcome::Closed => redirect!(show),
+        outcome => respond(outcome)?,
     })
+}
+
+fn respond(outcome: Outcome) -> laravel::Result<Redirect> {
+    let problems = match outcome {
+        Outcome::Saved => return Ok(Redirect::back()),
+        Outcome::Closed => return Ok(redirect!(show)),
+        Outcome::Stale => vec![("version", lang::get!("onboarding.stale"))],
+        Outcome::Invalid(problems) => problems,
+    };
+    let mut errors = InvalidInput::new();
+    for (field, message) in problems {
+        errors.add(field, message);
+    }
+
+    Err(errors.into())
 }
 
 pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<String>) -> laravel::Result<Response> {

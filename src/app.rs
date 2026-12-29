@@ -4,6 +4,7 @@ use laravel::time::ToSpan;
 use laravel::{Application, inertia, model};
 
 use crate::config::handles::HandleConfig;
+use crate::config::onboarding::OnboardingConfig;
 use crate::config::ssr::SsrConfig;
 use crate::http::middleware::{HandleInertiaRequests, guard_sessions};
 use crate::mail::smtp::{SmtpConfig, SmtpTransport};
@@ -27,6 +28,7 @@ pub fn configure() -> ApplicationBuilder {
                 reservation_days: env.get("HANDLE_RESERVATION_DAYS").unwrap_or(90),
                 redirect_days: env.get("HANDLE_REDIRECT_DAYS").unwrap_or(30),
             });
+            config.set(OnboardingConfig::new(env.get("ONBOARDING_INTERESTS")));
             config.set(SsrConfig {
                 url: env
                     .get("INERTIA_SSR_URL")

@@ -4,8 +4,10 @@
 //! Running it again brings the same accounts up to date and leaves other data alone.
 //! It refuses to run in production, where a known password must never exist.
 
+mod onboarding;
 mod password_reset;
 
+pub use onboarding::questionnaire_states;
 pub use password_reset::password_reset_states;
 
 use laravel::config::app::Environment;
@@ -94,13 +96,14 @@ pub async fn database() -> laravel::Result<()> {
     for (number, demo) in (1_usize..).zip(&DEMOS) {
         // Each asks for the next one's handle, so the request is about a taken one.
         let disputed = DEMOS[number % DEMOS.len()].handle;
-        db::transaction(async |_| seed(&format!("user{number}@example.com"), demo, disputed).await).await?;
+        db::transaction(async |_| seed(number, demo, disputed).await).await?;
     }
 
     Ok(())
 }
 
-async fn seed(email: &str, demo: &Demo, disputed: &str) -> laravel::Result<()> {
+async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()> {
+    let email = &format!("user{number}@example.com");
     let birth_date: Date = demo.birth_date.parse()?;
     let name = User::full_name(demo.first_name, demo.last_name);
     if User::first_where(User::email.eq(email)).await?.is_none() {
@@ -133,6 +136,7 @@ async fn seed(email: &str, demo: &Demo, disputed: &str) -> laravel::Result<()> {
     })
     .await?;
     seed_sign_in_history(user.id).await?;
+    onboarding::completed(&user, demo.handle, demo.bio, demo.audiences, number).await?;
 
     let [card, bio, born, gender] = demo.audiences;
     match Profile::first_where(Profile::user_id.eq(user.id)).await? {

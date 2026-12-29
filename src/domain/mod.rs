@@ -3,6 +3,7 @@
 pub mod handles;
 pub mod login;
 pub mod names;
+pub mod onboarding;
 pub mod password_reset;
 pub mod passwords;
 pub mod profiles;

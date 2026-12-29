@@ -99,6 +99,7 @@ fn sensitive(route: &mut Router) {
 
 fn verified(route: &mut Router) {
     route.get("/onboarding", onboarding::show);
+    route.patch("/onboarding/interests", onboarding::interests);
     route.patch("/onboarding/{step}", onboarding::update);
     route.post("/onboarding/finish", onboarding::finish);
     route
