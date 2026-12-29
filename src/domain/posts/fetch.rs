@@ -286,13 +286,19 @@ pub async fn refresh(card: u64) -> laravel::Result<()> {
         Ok(got) if got.kind.starts_with("text/html") => got,
         Err(Failure::Forbidden) => return clear(card, LinkStatus::Forbidden).await,
         _ => {
-            // Keeps the old description; only a card without one says it failed.
-            let status = if card.status == LinkStatus::Ready {
-                LinkStatus::Ready
+            // Keeps the old description, looked at again only after another while; a card
+            // without one says it failed and waits to be asked.
+            if card.status == LinkStatus::Ready {
+                update!(card {
+                    fetched_at: Some(laravel::now().timestamp())
+                })
+                .await?;
             } else {
-                LinkStatus::Failed
-            };
-            update!(card { status: status }).await?;
+                update!(card {
+                    status: LinkStatus::Failed
+                })
+                .await?;
+            }
             return Ok(());
         }
     };

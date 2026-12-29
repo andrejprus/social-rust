@@ -9,10 +9,10 @@ use std::io::Cursor;
 use image::{ImageFormat, Rgb, RgbImage};
 use laravel::db::{self, seeder};
 use laravel::model::{create, update};
+use laravel::storage;
 use laravel::time::{Timestamp, ToSpan};
 use sha2::{Digest, Sha256};
 
-use crate::domain::friends;
 use crate::domain::media;
 use crate::domain::onboarding;
 use crate::domain::posts::audience::{self, Choice};
@@ -22,8 +22,8 @@ use crate::domain::posts::content::{
 use crate::domain::posts::drafts;
 use crate::domain::posts::polls::{self, Answer, Cast};
 use crate::models::{
-    Audience, BulkStatus, Circle, CoauthorStatus, EditKind, ExceptionRule, LinkCard, LinkStatus, MediaAsset,
-    MediaStatus, MentionStatus, PollOption, Post, PostAttachment, PostAudienceChange, PostAudienceList,
+    Audience, BulkStatus, Circle, CoauthorStatus, EditKind, ExceptionRule, LinkCard, LinkStatus, MEDIA_DISK,
+    MediaAsset, MediaStatus, MentionStatus, PollOption, Post, PostAttachment, PostAudienceChange, PostAudienceList,
     PostAudienceMember, PostBlockUsage, PostCoauthor, PostLinkCard, PostMention, PostPoll, PostPublishRun,
     PostQueuePause, PostRevision, PostShareLink, PostStage, PostTopic, PrivacyBulkChange, RevisionKind, RunStatus,
     User,
@@ -732,7 +732,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         mentioning(author, &ids, index, &topics, age).await?;
         polling(author, &ids, index, &topics, age).await?;
         waiting(author, index, &topics).await?;
-        signed(author, &shown).await?;
+        signed(author, ids[SIGNERS[index % SIGNERS.len()] - 1], &shown).await?;
         carded(author, number, &topics, age).await?;
         ending(author, number, &shown, &topics, age).await?;
 
@@ -972,17 +972,12 @@ async fn waiting(author: u64, index: usize, topics: &[String]) -> laravel::Resul
     Ok(())
 }
 
+/// Whom each account asks to sign its posts: a friend, and every account is asked once.
+const SIGNERS: [usize; 10] = [10, 5, 1, 3, 4, 7, 6, 9, 8, 2];
+
 /// A friend signs the first post, is asked about the unfinished one and approved an earlier
 /// text of the scheduled one.
-async fn signed(author: u64, shown: &Post) -> laravel::Result<()> {
-    let Some(friend) = User::query()
-        .filter(friends::ids_condition("users.id", author))
-        .order_by(User::id)
-        .first()
-        .await?
-    else {
-        return Ok(());
-    };
+async fn signed(author: u64, friend: u64, shown: &Post) -> laravel::Result<()> {
     let number = shown.client_id.trim_end_matches("-1").to_owned();
     let asked = [
         (format!("{number}-1"), CoauthorStatus::Approved, Some("first")),
@@ -995,10 +990,10 @@ async fn signed(author: u64, shown: &Post) -> laravel::Result<()> {
         };
         let mark = seen.map(|seen| audience::hex(&Sha256::digest(seen.as_bytes())));
         PostCoauthor::first_or_create(
-            PostCoauthor::post_id.eq(post.id) & PostCoauthor::user_id.eq(friend.id),
+            PostCoauthor::post_id.eq(post.id) & PostCoauthor::user_id.eq(friend),
             create!(PostCoauthor {
                 post_id: post.id,
-                user_id: friend.id,
+                user_id: friend,
                 status: status,
                 approved_mark: mark,
             }),
@@ -1048,6 +1043,13 @@ async fn ending(author: u64, number: usize, shown: &Post, topics: &[String], age
     Ok(())
 }
 
+async fn card_picture(number: usize) -> laravel::Result<String> {
+    let path = format!("card-demo-{number}.png");
+    storage::disk(MEDIA_DISK)?.put(&path, picture(number)?).await?;
+
+    Ok(path)
+}
+
 /// A post with a card written by hand: seeding asks no site anything.
 async fn carded(author: u64, number: usize, topics: &[String], age: i64) -> laravel::Result<()> {
     let address = format!("https://example.com/newsletter/{number}");
@@ -1078,10 +1080,17 @@ async fn carded(author: u64, number: usize, topics: &[String], age: i64) -> lara
             description: Some("Dates, small news and who lends what this month.".to_owned()),
             publisher: Some("Example Street".to_owned()),
             lang: Some("en".to_owned()),
-            status: LinkStatus::Manual,
+            icon_path: Some(card_picture(number + 1).await?),
+            image_path: Some(card_picture(number + 2).await?),
+            status: LinkStatus::Ready,
+            fetched_at: Some(days_ago(age)),
         }),
     )
     .await?;
+    let cover = match PostLinkCard::first_where(PostLinkCard::post_id.eq(shown.id)).await? {
+        Some(kept) => kept.cover_path.clone(),
+        None => Some(card_picture(number + 3).await?),
+    };
     PostLinkCard::first_or_create(
         PostLinkCard::post_id.eq(shown.id),
         create!(PostLinkCard {
@@ -1092,6 +1101,8 @@ async fn carded(author: u64, number: usize, topics: &[String], age: i64) -> lara
             enabled: true,
             variant: if number.is_multiple_of(2) { "narrow" } else { "wide" },
             position: "below",
+            cover_path: cover,
+            cover_alt: Some("A plain colour study of an evening sky".to_owned()),
         }),
     )
     .await?;

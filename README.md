@@ -124,12 +124,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.85**
+**Current version 02.86**
 
 ### 2026-12-29
 
 #### Posts
 
+- **02.86** · Demo accounts show co-authors, posts with an end and link cards
 - **02.85** · Filter your posts by those with a link card
 - **02.84** · Remove tracking tags from links before publishing, and see where a link goes when its words name another site
 - **02.83** · Show a card for a web address in a post, with your own title, cover, size and place

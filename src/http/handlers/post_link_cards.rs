@@ -11,7 +11,7 @@ use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::media;
 use crate::domain::posts::cards::{self, CardSaved, CoverSaved, Settings};
 use crate::domain::posts::{self, audience, coauthors, fetch, share};
-use crate::models::User;
+use crate::models::{PostStage, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -45,6 +45,20 @@ pub struct Cover {
     image: UploadedFile,
 }
 
+/// Back to where the form was: for a draft its own address, so that a composer opened as new
+/// keeps showing the post it has stored.
+async fn back(author: u64, id: &str) -> laravel::Result<Redirect> {
+    let draft = posts::owned(author, id)
+        .await?
+        .is_some_and(|post| matches!(post.stage, PostStage::Draft | PostStage::Shelved));
+
+    Ok(if draft {
+        Redirect::to(format!("/posts/{id}/edit"))
+    } else {
+        Redirect::back()
+    })
+}
+
 /// What the author's form starts from; `null` where the post names no address.
 pub async fn edit(Authenticated(user): Authenticated<User>, Params(id): Params<String>) -> laravel::Result<Response> {
     let Some(post) = posts::owned(user.id, &id).await? else {
@@ -71,7 +85,7 @@ pub async fn update(
         description: form.description,
     };
     match cards::save(user.id, &id, settings).await? {
-        CardSaved::Done => Ok(Redirect::back().with("status", lang::get!("flash.card_saved"))),
+        CardSaved::Done => Ok(back(user.id, &id).await?.with("status", lang::get!("flash.card_saved"))),
         CardSaved::NotFound => laravel::abort!(404),
         CardSaved::BadAddress | CardSaved::NotInText => Err(invalid("url", lang::get!("link_card.not_in_text"))),
         CardSaved::Choice => Err(invalid("variant", lang::get!("posts.invalid_content"))),
@@ -86,7 +100,9 @@ pub async fn destroy(
         laravel::abort!(404);
     }
 
-    Ok(Redirect::back().with("status", lang::get!("flash.card_removed")))
+    Ok(back(user.id, &id)
+        .await?
+        .with("status", lang::get!("flash.card_removed")))
 }
 
 pub async fn store_cover(
@@ -97,7 +113,7 @@ pub async fn store_cover(
     ensure_can_publish(&user)?;
     let bytes = form.image.bytes().await?.to_vec();
     match cards::set_cover(user.id, &id, bytes, &form.alt).await? {
-        CoverSaved::Done => Ok(Redirect::back().with("status", lang::get!("flash.card_saved"))),
+        CoverSaved::Done => Ok(back(user.id, &id).await?.with("status", lang::get!("flash.card_saved"))),
         CoverSaved::NotFound => laravel::abort!(404),
         CoverSaved::Picture => Err(invalid("image", lang::get!("posts.picture_unreadable"))),
         CoverSaved::Alt => Err(invalid("alt", lang::get!("link_card.alt_required"))),
@@ -112,7 +128,7 @@ pub async fn destroy_cover(
         laravel::abort!(404);
     }
 
-    Ok(Redirect::back().with("status", lang::get!("flash.card_saved")))
+    Ok(back(user.id, &id).await?.with("status", lang::get!("flash.card_saved")))
 }
 
 /// Asks the page about itself again, at the author's request.
@@ -127,7 +143,9 @@ pub async fn refresh(
         return Err(invalid("url", lang::get!("link_card.previews_off")));
     }
 
-    Ok(Redirect::back().with("status", lang::get!("flash.card_refreshing")))
+    Ok(back(user.id, &id)
+        .await?
+        .with("status", lang::get!("flash.card_refreshing")))
 }
 
 #[laravel::query]
