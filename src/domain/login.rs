@@ -29,6 +29,9 @@ const DEVICE_LENGTH: usize = 40;
 /// Where `Authenticate` keeps the page a guest asked for.
 const INTENDED: &str = "url.intended";
 
+/// Where emailed confirmation links lead.
+const VERIFICATION_LINKS: [&str; 2] = ["/email/verify/", "/verify-email/"];
+
 /// Pages that make no sense right after signing in.
 const GUEST_PAGES: [&str; 6] = [
     "/login",
@@ -230,7 +233,8 @@ pub async fn destination(user: &User, request: &Request) -> laravel::Result<Redi
 
     let step = if user.email_verified_at.is_none() {
         // The link that completes the step is what they came for.
-        if let Some(link) = intended.as_deref().filter(|path| path.starts_with("/verify-email/")) {
+        let is_link = |path: &&str| VERIFICATION_LINKS.iter().any(|prefix| path.starts_with(prefix));
+        if let Some(link) = intended.as_deref().filter(is_link) {
             return Ok(Redirect::to(link));
         }
         Some(redirect!(verification::notice))
