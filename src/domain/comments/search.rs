@@ -151,7 +151,7 @@ impl Reader {
         let mut any = col("comments.id").is_null();
         for post in edited.iter() {
             if let Some(at) = post.edited_at {
-                any |= (col("comments.post_id").eq(post.id) & col("comments.created_at").gt(at));
+                any |= col("comments.post_id").eq(post.id) & col("comments.created_at").gt(at);
             }
         }
 
@@ -198,7 +198,7 @@ impl Reader {
                 wanted = wanted & col("comments.is_question").eq(true) & col("comments.parent_id").is_null();
             }
             "links" => {
-                wanted &= (col("comments.body").contains("http://") | col("comments.body").contains("https://"));
+                wanted &= col("comments.body").contains("http://") | col("comments.body").contains("https://");
             }
             "mentions" => {
                 let named: Vec<u64> = CommentAddressee::query()
