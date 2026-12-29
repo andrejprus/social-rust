@@ -140,20 +140,23 @@ export function FeedList({
     const [opened, setOpened] = useRemember<string[]>([], `feed-rollups:${remember}`);
     const [skipped, setSkipped] = useRemember<string[]>([], `feed-skipped:${remember}`);
     // Posts the reader has had in front of them one by one are not summed up later, when a
-    // further page brings more of the same kind.
-    const loose = useRef({ zone, ids: new Set<string>() });
-    if (loose.current.zone !== zone) loose.current = { zone, ids: new Set() };
+    // further page brings more of the same kind, nor after coming back to the list.
+    const [loose, setLoose] = useRemember({ zone, ids: [] as string[] }, `feed-loose:${remember}`);
+    const alone = new Set(loose.zone === zone ? loose.ids : []);
     const rows: Row[] = folding
-        ? rollups(all, zone, { night: display.nightRollup, day: display.dayRollup }, loose.current.ids)
+        ? rollups(all, zone, { night: display.nightRollup, day: display.dayRollup }, alone)
         : all.map((item) => ({ item }));
     useEffect(() => {
-        for (const row of rows) {
-            if ('item' in row) loose.current.ids.add(row.item.id);
-        }
+        if (!folding) return;
+        const added = rows.flatMap((row) => ('item' in row && !alone.has(row.item.id) ? [row.item.id] : []));
+        if (added.length > 0) setLoose({ zone, ids: [...alone, ...added] });
     });
     // Which cards are on the page: the watchers of the list start over when it changes.
     const signature = [...all.map((item) => item.id), ...opened, ...skipped].join(' ');
-    const list = useSeen(signature, { tab, ranged, zone, silent });
+    // By time, whatever the page shows where: a post that is folded away, passed over or
+    // withdrawn breaks a stretch read through at its own place.
+    const order = all.map((item) => (item.id in changes.gone || skipped.includes(item.id) ? '' : item.id));
+    const list = useSeen(signature, { tab, ranged, zone, silent, order });
     const kept = useKeptPlace(list, signature);
     useSteadyCards(list, signature);
     useCardKeys(list, keys);
@@ -162,16 +165,13 @@ export function FeedList({
     const [reading, setReading] = useState<string | null>(null);
     const shown = (item: FeedItem) => changes.patched[item.id] ?? item.post;
     /** A stacked copy that was withdrawn leaves the stack. */
-    const standing = (item: FeedItem): FeedItem =>
-        item.stack
-            ? {
-                  ...item,
-                  stack: {
-                      ...item.stack,
-                      versions: item.stack.versions.filter((version) => !(version.id in changes.gone)),
-                  },
-              }
-            : item;
+    const standing = (item: FeedItem): FeedItem => {
+        if (!item.stack) return item;
+        const versions = item.stack.versions.filter((version) => !(version.id in changes.gone));
+        const people = new Set(versions.map((version) => version.author.id)).size;
+
+        return { ...item, stack: versions.length > 1 ? { ...item.stack, versions, people } : null };
+    };
     const read = all.find((item) => item.id === reading && !(item.id in changes.gone));
     // One line, below the last post that is new: what the reader wrote is neither new nor old.
     const visit = days ? rows.map((row) => rowItems(row).some((item) => item.newSinceVisit)).lastIndexOf(true) + 1 : 0;
@@ -373,10 +373,8 @@ export function FeedList({
                                     card(row.item)
                                 ) : (
                                     <FeedRollup
-                                        rollup={{
-                                            ...row.rollup,
-                                            items: row.rollup.items.filter((item) => !(item.id in changes.gone)),
-                                        }}
+                                        rollup={row.rollup}
+                                        gone={changes.gone}
                                         zone={zone}
                                         open={opened.includes(row.rollup.key)}
                                         onToggle={() =>

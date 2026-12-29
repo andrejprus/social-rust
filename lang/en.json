@@ -2425,7 +2425,7 @@
     "feed.view_focus": "Dim the posts around the one you are on",
     "feed.view_night": "Fold night posts into one summary",
     "feed.view_day": "Fold several posts of one author in a day",
-    "feed.stack_count": ":count versions of this, from :people",
+    "feed.stack_count": "Versions of this: :count, from people: :people",
     "feed.stack_original": "First",
     "feed.stack_shown": "On the card",
     "feed.stack_actions": "Choices for the version by :name",

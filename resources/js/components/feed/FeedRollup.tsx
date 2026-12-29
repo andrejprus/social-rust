@@ -18,12 +18,15 @@ export function FeedRollup({
     open,
     onToggle,
     card,
+    gone = {},
 }: {
     rollup: Rollup;
     zone: string;
     open: boolean;
     onToggle: () => void;
     card: (item: FeedItem) => ReactNode;
+    /** Posts withdrawn since the list was read. */
+    gone?: Record<string, number>;
 }) {
     const t = useT();
     const id = useId();
@@ -35,14 +38,16 @@ export function FeedRollup({
         asked.current = false;
         body.current?.querySelector<HTMLElement>('[data-post]')?.focus();
     }, [open]);
-    const corrected = rollup.items.filter((item) => item.corrected).length;
+    // Withdrawn posts are no longer counted; opened, each leaves its place behind.
+    const left = rollup.items.filter((item) => !(item.id in gone));
+    const corrected = left.filter((item) => item.corrected).length;
     const [first] = rollup.items;
 
     return (
         <section
             className="feed-rollup form-stack"
             aria-labelledby={id}
-            data-holds={open ? undefined : rollup.items.map((item) => item.id).join(' ')}
+            data-holds={open ? undefined : left.map((item) => item.id).join(' ')}
         >
             <div className="card-body form-stack">
                 <h2 id={id} className="title-card label-icon">
@@ -50,7 +55,7 @@ export function FeedRollup({
                     {rollup.night ? t('feed.rollup_night') : t('feed.rollup_day', { name: first.post.author.name })}
                 </h2>
                 <p className="muted">
-                    {t('feed.rollup_count', { count: rollup.items.length })}
+                    {left.length === 0 ? t('feed.gone') : t('feed.rollup_count', { count: left.length })}
                     {corrected > 0 && ` · ${t('feed.rollup_corrected', { count: corrected })}`}
                 </p>
                 <Button

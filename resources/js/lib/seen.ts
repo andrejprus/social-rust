@@ -14,6 +14,8 @@ export interface Reading {
     zone: string;
     /** Nothing is noted of what the reader sees. */
     silent: boolean;
+    /** The posts of the list by time, empty where one is not there to be read. */
+    order: string[];
 }
 
 /** At least half of the card is on the screen, or it fills half of the screen. */
@@ -51,7 +53,11 @@ export function useSeen(cards: string, reading: Reading) {
     // The card at the top, and the one the server was last told of.
     const top = useRef<string | undefined>(undefined);
     const placed = useRef<string | undefined>(undefined);
-    const { tab, ranged, zone, silent } = reading;
+    const { tab, ranged, zone, silent, order } = reading;
+    const byTime = useRef(order);
+    useEffect(() => {
+        byTime.current = order;
+    });
 
     useEffect(() => {
         const root = list.current;
@@ -67,12 +73,7 @@ export function useSeen(cards: string, reading: Reading) {
             placed.current = position;
             for (const id of posts) waiting.current.seen.delete(id);
             for (const id of readNow) waiting.current.read.delete(id);
-            // What is folded away or passed over breaks a stretch: nobody read through it.
-            // Copies stacked on a card belong to it and break nothing.
-            const order = [...root.querySelectorAll<HTMLElement>('[data-post], [data-holds]')]
-                .filter((card) => card.dataset.post || !card.closest('[data-post]'))
-                .map((card) => card.dataset.post ?? '');
-            const range = ranged ? stretch(order, read.current, new Set(readNow)) : undefined;
+            const range = ranged ? stretch(byTime.current, read.current, new Set(readNow)) : undefined;
             const body = { posts, read: readNow, position, range, tab, zone };
             sendJson('PUT', '/feed/reads', body, true)
                 .then(({ status }) => {

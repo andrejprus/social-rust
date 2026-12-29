@@ -16,7 +16,9 @@ use super::scope::Scope;
 use super::{Tab, window};
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::posts::{self, audience, links, list, mentions, revisions};
-use crate::models::{FeedChoice, LinkCard, MediaAsset, Post, PostAttachment, PostFormat, PostLinkCard, PostRevision};
+use crate::models::{
+    FeedChoice, FeedWindow, LinkCard, MediaAsset, Post, PostAttachment, PostFormat, PostLinkCard, PostRevision,
+};
 
 /// Repeats further apart than this are told apart: a link shared again much later is news.
 const APART_DAYS: i64 = 7;
@@ -489,9 +491,23 @@ pub async fn choose(viewer: u64, kind: &str, public_id: &str, on: bool) -> larav
             }
         }
 
+        // An order kept from before the choice does not hold the posts it releases.
+        if kind != EXPANDED {
+            forget_orders(viewer).await?;
+        }
+
         Ok(true)
     })
     .await
+}
+
+async fn forget_orders(viewer: u64) -> laravel::Result<()> {
+    FeedWindow::query()
+        .filter(FeedWindow::user_id.eq(viewer))
+        .delete()
+        .await?;
+
+    Ok(())
 }
 
 /// One decision as the settings list it.
@@ -547,6 +563,7 @@ pub async fn forget(viewer: u64, id: u64) -> laravel::Result<bool> {
         return Ok(false);
     };
     row.delete().await?;
+    forget_orders(viewer).await?;
 
     Ok(true)
 }
