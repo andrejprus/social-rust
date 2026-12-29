@@ -4,6 +4,10 @@
 //! Running it again brings the same accounts up to date and leaves other data alone.
 //! It refuses to run in production, where a known password must never exist.
 
+mod password_reset;
+
+pub use password_reset::password_reset_states;
+
 use laravel::config::app::Environment;
 use laravel::db;
 use laravel::db::seeder;

@@ -1,0 +1,19 @@
+use laravel::db::seeder;
+
+use crate::models::{PasswordReset, RecoveryRequest, User};
+
+/// Reset links in every state, and contact requests to read. It creates no accounts: the links go
+/// to the first account there is.
+#[seeder]
+pub async fn password_reset_states() -> laravel::Result<()> {
+    if let Some(user) = User::first_where(User::id.gt(0)).await? {
+        let link = || PasswordReset::factory().for_(PasswordReset::user, &user);
+        link().create().await?;
+        link().used().create().await?;
+        link().expired().create().await?;
+        link().replaced().create().await?;
+    }
+    RecoveryRequest::factory().count(2).create().await?;
+
+    Ok(())
+}
