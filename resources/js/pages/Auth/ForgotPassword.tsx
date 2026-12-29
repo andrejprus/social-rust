@@ -1,12 +1,15 @@
 import { Link, useForm } from '@inertiajs/react';
+import { useEffect } from 'react';
 
 import { Button, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
+import { carriedEmail, dropCarriedEmail } from '../../lib/prefill';
 
 export default function ForgotPassword() {
     const t = useT();
-    const form = useForm({ email: '' });
+    const form = useForm({ email: carriedEmail() });
+    useEffect(dropCarriedEmail, []);
 
     return (
         <GuestLayout title={t('password.forgot_title')}>

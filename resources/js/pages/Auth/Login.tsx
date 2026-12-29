@@ -4,6 +4,7 @@ import { PasswordField, clearSecrets } from '../../components/PasswordField';
 import { Button, buttonClass, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
+import { carryEmail } from '../../lib/prefill';
 
 export default function Login() {
     const t = useT();
@@ -54,7 +55,7 @@ export default function Login() {
                 </Button>
             </form>
             <p className="text-center">
-                <Link href="/forgot-password" className="link">
+                <Link href="/forgot-password" className="link" onClick={() => carryEmail(form.data.email)}>
                     {t('auth.forgot_password')}
                 </Link>
             </p>
