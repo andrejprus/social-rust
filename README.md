@@ -44,6 +44,8 @@ The server builds the navigation for each visitor (`src/domain/navigation.rs`), 
 
 Each account keeps up to eight pinned sections in its own order, and a side menu that folds to icons and has three widths; `/sections` lists everything the account may open.
 
+Screens below the feed show breadcrumbs and, after a detour, a link back to the section one came from. A page that takes long offers to cancel and is given up after 30 seconds; a change that was sent is never cancelled by the browser on its own.
+
 ## Icons
 
 Every icon comes from one typed registry, `resources/js/components/AppIcon.tsx`, grouped by purpose (actions, signs, data, statuses, places), in three sizes with one line thickness; directional signs turn with a right-to-left layout. Each screen has its icon in `resources/js/lib/routes.ts`. `npm run build` runs `tools/icons.mjs` first and stops on an unknown key or a route without an icon. Outside production, `/design/icons` shows the catalogue.
@@ -82,12 +84,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.68**
+**Current version 01.70**
 
 ### 2026-12-29
 
 #### Design
 
+- **01.70** · A slow page can be cancelled, is given up after 30 seconds and never replaces the screen afterwards
+- **01.69** · Breadcrumbs show where a screen sits and lead back to the section you came from
 - **01.68** · The side menu folds to icons, has three widths and keeps your choice
 - **01.67** · Pin up to eight sections to the side menu and change their order
 - **01.66** · Old addresses such as /home and /friends lead to their new ones

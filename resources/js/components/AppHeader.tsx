@@ -3,6 +3,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { helpTopicOf, helpTopics } from '../lib/help';
 import { useT, type Key } from '../lib/i18n';
 import { currentOf } from '../lib/nav';
+import { forgetOrigin } from '../lib/origin';
 import { toggleTheme } from '../lib/theme';
 import type { NavItem } from '../types';
 import { AppIcon, type IconName } from './AppIcon';
@@ -102,7 +103,14 @@ export function AppHeader({ endless = false }: { endless?: boolean }) {
               }))
             : [{ label: t('nav.help'), href: '/help', icon: 'help' as const, className: 'lg:hidden' }]),
         { label: t('theme.toggle'), onSelect: toggleTheme, icon: 'theme' },
-        { label: t('auth.logout'), onSelect: () => router.post('/logout'), icon: 'logout' },
+        {
+            label: t('auth.logout'),
+            onSelect: () => {
+                forgetOrigin();
+                router.post('/logout');
+            },
+            icon: 'logout',
+        },
     ];
 
     return (

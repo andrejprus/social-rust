@@ -1,6 +1,7 @@
 import { Head, usePage } from '@inertiajs/react';
 import { useRef, type ReactNode } from 'react';
 
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { GuestHeader } from '../components/GuestHeader';
 import { PageBody } from '../components/Loading';
 import { CompactFooter, SiteFooter } from '../components/SiteFooter';
@@ -49,6 +50,7 @@ export default function GuestLayout({ title, variant = 'entry', children }: Prop
                 </main>
             ) : (
                 <main ref={main} className={`guest-page ${variant === 'focused' ? 'guest-focused' : ''}`}>
+                    {variant === 'document' && <Breadcrumbs title={title} />}
                     {variant === 'focused' ? card : <PageBody>{children}</PageBody>}
                 </main>
             )}

@@ -809,5 +809,9 @@
     "sidebar.move_down": "Move :name down",
     "sidebar.pinned_hint": "Pinned sections stay in the side menu on wide screens. Up to :max.",
     "sidebar.pinned_empty": "Nothing is pinned yet. Use the pin beside a section.",
-    "sidebar.unknown_width": "Choose one of the offered widths."
+    "sidebar.unknown_width": "Choose one of the offered widths.",
+    "crumbs.label": "Breadcrumbs",
+    "crumbs.back_to": "Back to :name",
+    "visit.slow": "This page is taking longer than usual.",
+    "error.timeout": "The page did not arrive in time. Nothing was changed. Try again."
 }

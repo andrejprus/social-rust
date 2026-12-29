@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 01.68**
+**Current version 01.70**
 
 ## 2026-12-29
 
 ### Design
 
+- **01.70** · A slow page can be cancelled, is given up after 30 seconds and never replaces the screen afterwards
+- **01.69** · Breadcrumbs show where a screen sits and lead back to the section you came from
 - **01.68** · The side menu folds to icons, has three widths and keeps your choice
 - **01.67** · Pin up to eight sections to the side menu and change their order
 - **01.66** · Old addresses such as /home and /friends lead to their new ones

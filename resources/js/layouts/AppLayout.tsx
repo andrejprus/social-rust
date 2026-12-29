@@ -3,6 +3,7 @@ import { useRef, type ReactNode } from 'react';
 
 import { AppHeader } from '../components/AppHeader';
 import { AppIcon } from '../components/AppIcon';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { PageBody } from '../components/Loading';
 import { Sidebar } from '../components/Sidebar';
 import { CompactFooter, SiteFooter } from '../components/SiteFooter';
@@ -34,6 +35,7 @@ export default function AppLayout({ title, children, sidebars = true, endless = 
                 {sidebars && <Sidebar />}
 
                 <main ref={main} className={sidebars ? 'feed' : 'page-wide'}>
+                    <Breadcrumbs title={title} />
                     <Status />
                     <PageBody>{children}</PageBody>
                 </main>

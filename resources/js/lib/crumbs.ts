@@ -1,0 +1,30 @@
+import type { Navigation } from '../types';
+import type { Key } from './i18n';
+import { parentOf, pathOf } from './nav';
+
+export interface Crumb {
+    href: string;
+    label: Key;
+}
+
+/** The screens above the one at `url`, from home down; the screen itself is not among them. */
+export function crumbsOf(url: string, navigation: Navigation): Crumb[] {
+    const path = pathOf(url);
+    const member = navigation.tabs.length > 0;
+    const home: Crumb = { href: member ? '/feed' : '/', label: 'nav.home' };
+    if (path === '/feed' || path === '/') return [];
+    if (path.startsWith('/settings/')) return [home, { href: '/settings/profile', label: 'nav.settings' }];
+
+    const known = (address: string) => navigation.modules.find((module) => module.path === address);
+    // A screen that starts something hangs under its module, and every module outside the
+    // tabs hangs under the list of all sections.
+    const above = path.startsWith('/create/') ? known(parentOf(url)) : undefined;
+    const module = above ?? known(path);
+    const trail: Crumb[] = [home];
+    if (module && !navigation.tabs.some((tab) => tab.path === module.path)) {
+        trail.push({ href: '/sections', label: 'nav.sections' });
+    }
+    if (above && above.path !== home.href) trail.push({ href: above.path, label: `nav.${above.key}` as Key });
+
+    return trail;
+}

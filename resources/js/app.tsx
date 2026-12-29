@@ -2,6 +2,7 @@ import { createInertiaApp, router } from '@inertiajs/react';
 
 import { lastVisit, pageLoading } from './lib/loading';
 import { toast } from './lib/toast';
+import { createWatchdog, slowVisit } from './lib/visits';
 
 // The same value on the server and in the browser, so rendering matches.
 const appName = import.meta.env.VITE_APP_NAME ?? '';
@@ -18,6 +19,14 @@ if (typeof document !== 'undefined') {
     // Where a failed visit was going, so retry goes there again.
     let heading: URL | null = null;
 
+    // A page that never comes is given up on. Inertia drops the answer of a stopped or replaced
+    // visit, so a late one cannot write over the page on screen.
+    const watchdog = createWatchdog(slowVisit.set, () => {
+        const target = heading;
+        router.cancelAll({ async: false, prefetch: false });
+        toast('error.timeout', 'error', target ? () => router.visit(target) : undefined);
+    });
+
     router.on('start', (event) => {
         const { method, url, only, except, prefetch, async } = event.detail.visit;
         const leaving = url.pathname !== window.location.pathname;
@@ -27,10 +36,16 @@ if (typeof document !== 'undefined') {
             heading = url;
             pageLoading.start(url.pathname);
         }
+        if (!prefetch && !async) {
+            if (method === 'get') watchdog.start();
+            else watchdog.finish();
+        }
         window.clearTimeout(loading);
         loading = window.setTimeout(() => document.documentElement.classList.add('is-loading'), 250);
     });
-    router.on('finish', () => {
+    router.on('finish', (event) => {
+        const { async, prefetch } = event.detail.visit;
+        if (!async && !prefetch) watchdog.finish();
         pageLoading.finish();
         window.clearTimeout(loading);
         document.documentElement.classList.remove('is-loading');
