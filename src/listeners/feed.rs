@@ -4,7 +4,9 @@
 use laravel::event::{Event, listener};
 
 use crate::domain::feed::sync;
-use crate::events::{PostAudienceChanged, PostChanged, PostCountersChanged, PostPublished, PostWithdrawn};
+use crate::events::{
+    PostAudienceChanged, PostChanged, PostCountersChanged, PostPublished, PostSignersChanged, PostWithdrawn,
+};
 
 #[listener(at_dispatch)]
 pub async fn note_published(event: Event<PostPublished>) -> laravel::Result<()> {
@@ -13,6 +15,11 @@ pub async fn note_published(event: Event<PostPublished>) -> laravel::Result<()> 
 
 #[listener(at_dispatch)]
 pub async fn note_revised(event: Event<PostChanged>) -> laravel::Result<()> {
+    sync::record(event.post_id, "revised").await
+}
+
+#[listener(at_dispatch)]
+pub async fn note_signers(event: Event<PostSignersChanged>) -> laravel::Result<()> {
     sync::record(event.post_id, "revised").await
 }
 

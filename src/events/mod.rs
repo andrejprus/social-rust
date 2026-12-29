@@ -67,6 +67,12 @@ pub struct MentionSignalled {
     pub user_id: u64,
 }
 
+/// Somebody approved, refused or left the signature of a published post.
+#[derive(Event)]
+pub struct PostSignersChanged {
+    pub post_id: u64,
+}
+
 /// The votes of a poll of a post changed.
 #[derive(Event)]
 pub struct PostCountersChanged {

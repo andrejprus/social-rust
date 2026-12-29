@@ -46,14 +46,17 @@ function useMarks(items: FeedItem[]) {
             .finally(() => setMarking(null));
     };
     const confirm = () => {
-        const from = items.findIndex((item) => item.id === boundary);
+        // By when the posts came out, as the server marks them, whatever order they are shown in.
+        const out = (item: FeedItem) => Date.parse(item.post.publishedAt ?? '');
+        const chosen = items.find((item) => item.id === boundary);
+        const until = chosen ? out(chosen) : Number.NaN;
         setBusy(true);
         sendJson('PUT', '/feed/reads/boundary', { post: boundary })
             .then(({ status }) => {
                 if (status !== 200) return failed();
                 setMarks((previous) => ({
                     ...previous,
-                    ...Object.fromEntries(items.slice(from).map((item) => [item.id, true])),
+                    ...Object.fromEntries(items.filter((item) => out(item) <= until).map((item) => [item.id, true])),
                 }));
                 setBoundary(null);
             })

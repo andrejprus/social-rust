@@ -285,6 +285,17 @@ fn moved(at: usize, from: usize, to: usize, length: usize) -> usize {
     }
 }
 
+/// The words of a post as `viewer` gets them, for excerpts and searches: the stored text names
+/// people a block keeps from that reader.
+pub async fn words(post: &Post, viewer: u64) -> laravel::Result<String> {
+    if !blocking::involves(viewer).await? {
+        return Ok(post.plain_text.clone());
+    }
+    let blocks = super::revisions::blocks_of(post).await?;
+
+    Ok(content::plain_text(&project(post, Some(viewer), false, blocks).await?))
+}
+
 /// The blocks as one reader gets them: a mention is a link, or a name, or for a reader with a
 /// block against the person neither; who was meant is never sent. Never give the result to an
 /// editor.

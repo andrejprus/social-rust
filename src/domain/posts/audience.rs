@@ -589,6 +589,10 @@ pub async fn change(
         // Links also end when the choice gets tighter while nobody is there to lose access yet:
         // widening again must not bring an old link back to life.
         let narrows = tightens(&before, &choice) || widens(author, &new, &old).await?;
+        // Co-authors approved the post for the readers it had.
+        if published && widens(author, &old, &new).await? {
+            super::coauthors::reopen(post.id).await?;
+        }
         store(&mut post, &choice).await?;
         mentions::consent(&post).await?;
         let next = post.version + 1;

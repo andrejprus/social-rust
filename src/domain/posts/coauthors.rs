@@ -14,6 +14,7 @@ use crate::config::posts::PostsConfig;
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::{accounts, blocking};
+use crate::events::PostSignersChanged;
 use crate::models::{CoauthorStatus, Post, PostCoauthor, PostStage, User};
 
 /// What an approval covers: the words, pictures, readers and the link card. Moving the time
@@ -215,23 +216,36 @@ pub(crate) async fn recent(author: u64) -> laravel::Result<Vec<u64>> {
     Ok(found)
 }
 
+/// Whoever shows a published post takes the names under it anew.
+async fn signed_again(post: &Post) -> laravel::Result<()> {
+    if post.stage == PostStage::Published {
+        PostSignersChanged { post_id: post.id }.dispatch().await?;
+    }
+
+    Ok(())
+}
+
 /// Takes a co-author off: the author any of them, a co-author only themselves. `false` if
 /// there is nothing of the kind.
 pub async fn remove(actor: u64, public_id: &str, person: u64) -> laravel::Result<bool> {
-    let Some(post) = super::find(public_id).await? else {
-        return Ok(false);
-    };
-    if actor != post.author_id && actor != person {
-        return Ok(false);
-    }
-    let Some(row) =
-        PostCoauthor::first_where(PostCoauthor::post_id.eq(post.id) & PostCoauthor::user_id.eq(person)).await?
-    else {
-        return Ok(false);
-    };
-    row.delete().await?;
+    db::transaction(async |_| {
+        let Some(post) = super::find(public_id).await? else {
+            return Ok(false);
+        };
+        if actor != post.author_id && actor != person {
+            return Ok(false);
+        }
+        let Some(row) =
+            PostCoauthor::first_where(PostCoauthor::post_id.eq(post.id) & PostCoauthor::user_id.eq(person)).await?
+        else {
+            return Ok(false);
+        };
+        row.delete().await?;
+        signed_again(&post).await?;
 
-    Ok(true)
+        Ok(true)
+    })
+    .await
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -292,6 +306,7 @@ pub async fn answer(
             })
             .await?;
         }
+        signed_again(&post).await?;
 
         Ok(Answered::Done)
     })
@@ -427,7 +442,7 @@ pub async fn shared_with(person: u64) -> laravel::Result<Vec<Shared>> {
         };
         found.push(Shared {
             id: post.public_id.clone(),
-            excerpt: list::excerpt(&post.plain_text),
+            excerpt: list::excerpt(&super::mentions::words(&post, person).await?),
             author,
             stage: post.stage,
             version: post.version,

@@ -1,11 +1,15 @@
 # Changelog
 
-**Current version 03.30**
+**Current version 03.34**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.34** · Marking older posts as read follows the time they came out, and a card left on screen in a hidden tab is counted when you return
+- **03.33** · Co-authors are asked again when a post is opened to more readers, and their names update in open feeds
+- **03.32** · A new vote count no longer replaces the words of a corrected post before you ask for them
+- **03.31** · Reading history and rule trials no longer show a name that a block hides
 - **03.30** · Pinned positions also hold on a chosen day, and priority samples always show the latest choice
 - **03.29** · Adding a hiding rule a second time now takes its new options, and editing a rule keeps the author it spares
 - **03.28** · Priority samples follow each change of the weights

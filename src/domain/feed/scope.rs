@@ -97,7 +97,7 @@ impl Scope {
         };
         let now = laravel::now().timestamp();
         // Every tab holds a part of the common one, so one look covers them all.
-        scope.skipped = rules::sift(&scope.rules, || {
+        scope.skipped = rules::sift(viewer, &scope.rules, || {
             window::readable(viewer, now) & scope.sources(Tab::All) & col("posts.author_id").ne(viewer)
         })
         .await?;

@@ -130,6 +130,16 @@ pub fn hidden_from(viewer: u64) -> (db::Builder, db::Builder) {
     (blocked_ids(viewer), blocker_ids(viewer))
 }
 
+/// Whether a block stands between `viewer` and anybody at all.
+pub async fn involves(viewer: u64) -> laravel::Result<bool> {
+    let (mine, theirs) = hidden_from(viewer);
+
+    crate::models::User::query()
+        .filter(col("users.id").is_in(mine) | col("users.id").is_in(theirs))
+        .exists()
+        .await
+}
+
 /// Until when neither of the two may send the other a request, if such a pause is running.
 pub async fn paused_until(one: u64, other: u64) -> laravel::Result<Option<Timestamp>> {
     let rows = UserBlock::query()

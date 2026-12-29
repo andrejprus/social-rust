@@ -14,7 +14,7 @@ use crate::domain::feed::rules::{self, Draft, Refused};
 use crate::domain::feed::scope::Scope;
 use crate::domain::feed::{Tab, window};
 use crate::domain::friends::{self, PersonSummary};
-use crate::domain::posts::list;
+use crate::domain::posts::{list, mentions};
 use crate::models::{FeedRule, Post, User};
 
 /// The skipped posts the screen lists.
@@ -97,7 +97,7 @@ async fn skipped(scope: &Scope) -> laravel::Result<(usize, Vec<Skipped>)> {
             found.push(Skipped {
                 id: post.public_id.clone(),
                 author,
-                excerpt: list::excerpt(&post.plain_text),
+                excerpt: list::excerpt(&mentions::words(post, scope.viewer).await?),
                 rule: skip.rule,
             });
         }

@@ -153,7 +153,7 @@ pub async fn describe(scope: &Scope, posts: &[Post]) -> laravel::Result<Vec<Cand
         .map(|row| row.followed_id)
         .collect();
     let own = rules::host(&laravel::config().app.url);
-    let subjects = rules::subjects(posts).await?;
+    let subjects = rules::subjects(scope.viewer, posts).await?;
 
     Ok(posts
         .iter()
@@ -466,7 +466,9 @@ pub async fn samples(scope: &Scope, setup: Setup, count: usize) -> laravel::Resu
         found.push(Sample {
             id: post.public_id.clone(),
             author: author.name,
-            excerpt: crate::domain::posts::list::excerpt(&post.plain_text),
+            excerpt: crate::domain::posts::list::excerpt(
+                &crate::domain::posts::mentions::words(post, scope.viewer).await?,
+            ),
             by_time: entry.chrono + 1,
         });
     }

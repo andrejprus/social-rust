@@ -11,9 +11,10 @@ use laravel::time::civil::Date;
 use serde::Serialize;
 
 use super::{Tab, prefs, window};
+use crate::domain::blocking;
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::posts::content::{self, Block, MarkKind};
-use crate::domain::posts::{list, revisions};
+use crate::domain::posts::{list, mentions, revisions};
 use crate::models::{FeedRule, Post, PostAttachment, PostRevision};
 
 /// What a rule can look at. Video, galleries of video, players, rubrics and reposts are not
@@ -280,8 +281,9 @@ fn subject(post: &Post, blocks: &[Block], pictures: i64) -> Subject {
     found
 }
 
-/// What the rules look at, for each of `posts`.
-pub async fn subjects(posts: &[Post]) -> laravel::Result<Vec<Subject>> {
+/// What the rules look at, for each of `posts`, as `viewer` gets their words.
+pub async fn subjects(viewer: u64, posts: &[Post]) -> laravel::Result<Vec<Subject>> {
+    let blocked = blocking::involves(viewer).await?;
     let revisions: Vec<u64> = posts.iter().filter_map(|post| post.current_revision_id).collect();
     let blocks: HashMap<u64, Vec<Block>> = PostRevision::query()
         .filter(PostRevision::id.is_in(revisions))
@@ -300,17 +302,21 @@ pub async fn subjects(posts: &[Post]) -> laravel::Result<Vec<Subject>> {
         *pictures.entry(attachment.post_id).or_default() += 1;
     }
 
-    Ok(posts
-        .iter()
-        .map(|post| {
-            let blocks = post
-                .current_revision_id
-                .and_then(|id| blocks.get(&id))
-                .map_or(&[][..], Vec::as_slice);
+    let mut found = Vec::new();
+    for post in posts {
+        let mut shown = post
+            .current_revision_id
+            .and_then(|id| blocks.get(&id))
+            .cloned()
+            .unwrap_or_default();
+        // A name a block hides is not matched, marked or quoted.
+        if blocked {
+            shown = mentions::project(post, Some(viewer), false, shown).await?;
+        }
+        found.push(subject(post, &shown, pictures.get(&post.id).copied().unwrap_or(0)));
+    }
 
-            subject(post, blocks, pictures.get(&post.id).copied().unwrap_or(0))
-        })
-        .collect())
+    Ok(found)
 }
 
 /// The rules that hold today, in their order.
@@ -349,7 +355,7 @@ pub struct Skip {
 
 /// What the rules hide from each feed, out of the posts `within` lets through. The newest come
 /// first. Every such post is looked at: one left out here would show.
-pub async fn sift(rules: &[Rule], within: impl Fn() -> Condition) -> laravel::Result<[Vec<Skip>; 4]> {
+pub async fn sift(viewer: u64, rules: &[Rule], within: impl Fn() -> Condition) -> laravel::Result<[Vec<Skip>; 4]> {
     let mut found: [Vec<Skip>; 4] = Default::default();
     if rules.iter().all(|rule| rule.keep) {
         return Ok(found);
@@ -368,7 +374,7 @@ pub async fn sift(rules: &[Rule], within: impl Fn() -> Condition) -> laravel::Re
             .await?
             .into_iter()
             .collect();
-        for subject in subjects(&batch).await? {
+        for subject in subjects(viewer, &batch).await? {
             for (skipped, tab) in found.iter_mut().zip(Tab::EVERY) {
                 if let Some((rule, _)) = decide(rules, tab, &subject)
                     && !rule.keep
@@ -878,7 +884,7 @@ pub async fn try_out(reader: u64, draft: Draft) -> laravel::Result<Result<Trial,
         .collect();
     let mut count = 0;
     let mut samples = Vec::new();
-    for (post, subject) in posts.iter().zip(subjects(&posts).await?) {
+    for (post, subject) in posts.iter().zip(subjects(reader, &posts).await?) {
         if rule.except == Some(subject.author) {
             continue;
         }
@@ -892,7 +898,7 @@ pub async fn try_out(reader: u64, draft: Draft) -> laravel::Result<Result<Trial,
             samples.push(Sample {
                 id: post.public_id.clone(),
                 author,
-                excerpt: list::excerpt(&post.plain_text),
+                excerpt: list::excerpt(&mentions::words(post, reader).await?),
                 fragment,
             });
         }

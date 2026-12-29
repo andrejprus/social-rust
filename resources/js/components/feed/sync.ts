@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 
 import type { PersonSummary } from '../../types';
 import { sendJson } from '../../lib/send';
-import type { PostView } from '../posts/types';
+import type { PostBlock, PostView } from '../posts/types';
 import type { FeedFilters, FeedItem, FeedTab, FeedWindow } from './types';
 
 export const CHECK_MS = 30_000;
@@ -49,8 +49,33 @@ interface State {
     stale: boolean;
 }
 
-/** The words a reader may be in the middle of. */
-const words = (post: PostView) => JSON.stringify([post.blocks, post.linkCard, post.editNote, post.topics]);
+/** The words a reader may be in the middle of; the counts of a poll are not among them. */
+const words = (post: PostView) =>
+    JSON.stringify([post.blocks, post.linkCard, post.editNote, post.topics], (key, value: unknown) =>
+        key === 'state' ? undefined : value,
+    );
+
+const flat = (blocks: PostBlock[]): PostBlock[] =>
+    blocks.flatMap((block) =>
+        block.type === 'columns' ? block.columns.flatMap((column) => flat(column.blocks)) : [block],
+    );
+
+/** The blocks as the reader holds them, with the polls counted as they are now. */
+function recounted(held: PostBlock[], fresh: PostBlock[]): PostBlock[] {
+    const states = new Map(
+        flat(fresh).flatMap((block) => (block.type === 'poll' ? [[block.key, block.state] as const] : [])),
+    );
+    const place = (blocks: PostBlock[]): PostBlock[] =>
+        blocks.map((block) => {
+            if (block.type === 'poll')
+                return states.has(block.key) ? { ...block, state: states.get(block.key) } : block;
+            if (block.type !== 'columns') return block;
+
+            return { ...block, columns: block.columns.map((column) => ({ blocks: place(column.blocks) })) };
+        });
+
+    return place(held);
+}
 
 /** `state` after `delta`; `shown` is how a post looks before it, `height` how tall its card is. */
 export function applied(
@@ -70,17 +95,24 @@ export function applied(
         delete patched[id];
         delete waiting[id];
     }
-    for (const { id, post } of delta.counters) patched[id] = post;
-    for (const { id, post } of delta.revised) {
+    for (const { id, post } of [...delta.counters, ...delta.revised]) {
         const now = patched[id] ?? shown(id);
         if (!now || words(now) === words(post)) {
             patched[id] = post;
             delete waiting[id];
             continue;
         }
-        // Who signs it and that it was edited show at once; the words stay until asked for.
+        // Who signs it, that it was edited and the counts show at once; the words stay until
+        // asked for.
         const { author, coauthors, editedAt, historyPublic } = post;
-        patched[id] = { ...now, author, coauthors, editedAt, historyPublic };
+        patched[id] = {
+            ...now,
+            author,
+            coauthors,
+            editedAt,
+            historyPublic,
+            blocks: recounted(now.blocks, post.blocks),
+        };
         waiting[id] = post;
     }
 

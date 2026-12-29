@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use super::{Tab, prefs, window};
 use crate::domain::friends::PersonSummary;
-use crate::domain::posts::{self, list, view};
+use crate::domain::posts::{self, list, mentions, view};
 use crate::models::{FeedPreference, FeedRead, FeedReadRange, Post, User};
 
 /// The most ranges one feed keeps; the oldest give way.
@@ -376,8 +376,9 @@ pub async fn history(user: u64, words: &str, after: Option<After>) -> laravel::R
             let Some(post) = found.get(&mark.post_id) else {
                 continue;
             };
+            let text = mentions::words(post, user).await?;
             let matches = words.is_empty()
-                || post.plain_text.to_lowercase().contains(&words)
+                || text.to_lowercase().contains(&words)
                 || names.get(&post.author_id).is_some_and(|name| name.contains(&words));
             if !matches {
                 continue;
@@ -387,7 +388,7 @@ pub async fn history(user: u64, words: &str, after: Option<After>) -> laravel::R
             };
             entries.push(Entry {
                 id: post.public_id.clone(),
-                excerpt: list::excerpt(&post.plain_text),
+                excerpt: list::excerpt(&text),
                 author: view.author,
                 shown_at,
                 published_at: post.published_at,
@@ -410,9 +411,25 @@ pub async fn forget(user: u64, public_id: &str) -> laravel::Result<bool> {
     let Some(mut mark) = mark_of(user, post.id).await? else {
         return Ok(false);
     };
-    update!(mark { in_history: false }).await?;
+    unlog(&mut mark).await?;
 
     Ok(true)
+}
+
+/// Takes a mark out of the history together with when the post was on the screen; that it was
+/// read stays, without the moment.
+async fn unlog(mark: &mut FeedRead) -> laravel::Result<()> {
+    let read_at = mark.read_at.map(|_| Timestamp::UNIX_EPOCH);
+    update!(mark {
+        in_history: false,
+        shown_at: None::<Timestamp>,
+        seen_at: Timestamp::UNIX_EPOCH,
+        created_at: Timestamp::UNIX_EPOCH,
+        read_at: read_at,
+    })
+    .await?;
+
+    Ok(())
 }
 
 /// Takes out of every history what is older than its reader keeps it.
@@ -423,15 +440,16 @@ pub async fn purge() -> laravel::Result<u64> {
         .await?;
     let mut removed = 0;
     for row in kept.into_iter() {
-        removed += update!(
-            FeedRead::query()
-                .filter(FeedRead::user_id.eq(row.user_id))
-                .filter(col("feed_reads.in_history").eq(true))
-                .filter(col("feed_reads.shown_at").lt(now() - (row.history_days * 24).hours())) {
-                in_history: false,
-            }
-        )
-        .await?;
+        let old = FeedRead::query()
+            .filter(FeedRead::user_id.eq(row.user_id))
+            .filter(col("feed_reads.in_history").eq(true))
+            .filter(col("feed_reads.shown_at").lt(now() - (row.history_days * 24).hours()))
+            .get()
+            .await?;
+        for mut mark in old.into_iter() {
+            unlog(&mut mark).await?;
+            removed += 1;
+        }
     }
 
     Ok(removed)

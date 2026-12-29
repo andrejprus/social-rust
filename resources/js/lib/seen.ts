@@ -90,6 +90,24 @@ export function useSeen(cards: string, reading: Reading) {
             window.clearTimeout(dwell.current.get(id));
             dwell.current.delete(id);
         };
+        const stay = (id: string) => {
+            if (read.current.has(id) || dwell.current.has(id)) return;
+            dwell.current.set(
+                id,
+                window.setTimeout(() => {
+                    // A tab nobody looks at reads nothing.
+                    if (document.hidden) return leave(id);
+                    read.current.add(id);
+                    waiting.current.read.add(id);
+                    later();
+                }, READ_MS),
+            );
+        };
+        // A card that stayed on the screen while the tab was away is timed again.
+        const back = () => {
+            if (document.hidden) return;
+            for (const card of visible.current) stay((card as HTMLElement).dataset.post!);
+        };
         const observer = new IntersectionObserver(
             (entries) => {
                 for (const entry of entries) {
@@ -104,18 +122,7 @@ export function useSeen(cards: string, reading: Reading) {
                         told.current.add(id);
                         waiting.current.seen.add(id);
                     }
-                    if (!read.current.has(id) && !dwell.current.has(id)) {
-                        dwell.current.set(
-                            id,
-                            window.setTimeout(() => {
-                                // A tab nobody looks at reads nothing.
-                                if (document.hidden) return leave(id);
-                                read.current.add(id);
-                                waiting.current.read.add(id);
-                                later();
-                            }, READ_MS),
-                        );
-                    }
+                    stay(id);
                 }
                 // Measured while the cards are on the page: the last report may go out after.
                 const first = [...visible.current].sort(
@@ -128,10 +135,12 @@ export function useSeen(cards: string, reading: Reading) {
             { threshold: Array.from({ length: 21 }, (_, step) => step / 20), rootMargin: '0px 0px -25% 0px' },
         );
         for (const card of root.querySelectorAll<HTMLElement>('[data-post]')) observer.observe(card);
+        document.addEventListener('visibilitychange', back);
         const held = dwell.current;
 
         return () => {
             observer.disconnect();
+            document.removeEventListener('visibilitychange', back);
             for (const id of held.keys()) window.clearTimeout(held.get(id));
             held.clear();
             // The last report still needs what was on the screen.
