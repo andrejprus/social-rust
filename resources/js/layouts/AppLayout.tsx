@@ -1,13 +1,14 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 import { AppIcon, type IconName } from '../components/AppIcon';
-import { Logo, ThemeIcon } from '../components/icons';
+import { Logo } from '../components/icons';
 import { PageBody } from '../components/Loading';
 import { Menu } from '../components/Menu';
 import { Toaster } from '../components/Toaster';
 import { Tooltip } from '../components/Tooltip';
 import { Avatar, Status } from '../components/ui';
+import { usePageFade } from '../lib/fade';
 import { useT, type Key } from '../lib/i18n';
 import { toggleTheme } from '../lib/theme';
 
@@ -39,6 +40,8 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
     const { url, props } = usePage();
     const user = props.user!;
     const current = (href: string) => url.split('?')[0] === href;
+    const main = useRef<HTMLElement>(null);
+    usePageFade(main);
 
     return (
         <>
@@ -131,7 +134,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                     </aside>
                 )}
 
-                <main className={sidebars ? 'feed' : 'page-wide'}>
+                <main ref={main} className={sidebars ? 'feed' : 'page-wide'}>
                     <Status />
                     <PageBody>{children}</PageBody>
                 </main>

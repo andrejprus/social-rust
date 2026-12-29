@@ -1,9 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { useRef } from 'react';
 
 import { AppIcon } from '../components/AppIcon';
 import { Logo } from '../components/icons';
 import { ForbiddenState } from '../components/States';
 import { Button, buttonClass } from '../components/ui';
+import { usePageFade } from '../lib/fade';
 import { useT, type Key } from '../lib/i18n';
 
 const known: Record<number, Key> = {
@@ -18,6 +20,8 @@ const known: Record<number, Key> = {
 export default function Error({ error }: { error: { status: number; message: string } }) {
     const t = useT();
     const text = t(known[error.status] ?? 'error.generic');
+    const main = useRef<HTMLElement>(null);
+    usePageFade(main);
 
     const home = (
         <Link href="/" className={buttonClass('secondary')}>
@@ -27,7 +31,7 @@ export default function Error({ error }: { error: { status: number; message: str
     );
 
     return (
-        <main className="error-page">
+        <main ref={main} className="error-page">
             <Head title={text} />
             <Logo large />
             <h1 className="text-3xl font-bold">{error.status}</h1>

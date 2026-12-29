@@ -34,7 +34,9 @@ export default function SettingsLayout({ title, children }: { title: string; chi
                         </Link>
                     ))}
                 </nav>
-                <div className="min-w-0 space-y-4">{children}</div>
+                <div className="min-w-0 space-y-4" data-fade-panel>
+                    {children}
+                </div>
             </div>
         </AppLayout>
     );

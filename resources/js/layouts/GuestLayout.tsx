@@ -1,11 +1,12 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 import { Logo, ThemeIcon } from '../components/icons';
 import { PageBody } from '../components/Loading';
 import { Toaster } from '../components/Toaster';
 import { Tooltip } from '../components/Tooltip';
 import { buttonClass, Status } from '../components/ui';
+import { usePageFade } from '../lib/fade';
 import { useT } from '../lib/i18n';
 import { toggleTheme } from '../lib/theme';
 
@@ -22,6 +23,10 @@ interface Props {
 export default function GuestLayout({ title, variant = 'entry', children }: Props) {
     const t = useT();
     const { name, user } = usePage().props;
+    // Beside the sign-in card the brand stays; elsewhere the whole page under the bar changes.
+    const entryCard = useRef<HTMLDivElement>(null);
+    const main = useRef<HTMLElement>(null);
+    usePageFade(variant === 'entry' ? entryCard : main);
 
     const theme = (
         <Tooltip text={t('theme.toggle')} align="end" className={variant === 'entry' ? 'guest-corner' : ''}>
@@ -31,7 +36,7 @@ export default function GuestLayout({ title, variant = 'entry', children }: Prop
         </Tooltip>
     );
     const card = (
-        <div className="card-body guest-card">
+        <div ref={entryCard} className="card-body guest-card">
             <Status />
             <PageBody>{children}</PageBody>
         </div>
@@ -78,7 +83,7 @@ export default function GuestLayout({ title, variant = 'entry', children }: Prop
                             </div>
                         </div>
                     </header>
-                    <main className={`guest-page ${variant === 'focused' ? 'guest-focused' : ''}`}>
+                    <main ref={main} className={`guest-page ${variant === 'focused' ? 'guest-focused' : ''}`}>
                         {variant === 'focused' ? card : <PageBody>{children}</PageBody>}
                     </main>
                 </>

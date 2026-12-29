@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 01.40**
+**Current version 01.41**
 
 ## 2026-12-29
 
 ### Design
 
+- **01.41** · Pages fade in softly when you move between them
 - **01.40** · Every drop-down, menu entry and date picker month and year has an icon
 - **01.37** · Every form has a visible heading that names it
 - **01.36** · Checking a handle and uploading a photo show their progress, with a retry when a check fails
