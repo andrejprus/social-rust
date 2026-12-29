@@ -1,3 +1,4 @@
+pub mod blocking;
 mod cors;
 mod database;
 mod filesystems;

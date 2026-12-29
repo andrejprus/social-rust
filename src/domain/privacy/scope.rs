@@ -4,7 +4,7 @@
 
 use laravel::db::{self, Condition, col};
 
-use crate::domain::accounts;
+use crate::domain::{accounts, blocking};
 use crate::models::Audience;
 
 /// What each row's owner counts the viewer as. The modules that know pass their own
@@ -45,6 +45,14 @@ fn limited_owner(column: &str) -> Condition {
     )
 }
 
+/// The owners with no block between them and the viewer. Part of every scope, so that no
+/// module can leave it out.
+fn unblocked(owner: &str, viewer: u64) -> Condition {
+    let (mine, theirs) = blocking::hidden_from(viewer);
+
+    !col(owner).is_in(mine) & !col(owner).is_in(theirs)
+}
+
 /// Which rows of an item table `viewer` may see, by the owner and audience columns.
 pub fn audience_condition(owner: &str, audience: &str, viewer: Option<u64>, is: Memberships) -> Condition {
     let is_one_of = |audiences: &[Audience]| {
@@ -60,7 +68,7 @@ pub fn audience_condition(owner: &str, audience: &str, viewer: Option<u64>, is: 
 
     let open = (!limited_owner(owner) | is.friend) & !is.denied;
 
-    col(owner).eq(viewer) | (visible_owner(owner) & others & open)
+    col(owner).eq(viewer) | (visible_owner(owner) & others & open & unblocked(owner, viewer))
 }
 
 /// Which profiles `viewer` may see the card of, over the `profiles` table.
@@ -85,5 +93,6 @@ pub fn readable_profiles(viewer: Option<u64>) -> Condition {
         | (card(Audience::Custom) & db::exists(mine().filter(allows))))
         & !db::exists(mine().filter(keeps_out));
 
-    col("profiles.user_id").eq(viewer) | (visible_owner("profiles.user_id") & others)
+    col("profiles.user_id").eq(viewer)
+        | (visible_owner("profiles.user_id") & others & unblocked("profiles.user_id", viewer))
 }

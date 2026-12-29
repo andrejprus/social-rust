@@ -2,9 +2,11 @@
 
 use std::collections::BTreeSet;
 
+use laravel::db::col;
+
 use super::profile::{ProfilePart, ProfileRules};
 use super::{Relation, Rule, decide};
-use crate::domain::accounts;
+use crate::domain::{accounts, blocking};
 use crate::models::{Audience, User};
 
 /// A set of signed-in people, kept as who is left out or who is let in.
@@ -69,9 +71,13 @@ impl Crowd {
         }
     }
 
-    /// How many visible accounts other than the owner's are in it.
+    /// How many visible accounts other than the owner's are in it. Those the owner blocks are
+    /// left out; those who block the owner are not, or a falling number would tell of it.
     async fn count(&self, owner: u64) -> laravel::Result<u64> {
-        let others = User::query().filter(User::id.ne(owner)).filter(accounts::visible());
+        let others = User::query()
+            .filter(User::id.ne(owner))
+            .filter(accounts::visible())
+            .filter(!col("users.id").is_in(blocking::blocked_ids(owner)));
         let others = match self {
             Self::AllBut(out) => others.filter(!User::id.is_in(out.iter().copied().collect::<Vec<_>>())),
             Self::Only(people) if people.is_empty() => return Ok(0),

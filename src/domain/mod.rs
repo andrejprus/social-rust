@@ -1,6 +1,7 @@
 //! The rules of the portal, one module per subject. Handlers only call into these.
 
 pub mod accounts;
+pub mod blocking;
 pub mod email_verification;
 pub mod handles;
 pub mod login;

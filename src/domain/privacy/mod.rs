@@ -13,10 +13,11 @@ pub mod scope;
 
 use serde::Serialize;
 
+use crate::domain::blocking;
 use crate::models::{Audience, AudienceMemberEntry};
 
-/// How one visitor stands to the owner. Friends, blocks, lists and groups arrive with their
-/// modules; until then there are none.
+/// How one visitor stands to the owner. Friends, lists and groups arrive with their modules;
+/// until then there are none.
 #[derive(Clone, Debug, Default)]
 pub struct Relation {
     /// `None` is a signed-out visitor.
@@ -58,10 +59,15 @@ impl Relation {
 }
 
 /// How `viewer` stands to `owner` right now. Read on every request and never cached, so a
-/// lost friendship or a left group counts at once. Friends, blocks, lists and groups are
+/// block, a lost friendship or a left group counts at once. Friends, lists and groups are
 /// filled in here when their modules exist.
 pub async fn relation(owner: u64, viewer: Option<u64>) -> laravel::Result<Relation> {
-    Ok(Relation::between(owner, viewer))
+    let mut relation = Relation::between(owner, viewer);
+    if let Some(viewer) = viewer.filter(|viewer| *viewer != owner) {
+        relation.blocked = blocking::between(owner, viewer).await?;
+    }
+
+    Ok(relation)
 }
 
 /// The rule of one subject, with its exceptions.

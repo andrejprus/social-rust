@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 01.77**
+**Current version 01.78**
 
 ## 2026-12-29
+
+### Safety
+
+- **01.78** · Two people kept apart by a block no longer see each other's profile or photo
 
 ### Privacy
 

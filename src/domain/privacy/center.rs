@@ -10,7 +10,7 @@ use serde::Serialize;
 use super::profile::{Exceptions, ProfilePart, ProfileRules, stored};
 use super::reach::{self, Reach, Widening};
 use super::{Reason, policy, relation};
-use crate::domain::{accounts, profiles};
+use crate::domain::{accounts, blocking, profiles};
 use crate::models::{Audience, AudienceMemberEntry, OfferedAudience, PrivacySetting, Profile, User};
 
 const PER_PAGE: u64 = 20;
@@ -300,7 +300,11 @@ pub async fn explain(owner: u64, handle: &str) -> laravel::Result<Option<Explana
         return Ok(None);
     };
     let rules = ProfileRules::of(&profile).await?;
-    let relation = relation(owner, Some(person.id)).await?;
+    let mut relation = relation(owner, Some(person.id)).await?;
+    // Only the owner's own block is a reason. A block against them answers as without one.
+    if relation.blocked && blocking::blocked_by(owner, person.id).await?.is_none() {
+        relation.blocked = false;
+    }
     let name = profiles::card_for(&person, &address, Some(owner))
         .await?
         .map(|card| card.name);

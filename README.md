@@ -38,6 +38,10 @@ One access rule decides who sees what: it lives in `src/domain/privacy`, both as
 
 Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the profile, with filters. There the owner excludes particular people, checks what a chosen person sees and why, and turns on limited mode, which keeps everyone who is not a friend to the name, handle and photo. Every change that would show more to anybody is confirmed with the numbers first. The numbers are also shown while the audiences are first chosen in the questionnaire. Exclusions and the person check work by handle for any account, including one that hides its own card; nothing of that card is revealed.
 
+## Blocking
+
+A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and list queries and counts leave them out. The other person is never told. Whether a block still runs is decided by the clock at read time. After a block ends, `BLOCK_REQUEST_PAUSE_DAYS` (7 by default) must pass before either side may send the other a request. The demo accounts `user9` and `user7` block `user10` and `user8`.
+
 ## Portal shell
 
 The server builds the navigation for each visitor (`src/domain/navigation.rs`), so a page never receives an address its visitor may not open: a guest gets the public pages, an unfinished account the way to finish, a member the tabs, the Create menu and every section. Set `DISABLED_MODULES` (comma-separated module keys) to leave modules out of the menus and answer their addresses with "not found". Sections that are not built yet, and search, have screens that say so. Help, About, Contact, Report a problem, Community rules and Cookies are placeholder texts to be replaced before the public launch. `/home`, `/friends`, `/settings` and `/profile` redirect to their present addresses.
@@ -84,9 +88,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.77**
+**Current version 01.78**
 
 ### 2026-12-29
+
+#### Safety
+
+- **01.78** · Two people kept apart by a block no longer see each other's profile or photo
 
 #### Privacy
 
