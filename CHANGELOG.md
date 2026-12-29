@@ -1,18 +1,12 @@
 # Changelog
 
-**Current version 01.31**
+**Current version 01.32**
 
 ## 2026-12-29
 
-### Profile
-
-- **01.31** · Step-by-step questionnaire with autosave, a summary with previews, and a choice of starting interests.
-- **01.28** · Separate display name and handle with availability checks, a reservation period for old handles, temporary redirects, a QR code and a settings page for names.
-- **01.13** · Profile page with cover, photo and tabs.
-- **01.12** · Edit your name, email address and profile photo, or delete your account.
-
 ### Authentication
 
+- **01.32** · Email confirmation now has its own screens: a preview before confirming, resend with a countdown, address correction, and clean-up of accounts that were never confirmed.
 - **01.30** · Password recovery with single-use links, sign-out of other sessions after a reset, and a recovery request page for a lost mailbox.
 - **01.29** · Sign in with email or handle, with attempt limits, temporary account freeze, session protection and a notice on sign-in from a new device.
 - **01.11** · Two-factor authentication with an authenticator app and recovery codes.
@@ -20,6 +14,13 @@
 - **01.09** · Forgotten password reset by email.
 - **01.08** · Log in with "Remember me", log out, and rate-limited sign-in.
 - **01.07** · Registration with first and last name, optional birth date and gender, and email confirmation.
+
+### Profile
+
+- **01.31** · Step-by-step questionnaire with autosave, a summary with previews, and a choice of starting interests.
+- **01.28** · Separate display name and handle with availability checks, a reservation period for old handles, temporary redirects, a QR code and a settings page for names.
+- **01.13** · Profile page with cover, photo and tabs.
+- **01.12** · Edit your name, email address and profile photo, or delete your account.
 
 ### Interface
 

@@ -17,6 +17,7 @@ use laravel::model::{create, update};
 use laravel::time::ToSpan;
 use laravel::time::civil::Date;
 
+use crate::domain::email_verification::EmailVerification;
 use crate::domain::registration::TERMS_VERSION;
 use crate::models::{
     AccountStatus, Audience, ConsentRecord, HandleDispute, HandleHistory, LoginDevice, NameOrder, Profile,
@@ -136,7 +137,22 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
     })
     .await?;
     seed_sign_in_history(user.id).await?;
+    seed_confirmed_address(user.id, email).await?;
     onboarding::completed(&user, demo.handle, demo.bio, demo.audiences, number).await?;
+
+    EmailVerification::first_or_create(
+        EmailVerification::user_id.eq(user.id),
+        create!(EmailVerification {
+            user_id: user.id,
+            email: email,
+            nonce: laravel::str::random(40),
+            sent_at: verified_at,
+            expires_at: verified_at,
+            registered_at: verified_at,
+            first_verified_at: verified_at,
+        }),
+    )
+    .await?;
 
     let [card, bio, born, gender] = demo.audiences;
     match Profile::first_where(Profile::user_id.eq(user.id)).await? {
@@ -210,6 +226,28 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
     Ok(())
 }
 
+/// The record left behind by a confirmed address.
+async fn seed_confirmed_address(user: u64, email: &str) -> laravel::Result<()> {
+    if EmailVerification::first_where(EmailVerification::user_id.eq(user))
+        .await?
+        .is_none()
+    {
+        let now = laravel::now().timestamp();
+        create!(EmailVerification {
+            user_id: user,
+            email: email,
+            nonce: laravel::str::random(40),
+            sent_at: now,
+            expires_at: now,
+            registered_at: now,
+            first_verified_at: now,
+        })
+        .await?;
+    }
+
+    Ok(())
+}
+
 /// One known browser and the notice about it.
 async fn seed_sign_in_history(user: u64) -> laravel::Result<()> {
     const BROWSER: &str = "Demo browser";
@@ -233,6 +271,34 @@ async fn seed_sign_in_history(user: u64) -> laravel::Result<()> {
         })
         .await?;
     }
+
+    Ok(())
+}
+
+/// One unconfirmed account for each state of the VerifyEmail screen. Their passwords are random.
+#[seeder]
+pub async fn verification_states() -> laravel::Result<()> {
+    ensure_not_production(&laravel::config().app.env)?;
+
+    let accounts = || create!(User::factory().unverified() { password: laravel::str::random(40) });
+
+    // Nothing sent yet.
+    accounts().await?;
+    for factory in [
+        EmailVerification::factory(),
+        EmailVerification::factory().expired(),
+        EmailVerification::factory().failed(),
+    ] {
+        let user = accounts().await?;
+        let (id, email) = (user.id, user.email.clone());
+        factory
+            .state(move |record, _| record.user_id(id).email(email.clone()))
+            .create()
+            .await?;
+    }
+    // Conflicting: the record still holds an earlier address.
+    let user = accounts().await?;
+    create!(EmailVerification::factory() { user_id: user.id }).await?;
 
     Ok(())
 }

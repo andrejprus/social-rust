@@ -7,6 +7,7 @@ use laravel::storage;
 use laravel::time::civil::Date;
 use laravel::validation::InvalidInput;
 
+use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::handles;
 use crate::domain::names::{self, OneAlphabet};
 use crate::domain::profiles::{self, Audiences, Viewer};
@@ -85,6 +86,7 @@ pub async fn update(
     Authenticated(mut user): Authenticated<User>,
     Valid(form): Valid<UpdateProfile>,
 ) -> laravel::Result<Redirect> {
+    ensure_can_publish(&user)?;
     let Some(profile) = profiles::find(user.id).await? else {
         laravel::abort!(404);
     };
@@ -128,6 +130,7 @@ pub async fn update_avatar(
     Authenticated(mut user): Authenticated<User>,
     Valid(form): Valid<UpdateAvatar>,
 ) -> laravel::Result<Redirect> {
+    ensure_can_publish(&user)?;
     let previous = user.avatar.clone();
     let path = form.avatar.store("users").disk(AVATAR_DISK).await?;
 

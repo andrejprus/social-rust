@@ -1,11 +1,11 @@
-use laravel::auth::{Auth, EmailVerification};
+use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
-use laravel::model::update;
 use laravel::prelude::*;
 use laravel::validation::{InvalidInput, invalid};
 use laravel::{db, lang};
 
+use crate::domain::email_verification;
 use crate::domain::handles;
 use crate::domain::passwords::{self, NewPassword, POLICY};
 use crate::domain::registration::normalize_email;
@@ -49,7 +49,6 @@ pub async fn security() -> Page {
 
 pub async fn update_email(
     Authenticated(mut user): Authenticated<User>,
-    verification: EmailVerification<User>,
     Valid(form): Valid<UpdateEmail>,
 ) -> laravel::Result<Redirect> {
     let email = normalize_email(&form.email);
@@ -57,13 +56,8 @@ pub async fn update_email(
         return Ok(Redirect::back());
     }
 
-    let updated = update!(user {
-        email: &email,
-        email_verified_at: None
-    })
-    .await;
-    match updated {
-        // The address is taken under another spelling of its domain.
+    // The address is taken under another spelling of its domain.
+    match email_verification::change_address(&mut user, &email).await {
         Err(error) if db::is_unique_violation(&error) => {
             let mut errors = InvalidInput::new();
             errors.add("email", lang::get!("validation_rule.email_taken"));
@@ -71,7 +65,6 @@ pub async fn update_email(
         }
         other => other?,
     }
-    verification.send_link(&user).await?;
 
     Ok(Redirect::back().with("status", lang::get!("flash.email_changed")))
 }

@@ -1,6 +1,6 @@
 # SocialRust
 
-SocialRust is a social network built with Laravel for Rust, Inertia, React, TypeScript, Tailwind CSS 4, SCSS and Font Awesome, with server-side rendering. SQLite is its only database. The project is at an early stage: the application skeleton is in place and accounts are being built.
+SocialRust is a social network built with Laravel for Rust, Inertia, React, TypeScript, Tailwind CSS 4, SCSS and Tabler icons, with server-side rendering. SQLite is its only database. The project is at an early stage: the application skeleton is in place and accounts are being built.
 
 ## Requirements
 
@@ -28,6 +28,10 @@ The application listens on `127.0.0.1:3010` (change `SERVER_PORT` in `.env`) and
 
 Reset links have the form `/reset-password/{public id}#token=...&email=...`, so the token stays out of request logs. Keep `CACHE_STORE=database`: the guarantee that a link works only once depends on it.
 
+## Email confirmation
+
+A new account confirms its address from the link in the email before it can go on. `npm run dev` also runs the queue worker, which sends these messages, and the scheduler, which once a day runs `accounts:purge-unverified` to delete registrations left unconfirmed for `UNVERIFIED_ACCOUNT_DAYS` days (7 by default). Links are built from `APP_URL`, so it must be the public address. In production run `queue:work` and `schedule:work` (or `schedule:run` from cron).
+
 ## Checks
 
 `npm run verify:setup` installs the test browsers and `cargo-audit`/`cargo-deny` inside the project folder. `npm run verify` then runs everything: rustfmt, clippy, Rust tests, dependency audits, type checks, lint and format, the production and SSR builds, unit and project-rule tests, and browser tests (end-to-end with real mail links through Mailpit, visual comparison at widths from 320 to 3840 pixels in light and dark, accessibility, layout, Lighthouse budgets).
@@ -48,19 +52,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.31**
+**Current version 01.32**
 
 ### 2026-12-29
 
-#### Profile
-
-- **01.31** · Step-by-step questionnaire with autosave, a summary with previews, and a choice of starting interests.
-- **01.28** · Separate display name and handle with availability checks, a reservation period for old handles, temporary redirects, a QR code and a settings page for names.
-- **01.13** · Profile page with cover, photo and tabs.
-- **01.12** · Edit your name, email address and profile photo, or delete your account.
-
 #### Authentication
 
+- **01.32** · Email confirmation now has its own screens: a preview before confirming, resend with a countdown, address correction, and clean-up of accounts that were never confirmed.
 - **01.30** · Password recovery with single-use links, sign-out of other sessions after a reset, and a recovery request page for a lost mailbox.
 - **01.29** · Sign in with email or handle, with attempt limits, temporary account freeze, session protection and a notice on sign-in from a new device.
 - **01.11** · Two-factor authentication with an authenticator app and recovery codes.
@@ -68,6 +66,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **01.09** · Forgotten password reset by email.
 - **01.08** · Log in with "Remember me", log out, and rate-limited sign-in.
 - **01.07** · Registration with first and last name, optional birth date and gender, and email confirmation.
+
+#### Profile
+
+- **01.31** · Step-by-step questionnaire with autosave, a summary with previews, and a choice of starting interests.
+- **01.28** · Separate display name and handle with availability checks, a reservation period for old handles, temporary redirects, a QR code and a settings page for names.
+- **01.13** · Profile page with cover, photo and tabs.
+- **01.12** · Edit your name, email address and profile photo, or delete your account.
 
 #### Interface
 

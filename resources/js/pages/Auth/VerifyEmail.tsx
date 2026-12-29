@@ -1,39 +1,143 @@
-import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { useEffect, useState, type FormEvent } from 'react';
 
-import { Button } from '../../components/ui';
-import { AppIcon } from '../../components/AppIcon';
+import { AppIcon, type IconName } from '../../components/AppIcon';
+import { Button, buttonClass, ErrorText } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
-import { useT } from '../../lib/i18n';
+import { useT, type Key } from '../../lib/i18n';
 
-export default function VerifyEmail() {
+export interface Verification {
+    state: 'waiting' | 'expired' | 'confirmed' | 'preview' | 'invalid' | 'mismatch';
+    email: string;
+    resendIn: number;
+    failed: boolean;
+    token?: string;
+    link?: string;
+}
+
+export const POLL_MS = 5000;
+
+const screens: Record<Verification['state'], { icon: IconName; title: Key; text: Key }> = {
+    waiting: { icon: 'mail-check', title: 'verify.title', text: 'verify.text' },
+    preview: { icon: 'mail-check', title: 'verify.title', text: 'verify.preview_text' },
+    expired: { icon: 'joined', title: 'verify.expired_title', text: 'verify.expired_text' },
+    confirmed: { icon: 'success', title: 'verify.confirmed_title', text: 'verify.confirmed_text' },
+    invalid: { icon: 'error', title: 'verify.invalid_title', text: 'verify.invalid_text' },
+    mismatch: { icon: 'error', title: 'verify.mismatch_title', text: 'verify.mismatch_text' },
+};
+
+/** Notices a confirmation made in another tab or on another device. */
+function useConfirmationWatch(active: boolean) {
+    useEffect(() => {
+        if (!active) return;
+
+        const check = () => {
+            if (document.visibilityState === 'visible') router.reload({ only: ['verification', 'user'] });
+        };
+        const timer = window.setInterval(check, POLL_MS);
+        document.addEventListener('visibilitychange', check);
+
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', check);
+        };
+    }, [active]);
+}
+
+function Resend({ wait }: { wait: number }) {
     const t = useT();
-    const user = usePage().props.user!;
     const form = useForm({});
+    const [seconds, setSeconds] = useState(wait);
+
+    useEffect(() => setSeconds(wait), [wait]);
+    useEffect(() => {
+        if (seconds <= 0) return;
+        const timer = window.setTimeout(() => setSeconds(seconds - 1), 1000);
+
+        return () => window.clearTimeout(timer);
+    }, [seconds]);
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        form.post('/email/resend');
+    };
 
     return (
-        <GuestLayout title={t('verify.title')}>
-            <h1 className="text-xl font-bold">{t('verify.title')}</h1>
-            <p className="muted break-words">{t('verify.text', { email: user.email })}</p>
-            <form
-                noValidate
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    form.post('/verify-email');
-                }}
-            >
-                <Button icon="send" disabled={form.processing} className="w-full">
-                    {t('verify.resend')}
-                </Button>
-            </form>
-            <div className="flex flex-wrap justify-between gap-2">
-                <Link href="/settings/security" className="link">
-                    <AppIcon name="edit" />
-                    {t('verify.change_email')}
-                </Link>
-                <Button type="button" variant="link" icon="logout" onClick={() => router.post('/logout')}>
-                    {t('auth.logout')}
-                </Button>
+        <form onSubmit={submit} noValidate>
+            <Button icon="send" disabled={form.processing || seconds > 0} className="w-full">
+                {seconds > 0 ? t('verify.resend_in', { seconds }) : t('verify.resend')}
+            </Button>
+        </form>
+    );
+}
+
+function Confirm({ token }: { token: string }) {
+    const t = useT();
+    const form = useForm({ token });
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        form.post('/email/confirm');
+    };
+
+    return (
+        <form onSubmit={submit} noValidate>
+            <Button icon="check" disabled={form.processing} className="w-full">
+                {t('verify.confirm')}
+            </Button>
+            <ErrorText>{form.errors.token}</ErrorText>
+        </form>
+    );
+}
+
+export default function VerifyEmail({ verification }: { verification: Verification }) {
+    const t = useT();
+    const { state, email, resendIn, failed, token, link } = verification;
+    const screen = screens[state];
+    const unconfirmed = state === 'waiting' || state === 'expired';
+
+    useConfirmationWatch(unconfirmed);
+
+    // Signing out first makes the link ask for a login and then open for its owner.
+    const switchAccount = () => router.post('/logout', {}, { onSuccess: () => router.visit(link!) });
+
+    return (
+        <GuestLayout title={t(screen.title)}>
+            <div className="text-center">
+                <AppIcon name={screen.icon} className="mx-auto h-10 w-10" />
+                <h1 className="mt-2 text-xl font-bold">{t(screen.title)}</h1>
             </div>
+            <p className="muted break-words">{t(screen.text, { email })}</p>
+
+            {unconfirmed && failed && <ErrorText>{t('verify.failed')}</ErrorText>}
+            {state === 'waiting' && <p className="muted">{t('verify.check_spam')}</p>}
+
+            {state === 'preview' && <Confirm token={token!} />}
+            {(unconfirmed || state === 'invalid') && <Resend wait={resendIn} />}
+            {state === 'mismatch' && (
+                <Button type="button" className="w-full" onClick={switchAccount}>
+                    {t('verify.switch')}
+                </Button>
+            )}
+            {(state === 'confirmed' || state === 'mismatch') && (
+                <Link href="/" className={`${buttonClass(state === 'confirmed' ? 'primary' : 'secondary')} w-full`}>
+                    {t('verify.continue')}
+                </Link>
+            )}
+
+            {state !== 'confirmed' && (
+                <div className="flex flex-wrap justify-between gap-2">
+                    {state !== 'mismatch' && (
+                        <Link href="/settings/security" className="link">
+                            <AppIcon name="edit" />
+                            {t('verify.change_email')}
+                        </Link>
+                    )}
+                    <Button type="button" variant="link" icon="logout" onClick={() => router.post('/logout')}>
+                        {t('auth.logout')}
+                    </Button>
+                </div>
+            )}
         </GuestLayout>
     );
 }
