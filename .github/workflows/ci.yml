@@ -2,7 +2,7 @@ name: CI
 
 on:
     push:
-        branches: [main, master, 0.x]
+        branches: [main]
     pull_request:
 
 permissions:
@@ -17,19 +17,9 @@ jobs:
         name: Rust
         runs-on: ubuntu-latest
         env:
-                    POSTGRES_PASSWORD: password
-                    POSTGRES_DB: laravel
-                ports:
-                    - 5432:5432
-                options: >-
-                    --health-cmd "pg_isready -U postgres"
-                    --health-interval 5s
-                    --health-timeout 5s
-                    --health-retries 10
-        env:
             CARGO_TERM_COLOR: always
             CARGO_INCREMENTAL: 0
-            # Override .cargo/config.toml's shared local build-dir for rust-cache...
+            # Override .cargo/config.toml's shared local build-dir for rust-cache.
             CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
         steps:
             - uses: actions/checkout@v7

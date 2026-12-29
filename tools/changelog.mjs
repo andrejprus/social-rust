@@ -43,7 +43,8 @@ const format = (number) => {
     const digits = String(number).padStart(4, '0');
     return `${digits.slice(0, 2)}.${digits.slice(2)}`;
 };
-const latest = (days) => Math.max(99, ...days.flatMap((d) => d.sections.flatMap((s) => s.entries.map((e) => hundredths(e.version)))));
+const latest = (days) =>
+    Math.max(99, ...days.flatMap((d) => d.sections.flatMap((s) => s.entries.map((e) => hundredths(e.version)))));
 
 function validate(days) {
     let previousDate;
@@ -51,7 +52,8 @@ function validate(days) {
     const versions = new Set();
 
     for (const { date, sections } of days) {
-        if (date > today || (previousDate && date >= previousDate)) fail(`dates must appear once, newest first (${date})`);
+        if (date > today || (previousDate && date >= previousDate))
+            fail(`dates must appear once, newest first (${date})`);
         previousDate = date;
         if (!sections.length) fail(`${date} has no modules`);
 
@@ -68,7 +70,8 @@ function validate(days) {
                 const number = hundredths(version);
                 if (number < 100 || versions.has(number) || number >= previous || number >= ceiling)
                     fail(`version ${version} is repeated, too low or out of order`);
-                if (/claude|anthropic|\bAI\b|[а-яё]/i.test(text)) fail(`entries are English and name no tools: ${version}`);
+                if (/claude|anthropic|\bAI\b|[а-яё]/i.test(text))
+                    fail(`entries are English and name no tools: ${version}`);
                 versions.add(number);
                 previous = number;
                 oldest = Math.min(oldest, number);
