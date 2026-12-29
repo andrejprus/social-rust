@@ -16,6 +16,7 @@ import { Skeleton } from '../../Loading';
 import { Select } from '../../Select';
 import { Button } from '../../ui';
 import { forSave, mapPictures, picturesOf, plainText } from '../blocks';
+import { MentionNotes } from '../MentionNotes';
 import { PostBody } from '../PostBody';
 import type { PostBlock } from '../types';
 import { BlockOptions } from './BlockOptions';
@@ -45,6 +46,8 @@ import {
     type Target,
 } from './commands';
 import { toBlock, toBlocks, toDoc, toNode } from './convert';
+import { mentionAt, wholeMentions } from './mentions';
+import { MentionSuggest, type Suggestion } from './MentionSuggest';
 import { defaultRules, offered, type BlockRules, type Choosable } from './palette';
 import { cleanHtml, fromPlainText, tabsToIndent, type Lost } from './paste';
 import { blockTools, choose, chosen, chosenKey, keyed, keys, marking, typing } from './plugins';
@@ -160,6 +163,10 @@ export function BlockEditor({
     const [said, setSaid] = useState('');
     const [loss, setLoss] = useState<Loss | null>(null);
     const [compare, setCompare] = useState(false);
+    const [focused, setFocused] = useState(false);
+    // The "@" whose suggestions were closed with Escape.
+    const [dismissed, setDismissed] = useState<number | null>(null);
+    const suggestKeys = useRef<((key: string) => boolean) | null>(null);
 
     // What the editor itself last reported, to tell it from a change made outside.
     const emitted = useRef(value);
@@ -225,6 +232,7 @@ export function BlockEditor({
             return turnInto('paragraph')(current, dispatch);
         };
         const plugins = [
+            wholeMentions(),
             keys(),
             typing(),
             keymap({
@@ -267,6 +275,12 @@ export function BlockEditor({
                 latest.current.onChange(blocks);
             },
             handleKeyDown(_view, event) {
+                if (!event.shiftKey && !event.isComposing && suggestKeys.current?.(event.key)) {
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    return true;
+                }
                 if (event.key === 'Escape') released.current = true;
                 else if (!['Tab', 'Shift'].includes(event.key)) released.current = false;
 
@@ -282,6 +296,16 @@ export function BlockEditor({
                 return true;
             },
             handleDOMEvents: {
+                focus() {
+                    setFocused(true);
+
+                    return false;
+                },
+                blur() {
+                    setFocused(false);
+
+                    return false;
+                },
                 paste(_current, event) {
                     source.current = event.clipboardData?.getData('text/plain') ?? '';
 
@@ -605,6 +629,24 @@ export function BlockEditor({
         current.focus();
     };
 
+    const typed = state && focused ? mentionAt(state) : null;
+    const mention = typed && typed.from !== dismissed ? typed : null;
+
+    const mentionPerson = (person: Suggestion) => {
+        const current = view.current!;
+        const at = mentionAt(current.state);
+        if (!at) return;
+        const named = schema.text(person.name, [schema.mark('mention', { user: person.id, label: person.name })]);
+        const tr = current.state.tr.replaceWith(at.from, at.to, [named, schema.text(' ')]);
+        current.dispatch(tr.setSelection(TextSelection.create(tr.doc, at.from + person.name.length + 1)));
+        current.focus();
+    };
+    const highlight = (option: string | null) => {
+        const writing = view.current?.dom;
+        if (option) writing?.setAttribute('aria-activedescendant', option);
+        else writing?.removeAttribute('aria-activedescendant');
+    };
+
     const place = state ? placeOf(state.selection.$from) : null;
     const range = state ? chosen(state) : null;
     const inside = place?.container.type.name === 'column' ? 'column' : 'root';
@@ -799,6 +841,17 @@ export function BlockEditor({
                     </div>
                     {!empty && <ClearButton label={t('posts.text')} onClick={clear} />}
                 </div>
+                {mention && (
+                    <MentionSuggest
+                        id={`${id}-mentions`}
+                        query={mention.query}
+                        keys={suggestKeys}
+                        onPick={mentionPerson}
+                        onClose={() => setDismissed(mention.from)}
+                        onHighlight={highlight}
+                    />
+                )}
+                <MentionNotes blocks={value} />
                 <p role="status" className="sr-only">
                     {said}
                 </p>

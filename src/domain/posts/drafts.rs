@@ -11,6 +11,7 @@ use serde::Serialize;
 use super::audience::{self, Choice};
 use super::content::{self, Block};
 use super::list::{excerpt, pointed};
+use super::mentions;
 use super::merge::{self, Difference, Piece};
 use super::revisions::{self, About};
 use super::view::{self, ViewBlock};
@@ -65,6 +66,7 @@ async fn topics_of(post: u64) -> laravel::Result<Vec<String>> {
 async fn set_content(post: &mut Post, blocks: &[Block]) -> laravel::Result<()> {
     revisions::append(post, post.author_id, blocks, RevisionKind::Draft, About::default()).await?;
     write::attach(post.id, blocks).await?;
+    mentions::sync(post, blocks).await?;
     let readiness = readiness(blocks, &topics_of(post.id).await?, &audience::stored(post).await?);
     update!(post {
         plain_text: content::plain_text(blocks),

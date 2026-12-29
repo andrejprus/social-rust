@@ -7,10 +7,19 @@ import type { Item, Mark, MarkKind, PostBlock } from '../types';
 import { schema } from './schema';
 
 export function inline(text: string, marks: Mark[] = []): Node[] {
-    return segments(text, marks).map((segment) =>
+    // A mention is made of its whole name, however its parts are formatted.
+    const attrs = (mark: Mark) =>
+        mark.type === 'link'
+            ? { href: mark.href }
+            : mark.type === 'mention'
+              ? { user: mark.user, label: text.slice(mark.from, mark.to) }
+              : null;
+    const known = marks.filter((mark) => mark.type !== 'mention' || mark.user !== undefined);
+
+    return segments(text, known).map((segment) =>
         schema.text(
             segment.text,
-            segment.marks.map((mark) => schema.mark(mark.type, mark.type === 'link' ? { href: mark.href } : null)),
+            segment.marks.map((mark) => schema.mark(mark.type, attrs(mark))),
         ),
     );
 }
@@ -25,13 +34,15 @@ export function read(node: Node | Fragment): { text: string; marks?: Mark[] } {
         for (const mark of child.marks) {
             const type = mark.type.name as MarkKind;
             const href = type === 'link' ? (mark.attrs.href as string) : undefined;
-            const id = `${type} ${href ?? ''}`;
+            const user = type === 'mention' ? (mark.attrs.user as number) : undefined;
+            const id = `${type} ${href ?? ''} ${user ?? ''}`;
             const before = open.get(id);
             if (before && before.to === text.length) {
                 before.to += piece.length;
             } else {
                 const next: Mark = { type, from: text.length, to: text.length + piece.length };
                 if (href) next.href = href;
+                if (user) next.user = user;
                 open.set(id, next);
                 marks.push(next);
             }

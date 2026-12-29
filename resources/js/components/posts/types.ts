@@ -44,7 +44,7 @@ export function choiceInput(choice: Choice, keepMembers = false) {
     };
 }
 
-export type MarkKind = 'bold' | 'italic' | 'strike' | 'highlight' | 'code' | 'link';
+export type MarkKind = 'bold' | 'italic' | 'strike' | 'highlight' | 'code' | 'link' | 'mention';
 
 /** Formatting over a block's text; the ends count the way strings do here. */
 export interface Mark {
@@ -52,6 +52,18 @@ export interface Mark {
     from: number;
     to: number;
     href?: string;
+    /** Who a mention means; only the author's editor knows. */
+    user?: number;
+    /** What a reader is shown about a mention. */
+    seen?: Seen;
+}
+
+export interface Seen {
+    href: string | null;
+    reason: 'pending' | 'declined' | 'unavailable' | null;
+    me: boolean;
+    renamed: string | null;
+    key: string | null;
 }
 
 export type ListStyle = 'bullet' | 'ordered' | 'check';

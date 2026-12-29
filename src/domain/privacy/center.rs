@@ -192,6 +192,83 @@ pub async fn set_limited_mode(owner: u64, limited: bool, confirmed: bool) -> lar
     .await
 }
 
+/// Who may mention the owner, and whether a public mention waits for their consent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Mentions {
+    pub audience: Audience,
+    pub review: bool,
+}
+
+/// The audiences offered for mentions; `only_me` lets nobody.
+pub const MENTION_AUDIENCES: [Audience; 3] = [Audience::Members, Audience::Friends, Audience::OnlyMe];
+
+pub async fn mentions(owner: u64) -> laravel::Result<Mentions> {
+    let stored = AudienceRule::first_where(
+        AudienceRule::user_id.eq(owner)
+            & AudienceRule::subject_type.eq(policy::MENTION)
+            & AudienceRule::subject_id.eq(0)
+            & AudienceRule::ability.eq("view"),
+    )
+    .await?;
+    // A stored value this version does not know lets nobody.
+    let audience = match stored {
+        Some(row) => Audience::parse(&row.audience).unwrap_or(Audience::OnlyMe),
+        None => Audience::Friends,
+    };
+    let review = policy::settings(owner)
+        .await?
+        .is_none_or(|settings| settings.tag_review);
+
+    Ok(Mentions { audience, review })
+}
+
+pub async fn set_mentions(owner: u64, audience: Audience, review: bool) -> laravel::Result<()> {
+    db::transaction(async |_| {
+        let value = audience.as_str();
+        let row = AudienceRule::first_where(
+            AudienceRule::user_id.eq(owner)
+                & AudienceRule::subject_type.eq(policy::MENTION)
+                & AudienceRule::subject_id.eq(0)
+                & AudienceRule::ability.eq("view"),
+        )
+        .await?;
+        match row {
+            Some(mut row) => {
+                update!(row { audience: value }).await?;
+            }
+            None => {
+                create!(AudienceRule {
+                    user_id: owner,
+                    subject_type: policy::MENTION,
+                    ability: "view",
+                    audience: value,
+                    shareable: false,
+                })
+                .await?;
+            }
+        }
+        match policy::settings(owner).await? {
+            Some(mut settings) => {
+                update!(settings { tag_review: review }).await?;
+            }
+            None => {
+                create!(PrivacySetting {
+                    user_id: owner,
+                    limited_mode: false,
+                    friend_list_mutual_only: true,
+                    tag_review: review,
+                    discoverable_by_email: false,
+                    discoverable_by_phone: false,
+                })
+                .await?;
+            }
+        }
+
+        Ok(())
+    })
+    .await
+}
+
 /// Who may see one of the owner's lists of people.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]

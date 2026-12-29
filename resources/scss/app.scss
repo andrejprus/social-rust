@@ -742,6 +742,43 @@
         @apply min-w-0 flex-1;
     }
 
+    /* Names of people in a text, the list offered for them and the one under it. */
+    .mention {
+        @apply font-semibold wrap-anywhere text-accent-ink;
+    }
+
+    .mention-me {
+        @apply rounded-sm bg-accent-soft px-1 underline decoration-2 underline-offset-2;
+    }
+
+    .mention-suggest {
+        @apply rounded-control border border-line bg-surface p-1;
+
+        &:not(:has(*)) {
+            display: none;
+        }
+    }
+
+    .mention-option {
+        @apply flex min-h-11 cursor-pointer flex-wrap items-center gap-2 rounded-control px-2 py-1;
+
+        &:hover {
+            @apply bg-sunken;
+        }
+
+        &[aria-selected='true'] {
+            @apply bg-accent-soft;
+        }
+    }
+
+    .mention-notes {
+        @apply space-y-1 text-sm;
+
+        li {
+            @apply flex min-h-11 flex-wrap items-center gap-2 wrap-anywhere;
+        }
+    }
+
     /* The gutter on the left holds the handles; each stands where its block begins. */
     .editor-content {
         @apply relative min-h-28 space-y-3 py-2 pr-1 pl-12 text-base leading-relaxed wrap-anywhere whitespace-pre-wrap outline-none;

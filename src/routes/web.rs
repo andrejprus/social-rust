@@ -8,8 +8,8 @@ use crate::http::middleware::{require_friends_module, require_onboarded};
 use crate::http::handlers::{
     account, auth, avatar, blocks, circles, confirmation, follows, friend_requests, friend_settings, friends, handle,
     introductions, name, navigation_preferences, onboarding, pages, passwords, post_audience, post_drafts, post_life,
-    posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery, starter_sets,
-    two_factor, verification,
+    post_mentions, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery,
+    starter_sets, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -239,6 +239,7 @@ fn writing_posts(route: &mut Router) {
         .middleware(Throttle::per_minute(60).bucket("post-save"));
     route.group(drafting_posts);
     route.group(published_posts);
+    route.group(mentioning);
     route.delete("/posts/{post}/publication", posts::unpublish);
     route.get("/posts/{post}/audience", post_audience::show);
     route
@@ -277,6 +278,23 @@ fn drafting_posts(route: &mut Router) {
     route.post("/posts/{post}/merge", post_drafts::merge);
 }
 
+/// Mentions: names offered while writing, and the answers of those mentioned.
+fn mentioning(route: &mut Router) {
+    route.get("/posts/mentions", post_mentions::index);
+    route
+        .get("/posts/mentions/suggest", post_mentions::suggest)
+        .middleware(Throttle::per_minute(90).bucket("mention-suggest"));
+    route
+        .get("/posts/mentions/check", post_mentions::check)
+        .middleware(Throttle::per_minute(60).bucket("mention-check"));
+    route
+        .post("/posts/{post}/mentions/{key}/consent", post_mentions::store)
+        .middleware(Throttle::per_minute(30).bucket("mention-answer"));
+    route
+        .delete("/posts/{post}/mentions/{key}/consent", post_mentions::destroy)
+        .middleware(Throttle::per_minute(30).bucket("mention-answer"));
+}
+
 /// What an author does with a post once it is out, and with deleted ones.
 fn published_posts(route: &mut Router) {
     route
@@ -311,6 +329,7 @@ fn privacy_settings(route: &mut Router) {
     route.get("/settings/privacy", privacy::edit);
     route.put("/settings/privacy", privacy::update);
     route.put("/settings/privacy/defaults", privacy_posts::update);
+    route.put("/settings/privacy/mentions", privacy::mentions);
     route
         .get("/settings/privacy/bulk", privacy_posts::preview)
         .middleware(Throttle::per_minute(30).bucket("privacy-bulk-preview"));

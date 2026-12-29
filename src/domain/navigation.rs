@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::config::navigation::NavigationConfig;
+use crate::domain::posts::mentions;
 use crate::domain::profiles::{self, Account};
 use crate::models::NavigationPreference;
 
@@ -666,8 +667,18 @@ async fn tasks(account: &Account) -> laravel::Result<Vec<Item>> {
         ),
     ];
 
+    let answers = (
+        mentions::waiting(account.id).await? > 0,
+        Link {
+            key: "review_mentions",
+            path: "/posts/mentions",
+            icon: "at",
+        },
+    );
+
     Ok(open
         .into_iter()
+        .chain([answers])
         .filter(|(missing, _)| *missing)
         .map(|(_, link)| link.item())
         .collect())

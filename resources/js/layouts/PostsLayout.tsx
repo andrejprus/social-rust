@@ -8,6 +8,7 @@ import AppLayout from './AppLayout';
 const screens: { href: string; label: Key; icon: IconName }[] = [
     { href: '/posts', label: 'posts.all', icon: 'posts' },
     { href: '/posts/drafts', label: 'posts.drafts', icon: 'edit' },
+    { href: '/posts/mentions', label: 'posts.mentions', icon: 'at' },
     { href: '/posts?stage=archived', label: 'posts.archive', icon: 'saved' },
     { href: '/posts?stage=trashed', label: 'posts.deleted', icon: 'delete' },
 ];

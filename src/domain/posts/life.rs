@@ -11,6 +11,7 @@ use serde::Serialize;
 
 use super::audience::{self, Reach};
 use super::content::{self, Block, ContentError, PictureFile};
+use super::mentions;
 use super::revisions::{self, About};
 use super::share;
 use super::view::{self, View, ViewBlock};
@@ -139,6 +140,11 @@ pub async fn edit(author: u64, public_id: &str, correction: Correction) -> larav
             edit_note: note,
         })
         .await?;
+        let added = mentions::sync(&post, &blocks).await?;
+        // A publication that can still be taken back tells everybody when that time is over.
+        if post.announce_at.is_none_or(|until| until <= now()) {
+            mentions::signal(&post, Some(&added)).await?;
+        }
         PostChanged {
             post_id: post.id,
             edit_kind: kind.as_str(),
@@ -192,7 +198,7 @@ pub async fn history(post: &Post, viewer: Option<u64>) -> laravel::Result<Option
         }
         versions.push(Version {
             number: revision.number,
-            blocks: as_it_stood(post, revision).await?,
+            blocks: mentions::project(post, viewer, false, as_it_stood(post, revision).await?).await?,
             edit_kind: revision.edit_kind.clone(),
             note: revision.note.clone(),
             at: revision.created_at,

@@ -61,6 +61,8 @@ pub enum MarkKind {
     Highlight,
     Code,
     Link,
+    /// A person named in the text. The words are the name as it was written.
+    Mention,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,6 +73,29 @@ pub struct Mark {
     pub to: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub href: Option<String>,
+    /// Who a mention means. Known to the author alone: readers get `seen` instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user: Option<u64>,
+    /// Filled in when a post is shown; never stored and never taken from a request.
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<Box<Seen>>,
+}
+
+/// What one reader is shown about a mention.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Seen {
+    /// The person's page, where the name is a link for this reader.
+    pub href: Option<String>,
+    /// Why it is none: `pending`, `declined` or `unavailable`. Told to the author and to
+    /// the person meant.
+    pub reason: Option<&'static str>,
+    /// The reader is the person meant.
+    pub me: bool,
+    /// The person's name now, where it changed since it was written.
+    pub renamed: Option<String>,
+    /// Names the mention to whoever may act on it.
+    pub key: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -266,6 +291,49 @@ pub fn walk(blocks: &[Block]) -> Vec<&Block> {
     all
 }
 
+/// Every text that can hold marks, with its marks, in reading order.
+pub fn marked(blocks: &[Block]) -> Vec<(&str, &[Mark])> {
+    walk(blocks)
+        .into_iter()
+        .flat_map(|block| -> Vec<(&str, &[Mark])> {
+            match block {
+                Block::Paragraph { text, marks, .. }
+                | Block::Heading { text, marks, .. }
+                | Block::Quote { text, marks, .. }
+                | Block::Card { text, marks, .. } => vec![(text, marks)],
+                Block::List { items, .. } => items
+                    .iter()
+                    .map(|item| (item.text.as_str(), item.marks.as_slice()))
+                    .collect(),
+                _ => Vec::new(),
+            }
+        })
+        .collect()
+}
+
+/// Changes every text that can hold marks, with its marks.
+pub fn rewrite(blocks: &mut [Block], change: &mut dyn FnMut(&mut String, &mut Vec<Mark>)) {
+    for block in blocks {
+        match block {
+            Block::Paragraph { text, marks, .. }
+            | Block::Heading { text, marks, .. }
+            | Block::Quote { text, marks, .. }
+            | Block::Card { text, marks, .. } => change(text, marks),
+            Block::List { items, .. } => {
+                for item in items {
+                    change(&mut item.text, &mut item.marks);
+                }
+            }
+            Block::Columns { columns, .. } => {
+                for column in columns {
+                    rewrite(&mut column.blocks, change);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContentError {
     /// Nothing to publish.
@@ -315,6 +383,10 @@ fn trimmed(text: &str, marks: Vec<Mark>) -> (String, Vec<Mark>) {
             if mark.kind != MarkKind::Link {
                 mark.href = None;
             }
+            if mark.kind != MarkKind::Mention {
+                mark.user = None;
+            }
+            mark.seen = None;
             (mark.from < mark.to).then_some(mark)
         })
         .collect();
@@ -591,9 +663,10 @@ fn sound(marks: &[Mark], text: &str) -> bool {
             mark.from < mark.to
                 && mark.to <= length
                 && match (mark.kind, &mark.href) {
-                    (MarkKind::Link, Some(href)) => linkable(href),
+                    (MarkKind::Link, Some(href)) => linkable(href) && mark.user.is_none(),
                     (MarkKind::Link, None) => false,
-                    (_, href) => href.is_none(),
+                    (MarkKind::Mention, href) => href.is_none() && mark.user.is_some_and(|user| user > 0),
+                    (_, href) => href.is_none() && mark.user.is_none(),
                 }
         })
 }

@@ -93,6 +93,24 @@ pub enum ExceptionRule {
     Exclude,
 }
 
+/// What became of one mention of a person.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum MentionStatus {
+    /// Shown as a link; nobody had to be asked.
+    #[default]
+    Linked,
+    /// A public mention waiting for the person's consent.
+    Pending,
+    Accepted,
+    /// Refused when asked.
+    Declined,
+    /// Turned back into a plain name by the person meant.
+    Plain,
+    /// The author withdrew the request.
+    Cancelled,
+}
+
 #[model]
 pub struct Post {
     pub id: u64,
@@ -189,6 +207,27 @@ pub struct PostBlockUsage {
     pub user_id: u64,
     pub block_type: String,
     pub uses: i64,
+}
+
+/// One person mentioned by one post, however often its text names them.
+#[model]
+pub struct PostMention {
+    pub id: u64,
+    pub post_id: u64,
+    #[belongs_to]
+    pub post: BelongsTo<Post>,
+    pub user_id: u64,
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+    pub mention_key: String,
+    /// The name as it was written, apart from the name the person has now.
+    pub label: String,
+    pub status: MentionStatus,
+    pub notified_at: Option<Timestamp>,
+    /// Set while the text no longer names the person; the row keeps its history.
+    pub removed_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]

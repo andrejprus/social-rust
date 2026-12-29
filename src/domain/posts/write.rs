@@ -8,6 +8,7 @@ use super::audience::{self, Choice, ChoiceError, Reach};
 use super::blocks;
 use super::content::{self, Block, ContentError};
 use super::jobs::AnnouncePost;
+use super::mentions;
 use super::revisions::{self, About};
 use super::{LANGUAGES, advance, drafts, list, owned};
 use crate::config::posts::PostsConfig;
@@ -313,6 +314,7 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
     attach(post.id, &blocks).await?;
     label(post.id, &topics).await?;
     audience::store(&mut post, &choice).await?;
+    mentions::sync(&post, &blocks).await?;
     let readiness = drafts::readiness(&blocks, &topics, &choice);
     update!(post {
         // Writing on a shelved draft takes it up again.

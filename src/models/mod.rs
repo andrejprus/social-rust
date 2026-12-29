@@ -26,8 +26,9 @@ pub use media::{MEDIA_DISK, MediaAsset, MediaAssetFactory, MediaStatus};
 pub use navigation::{NavigationPreference, NavigationPreferenceFactory};
 pub use password_reset::{PasswordReset, PasswordResetFactory, RecoveryRequest, RecoveryRequestFactory};
 pub use post::{
-    EditKind, ExceptionRule, Post, PostAttachment, PostAudienceChange, PostAudienceList, PostAudienceMember,
-    PostBlockUsage, PostFactory, PostFormat, PostRevision, PostShareLink, PostStage, PostTopic, RevisionKind,
+    EditKind, ExceptionRule, MentionStatus, Post, PostAttachment, PostAudienceChange, PostAudienceList,
+    PostAudienceMember, PostBlockUsage, PostFactory, PostFormat, PostMention, PostRevision, PostShareLink, PostStage,
+    PostTopic, RevisionKind,
 };
 pub use privacy::{
     AudienceListEntry, AudienceMemberEntry, AudienceMemberEntryFactory, AudienceRule, AudienceRuleFactory, BulkStatus,

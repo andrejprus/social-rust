@@ -1,11 +1,34 @@
 # Changelog
 
-**Current version 02.60**
+**Current version 02.65**
 
 ## 2026-12-29
 
+### Privacy
+
+- **02.65** · Choose who can mention you and whether public mentions wait for your consent
+- **02.25** · Narrow who reads many older posts at once
+- **02.24** · Set where new posts start and who may pass them on
+- **02.06** · Open your friend list and follower lists to chosen circles
+- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
+- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
+- **01.56** · Screen readers hear each active filter with its chosen value
+- **01.55** · The person check never shows an answer for a handle you have since changed
+- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
+- **01.53** · Check what a chosen person sees of your profile, and why
+- **01.52** · Exclude particular people from a part of your profile
+- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
+- **01.50** · Accounts under a temporary block are no longer shown to others
+- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
+- **01.48** · The profile form shows how many people each part reaches
+- **01.47** · Profile photos are shown only to people who may see your profile card
+
 ### Posts
 
+- **02.64** · A list of mentions waiting for you, posts that mention you and your own requests
+- **02.63** · Accept, decline or remove a mention of yourself without the post being deleted
+- **02.62** · A mention links only with the person's permission and shows as plain text otherwise, without saying why to others
+- **02.61** · Mention people by typing @ in the composer, with photos and handles to tell namesakes apart
 - **02.60** · Readers of a post that was put away or deleted are told so, without anything of its content
 - **02.59** · Saving an old tab no longer brings back removed paragraphs, and the history of corrections shows removed pictures
 - **02.58** · Code is shown as written, without joined characters, and nothing is rewritten while typing inside it
@@ -50,24 +73,6 @@
 - **02.32** · Blocking takes each person out of the other's starter sets
 - **02.31** · Editing a starter set keeps the authors who are out of sight for the moment
 - **02.30** · An author can no longer tell from their follower list who paused them
-
-### Privacy
-
-- **02.25** · Narrow who reads many older posts at once
-- **02.24** · Set where new posts start and who may pass them on
-- **02.06** · Open your friend list and follower lists to chosen circles
-- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
-- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
-- **01.56** · Screen readers hear each active filter with its chosen value
-- **01.55** · The person check never shows an answer for a handle you have since changed
-- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
-- **01.53** · Check what a chosen person sees of your profile, and why
-- **01.52** · Exclude particular people from a part of your profile
-- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
-- **01.50** · Accounts under a temporary block are no longer shown to others
-- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
-- **01.48** · The profile form shows how many people each part reaches
-- **01.47** · Profile photos are shown only to people who may see your profile card
 
 ### Friends
 

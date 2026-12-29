@@ -8,6 +8,29 @@ import { segments } from './blocks';
 import { highlight, lines } from './highlight';
 import type { Item, ListStyle, Mark, PostBlock } from './types';
 
+/**
+ * A person's name: a link for whoever is allowed one, and the reader's own stands out. In the
+ * author's own preview it opens beside the text being written.
+ */
+function Mention({ mark, children }: { mark: Mark; children: ReactNode }) {
+    const t = useT();
+    const own = mark.seen?.me ? ' mention-me' : '';
+    const you = mark.seen?.me && <span className="sr-only"> {t('posts.mention_you')}</span>;
+    const href = mark.seen ? mark.seen.href : mark.user ? `/profiles/${mark.user}` : null;
+
+    return href ? (
+        <a href={href} className={`link mention${own}`} {...(mark.user ? { target: '_blank', rel: 'noopener' } : {})}>
+            {children}
+            {you}
+        </a>
+    ) : (
+        <span className={`mention${own}`}>
+            {children}
+            {you}
+        </span>
+    );
+}
+
 /** A text with its formatting. */
 function Marked({ text, marks }: { text: string; marks?: Mark[] }) {
     return segments(text, marks).map((segment) => {
@@ -18,6 +41,7 @@ function Marked({ text, marks }: { text: string; marks?: Mark[] }) {
             if (mark.type === 'strike') node = <s>{node}</s>;
             if (mark.type === 'highlight') node = <mark>{node}</mark>;
             if (mark.type === 'code') node = <code className="inline-code">{node}</code>;
+            if (mark.type === 'mention') node = <Mention mark={mark}>{node}</Mention>;
             if (mark.type === 'link') {
                 node = (
                     <a href={mark.href} className="link" target="_blank" rel="noopener noreferrer nofollow">

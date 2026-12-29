@@ -46,6 +46,14 @@ pub struct PostWithdrawn {
     pub post_id: u64,
 }
 
+/// A person was mentioned in a post they can read. Never for a draft, and at most once a
+/// day for one post and person.
+#[derive(Event)]
+pub struct MentionSignalled {
+    pub post_id: u64,
+    pub user_id: u64,
+}
+
 /// Who may read a published post changed. Whatever keeps a copy or a preview drops it.
 #[derive(Event)]
 pub struct PostAudienceChanged {

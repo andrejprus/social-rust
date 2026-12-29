@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 
 use super::content::{Block, PictureFile};
-use super::revisions;
+use super::{mentions, revisions};
 use crate::domain::friends::PersonSummary;
 use crate::domain::privacy::profile::{may_see_card, may_see_card_as_told};
 use crate::domain::profiles;
@@ -126,6 +126,11 @@ fn placed(blocks: Vec<Block>, files: &mut HashMap<u64, PictureFile>) -> Vec<Bloc
         .collect()
 }
 
+/// The blocks as their author edits them: mentions say who is meant.
+pub async fn source(post: &Post) -> laravel::Result<Vec<ViewBlock>> {
+    Ok(shown(revisions::blocks_of(post).await?, pictures(post, None).await?))
+}
+
 /// The post for a reader who has already been let in; `None` if its author is gone.
 pub async fn view(post: &Post, viewer: Option<u64>, share: Option<&str>) -> laravel::Result<Option<View>> {
     built(post, viewer, share, false).await
@@ -142,6 +147,7 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
     };
     let found = pictures(post, share).await?;
     let blocks = shown(revisions::blocks_of(post).await?, found);
+    let blocks = mentions::project(post, viewer, told, blocks).await?;
     let topics = PostTopic::query()
         .filter(PostTopic::post_id.eq(post.id))
         .order_by(PostTopic::topic)

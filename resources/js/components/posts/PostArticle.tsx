@@ -5,6 +5,7 @@ import { useT, type Key } from '../../lib/i18n';
 import { AppIcon } from '../AppIcon';
 import { Avatar } from '../ui';
 import { When } from '../When';
+import { MentionFooter } from './MentionFooter';
 import { PostBody } from './PostBody';
 import type { PostView } from './types';
 
@@ -55,6 +56,7 @@ export function PostArticle({
             {post.editedAt && post.editNote && (
                 <p className="muted break-words">{t('posts.edit_note_shown', { note: post.editNote })}</p>
             )}
+            <MentionFooter post={post.id} blocks={post.blocks} />
             {post.topics.length > 0 && (
                 <ul className="chips" aria-label={t('posts.topics')}>
                     {post.topics.map((topic) => (

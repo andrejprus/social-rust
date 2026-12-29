@@ -60,6 +60,8 @@ Each post has its own audience: everyone, members, friends, close friends, chose
 
 While somebody writes, the draft is saved after a short pause and says when it is not. Every save is checked against the version it started from: a draft changed in another tab is merged block by block, and blocks both sides changed are shown side by side. `/posts/drafts` searches and filters drafts, puts them aside and deletes pictures nothing shows any more; a draft keeps checkpoints (before a large paste or a clearing) and named points, and can be branched, compared and merged. A published post can be corrected at the same address, with a note and a history that readers see only if the author opens it, pinned to the profile (at most `POST_MAX_PINS`, 3), moved to the archive or deleted. A deleted post is gone from every address at once and can be restored for `POST_TRASH_DAYS` (30) days; `posts:maintenance` runs hourly and removes what is past that. A profile lists the posts its visitor may read, pinned ones first.
 
+Typing `@` and a name in the composer offers people, friends first, with their photo and handle. A name becomes a link only for somebody who lets the author mention them (friends by default; members or nobody under Settings, Privacy) and with whom no block stands; otherwise it stays plain text, and the composer says so before publishing. Erasing a letter of the name removes the link. Nobody is told of a mention in a draft, and nobody twice within a day for one post. A mention in a post open to everyone waits for the person's consent unless they switch that off. The mentioned person accepts, declines or later removes their own mention under `/posts/mentions` or below the post; the post itself stays. A reader with a block against a mentioned person sees "someone" in place of the name. Pages and several authors per post are not built, so only people can be mentioned.
+
 ## Blocking
 
 A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and the query form of the rule leaves them out. The counts of who sees a part of a profile leave out those the owner blocked, but not those who blocked the owner, so that no number tells of a block. The other person is never told. Whether a block still runs is decided by the clock at read time. When a block ends, a pause of `BLOCK_REQUEST_PAUSE_DAYS` days (7 by default) is recorded; until it is over neither of the two can send the other a friend request. The demo accounts `user9` and `user7` block `user10` and `user8`, and `user6` quiets `user5`. A quiet restriction cuts nothing and tells nobody: the restricted person's friend requests and introductions are simply not shown to whoever set it.
@@ -112,12 +114,35 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.60**
+**Current version 02.65**
 
 ### 2026-12-29
 
+#### Privacy
+
+- **02.65** · Choose who can mention you and whether public mentions wait for your consent
+- **02.25** · Narrow who reads many older posts at once
+- **02.24** · Set where new posts start and who may pass them on
+- **02.06** · Open your friend list and follower lists to chosen circles
+- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
+- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
+- **01.56** · Screen readers hear each active filter with its chosen value
+- **01.55** · The person check never shows an answer for a handle you have since changed
+- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
+- **01.53** · Check what a chosen person sees of your profile, and why
+- **01.52** · Exclude particular people from a part of your profile
+- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
+- **01.50** · Accounts under a temporary block are no longer shown to others
+- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
+- **01.48** · The profile form shows how many people each part reaches
+- **01.47** · Profile photos are shown only to people who may see your profile card
+
 #### Posts
 
+- **02.64** · A list of mentions waiting for you, posts that mention you and your own requests
+- **02.63** · Accept, decline or remove a mention of yourself without the post being deleted
+- **02.62** · A mention links only with the person's permission and shows as plain text otherwise, without saying why to others
+- **02.61** · Mention people by typing @ in the composer, with photos and handles to tell namesakes apart
 - **02.60** · Readers of a post that was put away or deleted are told so, without anything of its content
 - **02.59** · Saving an old tab no longer brings back removed paragraphs, and the history of corrections shows removed pictures
 - **02.58** · Code is shown as written, without joined characters, and nothing is rewritten while typing inside it
@@ -162,24 +187,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **02.32** · Blocking takes each person out of the other's starter sets
 - **02.31** · Editing a starter set keeps the authors who are out of sight for the moment
 - **02.30** · An author can no longer tell from their follower list who paused them
-
-#### Privacy
-
-- **02.25** · Narrow who reads many older posts at once
-- **02.24** · Set where new posts start and who may pass them on
-- **02.06** · Open your friend list and follower lists to chosen circles
-- **01.77** · You can exclude and check somebody by handle even when their own profile card is hidden from you
-- **01.76** · The questionnaire shows how many people each audience reaches before anything is published
-- **01.56** · Screen readers hear each active filter with its chosen value
-- **01.55** · The person check never shows an answer for a handle you have since changed
-- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
-- **01.53** · Check what a chosen person sees of your profile, and why
-- **01.52** · Exclude particular people from a part of your profile
-- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
-- **01.50** · Accounts under a temporary block are no longer shown to others
-- **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
-- **01.48** · The profile form shows how many people each part reaches
-- **01.47** · Profile photos are shown only to people who may see your profile card
 
 #### Friends
 

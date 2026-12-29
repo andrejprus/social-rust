@@ -10,6 +10,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::mentions;
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::privacy::reach::{Crowd, Known};
 use crate::domain::privacy::scope::{self, Memberships};
@@ -585,6 +586,7 @@ pub async fn change(
         // widening again must not bring an old link back to life.
         let narrows = tightens(&before, &choice) || widens(author, &new, &old).await?;
         store(&mut post, &choice).await?;
+        mentions::consent(&post).await?;
         let next = post.version + 1;
         update!(post { version: next }).await?;
         if published {

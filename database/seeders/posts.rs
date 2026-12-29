@@ -18,9 +18,9 @@ use crate::domain::posts::audience::{self, Choice};
 use crate::domain::posts::content::{self, Block, Column, Item, ListStyle, Mark, MarkKind, Ratio};
 use crate::domain::posts::drafts;
 use crate::models::{
-    Audience, BulkStatus, Circle, EditKind, ExceptionRule, MediaAsset, MediaStatus, Post, PostAttachment,
-    PostAudienceChange, PostAudienceList, PostAudienceMember, PostBlockUsage, PostRevision, PostShareLink, PostStage,
-    PostTopic, PrivacyBulkChange, RevisionKind, User,
+    Audience, BulkStatus, Circle, EditKind, ExceptionRule, MediaAsset, MediaStatus, MentionStatus, Post,
+    PostAttachment, PostAudienceChange, PostAudienceList, PostAudienceMember, PostBlockUsage, PostMention,
+    PostRevision, PostShareLink, PostStage, PostTopic, PrivacyBulkChange, RevisionKind, User,
 };
 
 use super::{Demo, ensure_not_production};
@@ -305,6 +305,8 @@ fn showcase(of: &Showcase) -> Vec<Block> {
                 from,
                 to: from + strong.encode_utf16().count(),
                 href: None,
+                user: None,
+                seen: None,
             }],
             align: None,
         },
@@ -721,6 +723,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         .await?;
 
         life(author, number, &topics, age).await?;
+        mentioning(author, &ids, index, &topics, age).await?;
 
         // A temporary link on every other open post; its token is known to nobody.
         if number % 2 == 1 {
@@ -902,6 +905,87 @@ async fn life(author: u64, number: usize, topics: &[String], age: i64) -> larave
         set_aside_audience: Some(mark),
     })
     .await?;
+
+    Ok(())
+}
+
+/// What becomes of the mention each account makes of the next one: every answer there is,
+/// with one request waiting for the first account.
+const ANSWERS: [MentionStatus; 10] = [
+    MentionStatus::Accepted,
+    MentionStatus::Pending,
+    MentionStatus::Linked,
+    MentionStatus::Declined,
+    MentionStatus::Plain,
+    MentionStatus::Cancelled,
+    MentionStatus::Linked,
+    MentionStatus::Accepted,
+    MentionStatus::Linked,
+    MentionStatus::Pending,
+];
+
+/// A post that names the next account, and a row for a name that was taken out of it again.
+async fn mentioning(author: u64, ids: &[u64], index: usize, topics: &[String], age: i64) -> laravel::Result<()> {
+    let next = ids[(index + 1) % ids.len()];
+    let later = ids[(index + 2) % ids.len()];
+    let (Some(named), Some(dropped)) = (User::find(next).await?, User::find(later).await?) else {
+        return Ok(());
+    };
+    let status = ANSWERS[index % ANSWERS.len()];
+    // Only a public mention asks for consent.
+    let audience = match status {
+        MentionStatus::Linked => Audience::Members,
+        _ => Audience::Everyone,
+    };
+    let choice = Choice {
+        audience,
+        comment: Audience::Friends,
+        ..Choice::default()
+    };
+    let lead = "Thank you, ";
+    let text = format!("{lead}{}, for the good advice this week.", named.name);
+    let from = lead.encode_utf16().count();
+    let blocks = [Block::Paragraph {
+        key: "thanks".to_owned(),
+        marks: vec![Mark {
+            kind: MarkKind::Mention,
+            from,
+            to: from + named.name.encode_utf16().count(),
+            href: None,
+            user: Some(next),
+            seen: None,
+        }],
+        text,
+        align: None,
+    }];
+    let thanks = post(
+        author,
+        &format!("demo-post-{}-9", index + 1),
+        PostStage::Published,
+        &choice,
+        &blocks,
+        topics,
+        age + 2,
+    )
+    .await?;
+    for (user_id, label, status, removed_at) in [
+        (next, named.name, status, None),
+        (later, dropped.name, MentionStatus::Linked, Some(days_ago(age + 1))),
+    ] {
+        PostMention::first_or_create(
+            PostMention::post_id.eq(thanks.id) & PostMention::user_id.eq(user_id),
+            create!(PostMention {
+                post_id: thanks.id,
+                user_id: user_id,
+                mention_key: laravel::str::random(16),
+                label: label,
+                status: status,
+                notified_at: Some(days_ago(age + 2)),
+                removed_at: removed_at,
+            }),
+        )
+        .await?;
+    }
 
     Ok(())
 }

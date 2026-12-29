@@ -8,6 +8,7 @@ pub mod drafts;
 pub mod jobs;
 pub mod life;
 pub mod list;
+pub mod mentions;
 pub mod merge;
 pub mod preview;
 pub mod revisions;

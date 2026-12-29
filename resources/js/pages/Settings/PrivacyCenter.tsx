@@ -58,6 +58,7 @@ export default function PrivacyCenter({
     filters,
     postDefaults,
     bulk,
+    mentions,
 }: {
     limitedMode: boolean;
     rules: Rule[];
@@ -65,6 +66,7 @@ export default function PrivacyCenter({
     filters: { object: string; access: string; exclusions: string };
     postDefaults: PostDefaults;
     bulk: BulkChange | null;
+    mentions: MentionPolicy;
 }) {
     const t = useT();
     const action = useAction<string>();
@@ -159,6 +161,7 @@ export default function PrivacyCenter({
                 </Link>
             </Card>
 
+            <Mentions policy={mentions} />
             <NewPosts defaults={postDefaults} />
             <OlderPosts last={bulk} />
             <Exclude />
@@ -187,6 +190,55 @@ function Card({ title, icon, children }: { title: string; icon?: IconName; child
             </h2>
             {children}
         </section>
+    );
+}
+
+interface MentionPolicy {
+    audience: 'members' | 'friends' | 'only_me';
+    review: boolean;
+}
+
+const mentionAudiences: { value: MentionPolicy['audience']; icon: IconName }[] = [
+    { value: 'members', icon: 'groups' },
+    { value: 'friends', icon: 'friends' },
+    { value: 'only_me', icon: 'forbidden' },
+];
+
+/** Who may mention the person, and whether a public post waits for their yes. */
+function Mentions({ policy }: { policy: MentionPolicy }) {
+    const t = useT();
+    const form = useForm({ audience: policy.audience, review: policy.review });
+
+    return (
+        <FormCard
+            title={t('privacy.mentions_title')}
+            icon="at"
+            intro={<p className="muted">{t('privacy.mentions_text')}</p>}
+            onSubmit={() => form.put('/settings/privacy/mentions', { preserveScroll: true })}
+        >
+            <Select
+                label={t('privacy.mentions_who')}
+                icon="at"
+                value={form.data.audience}
+                options={mentionAudiences.map(({ value, icon }) => ({
+                    value,
+                    label: t(`privacy.mentions_${value}`),
+                    icon,
+                }))}
+                onChange={(value) => form.setData('audience', value as MentionPolicy['audience'])}
+                error={form.errors.audience}
+            />
+            <Switch
+                label={t('privacy.mentions_review')}
+                icon="check"
+                name="review"
+                checked={form.data.review}
+                onChange={(event) => form.setData('review', event.target.checked)}
+            />
+            <Button icon="save" busy={form.processing}>
+                {t('privacy.mentions_save')}
+            </Button>
+        </FormCard>
     );
 }
 

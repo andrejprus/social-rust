@@ -171,7 +171,12 @@ export const turnInto =
 export const clearMarks: Command = (state, dispatch) => {
     const { from, to, empty, $from } = state.selection;
     const [start, end] = empty ? [$from.start(), $from.end()] : [from, to];
-    dispatch?.(state.tr.removeMark(start, end).setStoredMarks([]));
+    const tr = state.tr;
+    // A mention is who is meant, not how it looks: it stays.
+    for (const type of Object.values(state.schema.marks)) {
+        if (type.name !== 'mention') tr.removeMark(start, end, type);
+    }
+    dispatch?.(tr.setStoredMarks([]));
 
     return true;
 };

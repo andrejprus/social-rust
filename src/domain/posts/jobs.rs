@@ -23,6 +23,7 @@ impl AnnouncePost {
         if post.stage != PostStage::Published || post.published_at != Some(self.published_at) {
             return Ok(());
         }
+        super::mentions::signal(&post, None).await?;
         PostPublished { post_id: post.id }.dispatch().await
     }
 }

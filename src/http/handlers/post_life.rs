@@ -9,17 +9,19 @@ use super::posts::{block_rules, blocks_of, content_error, invalid, widening_erro
 use crate::config::posts::PostsConfig;
 use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::login::internal_path;
-use crate::domain::onboarding;
 use crate::domain::media;
+use crate::domain::onboarding;
 use crate::domain::posts::life::{self, Back, Corrected, Correction, Pinned, Thrown};
 use crate::domain::posts::{self, blocks, content, view};
 use crate::models::{MediaAsset, Post, User};
 
 /// The screen that corrects a published post.
 pub(super) async fn correcting(post: &Post) -> laravel::Result<Response> {
-    let Some(view) = view::view(post, Some(post.author_id), None).await? else {
+    let Some(mut view) = view::view(post, Some(post.author_id), None).await? else {
         laravel::abort!(404);
     };
+    // The editor is given the text as written, never as a reader gets it.
+    view.blocks = view::source(post).await?;
     let config = laravel::config();
     let limits = config.section::<PostsConfig>();
 

@@ -351,7 +351,7 @@ async fn draft_value(post: &Post) -> laravel::Result<Value> {
         "id": view.id,
         "version": post.version,
         "clientId": post.client_id,
-        "blocks": view.blocks,
+        "blocks": view::source(post).await?,
         // Pictures uploaded and not yet named by a saved block.
         "pictures": view::pictures(post, None).await?,
         "choice": audience::stored(post).await?,

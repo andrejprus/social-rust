@@ -11,7 +11,7 @@ use crate::domain::privacy::center::{self, Outcome, RuleRow};
 use crate::domain::privacy::policy;
 use crate::domain::privacy::profile::ProfilePart;
 use crate::domain::profiles;
-use crate::models::User;
+use crate::models::{Audience, User};
 
 /// What to show of the list. A value nobody offers matches nothing rather than everything.
 #[laravel::query]
@@ -101,6 +101,7 @@ pub async fn edit(Authenticated(user): Authenticated<User>, Query(filters): Quer
             "exceptions" => exceptions,
             "filters" => chosen,
             "postDefaults" => center::post_defaults(user.id).await?,
+            "mentions" => center::mentions(user.id).await?,
             "bulk" => bulk::latest(user.id).await?.map(|change| serde_json::json!({
                 "audience": change.audience,
                 "status": change.status,
@@ -121,4 +122,29 @@ pub async fn update(
         Outcome::NotFound => laravel::abort!(404),
         Outcome::Widens(widening) => Err(widening_error(center::describe(&widening))),
     }
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct MentionPolicy {
+    audience: String,
+    #[serde(default)]
+    review: bool,
+}
+
+/// Who may mention the signed-in person, and whether public mentions wait for them.
+pub async fn mentions(
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<MentionPolicy>,
+) -> laravel::Result<Redirect> {
+    let Some(audience) =
+        Audience::parse(&form.audience).filter(|audience| center::MENTION_AUDIENCES.contains(audience))
+    else {
+        let mut errors = InvalidInput::new();
+        errors.add("audience", lang::get!("posts.unknown_audience"));
+        return Err(errors.into());
+    };
+    center::set_mentions(user.id, audience, form.review).await?;
+
+    Ok(Redirect::to("/settings/privacy").with("status", lang::get!("flash.privacy_saved")))
 }

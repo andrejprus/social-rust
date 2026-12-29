@@ -210,6 +210,29 @@ const nodes: Record<string, NodeSpec> = {
 };
 
 const marks: Record<string, MarkSpec> = {
+    // A person's name. Typing at its end is not part of it.
+    mention: {
+        attrs: { user: {}, label: {} },
+        inclusive: false,
+        excludes: 'mention link code',
+        parseDOM: [
+            {
+                tag: 'span[data-mention]',
+                getAttrs: (dom) => {
+                    const user = Number(dom.getAttribute('data-mention'));
+
+                    return Number.isInteger(user) && user > 0
+                        ? { user, label: dom.getAttribute('data-label') ?? '' }
+                        : false;
+                },
+            },
+        ],
+        toDOM: (mark) => [
+            'span',
+            { class: 'mention', 'data-mention': String(mark.attrs.user), 'data-label': mark.attrs.label as string },
+            0,
+        ],
+    },
     link: {
         attrs: { href: {} },
         inclusive: false,
