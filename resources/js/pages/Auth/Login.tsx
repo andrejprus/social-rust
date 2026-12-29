@@ -1,6 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 
 import { Checkbox } from '../../components/Choice';
+import { Form } from '../../components/Form';
 import { PasswordField, clearSecrets } from '../../components/PasswordField';
 import { Button, buttonClass, Field } from '../../components/ui';
 import { AppIcon } from '../../components/AppIcon';
@@ -13,14 +14,12 @@ export default function Login() {
 
     return (
         <GuestLayout title={t('auth.login')}>
-            <h1 className="title-page">{t('auth.login')}</h1>
-            <form
-                noValidate
-                onSubmit={(event) => {
-                    event.preventDefault();
+            <Form
+                title={t('auth.login')}
+                level={1}
+                onSubmit={() => {
                     form.post('/login', { onFinish: () => clearSecrets(form, 'password') });
                 }}
-                className="form-stack"
             >
                 <Field
                     label={t('field.login')}
@@ -54,7 +53,7 @@ export default function Login() {
                 <Button icon="login" busy={form.processing} className="w-full">
                     {t('auth.login')}
                 </Button>
-            </form>
+            </Form>
             <p className="text-center">
                 <Link
                     href="/forgot-password"

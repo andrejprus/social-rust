@@ -1,5 +1,5 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 
 import { AppIcon, type IconName } from '../../components/AppIcon';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
@@ -74,37 +74,36 @@ function Resend({ wait }: { wait: number }) {
 
         return () => window.clearTimeout(timer);
     }, [seconds]);
-
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-        form.post('/email/resend');
-    };
+    const submit = () => form.post('/email/resend');
 
     return (
-        <form onSubmit={submit} noValidate>
-            <Button icon="send" busy={form.processing} disabled={seconds > 0} className="w-full">
+        <div>
+            <Button
+                type="button"
+                onClick={submit}
+                icon="send"
+                busy={form.processing}
+                disabled={seconds > 0}
+                className="w-full"
+            >
                 {seconds > 0 ? t('verify.resend_in', { seconds }) : t('verify.resend')}
             </Button>
-        </form>
+        </div>
     );
 }
 
 function Confirm({ token }: { token: string }) {
     const t = useT();
     const form = useForm({ token });
-
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-        form.post('/email/confirm');
-    };
+    const submit = () => form.post('/email/confirm');
 
     return (
-        <form onSubmit={submit} noValidate>
-            <Button icon="check" busy={form.processing} className="w-full">
+        <div>
+            <Button type="button" onClick={submit} icon="check" busy={form.processing} className="w-full">
                 {t('verify.confirm')}
             </Button>
             <ErrorText>{form.errors.token}</ErrorText>
-        </form>
+        </div>
     );
 }
 

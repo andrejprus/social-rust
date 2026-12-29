@@ -1,6 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 
 import { AppIcon } from '../../components/AppIcon';
+import { Form } from '../../components/Form';
 import { Button, Field, TextArea } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
@@ -11,18 +12,14 @@ export default function AccountRecovery() {
 
     return (
         <GuestLayout title={t('recovery.title')} variant="focused">
-            <h1 className="title-page label-icon">
-                <AppIcon name="mail-forward" />
-                {t('recovery.title')}
-            </h1>
-            <p className="muted">{t('recovery.text')}</p>
-            <form
-                onSubmit={(event) => {
-                    event.preventDefault();
+            <Form
+                title={t('recovery.title')}
+                level={1}
+                icon="mail-forward"
+                intro={<p className="muted">{t('recovery.text')}</p>}
+                onSubmit={() => {
                     form.post('/account-recovery', { onSuccess: () => form.reset() });
                 }}
-                className="form-stack"
-                noValidate
             >
                 <Field
                     label={t('field.account_email')}
@@ -59,7 +56,7 @@ export default function AccountRecovery() {
                 <Button icon="send" busy={form.processing} className="w-full">
                     {t('recovery.submit')}
                 </Button>
-            </form>
+            </Form>
             <p className="text-center">
                 <Link href="/login" className="link gap-1.5">
                     <AppIcon name="arrow-left" />

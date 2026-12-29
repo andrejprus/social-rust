@@ -1,5 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
 
+import { Form } from '../../components/Form';
 import { PasswordField, clearSecrets } from '../../components/PasswordField';
 import { Button } from '../../components/ui';
 import { AppIcon } from '../../components/AppIcon';
@@ -12,15 +13,13 @@ export default function ConfirmPassword() {
 
     return (
         <GuestLayout title={t('confirm.title')} variant="focused">
-            <h1 className="title-page">{t('confirm.title')}</h1>
-            <p className="muted">{t('confirm.text')}</p>
-            <form
-                noValidate
-                onSubmit={(event) => {
-                    event.preventDefault();
+            <Form
+                title={t('confirm.title')}
+                level={1}
+                intro={<p className="muted">{t('confirm.text')}</p>}
+                onSubmit={() => {
                     form.post('/confirm-password', { onFinish: () => clearSecrets(form, 'password') });
                 }}
-                className="form-stack"
             >
                 <PasswordField
                     label={t('field.password')}
@@ -35,7 +34,7 @@ export default function ConfirmPassword() {
                 <Button icon="check" busy={form.processing} className="w-full">
                     {t('common.confirm')}
                 </Button>
-            </form>
+            </Form>
             <p className="text-center">
                 <Link href="/" className="link">
                     <AppIcon name="clear" />

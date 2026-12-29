@@ -2,6 +2,7 @@ import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { AudienceSelect } from '../components/AudienceSelect';
+import { Form } from '../components/Form';
 import { ProfileDetails } from '../components/ProfileDetails';
 import { AppIcon } from '../components/AppIcon';
 import { Checkbox } from '../components/Choice';
@@ -265,56 +266,59 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                 <AppIcon name="list-check" />
                 {t('onboarding.title')}
             </h1>
-            <h2 ref={heading} tabIndex={-1} className="title-card">
-                {t('onboarding.step_position', {
+            <Form
+                title={t('onboarding.step_position', {
                     current: position + 1,
                     total: steps.length,
                     name: t(`onboarding.step_${step}`),
                 })}
-            </h2>
-            <p className="muted">
-                {t('onboarding.required_progress', { done: draft.requiredDone, total: draft.requiredTotal })}
-            </p>
-            <div className="muted">
-                <Pending busy={busy} label={t('onboarding.saving')}>
-                    <p role="status">{savedAt && t('onboarding.saved_at', { time: savedAt })}</p>
-                </Pending>
-            </div>
-            {conflict && (
-                <div className="form-stack" role="alert">
-                    <p className="field-error">{t('onboarding.stale')}</p>
-                    <div className="form-pair">
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => {
-                                setEdits({});
-                                setConflict(null);
-                            }}
-                        >
-                            {t('onboarding.use_saved')}
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            busy={busy}
-                            onClick={() => {
-                                setConflict(null);
-                                send(conflict);
-                            }}
-                        >
-                            {t('onboarding.keep_mine')}
-                        </Button>
-                    </div>
-                </div>
-            )}
-            <ErrorText>{errors.step}</ErrorText>
-            {step === 'summary' && <ErrorText>{errors.version}</ErrorText>}
-            <form
-                noValidate
-                className="form-stack"
-                onSubmit={(event) => {
-                    event.preventDefault();
+                headingRef={heading}
+                intro={
+                    <>
+                        <p className="muted">
+                            {t('onboarding.required_progress', {
+                                done: draft.requiredDone,
+                                total: draft.requiredTotal,
+                            })}
+                        </p>
+                        <div className="muted">
+                            <Pending busy={busy} label={t('onboarding.saving')}>
+                                <p role="status">{savedAt && t('onboarding.saved_at', { time: savedAt })}</p>
+                            </Pending>
+                        </div>
+                        {conflict && (
+                            <div className="form-stack" role="alert">
+                                <p className="field-error">{t('onboarding.stale')}</p>
+                                <div className="form-pair">
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        onClick={() => {
+                                            setEdits({});
+                                            setConflict(null);
+                                        }}
+                                    >
+                                        {t('onboarding.use_saved')}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        busy={busy}
+                                        onClick={() => {
+                                            setConflict(null);
+                                            send(conflict);
+                                        }}
+                                    >
+                                        {t('onboarding.keep_mine')}
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+                        <ErrorText>{errors.step}</ErrorText>
+                        {step === 'summary' && <ErrorText>{errors.version}</ErrorText>}
+                    </>
+                }
+                onSubmit={() => {
                     if (step === 'summary') finish();
                     else go();
                 }}
@@ -461,7 +465,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                         {t('onboarding.discard')}
                     </Button>
                 )}
-            </form>
+            </Form>
             <div>
                 <Button type="button" variant="link" aria-expanded={example} onClick={() => setExample(!example)}>
                     {t(example ? 'onboarding.hide_example' : 'onboarding.show_example')}
@@ -503,16 +507,14 @@ function Interests({ offered }: { offered: string[] }) {
         router.patch('/onboarding/interests', { interests }, action.track(name, { onError: focusFirstError }));
 
     return (
-        <form
-            noValidate
-            className="form-stack"
-            onSubmit={(event) => {
-                event.preventDefault();
+        <Form
+            title={t('onboarding.interests_title')}
+            level={1}
+            intro={<p className="muted">{t('onboarding.purpose_interests')}</p>}
+            onSubmit={() => {
                 save('save', chosen);
             }}
         >
-            <h1 className="title-page">{t('onboarding.interests_title')}</h1>
-            <p className="muted">{t('onboarding.purpose_interests')}</p>
             <fieldset data-field="interests" className="grid grid-cols-2 gap-x-3">
                 <legend className="sr-only">{t('onboarding.interests_title')}</legend>
                 {offered.map((key) => (
@@ -542,6 +544,6 @@ function Interests({ offered }: { offered: string[] }) {
             >
                 {t('onboarding.skip')}
             </Button>
-        </form>
+        </Form>
     );
 }

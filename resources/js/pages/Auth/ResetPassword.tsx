@@ -2,6 +2,7 @@ import { Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
+import { Form } from '../../components/Form';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
 import { Button, buttonClass, ErrorText, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
@@ -47,17 +48,13 @@ export default function ResetPassword({ link, passwordPolicy }: { link: string; 
 
     return (
         <GuestLayout title={t('password.reset_title')} variant="focused">
-            <h1 className="title-page label-icon">
-                <AppIcon name="mail-forward" />
-                {t('password.reset_title')}
-            </h1>
-            <form
-                noValidate
-                onSubmit={(event) => {
-                    event.preventDefault();
+            <Form
+                title={t('password.reset_title')}
+                level={1}
+                icon="mail-forward"
+                onSubmit={() => {
                     form.post('/reset-password', { onSuccess: clear, onError: clear });
                 }}
-                className="form-stack"
             >
                 <Field
                     label={t('field.email')}
@@ -100,7 +97,7 @@ export default function ResetPassword({ link, passwordPolicy }: { link: string; 
                 <Button icon="key" busy={form.processing} disabled={form.data.token === ''} className="w-full">
                     {t('password.reset_submit')}
                 </Button>
-            </form>
+            </Form>
         </GuestLayout>
     );
 }

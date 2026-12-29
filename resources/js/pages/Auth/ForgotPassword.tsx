@@ -2,6 +2,7 @@ import { Link, useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
+import { Form } from '../../components/Form';
 import { Button, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
@@ -20,19 +21,19 @@ export default function ForgotPassword() {
 
     return (
         <GuestLayout title={t('password.forgot_title')} variant="focused">
-            <h1 className="title-page label-icon">
-                <AppIcon name="mail-forward" />
-                {t('password.forgot_title')}
-            </h1>
-            <p className="muted">{t('password.forgot_text')}</p>
-            <p className="muted">{t('password.why_not_sent')}</p>
-            <form
-                noValidate
-                onSubmit={(event) => {
-                    event.preventDefault();
+            <Form
+                title={t('password.forgot_title')}
+                level={1}
+                icon="mail-forward"
+                intro={
+                    <>
+                        <p className="muted">{t('password.forgot_text')}</p>
+                        <p className="muted">{t('password.why_not_sent')}</p>
+                    </>
+                }
+                onSubmit={() => {
                     form.post('/forgot-password');
                 }}
-                className="form-stack"
             >
                 <Field
                     label={t('field.email')}
@@ -48,7 +49,7 @@ export default function ForgotPassword() {
                 <Button icon="send" busy={form.processing} className="w-full">
                     {t('password.send_link')}
                 </Button>
-            </form>
+            </Form>
             <p className="text-center">
                 <Link href="/account-recovery" className="link">
                     <AppIcon name="mail" />

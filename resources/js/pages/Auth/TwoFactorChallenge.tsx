@@ -1,5 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
 
+import { Form } from '../../components/Form';
 import { Button, Field } from '../../components/ui';
 import { AppIcon } from '../../components/AppIcon';
 import GuestLayout from '../../layouts/GuestLayout';
@@ -11,15 +12,13 @@ export default function TwoFactorChallenge() {
 
     return (
         <GuestLayout title={t('two_factor.challenge_title')} variant="focused">
-            <h1 className="title-page">{t('two_factor.challenge_title')}</h1>
-            <p className="muted">{t('two_factor.challenge_text')}</p>
-            <form
-                noValidate
-                onSubmit={(event) => {
-                    event.preventDefault();
+            <Form
+                title={t('two_factor.challenge_title')}
+                level={1}
+                intro={<p className="muted">{t('two_factor.challenge_text')}</p>}
+                onSubmit={() => {
                     form.post('/two-factor-challenge', { onError: () => form.reset() });
                 }}
-                className="form-stack"
             >
                 <Field
                     label={t('field.code')}
@@ -36,7 +35,7 @@ export default function TwoFactorChallenge() {
                 <Button icon="login" busy={form.processing} className="w-full">
                     {t('auth.login')}
                 </Button>
-            </form>
+            </Form>
             <p className="text-center">
                 <Link href="/login" className="link">
                     <AppIcon name="arrow-left" />

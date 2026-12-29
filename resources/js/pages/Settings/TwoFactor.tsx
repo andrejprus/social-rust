@@ -2,6 +2,7 @@ import { router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { ConfirmDialog } from '../../components/Dialog';
+import { Form } from '../../components/Form';
 import { Button, Field } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import { useAction } from '../../lib/action';
@@ -49,16 +50,15 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                         <p className="text-sm">
                             {t('two_factor.manual_key')} <code className="break-all select-all">{setup.key}</code>
                         </p>
-                        <form
-                            noValidate
-                            onSubmit={(event) => {
-                                event.preventDefault();
+                        <Form
+                            title={t('two_factor.enter_code')}
+                            level={3}
+                            onSubmit={() => {
                                 form.post('/settings/two-factor/confirm', {
                                     ...options,
                                     onSuccess: () => setShowCodes(true),
                                 });
                             }}
-                            className="form-stack"
                         >
                             <Field
                                 label={t('field.code')}
@@ -87,7 +87,7 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                                     {t('common.cancel')}
                                 </Button>
                             </div>
-                        </form>
+                        </Form>
                     </>
                 )}
 

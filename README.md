@@ -52,12 +52,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.36**
+**Current version 01.37**
 
 ### 2026-12-29
 
 #### Design
 
+- **01.37** · Every form has a visible heading that names it
 - **01.36** · Checking a handle and uploading a photo show their progress, with a retry when a check fails
 - **01.35** · Pages that take a moment to load show an outline of what is coming
 - **01.34** · Buttons show a spinner while their action runs and keep their width

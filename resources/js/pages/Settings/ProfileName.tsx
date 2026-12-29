@@ -1,6 +1,7 @@
 import { router, useForm, usePage } from '@inertiajs/react';
 
 import { CopyLink } from '../../components/CopyLink';
+import { Form, FormCard } from '../../components/Form';
 import { HandleField } from '../../components/HandleField';
 import { RadioGroup, Switch } from '../../components/Choice';
 import { Button, Field, TextArea } from '../../components/ui';
@@ -55,76 +56,71 @@ export default function ProfileName(props: Props) {
 
     return (
         <SettingsLayout title={t('settings.name')}>
-            <section className="card-body">
-                <h2 className="title-card">{t('name.title')}</h2>
-                <form
-                    noValidate
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        name.put('/settings/name', { preserveScroll: true });
-                    }}
-                    className="form-stack"
-                >
-                    <div className="form-pair">
-                        <Field
-                            label={t('field.first_name')}
-                            name="first_name"
-                            autoComplete="given-name"
-                            maxLength={100}
-                            value={first}
-                            onChange={(event) => name.setData('first_name', event.target.value)}
-                            error={name.errors.first_name}
-                        />
-                        <Field
-                            label={t('field.last_name_optional')}
-                            name="last_name"
-                            autoComplete="family-name"
-                            maxLength={100}
-                            value={last}
-                            onChange={(event) => name.setData('last_name', event.target.value)}
-                            error={name.errors.last_name}
-                        />
-                    </div>
-                    <RadioGroup
-                        label={t('name.order')}
-                        name="name_order"
-                        value={name.data.name_order}
-                        options={(['given_first', 'family_first'] as const).map((order) => ({
-                            value: order,
-                            label: `${t(`name.${order}`)}: ${orders[order]}`,
-                        }))}
-                        onChange={(order) => name.setData('name_order', order as NameOrder)}
+            <FormCard
+                title={t('name.title')}
+                onSubmit={() => {
+                    name.put('/settings/name', { preserveScroll: true });
+                }}
+            >
+                <div className="form-pair">
+                    <Field
+                        label={t('field.first_name')}
+                        name="first_name"
+                        autoComplete="given-name"
+                        maxLength={100}
+                        value={first}
+                        onChange={(event) => name.setData('first_name', event.target.value)}
+                        error={name.errors.first_name}
                     />
                     <Field
-                        label={t('field.latin_name')}
-                        name="latin_name"
-                        maxLength={200}
-                        value={name.data.latin_name}
-                        onChange={(event) => name.setData('latin_name', event.target.value)}
-                        error={name.errors.latin_name}
+                        label={t('field.last_name_optional')}
+                        name="last_name"
+                        autoComplete="family-name"
+                        maxLength={100}
+                        value={last}
+                        onChange={(event) => name.setData('last_name', event.target.value)}
+                        error={name.errors.last_name}
                     />
-                    {props.latinSuggestion && props.latinSuggestion !== name.data.latin_name && (
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => name.setData('latin_name', props.latinSuggestion!)}
-                        >
-                            {t('name.use_latin', { name: props.latinSuggestion })}
-                        </Button>
-                    )}
-                    <Field
-                        label={t('field.pronunciation')}
-                        name="pronunciation"
-                        maxLength={200}
-                        value={name.data.pronunciation}
-                        onChange={(event) => name.setData('pronunciation', event.target.value)}
-                        error={name.errors.pronunciation}
-                    />
-                    <Button icon="save" busy={name.processing}>
-                        {t('common.save')}
+                </div>
+                <RadioGroup
+                    label={t('name.order')}
+                    name="name_order"
+                    value={name.data.name_order}
+                    options={(['given_first', 'family_first'] as const).map((order) => ({
+                        value: order,
+                        label: `${t(`name.${order}`)}: ${orders[order]}`,
+                    }))}
+                    onChange={(order) => name.setData('name_order', order as NameOrder)}
+                />
+                <Field
+                    label={t('field.latin_name')}
+                    name="latin_name"
+                    maxLength={200}
+                    value={name.data.latin_name}
+                    onChange={(event) => name.setData('latin_name', event.target.value)}
+                    error={name.errors.latin_name}
+                />
+                {props.latinSuggestion && props.latinSuggestion !== name.data.latin_name && (
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => name.setData('latin_name', props.latinSuggestion!)}
+                    >
+                        {t('name.use_latin', { name: props.latinSuggestion })}
                     </Button>
-                </form>
-            </section>
+                )}
+                <Field
+                    label={t('field.pronunciation')}
+                    name="pronunciation"
+                    maxLength={200}
+                    value={name.data.pronunciation}
+                    onChange={(event) => name.setData('pronunciation', event.target.value)}
+                    error={name.errors.pronunciation}
+                />
+                <Button icon="save" busy={name.processing}>
+                    {t('common.save')}
+                </Button>
+            </FormCard>
 
             <section className="card-body form-stack">
                 <h2 className="title-card">{t('handle.title')}</h2>
@@ -140,13 +136,12 @@ export default function ProfileName(props: Props) {
                     <li>{t('handle.consequence_cooldown', { days: props.periods.cooldown })}</li>
                 </ul>
                 {props.nextChangeAt && <p>{t('handle.cooldown', { date: date(props.nextChangeAt) })}</p>}
-                <form
-                    noValidate
-                    onSubmit={(event) => {
-                        event.preventDefault();
+                <Form
+                    title={t('handle.change')}
+                    level={3}
+                    onSubmit={() => {
                         handle.put('/settings/handle', { preserveScroll: true });
                     }}
-                    className="form-stack"
                 >
                     <HandleField
                         value={handle.data.handle}
@@ -176,7 +171,7 @@ export default function ProfileName(props: Props) {
                     <Button icon="save" busy={handle.processing}>
                         {t('handle.save')}
                     </Button>
-                </form>
+                </Form>
             </section>
 
             <section className="card-body form-stack">
@@ -222,55 +217,54 @@ export default function ProfileName(props: Props) {
                 </section>
             )}
 
-            <section className="card-body form-stack">
-                <h2 className="title-card">{t('dispute.title')}</h2>
-                <p className="muted">{t('dispute.hint')}</p>
-                <form
-                    noValidate
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        dispute.post('/settings/handle-disputes', {
-                            preserveScroll: true,
-                            onSuccess: () => dispute.reset(),
-                        });
-                    }}
-                    className="form-stack"
-                >
-                    <Field
-                        label={t('dispute.handle')}
-                        name="dispute_handle"
-                        autoCapitalize="none"
-                        maxLength={30}
-                        value={dispute.data.handle}
-                        onChange={(event) => dispute.setData('handle', event.target.value)}
-                        error={dispute.errors.handle}
-                    />
-                    <Field
-                        label={t('dispute.brand')}
-                        name="brand"
-                        maxLength={100}
-                        value={dispute.data.brand}
-                        onChange={(event) => dispute.setData('brand', event.target.value)}
-                        error={dispute.errors.brand}
-                    />
-                    <TextArea
-                        label={t('dispute.details')}
-                        name="details"
-                        maxLength={1000}
-                        value={dispute.data.details}
-                        onChange={(event) => dispute.setData('details', event.target.value)}
-                        error={dispute.errors.details}
-                    />
-                    <Button icon="check" busy={dispute.processing} variant="secondary">
-                        {t('dispute.send')}
-                    </Button>
-                </form>
-                {props.disputes.map((item) => (
-                    <p key={item.handle} className="break-all">
-                        {t('dispute.open', { handle: item.handle, brand: item.brand })}
-                    </p>
-                ))}
-            </section>
+            <FormCard
+                title={t('dispute.title')}
+                intro={<p className="muted">{t('dispute.hint')}</p>}
+                after={
+                    <>
+                        {props.disputes.map((item) => (
+                            <p key={item.handle} className="break-all">
+                                {t('dispute.open', { handle: item.handle, brand: item.brand })}
+                            </p>
+                        ))}
+                    </>
+                }
+                onSubmit={() => {
+                    dispute.post('/settings/handle-disputes', {
+                        preserveScroll: true,
+                        onSuccess: () => dispute.reset(),
+                    });
+                }}
+            >
+                <Field
+                    label={t('dispute.handle')}
+                    name="dispute_handle"
+                    autoCapitalize="none"
+                    maxLength={30}
+                    value={dispute.data.handle}
+                    onChange={(event) => dispute.setData('handle', event.target.value)}
+                    error={dispute.errors.handle}
+                />
+                <Field
+                    label={t('dispute.brand')}
+                    name="brand"
+                    maxLength={100}
+                    value={dispute.data.brand}
+                    onChange={(event) => dispute.setData('brand', event.target.value)}
+                    error={dispute.errors.brand}
+                />
+                <TextArea
+                    label={t('dispute.details')}
+                    name="details"
+                    maxLength={1000}
+                    value={dispute.data.details}
+                    onChange={(event) => dispute.setData('details', event.target.value)}
+                    error={dispute.errors.details}
+                />
+                <Button icon="check" busy={dispute.processing} variant="secondary">
+                    {t('dispute.send')}
+                </Button>
+            </FormCard>
         </SettingsLayout>
     );
 }

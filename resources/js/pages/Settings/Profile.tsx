@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { AudienceSelect, audiences } from '../../components/AudienceSelect';
+import { FormCard } from '../../components/Form';
 import { ProfileDetails } from '../../components/ProfileDetails';
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
 import { ConfirmDialog } from '../../components/Dialog';
@@ -45,122 +46,120 @@ export default function ProfileSettings({
 
     return (
         <SettingsLayout title={t('settings.profile')}>
-            <section className="card-body">
-                <h2 className="title-card">{t('field.avatar')}</h2>
-                <form
-                    noValidate
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        photo.post('/settings/avatar', { preserveScroll: true, onSuccess: () => photo.reset() });
-                    }}
-                    className="flex flex-wrap items-center gap-3"
-                >
-                    <Avatar user={user} className="avatar-large" />
-                    <div className="min-w-0 flex-1 basis-60">
-                        <FilePicker
-                            label={t('field.avatar')}
-                            name="avatar"
-                            accept="image/jpeg,image/png,image/webp"
-                            maxBytes={2 * 1024 * 1024}
-                            hint={t('settings.avatar_hint')}
-                            value={photo.data.avatar}
-                            onChange={(file) => photo.setData('avatar', file)}
-                            error={photo.errors.avatar}
-                            preview
-                        />
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                        <Button icon="upload" busy={photo.processing} disabled={!photo.data.avatar}>
-                            {t('settings.upload')}
-                        </Button>
-                        {user.avatarUrl && (
-                            <Button type="button" variant="secondary" icon="delete" onClick={() => setRemoving(true)}>
-                                {t('settings.remove_photo')}
-                            </Button>
+            <FormCard
+                title={t('field.avatar')}
+                className="flex flex-wrap items-center gap-3"
+                after={
+                    <>
+                        {photo.progress && (
+                            <progress
+                                className="progress"
+                                max={100}
+                                value={photo.progress.percentage}
+                                aria-label={t('settings.uploading')}
+                            />
                         )}
-                    </div>
-                </form>
-                {photo.progress && (
-                    <progress
-                        className="progress"
-                        max={100}
-                        value={photo.progress.percentage}
-                        aria-label={t('settings.uploading')}
+                        <ConfirmDialog
+                            open={removing}
+                            title={t('confirm.remove_photo_title')}
+                            text={t('confirm.remove_photo_text')}
+                            confirmLabel={t('settings.remove_photo')}
+                            icon="delete"
+                            busy={action.running !== null}
+                            onClose={() => setRemoving(false)}
+                            onConfirm={() =>
+                                router.delete(
+                                    '/settings/avatar',
+                                    action.track('remove', {
+                                        preserveScroll: true,
+                                        onFinish: () => setRemoving(false),
+                                    }),
+                                )
+                            }
+                        />
+                    </>
+                }
+                onSubmit={() => {
+                    photo.post('/settings/avatar', { preserveScroll: true, onSuccess: () => photo.reset() });
+                }}
+            >
+                <Avatar user={user} className="avatar-large" />
+                <div className="min-w-0 flex-1 basis-60">
+                    <FilePicker
+                        label={t('settings.photo_file')}
+                        name="avatar"
+                        accept="image/jpeg,image/png,image/webp"
+                        maxBytes={2 * 1024 * 1024}
+                        hint={t('settings.avatar_hint')}
+                        value={photo.data.avatar}
+                        onChange={(file) => photo.setData('avatar', file)}
+                        error={photo.errors.avatar}
+                        preview
                     />
-                )}
-                <ConfirmDialog
-                    open={removing}
-                    title={t('confirm.remove_photo_title')}
-                    text={t('confirm.remove_photo_text')}
-                    confirmLabel={t('settings.remove_photo')}
-                    icon="delete"
-                    busy={action.running !== null}
-                    onClose={() => setRemoving(false)}
-                    onConfirm={() =>
-                        router.delete(
-                            '/settings/avatar',
-                            action.track('remove', { preserveScroll: true, onFinish: () => setRemoving(false) }),
-                        )
-                    }
-                />
-            </section>
-
-            <section className="card-body">
-                <h2 className="title-card">{t('settings.profile')}</h2>
-                <form
-                    noValidate
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        form.put('/settings/profile', { preserveScroll: true });
-                    }}
-                    className="form-stack"
-                >
-                    <Link href="/settings/name" className="link">
-                        <AppIcon name="at" />
-                        {t('settings.name')}
-                    </Link>
-                    <GenderAndBirthDate
-                        birthDateRequired
-                        birthDate={form.data.birth_date}
-                        gender={form.data.gender}
-                        errors={form.errors}
-                        onBirthDate={(value) => form.setData('birth_date', value)}
-                        onGender={(value) => form.setData('gender', value)}
-                    />
-                    <Field
-                        label={t('field.bio')}
-                        name="bio"
-                        icon="about"
-                        value={form.data.bio}
-                        onChange={(event) => form.setData('bio', event.target.value)}
-                        error={form.errors.bio}
-                    />
-                    <fieldset>
-                        <legend className="title-card">{t('settings.visibility')}</legend>
-                        <div className="form-pair">
-                            {(
-                                [
-                                    ['card_audience', 'audience.card'],
-                                    ['bio_audience', 'field.bio'],
-                                    ['birth_date_audience', 'field.birth_date'],
-                                    ['gender_audience', 'field.gender'],
-                                ] as const
-                            ).map(([name, label]) => (
-                                <AudienceSelect
-                                    key={name}
-                                    name={name}
-                                    label={t(label)}
-                                    value={form.data[name]}
-                                    onChange={(value) => form.setData(name, value)}
-                                />
-                            ))}
-                        </div>
-                    </fieldset>
-                    <Button icon="save" busy={form.processing}>
-                        {t('common.save')}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <Button icon="upload" busy={photo.processing} disabled={!photo.data.avatar}>
+                        {t('settings.upload')}
                     </Button>
-                </form>
-            </section>
+                    {user.avatarUrl && (
+                        <Button type="button" variant="secondary" icon="delete" onClick={() => setRemoving(true)}>
+                            {t('settings.remove_photo')}
+                        </Button>
+                    )}
+                </div>
+            </FormCard>
+
+            <FormCard
+                title={t('settings.profile')}
+                onSubmit={() => {
+                    form.put('/settings/profile', { preserveScroll: true });
+                }}
+            >
+                <Link href="/settings/name" className="link">
+                    <AppIcon name="at" />
+                    {t('settings.name')}
+                </Link>
+                <GenderAndBirthDate
+                    birthDateRequired
+                    birthDate={form.data.birth_date}
+                    gender={form.data.gender}
+                    errors={form.errors}
+                    onBirthDate={(value) => form.setData('birth_date', value)}
+                    onGender={(value) => form.setData('gender', value)}
+                />
+                <Field
+                    label={t('field.bio')}
+                    name="bio"
+                    icon="about"
+                    value={form.data.bio}
+                    onChange={(event) => form.setData('bio', event.target.value)}
+                    error={form.errors.bio}
+                />
+                <fieldset>
+                    <legend className="title-card">{t('settings.visibility')}</legend>
+                    <div className="form-pair">
+                        {(
+                            [
+                                ['card_audience', 'audience.card'],
+                                ['bio_audience', 'field.bio'],
+                                ['birth_date_audience', 'field.birth_date'],
+                                ['gender_audience', 'field.gender'],
+                            ] as const
+                        ).map(([name, label]) => (
+                            <AudienceSelect
+                                key={name}
+                                name={name}
+                                label={t(label)}
+                                value={form.data[name]}
+                                onChange={(value) => form.setData(name, value)}
+                            />
+                        ))}
+                    </div>
+                </fieldset>
+                <Button icon="save" busy={form.processing}>
+                    {t('common.save')}
+                </Button>
+            </FormCard>
 
             <section className="card-body form-stack">
                 <h2 className="title-card">{t('settings.preview')}</h2>

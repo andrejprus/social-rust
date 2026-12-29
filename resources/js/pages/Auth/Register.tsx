@@ -1,5 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
 
+import { Form } from '../../components/Form';
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
 import { Checkbox } from '../../components/Choice';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
@@ -31,17 +32,15 @@ export default function Register({
 
     return (
         <GuestLayout title={t('auth.create_account')}>
-            <h1 className="title-page">{t('auth.create_account')}</h1>
-            <form
-                noValidate
-                onSubmit={(event) => {
-                    event.preventDefault();
+            <Form
+                title={t('auth.create_account')}
+                level={1}
+                onSubmit={() => {
                     form.post('/register', {
                         onSuccess: () => clearSecrets(form, 'password', 'password_confirmation'),
                         onError: () => clearSecrets(form, 'password', 'password_confirmation'),
                     });
                 }}
-                className="form-stack"
             >
                 <div className="form-pair">
                     <Field
@@ -140,7 +139,7 @@ export default function Register({
                 <Button icon="user-plus" busy={form.processing} className="w-full">
                     {t('auth.create_account')}
                 </Button>
-            </form>
+            </Form>
             <p className="text-center">
                 <Link href="/login" className="link">
                     <AppIcon name="login" />

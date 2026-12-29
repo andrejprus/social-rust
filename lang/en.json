@@ -530,5 +530,8 @@
     "auth.new_here": "New to SocialRust?",
     "settings.visibility": "Who can see this",
     "handle.checking": "Checking the handle…",
-    "settings.uploading": "Uploading the photo"
+    "settings.uploading": "Uploading the photo",
+    "handle.change": "Change your handle",
+    "two_factor.enter_code": "Enter the code from your app",
+    "settings.photo_file": "Image file"
 }

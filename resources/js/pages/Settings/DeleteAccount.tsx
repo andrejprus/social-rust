@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { ConfirmDialog } from '../../components/Dialog';
+import { Form } from '../../components/Form';
 import { PasswordField, clearSecrets } from '../../components/PasswordField';
 import { Button } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
@@ -14,16 +15,13 @@ export default function DeleteAccount() {
 
     return (
         <SettingsLayout title={t('settings.delete_account')}>
-            <section className="card-body">
-                <h2 className="font-semibold">{t('settings.delete_account')}</h2>
-                <p className="muted mb-3">{t('settings.delete_account_text')}</p>
-                <form
-                    noValidate
-                    onSubmit={(event) => {
-                        event.preventDefault();
+            <section className="card-body form-stack">
+                <Form
+                    title={t('settings.delete_account')}
+                    intro={<p className="muted">{t('settings.delete_account_text')}</p>}
+                    onSubmit={() => {
                         setAsking(true);
                     }}
-                    className="form-stack"
                 >
                     <PasswordField
                         label={t('field.password')}
@@ -37,7 +35,7 @@ export default function DeleteAccount() {
                     <Button icon="delete" variant="danger" busy={form.processing}>
                         {t('settings.delete_forever')}
                     </Button>
-                </form>
+                </Form>
                 <ConfirmDialog
                     open={asking}
                     title={t('confirm.delete_account_title')}
