@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
 use crate::domain::friends::requests;
+use crate::domain::navigation;
 use crate::domain::onboarding::{self, Changes, Move, Outcome};
 use crate::domain::privacy::Relation;
 use crate::domain::privacy::policy;
@@ -187,13 +188,14 @@ pub async fn card(auth: laravel::auth::Auth<User>, Params(address): Params<Strin
     };
     let own = visitor == Some(owner);
     // The way to the friend list, only where it would show something.
+    let friends_on = navigation::enabled("friends");
     let friend_list = match visitor {
-        Some(visitor) => policy::may_see_friend_list(owner, Some(visitor)).await?,
-        None => false,
+        Some(visitor) if friends_on => policy::may_see_friend_list(owner, Some(visitor)).await?,
+        _ => false,
     };
     // Buttons for a member looking at somebody else.
     let relationship = match visitor {
-        Some(visitor) if !own && profiles::find(visitor).await?.is_some() => {
+        Some(visitor) if friends_on && !own && profiles::find(visitor).await?.is_some() => {
             Some(requests::relationship(visitor, owner).await?)
         }
         _ => None,

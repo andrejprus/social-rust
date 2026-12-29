@@ -3,7 +3,7 @@ use laravel::http::Redirect;
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::middleware::require_onboarded;
+use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
     account, auth, avatar, blocks, confirmation, friend_requests, friend_settings, friends, handle, introductions,
@@ -157,7 +157,7 @@ fn members(route: &mut Router) {
         .middleware(Throttle::per_hour(5).bucket("handle-dispute"));
     route.group(privacy_settings);
     route.group(blocking_settings);
-    route.group(friend_pages);
+    route.middleware(require_friends_module).group(friend_pages);
 }
 
 /// The modules that are not built yet, one honest screen each.

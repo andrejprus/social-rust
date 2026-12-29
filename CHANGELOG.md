@@ -1,20 +1,12 @@
 # Changelog
 
-**Current version 01.95**
+**Current version 01.96**
 
 ## 2026-12-29
 
-### Safety
-
-- **01.95** · Quiet restriction can now be chosen; it keeps a person's requests and introductions out of sight
-- **01.82** · Unblocking from a profile leads to the list of blocked people, so it never ends on a missing page
-- **01.81** · Somebody whose profile you cannot open can be blocked by their handle
-- **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
-- **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note
-- **01.78** · Two people kept apart by a block no longer see each other's profile or photo
-
 ### Friends
 
+- **01.96** · Switching the friends module off now also closes its pages
 - **01.94** · Friend settings: who may ask, pause new requests, list visibility, contact sharing and refused people
 - **01.93** · Friend lists on profiles, shown as far as their owner shares them
 - **01.92** · Introduce two friends; they connect only when both agree
@@ -24,6 +16,15 @@
 - **01.88** · Friend requests: ask from a profile with a short note, accept, decline, postpone or take back, on a new Requests screen
 - **01.87** · Demo accounts have friendships, friend requests in every state and private notes
 - **01.86** · Any part of your profile can be shown to friends only, with a preview of what friends see
+
+### Safety
+
+- **01.95** · Quiet restriction can now be chosen; it keeps a person's requests and introductions out of sight
+- **01.82** · Unblocking from a profile leads to the list of blocked people, so it never ends on a missing page
+- **01.81** · Somebody whose profile you cannot open can be blocked by their handle
+- **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
+- **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note
+- **01.78** · Two people kept apart by a block no longer see each other's profile or photo
 
 ### Design
 
