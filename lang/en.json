@@ -663,7 +663,7 @@
     "feed.why_moved_share": "Moved because the page already had its share of favourites.",
     "feed.why_moved_new_author": "Placed here in the slot kept for a new author.",
     "feed.why_moved_rare": "Kept from being pushed down: this author writes rarely.",
-    "feed.why_no_bump": "Nothing raises a post a second time: there are no replies yet, and a correction keeps its place.",
+    "feed.why_no_bump": "Nothing raised this post above its time. A correction keeps its place.",
     "feed.why_edited": "Corrected on :date",
     "feed.factor_favourites": "Favourite author",
     "feed.factor_long_texts": "Long text",
@@ -2704,5 +2704,9 @@
     "comments.loading": "Loading replies",
     "comments.state_failed": "That could not be kept. Try again.",
     "comments.shortcuts": "Press J or K to move between branches.",
-    "comments.log_in": "Log in to read and write replies."
+    "comments.log_in": "Log in to read and write replies.",
+    "feed.order_friend_replies": "Friends' new replies",
+    "feed.order_discussed": "Most discussed now",
+    "feed.why_bumped_friend_reply": "Raised by a recent reply of a friend.",
+    "feed.why_bumped_discussion": "Raised because replies were written under it in the past day."
 }

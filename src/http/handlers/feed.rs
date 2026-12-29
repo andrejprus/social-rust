@@ -166,6 +166,7 @@ struct TabLink {
 async fn setup(user: u64, settings: &prefs::Settings) -> laravel::Result<rank::Setup> {
     Ok(rank::Setup {
         ranking: prefs::priorities(user).await?.saved,
+        replies: rank::Replies::of(&settings.order_by),
         faves_first: settings.order_by == "faves",
         share: settings.fave_share,
     })

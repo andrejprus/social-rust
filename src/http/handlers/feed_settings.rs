@@ -225,6 +225,7 @@ async fn tried(user: u64, ranking: Ranking) -> laravel::Result<Vec<ranked::Sampl
     let settings = prefs::settings(user).await?;
     let setup = rank::Setup {
         ranking,
+        replies: rank::Replies::of(&settings.order_by),
         faves_first: settings.order_by == "faves",
         share: settings.fave_share,
     };

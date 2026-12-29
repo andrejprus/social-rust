@@ -13,7 +13,9 @@ use super::rank::{self, Candidate, Placed, Setup};
 use super::scope::Scope;
 use super::window::{self, Arrangement, Filters, Item, PER_PAGE};
 use super::{Tab, rules};
-use crate::models::{FeedRead, FeedWindow, Post, PostTopic};
+use crate::domain::comments::counts;
+use crate::domain::friends;
+use crate::models::{FeedRead, FeedWindow, Post, PostTopic, User};
 
 /// The posts ordered together.
 pub const CHUNK: usize = 100;
@@ -139,7 +141,25 @@ async fn stretch(
 }
 
 /// What the order needs to know of each post.
-pub async fn describe(scope: &Scope, posts: &[Post]) -> laravel::Result<Vec<Candidate>> {
+pub async fn describe(
+    scope: &Scope,
+    posts: &[Post],
+    replies: rank::Replies,
+    slice: Timestamp,
+) -> laravel::Result<Vec<Candidate>> {
+    let signals = match replies {
+        rank::Replies::Off => HashMap::new(),
+        _ => {
+            let friends: Vec<u64> = User::query()
+                .filter(friends::ids_condition("users.id", scope.viewer))
+                .get()
+                .await?
+                .iter()
+                .map(|user| user.id)
+                .collect();
+            counts::signals(scope.viewer, posts, &friends, slice).await?
+        }
+    };
     let ids: Vec<u64> = posts.iter().map(|post| post.id).collect();
     let mut topics: HashMap<u64, Vec<String>> = HashMap::new();
     for row in PostTopic::query()
@@ -183,6 +203,11 @@ pub async fn describe(scope: &Scope, posts: &[Post]) -> laravel::Result<Vec<Cand
             new_author: new.contains(&post.author_id),
             seen: seen.contains(&post.id),
             topics: topics.remove(&post.id).unwrap_or_default(),
+            friend_reply: signals
+                .get(&post.id)
+                .and_then(|found| found.friend_reply)
+                .map(|at| at.as_second()),
+            recent_replies: signals.get(&post.id).map_or(0, |found| found.recent),
         })
         .collect())
 }
@@ -197,7 +222,7 @@ pub async fn open(
     setup: Setup,
 ) -> laravel::Result<FeedWindow> {
     let (posts, rest) = stretch(scope, tab, filters, slice, from).await?;
-    let candidates = describe(scope, &posts).await?;
+    let candidates = describe(scope, &posts, setup.replies, slice).await?;
     let placed = rank::arrange(&candidates, setup, slice.as_second(), PER_PAGE);
     FeedWindow::query()
         .filter(FeedWindow::user_id.eq(scope.viewer))
@@ -231,7 +256,7 @@ async fn extend(
         .zip(window.rest_id)
         .map(|(at, id)| (at, u64::try_from(id).unwrap_or(0)));
     let (posts, rest) = stretch(scope, tab, filters, window.slice_at, from).await?;
-    let candidates = describe(scope, &posts).await?;
+    let candidates = describe(scope, &posts, setup.replies, window.slice_at).await?;
     let mut held = entries(window);
     let before = held.len();
     held.extend(
@@ -380,6 +405,8 @@ pub struct Explanation {
     pub weights: Vec<Weight>,
     pub ageing: i64,
     pub moved: Vec<String>,
+    /// What raised it above its time: `friend_reply` or `discussion`. Never who.
+    pub bumped_by: Option<String>,
     pub edited_at: Option<Timestamp>,
 }
 
@@ -438,6 +465,13 @@ pub async fn explain(
         favourite: scope.faves().contains_key(&post.author_id),
         weights,
         ageing: ranking.ageing(),
+        bumped_by: entry.as_ref().and_then(|(_, entry)| {
+            entry
+                .factors
+                .iter()
+                .find(|(name, _)| name == "friend_reply" || name == "discussion")
+                .map(|(name, _)| name.clone())
+        }),
         moved: entry.map(|(_, entry)| entry.moved).unwrap_or_default(),
         edited_at: post.edited_at,
     }))
@@ -473,7 +507,7 @@ pub struct Sample {
 pub async fn samples(scope: &Scope, setup: Setup, count: usize) -> laravel::Result<Vec<Sample>> {
     let slice = now();
     let (posts, _) = stretch(scope, Tab::All, &Filters::default(), slice, None).await?;
-    let candidates = describe(scope, &posts).await?;
+    let candidates = describe(scope, &posts, setup.replies, slice).await?;
     let mut found = Vec::new();
     for entry in rank::arrange(&candidates, setup, slice.as_second(), PER_PAGE) {
         if found.len() == count {

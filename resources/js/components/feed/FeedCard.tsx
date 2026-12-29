@@ -194,6 +194,12 @@ export function FeedCard({
                 <AppIcon name="reveal" />
                 {t('posts.open')}
             </Link>
+            {typeof post.comments === 'number' && (
+                <Link href={`/posts/${post.id}#replies-title`} className="link" onClick={opened}>
+                    <AppIcon name="messages" />
+                    {t('comments.count', { count: post.comments })}
+                </Link>
+            )}
             {onRead && (
                 <Button type="button" variant="secondary" icon="about" onClick={onRead}>
                     {t('feed.read_here')}

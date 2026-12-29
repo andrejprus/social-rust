@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use super::content::{Block, PictureFile};
 use super::{cards, coauthors, mentions, polls, revisions};
+use crate::domain::comments::counts;
 use crate::domain::friends::PersonSummary;
 use crate::domain::privacy::profile::{may_see_card, may_see_card_as_told};
 use crate::domain::profiles;
@@ -32,6 +33,8 @@ pub struct View {
     /// Those who sign it with the author.
     pub coauthors: Vec<PersonSummary>,
     pub link_card: Option<cards::CardView>,
+    /// Replies the reader is shown, for a signed-in one.
+    pub comments: Option<u64>,
 }
 
 /// The author as the post signs itself: publishing under one's name shows the name, while the
@@ -180,6 +183,11 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
         .map(|row| row.topic.clone())
         .collect();
 
+    let comments = match viewer {
+        Some(viewer) if !told && share.is_none() => Some(counts::visible(viewer, post).await?),
+        _ => None,
+    };
+
     Ok(Some(View {
         id: post.public_id.clone(),
         author,
@@ -193,5 +201,6 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
         history_public: post.history_public,
         coauthors: coauthors::credited(post, viewer).await?,
         link_card,
+        comments,
     }))
 }

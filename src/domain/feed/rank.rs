@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The orders a reader can choose.
-pub const ORDERS: [&str; 3] = ["newest", "faves", "weighted"];
+pub const ORDERS: [&str; 5] = ["newest", "faves", "weighted", "friend_replies", "discussed"];
 /// How much of a page favourites may take, in percent.
 pub const SHARES: [i64; 4] = [25, 50, 75, 100];
 /// Off, some, strong.
@@ -82,6 +82,10 @@ pub struct Candidate {
     pub new_author: bool,
     /// Was on the reader's screen before.
     pub seen: bool,
+    /// When a friend last replied under their own name, in seconds.
+    pub friend_reply: Option<i64>,
+    /// Replies of the day before the list was taken.
+    pub recent_replies: u64,
     pub topics: Vec<String>,
 }
 
@@ -98,10 +102,38 @@ pub struct Placed {
     pub moved: Vec<String>,
 }
 
+/// What replies under a post do to its place.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Replies {
+    #[default]
+    Off,
+    /// A post stands where the latest reply of a friend would.
+    Friends,
+    /// Posts that are being answered now stand higher.
+    Discussed,
+}
+
+impl Replies {
+    pub fn of(order: &str) -> Self {
+        match order {
+            "friend_replies" => Self::Friends,
+            "discussed" => Self::Discussed,
+            _ => Self::Off,
+        }
+    }
+}
+
+/// Hours one reply of the last day is worth, and the most they add.
+const REPLY_HOURS: i64 = 12;
+const MOST_REPLY_HOURS: i64 = 240;
+
 /// How a stretch is ordered.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub struct Setup {
     pub ranking: Ranking,
+    #[serde(default)]
+    pub replies: Replies,
     /// Favourites stand first, as far as their share of a page allows.
     pub faves_first: bool,
     pub share: i64,
@@ -124,15 +156,27 @@ pub fn arrange(candidates: &[Candidate], setup: Setup, slice: i64, page: usize) 
         .enumerate()
         .map(|(chrono, of)| {
             let applies = [of.fave_rank > 0, of.long, of.external, of.seen];
-            let factors: Vec<(String, i64)> = ranking
+            let mut factors: Vec<(String, i64)> = ranking
                 .hours()
                 .into_iter()
                 .zip(applies)
                 .filter(|((_, hours), applies)| *applies && *hours != 0)
                 .map(|((name, hours), _)| (name.to_owned(), hours))
                 .collect();
+            if setup.replies == Replies::Discussed && of.recent_replies > 0 {
+                let replies = i64::try_from(of.recent_replies).unwrap_or(i64::MAX);
+                let hours = replies.saturating_mul(REPLY_HOURS).min(MOST_REPLY_HOURS);
+                factors.push(("discussion".to_owned(), hours));
+            }
             let boost: i64 = factors.iter().map(|(_, hours)| hours * HOUR).sum();
-            let score = boost - (slice - of.at).max(0) * ranking.ageing();
+            // A friend's reply brings a post back to the moment it was written.
+            let answered = of
+                .friend_reply
+                .filter(|at| setup.replies == Replies::Friends && *at > of.at);
+            if let Some(at) = answered {
+                factors.push(("friend_reply".to_owned(), (at - of.at) / HOUR));
+            }
+            let score = boost - (slice - answered.unwrap_or(of.at)).max(0) * ranking.ageing();
             // Favourites first: by their place, ahead of everybody else.
             let tier = match setup.faves_first && of.fave_rank > 0 {
                 true => of.fave_rank,

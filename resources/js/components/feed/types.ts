@@ -4,9 +4,15 @@ import type { PostView } from '../posts/types';
 export type FeedTab = 'all' | 'following' | 'close' | 'faves';
 /** What is being read: a tab, or one of the reader's own sets, which the filters name. */
 export type Reading = FeedTab | 'set';
-export type FeedOrder = 'newest' | 'faves' | 'weighted';
+export type FeedOrder = 'newest' | 'faves' | 'weighted' | 'friend_replies' | 'discussed';
 
-export const orderIcons: Record<FeedOrder, IconName> = { newest: 'clock', faves: 'star', weighted: 'filter' };
+export const orderIcons: Record<FeedOrder, IconName> = {
+    newest: 'clock',
+    faves: 'star',
+    weighted: 'filter',
+    friend_replies: 'friends',
+    discussed: 'messages',
+};
 
 export const tabIcons: Record<FeedTab, IconName> = {
     all: 'home',

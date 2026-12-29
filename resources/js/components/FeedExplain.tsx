@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 import { useT } from '../lib/i18n';
 import { AppIcon, type IconName } from './AppIcon';
 import { Dialog } from './Dialog';
+import { orderIcons, type FeedOrder } from './feed/types';
 import { Skeleton } from './Loading';
 import { ErrorState } from './States';
 import { When } from './When';
 
 export interface Explanation {
-    order: 'newest' | 'faves' | 'weighted';
+    order: FeedOrder;
     position: number;
     byTime: number;
     source: 'own' | 'followed' | 'topic' | 'friend' | 'set';
@@ -16,6 +17,8 @@ export interface Explanation {
     weights: { name: 'favourites' | 'long_texts' | 'external_links' | 'old_decay'; hours: number; applied: boolean }[];
     ageing: number;
     moved: ('spacing' | 'topic' | 'share' | 'new_author' | 'rare')[];
+    /** What raised it above its time, never who. */
+    bumpedBy: 'friend_reply' | 'discussion' | null;
     editedAt: string | null;
 }
 
@@ -73,7 +76,7 @@ function Reason({ url }: { url: string }) {
     return (
         <ul className="form-stack">
             <li className="label-icon">
-                <AppIcon name={found.order === 'faves' ? 'star' : found.order === 'weighted' ? 'filter' : 'clock'} />
+                <AppIcon name={orderIcons[found.order]} />
                 {t(`feed.order_${found.order}`)}
             </li>
             <li className="label-icon">
@@ -109,9 +112,9 @@ function Reason({ url }: { url: string }) {
                     {t(`feed.why_moved_${why}`)}
                 </li>
             ))}
-            <li className="muted label-icon">
-                <AppIcon name="about" />
-                {t('feed.why_no_bump')}
+            <li className={found.bumpedBy ? 'label-icon' : 'muted label-icon'}>
+                <AppIcon name={found.bumpedBy ? 'reply' : 'about'} />
+                {t(found.bumpedBy ? `feed.why_bumped_${found.bumpedBy}` : 'feed.why_no_bump')}
             </li>
             {found.editedAt && (
                 <li className="muted">

@@ -189,4 +189,6 @@ export interface PostView {
     /** Those who sign it with the author. */
     coauthors: PersonSummary[];
     linkCard: CardView | null;
+    /** Replies the reader is shown, for a signed-in one. */
+    comments?: number | null;
 }
