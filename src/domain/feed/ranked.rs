@@ -24,8 +24,12 @@ fn now() -> Timestamp {
     laravel::now().timestamp()
 }
 
-/// Which list an order was made for: another feed, filter or priority is another list.
-pub fn list_key(tab: Tab, filters: &Filters, setup: &Setup) -> String {
+/// Which list an order was made for: another feed, filter, priority or starting point (a chosen
+/// day or post) is another list.
+pub fn list_key(tab: Tab, filters: &Filters, setup: &Setup, from: Option<(Timestamp, u64)>) -> String {
+    let from = from
+        .map(|(at, id)| format!("{}.{id}", at.as_second()))
+        .unwrap_or_default();
     let filters = [
         &filters.source,
         &filters.format,
@@ -37,7 +41,7 @@ pub fn list_key(tab: Tab, filters: &Filters, setup: &Setup) -> String {
     .join("|");
 
     format!(
-        "{}|{filters}|{}",
+        "{}|{from}|{filters}|{}",
         tab.as_str(),
         serde_json::to_string(setup).unwrap_or_default()
     )
@@ -188,7 +192,7 @@ pub async fn open(
     create!(FeedWindow {
         user_id: scope.viewer,
         token: laravel::str::random(32),
-        list_key: list_key(tab, filters, &setup),
+        list_key: list_key(tab, filters, &setup, from),
         entries: serde_json::to_string(&placed)?,
         rest_at: rest.map(|(at, _)| at),
         rest_id: rest.map(|(_, id)| id as i64),

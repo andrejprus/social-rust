@@ -263,10 +263,9 @@ pub async fn show(
     if ordered {
         pinned = session.get::<String>(PINNED);
         if kept.is_none() {
-            let key = ranked::list_key(tab, &filters, &setup);
-            let first = day.is_none() && reading.at.is_none() && !fresh;
+            let key = ranked::list_key(tab, &filters, &setup, cursor.after);
             // The pinned list, or the one the reading stopped in, while it still exists.
-            if first
+            if !fresh
                 && let Some(token) = pinned.as_deref()
                 && let Some(window) = ranked::find(user.id, token).await?
                 && window.list_key == key

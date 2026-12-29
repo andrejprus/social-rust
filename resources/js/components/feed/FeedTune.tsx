@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
@@ -79,24 +79,30 @@ export function FeedTune({
     const action = useAction<'undo' | 'reset' | 'alternative'>();
     const [tried, setTried] = useState<Tried>(null);
     const quiet = { preserveScroll: true, preserveState: true };
+    // Only the answer to the latest request is shown.
+    const asked = useRef(0);
     // After a change made elsewhere on this screen the form shows what is saved now.
     const reread = { preserveScroll: true, preserveState: false };
 
     const look = (compare: boolean, weights = form.data) => {
+        const mine = ++asked.current;
         setTried({ state: 'loading', compare });
         const url = compare ? '/settings/feed/weights/compare' : '/settings/feed/weights/preview';
         sendJson<{ first: Sample[]; second?: Sample[] }>('POST', url, compare ? {} : weights)
             .then(({ status, data: answer }) => {
+                if (mine !== asked.current) return;
                 if (status !== 200 || !answer) return setTried({ state: 'failed', compare });
                 setTried({ state: 'done', compare, ...answer });
             })
-            .catch(() => setTried({ state: 'failed', compare }));
+            .catch(() => {
+                if (mine === asked.current) setTried({ state: 'failed', compare });
+            });
     };
     // Samples on show follow every change of the weights.
     const set = <Name extends keyof ReturnType<typeof data>>(name: Name, value: ReturnType<typeof data>[Name]) => {
         const next = { ...form.data, [name]: value };
         form.setData(next);
-        if (tried && tried.state !== 'loading' && !tried.compare) look(false, next);
+        if (tried && !tried.compare) look(false, next);
     };
     const choice = (
         name: keyof ReturnType<typeof data>,

@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 03.29**
+**Current version 03.30**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.30** · Pinned positions also hold on a chosen day, and priority samples always show the latest choice
 - **03.29** · Adding a hiding rule a second time now takes its new options, and editing a rule keeps the author it spares
 - **03.28** · Priority samples follow each change of the weights
 - **03.27** · Ask any post why it is where it is, see which posts are not from your subscriptions and keep positions for the visit
