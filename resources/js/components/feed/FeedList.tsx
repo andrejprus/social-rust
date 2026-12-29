@@ -16,6 +16,8 @@ import { FeedExplain } from '../FeedExplain';
 import { usualDisplay, type FeedDisplay } from './display';
 import { FeedCard, GoneCard, SkippedCard } from './FeedCard';
 import { FeedReader } from './FeedReader';
+import { FeedRollup } from './FeedRollup';
+import { rollups, rowItems, type Row } from './rollups';
 import { useCardKeys, useKeptPlace, useSteadyCards } from './scroll';
 import type { PostView } from '../posts/types';
 import type { FeedItem, FeedTab } from './types';
@@ -105,6 +107,7 @@ export function FeedList({
     onNewest,
     explainQuery,
     display = usualDisplay,
+    folding = false,
 }: {
     items: FeedItem[];
     /** Posts slipped in above since the list was loaded. */
@@ -127,12 +130,29 @@ export function FeedList({
     /** The list an explanation is asked about; none offers no explanation. */
     explainQuery?: string;
     display?: FeedDisplay;
+    /** Whether runs of posts may be summed up: a list by time that nothing narrows. */
+    folding?: boolean;
 }) {
     const t = useT();
     const { props, rescuedProps } = usePage();
     const { locale } = props;
     const all = [...revealed.filter((one) => !items.some((item) => item.id === one.id)), ...items];
-    const signature = all.map((item) => item.id).join(' ');
+    const [opened, setOpened] = useRemember<string[]>([], `feed-rollups:${remember}`);
+    const [skipped, setSkipped] = useRemember<string[]>([], `feed-skipped:${remember}`);
+    // Posts the reader has had in front of them one by one are not summed up later, when a
+    // further page brings more of the same kind.
+    const loose = useRef({ zone, ids: new Set<string>() });
+    if (loose.current.zone !== zone) loose.current = { zone, ids: new Set() };
+    const rows: Row[] = folding
+        ? rollups(all, zone, { night: display.nightRollup, day: display.dayRollup }, loose.current.ids)
+        : all.map((item) => ({ item }));
+    useEffect(() => {
+        for (const row of rows) {
+            if ('item' in row) loose.current.ids.add(row.item.id);
+        }
+    });
+    // Which cards are on the page: the watchers of the list start over when it changes.
+    const signature = [...all.map((item) => item.id), ...opened, ...skipped].join(' ');
     const list = useSeen(signature, { tab, ranged, zone, silent });
     const kept = useKeptPlace(list, signature);
     useSteadyCards(list, signature);
@@ -140,7 +160,6 @@ export function FeedList({
     const marks = useMarks(all);
     const [explaining, setExplaining] = useState<string | null>(null);
     const [reading, setReading] = useState<string | null>(null);
-    const [skipped, setSkipped] = useRemember<string[]>([], `feed-skipped:${remember}`);
     const shown = (item: FeedItem) => changes.patched[item.id] ?? item.post;
     /** A stacked copy that was withdrawn leaves the stack. */
     const standing = (item: FeedItem): FeedItem =>
@@ -155,7 +174,7 @@ export function FeedList({
             : item;
     const read = all.find((item) => item.id === reading && !(item.id in changes.gone));
     // One line, below the last post that is new: what the reader wrote is neither new nor old.
-    const visit = days ? all.map((item) => item.newSinceVisit).lastIndexOf(true) + 1 : 0;
+    const visit = days ? rows.map((row) => rowItems(row).some((item) => item.newSinceVisit)).lastIndexOf(true) + 1 : 0;
     const [refused, setRefused] = useState(false);
     const [allowed, setAllowed] = useRemember(sessionLimit, `feed-allowed:${remember}`);
     // The server says the counts with the pages that can: the last one said holds.
@@ -185,6 +204,35 @@ export function FeedList({
         onHttpException: () => setRefused(true),
         onNetworkError: () => setRefused(true),
     };
+    // Numbered by where it stands among all the posts, summed up or not.
+    const card = (item: FeedItem) =>
+        item.id in changes.gone ? (
+            <GoneCard key={item.id} height={changes.gone[item.id]} />
+        ) : skipped.includes(item.id) ? (
+            <SkippedCard
+                key={item.id}
+                id={item.id}
+                name={item.post.author.name}
+                onUndo={() => setSkipped(skipped.filter((id) => id !== item.id))}
+            />
+        ) : (
+            <FeedCard
+                key={item.id}
+                item={standing(item)}
+                post={changes.patched[item.id]}
+                unread={marks.unread(item)}
+                updated={item.id in changes.waiting ? () => changes.update(item.id) : undefined}
+                marking={marks.marking}
+                onExplain={explainQuery === undefined ? undefined : () => setExplaining(item.id)}
+                display={display}
+                position={all.indexOf(item) + 1}
+                onRead={() => {
+                    setReading(item.id);
+                    if (!silent) marks.noted(item.id);
+                }}
+                onSkip={() => setSkipped([...skipped, item.id])}
+            />
+        );
     const problem = (loading: boolean) =>
         failed &&
         !loading && (
@@ -301,47 +349,49 @@ export function FeedList({
                         display.hints ? '' : 'feed-no-hints'
                     }`}
                 >
-                    {all.map((item, index) => (
-                        <Fragment key={item.id}>
-                            {days && day(item) !== '' && (index === 0 || day(all[index - 1]) !== day(item)) && (
-                                <p className="feed-day">
-                                    <AppIcon name="calendar" />
-                                    <time dateTime={day(item)}>{local ? dayName(day(item), locale) : day(item)}</time>
-                                </p>
-                            )}
-                            {index > 0 && index === visit && (
-                                <p className="feed-boundary">
-                                    <AppIcon name="clock" />
-                                    {t('feed.last_visit_here')}
-                                </p>
-                            )}
-                            {item.id in changes.gone ? (
-                                <GoneCard height={changes.gone[item.id]} />
-                            ) : skipped.includes(item.id) ? (
-                                <SkippedCard
-                                    id={item.id}
-                                    name={item.post.author.name}
-                                    onUndo={() => setSkipped(skipped.filter((id) => id !== item.id))}
-                                />
-                            ) : (
-                                <FeedCard
-                                    item={standing(item)}
-                                    post={changes.patched[item.id]}
-                                    unread={marks.unread(item)}
-                                    updated={item.id in changes.waiting ? () => changes.update(item.id) : undefined}
-                                    marking={marks.marking}
-                                    onExplain={explainQuery === undefined ? undefined : () => setExplaining(item.id)}
-                                    display={display}
-                                    position={index + 1}
-                                    onRead={() => {
-                                        setReading(item.id);
-                                        if (!silent) marks.noted(item.id);
-                                    }}
-                                    onSkip={() => setSkipped([...skipped, item.id])}
-                                />
-                            )}
-                        </Fragment>
-                    ))}
+                    {rows.map((row, index) => {
+                        const first = rowItems(row)[0];
+                        const before = index > 0 ? rowItems(rows[index - 1])[0] : null;
+
+                        return (
+                            <Fragment key={'item' in row ? row.item.id : row.rollup.key}>
+                                {days && day(first) !== '' && (!before || day(before) !== day(first)) && (
+                                    <p className="feed-day">
+                                        <AppIcon name="calendar" />
+                                        <time dateTime={day(first)}>
+                                            {local ? dayName(day(first), locale) : day(first)}
+                                        </time>
+                                    </p>
+                                )}
+                                {index > 0 && index === visit && (
+                                    <p className="feed-boundary">
+                                        <AppIcon name="clock" />
+                                        {t('feed.last_visit_here')}
+                                    </p>
+                                )}
+                                {'item' in row ? (
+                                    card(row.item)
+                                ) : (
+                                    <FeedRollup
+                                        rollup={{
+                                            ...row.rollup,
+                                            items: row.rollup.items.filter((item) => !(item.id in changes.gone)),
+                                        }}
+                                        zone={zone}
+                                        open={opened.includes(row.rollup.key)}
+                                        onToggle={() =>
+                                            setOpened(
+                                                opened.includes(row.rollup.key)
+                                                    ? opened.filter((key) => key !== row.rollup.key)
+                                                    : [...opened, row.rollup.key],
+                                            )
+                                        }
+                                        card={card}
+                                    />
+                                )}
+                            </Fragment>
+                        );
+                    })}
                 </div>
             </InfiniteScroll>
             <FeedReader post={read ? shown(read) : null} width={display.readerWidth} onClose={() => setReading(null)} />

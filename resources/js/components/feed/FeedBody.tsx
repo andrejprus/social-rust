@@ -166,6 +166,7 @@ export function FeedBody({
                     oldest={posts.oldest}
                     onNewest={onNewest}
                     display={display}
+                    folding={days && !filters.source && !filters.format && !filters.period && !filters.language}
                     explainQuery={new URLSearchParams({
                         tab,
                         ...filled({ ...filters }),

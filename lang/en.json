@@ -2443,5 +2443,11 @@
     "feed.choice_hide_shell": "Copy hidden",
     "feed.choice_gone": "A post you can no longer see",
     "feed.choice_remove": "Undo this choice",
-    "flash.feed_choice_removed": "The choice was undone."
+    "flash.feed_choice_removed": "The choice was undone.",
+    "feed.rollup_night": "Night updates",
+    "feed.rollup_day": "A day from :name",
+    "feed.rollup_count": ":count posts",
+    "feed.rollup_corrected": ":count with a large correction",
+    "feed.rollup_open": "Read from the first",
+    "feed.rollup_close": "Fold them again"
 }

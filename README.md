@@ -64,6 +64,8 @@ Under Settings, Feed a member also chooses how the feed looks: cards, two column
 
 Repeats are read once. Posts of the last 30 days that carry the same link (compared without tracking tags, a short address followed by what was stored with its card, an address put on a card winning over others) or the same set of pictures, in the same language and within a week of one another, stand as one card: the earliest of them on top, with how many versions there are, from how many people, and what each wrote beside it. A reader can show another version on top, keep a post apart, show every copy from one person or hide a single copy; Settings, Feed lists those choices and undoes them. Narrowing the list by source, format, period or language shows every copy, a reader's own posts are never folded away, and nothing is asked of other sites. Reposts and series of posts are not built.
 
+In the list by newest, with no narrowing by source, format, period or language, three or more posts that came out between midnight and six in the reader's time zone fold into one night summary, and three or more of one author in a day into one summary of that day. A summary says how many posts it holds and how many had a large correction (small ones are not told of), and opens from the first post on, hour by hour, moving the reader to it. Posts already shown one by one are never folded later, the reader's own are left alone, and both summaries can be switched off in Settings, Feed.
+
 ## Privacy
 
 One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
@@ -142,12 +144,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.39**
+**Current version 03.40**
 
 ### 2026-12-29
 
 #### Feed
 
+- **03.40** · Night posts and several posts of one author in a day fold into a summary that opens from the first, hour by hour
 - **03.39** · Prefer a version, keep a post apart, show all copies from someone or hide one copy, and undo any of it in feed settings
 - **03.38** · Posts with the same link or pictures are stacked into one card with all versions under it
 - **03.37** · Cards are numbered for screen readers and long posts open from the keyboard
