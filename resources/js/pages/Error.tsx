@@ -2,8 +2,8 @@ import { Head, Link, router } from '@inertiajs/react';
 
 import { AppIcon } from '../components/AppIcon';
 import { Logo } from '../components/icons';
-import { ErrorState, ForbiddenState } from '../components/States';
-import { buttonClass } from '../components/ui';
+import { ForbiddenState } from '../components/States';
+import { Button, buttonClass } from '../components/ui';
 import { useT, type Key } from '../lib/i18n';
 
 const known: Record<number, Key> = {
@@ -34,9 +34,19 @@ export default function Error({ error }: { error: { status: number; message: str
             {error.status === 403 ? (
                 <ForbiddenState text={text}>{home}</ForbiddenState>
             ) : (
-                <ErrorState text={text} onRetry={error.status === 404 ? undefined : () => router.reload()}>
-                    {home}
-                </ErrorState>
+                <>
+                    <p role="alert" className="max-w-sm text-lg">
+                        {text}
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                        {error.status !== 404 && (
+                            <Button type="button" icon="refresh" onClick={() => router.reload()}>
+                                {t('state.retry')}
+                            </Button>
+                        )}
+                        {home}
+                    </div>
+                </>
             )}
         </main>
     );
