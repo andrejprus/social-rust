@@ -22,8 +22,13 @@ interface Editing {
     hasCover: boolean;
     coverAlt: string;
     status: 'manual' | 'pending' | 'ready' | 'failed' | 'forbidden' | null;
+    fetchedAt: string | null;
     previews: boolean;
 }
+
+const LOOK_AGAIN_MS = 3000;
+/** A page that has not answered after this many looks is left until the dialog is opened again. */
+const LOOKS = 10;
 
 /** The card of one of a post's addresses, chosen and dressed by its author. */
 export function CardDialog({ post, open, onClose }: { post: string; open: boolean; onClose: () => void }) {
@@ -41,6 +46,47 @@ function CardLoader({ post }: { post: string }) {
     const [state, setState] = useState<{ editing: Editing | null; loaded: number } | 'loading' | 'failed'>('loading');
     const [version, setVersion] = useState(0);
     const reload = useCallback(() => setVersion((value) => value + 1), []);
+    // The answer of a page asked on the queue: the fields being written stay as they are.
+    const [awaited, setAwaited] = useState<{ fetchedAt: string | null; looks: number } | null>(null);
+    const editing = typeof state === 'object' ? state.editing : null;
+    const waiting =
+        editing?.previews === true &&
+        (editing.status === 'pending' || (awaited !== null && editing.fetchedAt === awaited.fetchedAt));
+    const looks = awaited?.looks ?? 0;
+
+    useEffect(() => {
+        if (!waiting || looks >= LOOKS) return;
+        const stop = new AbortController();
+        const timer = window.setTimeout(() => {
+            const counted = () =>
+                setAwaited((value) => ({
+                    fetchedAt: value?.fetchedAt ?? editing?.fetchedAt ?? null,
+                    looks: looks + 1,
+                }));
+            if (document.hidden) {
+                counted();
+                return;
+            }
+            fetch(`/posts/${post}/link-card`, {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+                signal: stop.signal,
+            })
+                .then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error())))
+                .then((next: Editing | null) => {
+                    setState((value) => (typeof value === 'object' ? { ...value, editing: next } : value));
+                    counted();
+                })
+                .catch(() => {
+                    if (!stop.signal.aborted) counted();
+                });
+        }, LOOK_AGAIN_MS);
+
+        return () => {
+            window.clearTimeout(timer);
+            stop.abort();
+        };
+    }, [post, waiting, looks, editing?.fetchedAt]);
 
     useEffect(() => {
         const stop = new AbortController();
@@ -80,10 +126,31 @@ function CardLoader({ post }: { post: string }) {
     if (!state.editing) return <p className="muted">{t('link_card.no_address')}</p>;
 
     // Keyed by the fetch it shows: the fields start again only once the new values are here.
-    return <CardForm key={state.loaded} post={post} editing={state.editing} reload={reload} />;
+    const asked = (fetchedAt: string | null) => {
+        setAwaited({ fetchedAt, looks: 0 });
+        reload();
+    };
+
+    return (
+        <>
+            {waiting && looks < LOOKS && <Skeleton shape="list" />}
+            <CardForm key={state.loaded} post={post} editing={state.editing} reload={reload} asked={asked} />
+        </>
+    );
 }
 
-function CardForm({ post, editing, reload }: { post: string; editing: Editing; reload: () => void }) {
+function CardForm({
+    post,
+    editing,
+    reload,
+    asked,
+}: {
+    post: string;
+    editing: Editing;
+    reload: () => void;
+    /** A refresh was asked for: its answer comes later. */
+    asked: (fetchedAt: string | null) => void;
+}) {
     const t = useT();
     const { errors } = usePage().props;
     const action = useAction<'save' | 'cover' | 'uncover' | 'remove' | 'refresh'>();
@@ -227,7 +294,17 @@ function CardForm({ post, editing, reload }: { post: string; editing: Editing; r
                             variant="secondary"
                             icon="refresh"
                             busy={action.running === 'refresh'}
-                            onClick={() => router.post(`${at}/refresh`, {}, options('refresh'))}
+                            onClick={() =>
+                                router.post(
+                                    `${at}/refresh`,
+                                    {},
+                                    action.track('refresh', {
+                                        preserveScroll: true,
+                                        preserveState: true,
+                                        onSuccess: () => asked(editing.fetchedAt),
+                                    }),
+                                )
+                            }
                         >
                             {t('link_card.refresh')}
                         </Button>

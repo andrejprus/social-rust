@@ -2090,6 +2090,7 @@
     "coauthors.leave": "Leave",
     "coauthors.remove_title": "Take this name off the post?",
     "coauthors.remove_text": "Their approval is forgotten. They can be asked again later.",
+    "coauthors.asked_again": "The post changed after it was published. Your name is off it until you approve it as it is now.",
     "coauthors.asked": "You are asked to sign this post. Read it as it is now, then answer. It does not go out before you approve.",
     "coauthors.approve": "Approve",
     "coauthors.decline": "Decline",

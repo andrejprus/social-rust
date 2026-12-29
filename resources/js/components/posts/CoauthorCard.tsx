@@ -18,8 +18,12 @@ export interface Signing {
     me: number;
     /** The post is not out yet: people can be asked and can answer. */
     open: boolean;
+    /** Published and changed since: the co-author is asked once more. */
+    again?: boolean;
     candidates: PersonSummary[];
     version: number;
+    /** What an approval from this page covers. */
+    mark: string;
 }
 
 export const coauthorIcons: Record<CoauthorState, IconName> = {
@@ -73,9 +77,9 @@ export function CoauthorCard({ post, own, signing }: { post: string; own: boolea
                 </ul>
             )}
 
-            {!own && signing.open && signing.mine !== null && (
+            {!own && (signing.open || signing.again) && signing.mine !== null && (
                 <div className="form-stack">
-                    <p className="muted">{t('coauthors.asked')}</p>
+                    <p className="muted">{t(signing.again ? 'coauthors.asked_again' : 'coauthors.asked')}</p>
                     <div className="flex flex-wrap gap-2">
                         {signing.mine !== 'approved' && (
                             <Button
@@ -85,7 +89,7 @@ export function CoauthorCard({ post, own, signing }: { post: string; own: boolea
                                 onClick={() =>
                                     router.post(
                                         `/posts/${post}/approval`,
-                                        { version: signing.version },
+                                        { version: signing.version, mark: signing.mark },
                                         action.track('approve', { preserveScroll: true }),
                                     )
                                 }

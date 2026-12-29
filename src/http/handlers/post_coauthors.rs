@@ -61,10 +61,12 @@ pub async fn destroy(
 #[validate(authenticated)]
 pub struct Approval {
     version: i64,
+    /// What the approving page showed, link card included.
+    mark: String,
 }
 
-async fn answered(user: &User, id: &str, version: i64, approve: bool) -> laravel::Result<Redirect> {
-    match coauthors::answer(user.id, id, version, approve).await? {
+async fn answered(user: &User, id: &str, version: i64, mark: &str, approve: bool) -> laravel::Result<Redirect> {
+    match coauthors::answer(user.id, id, version, mark, approve).await? {
         Answered::Done if approve => Ok(Redirect::back().with("status", lang::get!("flash.coauthor_approved"))),
         Answered::Done => Ok(Redirect::to("/posts/coauthoring").with("status", lang::get!("flash.coauthor_declined"))),
         Answered::NotFound => laravel::abort!(404),
@@ -77,12 +79,12 @@ pub async fn approve(
     Params(id): Params<String>,
     Valid(form): Valid<Approval>,
 ) -> laravel::Result<Redirect> {
-    answered(&user, &id, form.version, true).await
+    answered(&user, &id, form.version, &form.mark, true).await
 }
 
 pub async fn decline(
     Authenticated(user): Authenticated<User>,
     Params(id): Params<String>,
 ) -> laravel::Result<Redirect> {
-    answered(&user, &id, 0, false).await
+    answered(&user, &id, 0, "", false).await
 }

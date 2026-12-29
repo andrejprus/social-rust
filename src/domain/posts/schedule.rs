@@ -490,6 +490,20 @@ pub struct PublishScheduled {
 #[job(tries = 1)]
 impl PublishScheduled {
     async fn handle(self) -> laravel::Result<()> {
+        // Claimed once: a job queued again while this one waited finds nothing to do.
+        let started = update!(
+            PostPublishRun::query()
+                .filter(PostPublishRun::id.eq(self.run_id))
+                .filter(col("post_publish_runs.status").eq(RunStatus::Queued.as_str())) {
+                status: RunStatus::Running,
+                updated_at: now(),
+            }
+        )
+        .await?;
+        if started == 0 {
+            return Ok(());
+        }
+
         attempt(self.run_id).await
     }
 }
@@ -597,16 +611,36 @@ pub async fn dispatch_due() -> laravel::Result<u64> {
         }
     }
 
+    // A worker that was down or behind has tried nothing yet: the job is asked for again.
+    let waited = PostPublishRun::query()
+        .filter(col("post_publish_runs.status").eq(RunStatus::Queued.as_str()))
+        .filter(col("post_publish_runs.updated_at").lt(now() - DEAD_AFTER_MINUTES.minutes()))
+        .limit(BATCH)
+        .get()
+        .await?;
+    for run in waited.into_iter() {
+        update!(
+            PostPublishRun::query().filter(PostPublishRun::id.eq(run.id)) {
+                updated_at: now(),
+            }
+        )
+        .await?;
+        PublishScheduled { run_id: run.id }.dispatch().await?;
+    }
+
     let due = Post::query()
         .filter(col("posts.stage").eq("scheduled") & col("posts.scheduled_at").le(now()))
         // The queues of paused authors must not fill the batch and starve everyone else.
         .filter(!col("posts.author_id").is_in(db::table("post_queue_pauses").select(["user_id"])))
+        // Held posts and those already with the queue must not fill the batch either.
         .filter(
-            !col("posts.id").is_in(
-                db::table("post_publish_runs")
-                    .select(["post_id"])
-                    .filter(col("post_publish_runs.status").eq(RunStatus::Stuck.as_str())),
-            ),
+            !col("posts.id").is_in(db::table("post_publish_runs").select(["post_id"]).filter(
+                col("post_publish_runs.status").is_in(vec![
+                    RunStatus::Queued.as_str(),
+                    RunStatus::Running.as_str(),
+                    RunStatus::Stuck.as_str(),
+                ]) | col("post_publish_runs.next_try_at").gt(now()),
+            )),
         )
         .order_by(Post::scheduled_at)
         .limit(BATCH)
@@ -624,15 +658,13 @@ pub async fn dispatch_due() -> laravel::Result<u64> {
             }),
         )
         .await?;
-        if run.next_try_at.is_some_and(|next| next > now()) {
-            continue;
-        }
-        // Only the caller that moves it from waiting to running queues the job.
+        // Only the caller that takes it from waiting queues the job.
         let claimed = update!(
             PostPublishRun::query()
                 .filter(PostPublishRun::id.eq(run.id))
                 .filter(col("post_publish_runs.status").eq(RunStatus::Waiting.as_str())) {
-                status: RunStatus::Running,
+                status: RunStatus::Queued,
+                updated_at: now(),
             }
         )
         .await?;

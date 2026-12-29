@@ -137,6 +137,10 @@ pub async fn edit(author: u64, public_id: &str, correction: Correction) -> larav
             edit_kind: Some(kind),
             ..About::default()
         };
+        // Co-authors approved the words as they were.
+        if blocks != revisions::blocks_of(&post).await? {
+            coauthors::reopen(post.id).await?;
+        }
         revisions::append(&mut post, author, &blocks, RevisionKind::Edited, about).await?;
         write::attach(post.id, &blocks).await?;
         write::label(post.id, &topics).await?;
@@ -751,6 +755,7 @@ pub async fn maintain() -> laravel::Result<u64> {
         }
     }
     sweep_pictures().await?;
+    super::cards::sweep().await?;
     let expired = Post::query()
         .filter(col("posts.pinned_until").le(now()))
         .limit(500)

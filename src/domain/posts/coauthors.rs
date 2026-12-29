@@ -77,13 +77,50 @@ pub async fn can_preview(post: &Post, viewer: Option<u64>) -> laravel::Result<bo
         .filter(col("post_coauthors.status").ne("declined"))
         .exists()
         .await?;
-    if !asked || blocked(post.author_id, viewer).await? {
+    // Only friends are asked, and only while they stay friends do they read it.
+    if !asked || blocked(post.author_id, viewer).await? || !friends::are_friends(post.author_id, viewer).await? {
         return Ok(false);
     }
 
     Ok(User::find(post.author_id)
         .await?
         .is_some_and(|author| accounts::is_visible(&author)))
+}
+
+/// Takes back what either of the two asked the other to sign and was not out yet: without the
+/// friendship the invitation would only hold the post up.
+pub(crate) async fn on_friendship_ended(one: u64, other: u64) -> laravel::Result<()> {
+    for (author, person) in [(one, other), (other, one)] {
+        PostCoauthor::query()
+            .filter(PostCoauthor::user_id.eq(person))
+            .filter(
+                col("post_coauthors.post_id").is_in(
+                    db::table("posts")
+                        .select(["id"])
+                        .filter(col("posts.author_id").eq(author) & col("posts.published_at").is_null()),
+                ),
+            )
+            .delete()
+            .await?;
+    }
+
+    Ok(())
+}
+
+/// A published post that changed is no longer what was approved: the names come off until
+/// each co-author approves it again.
+pub(crate) async fn reopen(post: u64) -> laravel::Result<()> {
+    for mut row in rows(post).await? {
+        if row.status == CoauthorStatus::Approved {
+            update!(row {
+                status: CoauthorStatus::Invited,
+                approved_mark: None::<String>,
+            })
+            .await?;
+        }
+    }
+
+    Ok(())
 }
 
 /// Whether a block stands between the two, either way.
@@ -205,8 +242,19 @@ pub enum Answered {
     Changed,
 }
 
-/// A co-author's approval of the post at the version they read, or their refusal.
-pub async fn answer(person: u64, public_id: &str, version: i64, approve: bool) -> laravel::Result<Answered> {
+/// What the page a co-author answers from showed.
+pub async fn current_mark(post: &Post) -> laravel::Result<String> {
+    stored_mark(post).await
+}
+
+/// A co-author's approval of the post as they read it (`version` and `mark`), or their refusal.
+pub async fn answer(
+    person: u64,
+    public_id: &str,
+    version: i64,
+    mark: &str,
+    approve: bool,
+) -> laravel::Result<Answered> {
     db::transaction(async |_| {
         let Some(post) = super::find(public_id).await? else {
             return Ok(Answered::NotFound);
@@ -216,17 +264,25 @@ pub async fn answer(person: u64, public_id: &str, version: i64, approve: bool) -
         let Some(mut row) = row else {
             return Ok(Answered::NotFound);
         };
-        if !unpublished(post.stage) || blocked(post.author_id, person).await? {
+        // A published post is answered again only where a change reopened the question.
+        let open = if unpublished(post.stage) {
+            friends::are_friends(post.author_id, person).await?
+        } else {
+            post.stage == PostStage::Published
+                && row.status == CoauthorStatus::Invited
+                && audience::can_read(&post, Some(person)).await?
+        };
+        if !open || blocked(post.author_id, person).await? {
             return Ok(Answered::NotFound);
         }
         if approve {
-            if post.version != version {
+            let current = stored_mark(&post).await?;
+            if post.version != version || current != mark {
                 return Ok(Answered::Changed);
             }
-            let mark = stored_mark(&post).await?;
             update!(row {
                 status: CoauthorStatus::Approved,
-                approved_mark: Some(mark),
+                approved_mark: Some(current),
             })
             .await?;
         } else {
@@ -262,7 +318,13 @@ pub async fn signers(post: &Post, viewer: u64) -> laravel::Result<Vec<Signer>> {
         return Ok(Vec::new());
     }
     let current = stored_mark(post).await?;
-    let ids: Vec<u64> = asked.iter().map(|row| row.user_id).collect();
+    let mut ids = Vec::new();
+    for row in &asked {
+        // Co-authors who blocked one another are not told of each other.
+        if row.user_id == viewer || !blocked(viewer, row.user_id).await? {
+            ids.push(row.user_id);
+        }
+    }
     let people = friends::summaries(viewer, &ids).await?;
 
     Ok(asked

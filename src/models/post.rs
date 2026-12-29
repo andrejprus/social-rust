@@ -215,6 +215,8 @@ pub enum RunStatus {
     /// Due, and waiting to be taken up or tried again.
     #[default]
     Waiting,
+    /// Handed to the queue; nothing has been tried yet.
+    Queued,
     Running,
     Done,
     /// Too late to be worth sending out; the post went back to the drafts.
@@ -227,6 +229,7 @@ impl RunStatus {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Waiting => "waiting",
+            Self::Queued => "queued",
             Self::Running => "running",
             Self::Done => "done",
             Self::Skipped => "skipped",

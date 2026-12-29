@@ -11,6 +11,7 @@ use laravel::model::{create, update};
 use laravel::time::civil::Date;
 use serde::Serialize;
 
+use crate::domain::posts::coauthors;
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::privacy::{policy, scope};
 use crate::domain::{circles, follows, starter_sets};
@@ -176,6 +177,7 @@ pub(crate) async fn end(one: u64, other: u64) -> laravel::Result<bool> {
     introductions::cancel_of(one, other).await?;
     circles::on_friendship_ended(one, other).await?;
     follows::on_friendship_ended(one, other).await?;
+    coauthors::on_friendship_ended(one, other).await?;
     let (first, second) = pair(one, other);
     FriendshipEnded { first, second }.dispatch().await?;
 

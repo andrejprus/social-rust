@@ -1,19 +1,15 @@
 # Changelog
 
-**Current version 03.00**
+**Current version 03.04**
 
 ## 2026-12-29
 
-### Feed
-
-- **03.00** · A feed that fails to load or to filter now says so with a retry, a paused author can be given another month, and topic or starter set addresses are accepted.
-- **02.99** · An empty feed now says why, and suggests people and example posts when you follow nobody yet.
-- **02.98** · Feed settings: start tab, remember it per device, open where you left off and put favourites first.
-- **02.97** · A new Feed sources screen: add by address, hide for a month or for good, favourites, return dates, a review of quiet sources and bulk unfollowing.
-- **02.96** · The home screen is now a feed of your friends, followed authors and topics, with tabs, filters, new-post marks and a show more button.
-
 ### Posts
 
+- **03.04** · Link cards keep their pictures through network errors, show a refreshed page as it arrives, and are cleared away with deleted posts and accounts
+- **03.03** · Widening the readers of a scheduled post now asks for confirmation, and blocked co-authors are not shown to each other
+- **03.02** · Co-authors approve exactly what they saw, are asked again after a published post changes, and lose access to unpublished posts when the friendship ends
+- **03.01** · Held or delayed scheduled posts no longer hold up other people's, and a queue that was down sends them once it is back
 - **02.95** · Scale polls no longer call a tie when averages only round alike
 - **02.94** · A poll added by a correction runs from the moment it was added
 - **02.93** · An open post refreshes its poll results by itself while the tab is visible
@@ -85,6 +81,14 @@
 - **02.20** · Take a publication back for a short while after posting
 - **02.19** · Choose who reads each post, with exclusions, chosen circles and a preview of the readers
 - **02.18** · Write posts with text and pictures, save drafts and continue the last one
+
+### Feed
+
+- **03.00** · A feed that fails to load or to filter now says so with a retry, a paused author can be given another month, and topic or starter set addresses are accepted.
+- **02.99** · An empty feed now says why, and suggests people and example posts when you follow nobody yet.
+- **02.98** · Feed settings: start tab, remember it per device, open where you left off and put favourites first.
+- **02.97** · A new Feed sources screen: add by address, hide for a month or for good, favourites, return dates, a review of quiet sources and bulk unfollowing.
+- **02.96** · The home screen is now a feed of your friends, followed authors and topics, with tabs, filters, new-post marks and a show more button.
 
 ### Privacy
 

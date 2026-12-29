@@ -581,7 +581,9 @@ pub async fn change(
         let (old, new) = (before.rule(limited), choice.rule(limited));
         // Once published, a change stays on record also while the post is put away.
         let published = post.published_at.is_some();
-        if published && !confirmed && widens(author, &old, &new).await? {
+        // A scheduled post goes out with nobody at the screen: its widening is asked now.
+        let asked = published || post.stage == PostStage::Scheduled;
+        if asked && !confirmed && widens(author, &old, &new).await? {
             return Ok(Changed::Widens(reach(author, &new).await?));
         }
         // Links also end when the choice gets tighter while nobody is there to lose access yet:

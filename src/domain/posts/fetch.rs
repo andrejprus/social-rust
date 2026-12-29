@@ -220,31 +220,52 @@ pub fn describe(html: &str) -> Described {
     }
 }
 
+/// What became of a picture a page names.
+enum Picture {
+    Kept(String),
+    /// The page names none that can be kept.
+    Absent,
+    /// It could not be asked for: whatever was kept before stays.
+    Unreachable,
+}
+
+impl Picture {
+    fn over(self, before: Option<String>) -> Option<String> {
+        match self {
+            Self::Kept(path) => Some(path),
+            Self::Absent => None,
+            Self::Unreachable => before,
+        }
+    }
+}
+
 /// Fetches a picture the page names, writes it anew and keeps it here.
-async fn keep(base: &reqwest::Url, address: Option<String>) -> laravel::Result<Option<String>> {
+async fn keep(base: &reqwest::Url, address: Option<String>) -> laravel::Result<Picture> {
     let Some(url) = address
         .and_then(|address| base.join(&address).ok())
         .and_then(|url| checked(url.as_str()))
     else {
-        return Ok(None);
+        return Ok(Picture::Absent);
     };
-    let Ok(Ok(got)) = tokio::time::timeout(TIMEOUT, get(url, "image/png,image/jpeg,image/webp", MAX_PICTURE)).await
-    else {
-        return Ok(None);
+    let got = tokio::time::timeout(TIMEOUT, get(url, "image/png,image/jpeg,image/webp", MAX_PICTURE)).await;
+    let got = match got.unwrap_or(Err(Failure::Network)) {
+        Ok(got) => got,
+        Err(Failure::Network) => return Ok(Picture::Unreachable),
+        Err(_) => return Ok(Picture::Absent),
     };
     if got.cut || !got.kind.starts_with("image/") {
-        return Ok(None);
+        return Ok(Picture::Absent);
     }
     let encoded = tokio::task::spawn_blocking(move || media::reencode(&got.body))
         .await
         .map_err(std::io::Error::other)?;
     let Some(encoded) = encoded else {
-        return Ok(None);
+        return Ok(Picture::Absent);
     };
     let path = format!("card-{}.{}", laravel::str::random(24), encoded.extension);
     storage::disk(MEDIA_DISK)?.put(&path, encoded.bytes).await?;
 
-    Ok(Some(path))
+    Ok(Picture::Kept(path))
 }
 
 /// Takes back what was kept of a page.
@@ -308,9 +329,13 @@ pub async fn refresh(card: u64) -> laravel::Result<()> {
     }
     let icon = keep(&got.url, said.icon.or_else(|| Some("/favicon.ico".to_owned()))).await?;
     let image = keep(&got.url, said.image).await?;
-    let old: Vec<String> = [card.icon_path.clone(), card.image_path.clone()]
+    let before = [card.icon_path.clone(), card.image_path.clone()];
+    let icon = icon.over(card.icon_path.clone());
+    let image = image.over(card.image_path.clone());
+    let old: Vec<String> = before
         .into_iter()
         .flatten()
+        .filter(|path| Some(path) != icon.as_ref() && Some(path) != image.as_ref())
         .collect();
     update!(card {
         status: LinkStatus::Ready,

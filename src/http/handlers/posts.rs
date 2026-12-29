@@ -590,6 +590,8 @@ async fn signing(post: &Post, viewer: Option<u64>) -> laravel::Result<Option<Val
         return Ok(None);
     }
     let open = matches!(post.stage, PostStage::Draft | PostStage::Shelved | PostStage::Scheduled);
+    // A change after publication asks the co-author once more.
+    let again = !own && post.stage == PostStage::Published && mine == Some("invited");
     let candidates = if own && open {
         coauthors::candidates(viewer).await?
     } else {
@@ -601,8 +603,10 @@ async fn signing(post: &Post, viewer: Option<u64>) -> laravel::Result<Option<Val
         "mine": mine,
         "me": viewer,
         "open": open,
+        "again": again,
         "candidates": candidates,
         "version": post.version,
+        "mark": coauthors::current_mark(post).await?,
     })))
 }
 

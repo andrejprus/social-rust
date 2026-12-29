@@ -8,10 +8,11 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use super::content::Block;
-use super::{audience, fetch, links, owned, revisions};
+use super::{audience, coauthors, fetch, links, owned, revisions};
 use crate::config::posts::PostsConfig;
 use crate::domain::media;
-use crate::models::{LinkCard, LinkStatus, MEDIA_DISK, Post, PostLinkCard, PostStage};
+use crate::events::PostChanged;
+use crate::models::{EditKind, LinkCard, LinkStatus, MEDIA_DISK, Post, PostLinkCard, PostStage};
 
 pub const MAX_TITLE: usize = 200;
 pub const MAX_DESCRIPTION: usize = 500;
@@ -95,6 +96,32 @@ pub(crate) async fn signed(post: u64) -> laravel::Result<Option<String>> {
     ))?))
 }
 
+/// A card changed on a published post changes what readers see and what the co-authors
+/// approved. `before` is [`signed`] from before the change.
+async fn changed(post: u64, before: Option<String>) -> laravel::Result<()> {
+    if signed(post).await? == before {
+        return Ok(());
+    }
+    let Some(mut post) = Post::find(post)
+        .await?
+        .filter(|post| post.stage == PostStage::Published)
+    else {
+        return Ok(());
+    };
+    update!(post {
+        edited_at: Some(laravel::now().timestamp()),
+    })
+    .await?;
+    coauthors::reopen(post.id).await?;
+
+    PostChanged {
+        post_id: post.id,
+        edit_kind: EditKind::Minor.as_str(),
+    }
+    .dispatch()
+    .await
+}
+
 /// Chooses the address the card is about and how it looks.
 pub async fn save(author: u64, public_id: &str, settings: Settings) -> laravel::Result<CardSaved> {
     let Some(address) = links::web(&settings.url) else {
@@ -128,6 +155,7 @@ pub async fn save(author: u64, public_id: &str, settings: Settings) -> laravel::
             }),
         )
         .await?;
+        let before = signed(post.id).await?;
         let title = said(settings.title.as_deref(), MAX_TITLE);
         let description = said(settings.description.as_deref(), MAX_DESCRIPTION);
         match row(post.id).await? {
@@ -156,6 +184,7 @@ pub async fn save(author: u64, public_id: &str, settings: Settings) -> laravel::
             }
         }
         sync(&post, &blocks).await?;
+        changed(post.id, before).await?;
 
         Ok(Ok(card))
     })
@@ -179,8 +208,16 @@ pub async fn remove(author: u64, public_id: &str) -> laravel::Result<bool> {
         return Ok(false);
     };
     let cover = row.cover_path.clone();
-    row.delete().await?;
-    sync(&post, &revisions::blocks_of(&post).await?).await?;
+    db::transaction(async |_| {
+        let before = signed(post.id).await?;
+        if let Some(row) = self::row(post.id).await? {
+            row.delete().await?;
+        }
+        sync(&post, &revisions::blocks_of(&post).await?).await?;
+
+        changed(post.id, before).await
+    })
+    .await?;
     forget(cover).await?;
 
     Ok(true)
@@ -271,9 +308,15 @@ pub async fn set_cover(author: u64, public_id: &str, bytes: Vec<u8>, alt: &str) 
     let path = format!("card-{}.{}", laravel::str::random(24), encoded.extension);
     storage::disk(MEDIA_DISK)?.put(&path, encoded.bytes).await?;
     let old = row.cover_path.clone();
-    update!(row {
-        cover_path: Some(path),
-        cover_alt: Some(alt),
+    db::transaction(async |_| {
+        let before = signed(post.id).await?;
+        update!(row {
+            cover_path: Some(path.clone()),
+            cover_alt: Some(alt.clone()),
+        })
+        .await?;
+
+        changed(post.id, before).await
     })
     .await?;
     forget(old).await?;
@@ -289,9 +332,15 @@ pub async fn remove_cover(author: u64, public_id: &str) -> laravel::Result<bool>
         return Ok(false);
     };
     let old = row.cover_path.clone();
-    update!(row {
-        cover_path: None::<String>,
-        cover_alt: None::<String>,
+    db::transaction(async |_| {
+        let before = signed(post.id).await?;
+        update!(row {
+            cover_path: None::<String>,
+            cover_alt: None::<String>,
+        })
+        .await?;
+
+        changed(post.id, before).await
     })
     .await?;
     forget(old).await?;
@@ -361,16 +410,40 @@ pub async fn picture(post: &Post, kind: &str) -> laravel::Result<Option<String>>
     let Some(row) = row(post.id).await?.filter(|row| row.enabled) else {
         return Ok(None);
     };
-    if kind == "cover" {
-        return Ok(row.cover_path);
+    let Some(card) = LinkCard::find(row.link_card_id).await? else {
+        return Ok(None);
+    };
+    // The same rule as for showing the card: its address has to be in the text still.
+    if links::named(&revisions::blocks_of(post).await?, &card.url).is_none() {
+        return Ok(None);
     }
-    let card = LinkCard::find(row.link_card_id).await?;
 
-    Ok(card.and_then(|card| match kind {
+    Ok(match kind {
+        "cover" => row.cover_path,
         "icon" => card.icon_path,
         "image" => card.image_path,
         _ => None,
-    }))
+    })
+}
+
+/// Removes the addresses no post has a card for, with what was fetched for them: left over
+/// once a post is purged or an account is gone.
+pub(crate) async fn sweep() -> laravel::Result<()> {
+    let orphans = LinkCard::query()
+        .filter(!col("link_cards.id").is_in(db::table("post_link_cards").select(["link_card_id"])))
+        .limit(500)
+        .get()
+        .await?;
+    for card in orphans.into_iter() {
+        let files: Vec<String> = [card.icon_path.clone(), card.image_path.clone()]
+            .into_iter()
+            .flatten()
+            .collect();
+        card.delete().await?;
+        media::delete_files(files).await?;
+    }
+
+    Ok(())
 }
 
 /// What the author's card form starts from.
@@ -388,6 +461,8 @@ pub struct Editing {
     pub has_cover: bool,
     pub cover_alt: String,
     pub status: Option<LinkStatus>,
+    /// When the page was last asked, to notice the answer to a refresh.
+    pub fetched_at: Option<laravel::time::Timestamp>,
     /// Whether this application asks sites to describe themselves.
     pub previews: bool,
 }
@@ -416,6 +491,7 @@ pub async fn editing(post: &Post) -> laravel::Result<Option<Editing>> {
             .as_ref()
             .map(|card| links::named(&blocks, &card.url).unwrap_or_else(|| card.url.clone())),
         status: card.as_ref().map(|card| card.status),
+        fetched_at: card.as_ref().and_then(|card| card.fetched_at),
         previews: laravel::config().section::<PostsConfig>().link_previews,
         addresses,
         enabled: row.as_ref().is_none_or(|row| row.enabled),
