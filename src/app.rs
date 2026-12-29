@@ -1,6 +1,8 @@
 use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
+use laravel::http::StatusCode;
 use laravel::http::middleware::{ConvertEmptyStringsToNull, TrimStrings};
+use laravel::redis::client::RedisError;
 use laravel::time::ToSpan;
 use laravel::{Application, inertia, model};
 
@@ -17,6 +19,9 @@ use crate::http::middleware::{HandleInertiaRequests, guard_sessions};
 use crate::mail::smtp::{SmtpConfig, SmtpTransport};
 use crate::models::User;
 use crate::routes;
+
+/// How soon a refused request is worth repeating while a service is away.
+const RETRY_AFTER_SECONDS: &str = "5";
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -86,9 +91,19 @@ pub fn configure() -> ApplicationBuilder {
                 .channels(routes::channels::routes)
                 .health("/up");
         })
-        // A failed submission must not park a reset token in the session.
         .with_errors(|errors, _| {
+            // A failed submission must not park a reset token in the session.
             errors.dont_flash(["token"]);
+            // Without Redis there are no sessions, limits or queue: the request is refused as
+            // unavailable, never served without them.
+            errors.status::<RedisError>(StatusCode::SERVICE_UNAVAILABLE);
+            errors.respond(|response, _, _| {
+                if response.status() == StatusCode::SERVICE_UNAVAILABLE {
+                    response.with_header("retry-after", RETRY_AFTER_SECONDS)
+                } else {
+                    response
+                }
+            });
         })
         .with_middleware(|middleware, _| {
             // The words of a post stay as typed: its formatting counts them, and code keeps

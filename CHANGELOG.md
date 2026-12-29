@@ -1,8 +1,14 @@
 # Changelog
 
-**Current version 04.01**
+**Current version 04.03**
 
 ## 2026-12-30
+
+### Setup
+
+- **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health
+- **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
+- **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
 
 ### Friends
 
@@ -34,10 +40,6 @@
 
 - **03.91** · Blocks that load or refresh by themselves no longer cancel the placeholder or the time limit of the page you are opening
 - **03.90** · A form sent from a page left open too long, or after being signed out elsewhere, keeps what you typed and says how to send it again
-
-### Setup
-
-- **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
 
 ### Reactions
 

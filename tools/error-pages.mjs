@@ -83,6 +83,10 @@ async function build() {
         view({ title: 'state.error_title', text: 'error.generic', retry: false }),
     );
     await writeFile(
+        new URL('resources/views/errors/503.html', root),
+        view({ title: 'error.503_title', text: 'error.503', retry: true }),
+    );
+    await writeFile(
         new URL('resources/views/errors/5xx.html', root),
         view({ title: 'error.500_title', text: 'error.500', retry: true }),
     );

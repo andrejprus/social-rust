@@ -1,11 +1,12 @@
 # SocialRust
 
-SocialRust is a social network built with Laravel for Rust, Inertia, React, TypeScript, Tailwind CSS 4, SCSS and Tabler icons, with server-side rendering. SQLite is its only database. The project is at an early stage: accounts, friends, circles, following, privacy and posts are in place.
+SocialRust is a social network built with Laravel for Rust, Inertia, React, TypeScript, Tailwind CSS 4, SCSS and Tabler icons, with server-side rendering. SQLite is its only database; Redis holds sessions, cache, locks, rate limits and the queue. The project is at an early stage: accounts, friends, circles, following, privacy and posts are in place.
 
 ## Requirements
 
 - Rust 1.99 or newer
 - Node.js 22.18 or newer
+- Redis 6.2 or newer (or Valkey), for sessions, cache, locks, rate limits and the queue
 - A local SMTP server such as Mailpit, for account emails
 
 ## Getting started
@@ -20,13 +21,21 @@ npm run dev
 
 The application listens on `127.0.0.1:3010` (change `SERVER_PORT` in `.env`) and Vite on `127.0.0.1:5273`. Set `APP_URL` in `.env` to the address you open in the browser. When it is an HTTPS address served by a local proxy, forward `/__vite` (including WebSocket upgrades) on that host to port `5273`, so assets and hot reload come from the same origin.
 
+## Redis
+
+`.env` sets `SESSION_DRIVER`, `CACHE_STORE` and `QUEUE_CONNECTION` to `redis`. Give the application two database numbers of its own (`REDIS_DB` for sessions and queued jobs, `REDIS_CACHE_DB` for the cache), a `CACHE_PREFIX` and a queue name (`REDIS_QUEUE`): queue keys carry no prefix, and `cache:clear` empties the whole cache database, reset links and rate limits with it. Nothing in Redis is needed to rebuild the data, which lives in SQLite.
+
+While Redis does not answer, requests are refused with status 503, a translated page and a way to try again; nothing is served without sessions or limits. `GET /api/health` answers 503 then and logs the reason, `/up` only says that the application boots. Turn on append-only persistence (`appendonly yes`) on a server whose queued jobs must survive a restart.
+
+To move a running installation from the database drivers: stop new requests (`cargo run -- down`), run `cargo run -- queue:work database --stop-when-empty` until the `jobs` table is empty (delayed jobs included), change `.env`, start the worker again and `cargo run -- up`. Everybody signs in again.
+
 ## Demo accounts
 
 `cargo run -- db:seed` creates or updates `user1@example.com` to `user10@example.com`, all with the password `password`, for trying the screens locally. It refuses to run when `APP_ENV` is `production`.
 
 ## Password reset
 
-Reset links have the form `/reset-password/{public id}#token=...&email=...`, so the token stays out of request logs. Keep `CACHE_STORE=database`: the guarantee that a link works only once depends on it.
+Reset links have the form `/reset-password/{public id}#token=...&email=...`, so the token stays out of request logs. A link works once: the row is claimed in SQLite and the token removed from the cache in one step, so keep `CACHE_STORE` a shared store (`redis`). Emptying the cache only invalidates open links.
 
 ## Email confirmation
 
@@ -186,9 +195,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.01**
+**Current version 04.03**
 
 ### 2026-12-30
+
+#### Setup
+
+- **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health
+- **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
+- **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
 
 #### Friends
 
@@ -220,10 +235,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 - **03.91** · Blocks that load or refresh by themselves no longer cancel the placeholder or the time limit of the page you are opening
 - **03.90** · A form sent from a page left open too long, or after being signed out elsewhere, keeps what you typed and says how to send it again
-
-#### Setup
-
-- **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
 
 #### Reactions
 
