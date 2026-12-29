@@ -6,8 +6,8 @@ use laravel::prelude::*;
 use crate::http::middleware::require_onboarded;
 
 use crate::http::handlers::{
-    account, auth, avatar, confirmation, handle, name, onboarding, pages, passwords, privacy, privacy_check,
-    privacy_exceptions, privacy_reach, profile, recovery, two_factor, verification,
+    account, auth, avatar, confirmation, handle, name, navigation_preferences, onboarding, pages, passwords, privacy,
+    privacy_check, privacy_exceptions, privacy_reach, profile, recovery, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -133,6 +133,9 @@ fn members(route: &mut Router) {
     route.get("/feed", pages::feed);
     route.get("/search", pages::search);
     route.get("/sections", pages::sections);
+    route
+        .put("/settings/navigation", navigation_preferences::update)
+        .middleware(Throttle::per_minute(60).bucket("navigation-preferences"));
     route.get("/profile", handle::own);
     route.group(sections);
     route.group(create_screens);

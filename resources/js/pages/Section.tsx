@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 
 import { AppIcon, type IconName } from '../components/AppIcon';
+import { PinButton } from '../components/PinButton';
 import { StatusBadge } from '../components/StatusBadge';
 import { buttonClass, EmptyState } from '../components/ui';
 import AppLayout from '../layouts/AppLayout';
@@ -35,13 +36,17 @@ const actions: Record<string, Action> = {
 /** A part of the portal that is not built yet: what cannot be done there, and what can. */
 export default function SectionPage({ section }: { section: string }) {
     const t = useT();
-    const { url } = usePage();
+    const { url, props } = usePage();
+    const pinnable = props.navigation.modules.some((module) => module.key === section);
     const title = t(`nav.${section}` as Key);
     const action = actions[section] ?? feed;
 
     return (
         <AppLayout title={title}>
-            <h1 className="title-page">{title}</h1>
+            <div className="flex items-center justify-between gap-2">
+                <h1 className="title-page">{title}</h1>
+                {pinnable && <PinButton module={section} />}
+            </div>
             <EmptyState
                 icon={iconOfPath(url)}
                 title={t('section.unavailable_title')}

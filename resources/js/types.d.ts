@@ -46,11 +46,16 @@ export interface NavItem {
     icon: IconName;
 }
 
+export type SidebarWidth = 'narrow' | 'standard' | 'wide';
+
 /** What the server says this visitor may open. */
 export interface Navigation {
     tabs: NavItem[];
     service: NavItem[];
     modules: NavItem[];
+    /** Sections kept at hand, in the owner's order. */
+    pinned: NavItem[];
+    sidebar: { collapsed: boolean; width: SidebarWidth };
     create: NavItem[];
     account: NavItem[];
     /** Who the member acts as; organisations are not built, so it is oneself. */

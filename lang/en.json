@@ -796,5 +796,18 @@
     "document.community_rules": "Community rules",
     "document.community_rules_text": "The community rules are not written yet. Until they are, treat people with respect and share only what is yours to share.",
     "document.cookies": "Cookies",
-    "document.cookies_text": "This site uses only its own cookies: they keep you signed in, protect forms and, if you ask for it, remember you. Your theme choice is kept in this browser. Nothing is shared with advertisers or other sites."
+    "document.cookies_text": "This site uses only its own cookies: they keep you signed in, protect forms and, if you ask for it, remember you. Your theme choice is kept in this browser. Nothing is shared with advertisers or other sites.",
+    "sidebar.pinned": "Pinned",
+    "sidebar.service": "Your tools",
+    "sidebar.collapse": "Fold the side menu to icons",
+    "sidebar.expand": "Unfold the side menu",
+    "sidebar.narrower": "Narrower side menu",
+    "sidebar.wider": "Wider side menu",
+    "sidebar.pin": "Pin :name",
+    "sidebar.unpin": "Unpin :name",
+    "sidebar.move_up": "Move :name up",
+    "sidebar.move_down": "Move :name down",
+    "sidebar.pinned_hint": "Pinned sections stay in the side menu on wide screens. Up to :max.",
+    "sidebar.pinned_empty": "Nothing is pinned yet. Use the pin beside a section.",
+    "sidebar.unknown_width": "Choose one of the offered widths."
 }

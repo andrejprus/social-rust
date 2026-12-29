@@ -1,15 +1,15 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useRef, type ReactNode } from 'react';
 
 import { AppHeader } from '../components/AppHeader';
 import { AppIcon } from '../components/AppIcon';
 import { PageBody } from '../components/Loading';
+import { Sidebar } from '../components/Sidebar';
 import { CompactFooter, SiteFooter } from '../components/SiteFooter';
 import { Toaster } from '../components/Toaster';
-import { Avatar, Status } from '../components/ui';
+import { Status } from '../components/ui';
 import { usePageFade } from '../lib/fade';
-import { useT, type Key } from '../lib/i18n';
-import { currentOf } from '../lib/nav';
+import { useT } from '../lib/i18n';
 
 interface Props {
     title: string;
@@ -22,9 +22,6 @@ interface Props {
 
 export default function AppLayout({ title, children, sidebars = true, endless = false }: Props) {
     const t = useT();
-    const { url, props } = usePage();
-    const user = props.user!;
-    const { service, context } = props.navigation;
     const main = useRef<HTMLElement>(null);
     usePageFade(main);
 
@@ -34,31 +31,7 @@ export default function AppLayout({ title, children, sidebars = true, endless = 
             <AppHeader endless={endless} />
 
             <div className="shell">
-                {sidebars && (
-                    <aside className="sidebar lg:block">
-                        <Link href={user.handle ? `/profiles/${user.id}` : '/onboarding'} className="nav-row">
-                            <Avatar user={user} className="avatar-small" />
-                            <span className="truncate">{user.name}</span>
-                        </Link>
-                        {context && (
-                            <Link href={context.path} className="nav-row">
-                                <AppIcon name={context.icon} className="nav-icon" />
-                                <span className="truncate">{t('context.acting_as')}</span>
-                            </Link>
-                        )}
-                        {service.map((item) => (
-                            <Link
-                                key={item.key}
-                                href={item.path}
-                                aria-current={currentOf(url, item.path)}
-                                className="nav-row"
-                            >
-                                <AppIcon name={item.icon} className="nav-icon" />
-                                {t(`nav.${item.key}` as Key)}
-                            </Link>
-                        ))}
-                    </aside>
-                )}
+                {sidebars && <Sidebar />}
 
                 <main ref={main} className={sidebars ? 'feed' : 'page-wide'}>
                     <Status />

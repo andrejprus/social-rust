@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 01.66**
+**Current version 01.68**
 
 ## 2026-12-29
 
 ### Design
 
+- **01.68** · The side menu folds to icons, has three widths and keeps your choice
+- **01.67** · Pin up to eight sections to the side menu and change their order
 - **01.66** · Old addresses such as /home and /friends lead to their new ones
 - **01.65** · New public pages: About, Help, Contact, Report a problem, Community rules and Cookies
 - **01.64** · Sections that are not built yet have screens that say what cannot be done and offer what can

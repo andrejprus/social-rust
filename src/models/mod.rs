@@ -1,10 +1,12 @@
 mod login;
+mod navigation;
 mod password_reset;
 mod privacy;
 mod profile;
 mod user;
 
 pub use login::{LoginDevice, SecurityNotice};
+pub use navigation::{NavigationPreference, NavigationPreferenceFactory};
 pub use password_reset::{PasswordReset, PasswordResetFactory, RecoveryRequest, RecoveryRequestFactory};
 pub use privacy::{
     AudienceMemberEntry, AudienceMemberEntryFactory, AudienceRule, AudienceRuleFactory, PrivacySetting,

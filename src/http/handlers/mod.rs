@@ -4,6 +4,7 @@ pub mod avatar;
 pub mod confirmation;
 pub mod handle;
 pub mod name;
+pub mod navigation_preferences;
 pub mod onboarding;
 pub mod pages;
 pub mod passwords;

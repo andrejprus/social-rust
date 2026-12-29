@@ -4,6 +4,7 @@
 //! Running it again brings the same accounts up to date and leaves other data alone.
 //! It refuses to run in production, where a known password must never exist.
 
+mod navigation;
 mod onboarding;
 mod password_reset;
 mod privacy;
@@ -143,6 +144,7 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
     seed_sign_in_history(user.id).await?;
     seed_confirmed_address(user.id, email).await?;
     onboarding::completed(&user, demo.handle, demo.bio, demo.audiences, number).await?;
+    navigation::demo(&user, number).await?;
 
     EmailVerification::first_or_create(
         EmailVerification::user_id.eq(user.id),

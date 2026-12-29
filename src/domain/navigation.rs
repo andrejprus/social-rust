@@ -1,10 +1,13 @@
 //! What the interface links to. It is built on the server for one visitor, so a page never
 //! receives the address of something that visitor may not open.
 
+use laravel::db;
+use laravel::model::{create, update};
 use serde::Serialize;
 
 use crate::config::navigation::NavigationConfig;
 use crate::domain::profiles::{self, Account};
+use crate::models::NavigationPreference;
 
 /// How far the visitor has come.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -355,6 +358,93 @@ const MEMBER_ACCOUNT: &[Link] = &[
     },
 ];
 
+/// The widths of the sidebar. Steps, since no style is written from a number.
+pub const WIDTHS: [&str; 3] = ["narrow", "standard", "wide"];
+/// More pins than this would be the list of all sections again.
+pub const MAX_PINS: usize = 8;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Sidebar {
+    pub collapsed: bool,
+    pub width: &'static str,
+}
+
+impl Default for Sidebar {
+    fn default() -> Self {
+        Self {
+            collapsed: false,
+            width: WIDTHS[1],
+        }
+    }
+}
+
+/// The keys that name a module of the portal, each once, in the order given.
+pub fn known_pins<'a>(keys: impl IntoIterator<Item = &'a str>) -> Vec<&'static str> {
+    let mut pins: Vec<&'static str> = Vec::new();
+    for key in keys {
+        if let Some(module) = MODULES.iter().find(|module| module.key == key)
+            && !pins.contains(&module.key)
+            && pins.len() < MAX_PINS
+        {
+            pins.push(module.key);
+        }
+    }
+
+    pins
+}
+
+/// The pins and the sidebar of one account. A pin of a module that is switched off is kept
+/// but not shown; a value nobody offers falls back to the default.
+async fn arrangement(user: u64) -> laravel::Result<(Vec<Item>, Sidebar)> {
+    let Some(stored) = NavigationPreference::first_where(NavigationPreference::user_id.eq(user)).await? else {
+        return Ok((Vec::new(), Sidebar::default()));
+    };
+    let pins = modules(&known_pins(stored.pinned.split(',')));
+    let sidebar = Sidebar {
+        collapsed: stored.sidebar_collapsed,
+        width: WIDTHS
+            .into_iter()
+            .find(|width| *width == stored.sidebar_width)
+            .unwrap_or(WIDTHS[1]),
+    };
+
+    Ok((pins, sidebar))
+}
+
+/// Stores what the owner arranged. Unknown keys are dropped; an unknown width is refused.
+pub async fn arrange(user: u64, pinned: &[String], collapsed: bool, width: &str) -> laravel::Result<bool> {
+    let Some(width) = WIDTHS.into_iter().find(|offered| *offered == width) else {
+        return Ok(false);
+    };
+    let pinned = known_pins(pinned.iter().map(String::as_str)).join(",");
+    db::transaction(async |_| {
+        match NavigationPreference::first_where(NavigationPreference::user_id.eq(user)).await? {
+            Some(mut stored) => {
+                update!(stored {
+                    pinned: pinned.clone(),
+                    sidebar_collapsed: collapsed,
+                    sidebar_width: width,
+                })
+                .await?;
+            }
+            None => {
+                create!(NavigationPreference {
+                    user_id: user,
+                    pinned: pinned.clone(),
+                    sidebar_collapsed: collapsed,
+                    sidebar_width: width,
+                })
+                .await?;
+            }
+        }
+
+        Ok(())
+    })
+    .await?;
+
+    Ok(true)
+}
+
 #[derive(Debug, Serialize)]
 pub struct Footer {
     pub sections: Vec<Item>,
@@ -368,6 +458,9 @@ pub struct Navigation {
     pub tabs: Vec<Item>,
     pub service: Vec<Item>,
     pub modules: Vec<Item>,
+    /// The sections the member keeps at hand, in their order.
+    pub pinned: Vec<Item>,
+    pub sidebar: Sidebar,
     pub create: Vec<Item>,
     pub account: Vec<Item>,
     /// Who the member acts as. Organisations are not built, so this is always oneself.
@@ -448,6 +541,10 @@ pub async fn build(account: Option<&Account>) -> laravel::Result<Navigation> {
     let access = Access::of(account);
     let member = access == Access::Member;
     let tabs = if member { modules(&TABS) } else { Vec::new() };
+    let (pinned, sidebar) = match account {
+        Some(account) if member => arrangement(account.id).await?,
+        _ => (Vec::new(), Sidebar::default()),
+    };
     let tasks = match account {
         Some(account) if member => tasks(account).await?,
         _ => Vec::new(),
@@ -455,6 +552,8 @@ pub async fn build(account: Option<&Account>) -> laravel::Result<Navigation> {
     let sections = tabs.clone();
 
     Ok(Navigation {
+        pinned,
+        sidebar,
         service: if member { modules(&SERVICE) } else { Vec::new() },
         modules: if member {
             MODULES
