@@ -327,6 +327,7 @@
     "settings.title": "Settings",
     "settings.two_factor": "Two-factor authentication",
     "settings.upload": "Upload",
+    "settings.visibility": "Who can see this",
     "state.error_title": "Something went wrong",
     "state.forbidden_title": "No permission",
     "state.loading": "Loading…",

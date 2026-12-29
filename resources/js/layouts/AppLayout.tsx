@@ -118,7 +118,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                             <Avatar user={user} className="avatar-small" />
                             <span className="truncate">{user.name}</span>
                         </Link>
-                        <Link href="/home" aria-current={current('/home') ? 'page' : undefined} className="nav-row">
+                        <Link href="/feed" aria-current={current('/feed') ? 'page' : undefined} className="nav-row">
                             <AppIcon name="home" className="nav-icon" />
                             {t('nav.home')}
                         </Link>

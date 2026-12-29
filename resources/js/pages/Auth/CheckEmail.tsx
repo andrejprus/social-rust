@@ -9,7 +9,7 @@ export default function CheckEmail() {
 
     return (
         <GuestLayout title={t('auth.check_email')}>
-            <h1 className="text-xl font-bold">{t('auth.check_email')}</h1>
+            <h1 className="title-page">{t('auth.check_email')}</h1>
             <p>{t('auth.check_email_text')}</p>
             <Link href="/login" className="link">
                 <AppIcon name="login" />

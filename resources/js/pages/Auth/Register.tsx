@@ -101,23 +101,25 @@ export default function Register({ minimumAge }: { minimumAge: number }) {
                     onBirthDate={(value) => form.setData('birth_date', value)}
                     onGender={(value) => form.setData('gender', value)}
                 />
-                <Checkbox
-                    label={t('auth.accept_terms')}
-                    name="terms"
-                    checked={form.data.terms}
-                    onChange={(event) => form.setData('terms', event.target.checked)}
-                    error={form.errors.terms}
-                />
-                <p className="flex flex-wrap gap-x-4">
-                    <a href="/terms" target="_blank" rel="noreferrer" className="link">
-                        <AppIcon name="about" />
-                        {t('document.terms')}
-                    </a>
-                    <a href="/privacy" target="_blank" rel="noreferrer" className="link">
-                        <AppIcon name="shield" />
-                        {t('document.privacy')}
-                    </a>
-                </p>
+                <div>
+                    <Checkbox
+                        label={t('auth.accept_terms')}
+                        name="terms"
+                        checked={form.data.terms}
+                        onChange={(event) => form.setData('terms', event.target.checked)}
+                        error={form.errors.terms}
+                    />
+                    <p className="consent-links">
+                        <a href="/terms" target="_blank" rel="noreferrer" className="link">
+                            <AppIcon name="about" />
+                            {t('document.terms')}
+                        </a>
+                        <a href="/privacy" target="_blank" rel="noreferrer" className="link">
+                            <AppIcon name="shield" />
+                            {t('document.privacy')}
+                        </a>
+                    </p>
+                </div>
                 <Checkbox
                     label={t('auth.newsletter')}
                     name="newsletter"

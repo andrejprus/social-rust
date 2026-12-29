@@ -22,13 +22,15 @@ export default function Profile({ card, own }: { card: PublicCard; own: boolean 
     // Visitors without an account get the card alone.
     if (!user?.handle) {
         return (
-            <GuestLayout title={card.name}>
-                <div className="flex flex-col items-center gap-2 text-center">
-                    <Avatar user={person} className="avatar-large" />
-                    <h1 className="text-xl font-bold break-words">{card.name}</h1>
-                    <p className="muted">@{card.handle}</p>
-                </div>
-                <ProfileDetails card={card} />
+            <GuestLayout title={card.name} variant="document">
+                <article className="card-body form-stack">
+                    <div className="flex flex-col items-center gap-2 text-center">
+                        <Avatar user={person} className="avatar-large" />
+                        <h1 className="title-page break-words">{card.name}</h1>
+                        <p className="muted">@{card.handle}</p>
+                    </div>
+                    <ProfileDetails card={card} />
+                </article>
             </GuestLayout>
         );
     }

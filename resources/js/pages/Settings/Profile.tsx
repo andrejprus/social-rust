@@ -153,24 +153,27 @@ export default function ProfileSettings({
                         onChange={(event) => form.setData('bio', event.target.value)}
                         error={form.errors.bio}
                     />
-                    <div className="form-pair">
-                        {(
-                            [
-                                ['card_audience', 'audience.card'],
-                                ['bio_audience', 'field.bio'],
-                                ['birth_date_audience', 'field.birth_date'],
-                                ['gender_audience', 'field.gender'],
-                            ] as const
-                        ).map(([name, label]) => (
-                            <AudienceSelect
-                                key={name}
-                                name={name}
-                                label={t(label)}
-                                value={form.data[name]}
-                                onChange={(value) => form.setData(name, value)}
-                            />
-                        ))}
-                    </div>
+                    <fieldset>
+                        <legend className="title-card">{t('settings.visibility')}</legend>
+                        <div className="form-pair">
+                            {(
+                                [
+                                    ['card_audience', 'audience.card'],
+                                    ['bio_audience', 'field.bio'],
+                                    ['birth_date_audience', 'field.birth_date'],
+                                    ['gender_audience', 'field.gender'],
+                                ] as const
+                            ).map(([name, label]) => (
+                                <AudienceSelect
+                                    key={name}
+                                    name={name}
+                                    label={t(label)}
+                                    value={form.data[name]}
+                                    onChange={(value) => form.setData(name, value)}
+                                />
+                            ))}
+                        </div>
+                    </fieldset>
                     <Button icon="save" disabled={form.processing}>
                         {t('common.save')}
                     </Button>
