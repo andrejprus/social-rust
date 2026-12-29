@@ -22,11 +22,13 @@ export default function Login() {
                 className="form-stack"
             >
                 <Field
-                    label={t('field.email')}
+                    label={t('field.login')}
                     hideLabel
-                    type="email"
+                    type="text"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     name="email"
-                    icon="mail"
+                    icon="user"
                     autoComplete="username"
                     required
                     value={form.data.email}
@@ -49,6 +51,7 @@ export default function Login() {
                     checked={form.data.remember}
                     onChange={(event) => form.setData('remember', event.target.checked)}
                 />
+                <p className="muted">{t('auth.shared_computer')}</p>
                 <Button icon="login" disabled={form.processing} className="w-full">
                     {t('auth.login')}
                 </Button>

@@ -3,9 +3,11 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
+use laravel::validation::invalid;
 use serde_json::json;
 
-use crate::http::handlers::{auth, pages};
+use crate::domain::login as sign_in;
+use crate::http::handlers::auth;
 use crate::models::User;
 
 #[laravel::input]
@@ -31,10 +33,19 @@ pub async fn show_challenge(two_factor: TwoFactor<User>) -> laravel::Result<Resp
     Ok(inertia::render("Auth/TwoFactorChallenge", props! {}).into_response())
 }
 
-pub async fn challenge(two_factor: TwoFactor<User>, form: Valid<Challenge>) -> laravel::Result<Redirect> {
-    two_factor.challenge(&form.code).await?;
+pub async fn challenge(two_factor: TwoFactor<User>, request: Request) -> laravel::Result<Redirect> {
+    let form: Challenge = request.validate().await?;
+    // A freeze may have started after the password was checked.
+    if let Some(until) = two_factor
+        .challenged_user()
+        .await?
+        .and_then(|user| user.frozen_until.filter(|_| user.is_frozen()))
+    {
+        invalid!(code => sign_in::frozen_message(until));
+    }
+    let user = two_factor.challenge(&form.code).await?;
 
-    Ok(Redirect::intended(pages::feed, ()))
+    sign_in::complete(&user, &request).await
 }
 
 pub async fn show(user: Authenticated<User>, two_factor: TwoFactor<User>) -> laravel::Result<Page> {

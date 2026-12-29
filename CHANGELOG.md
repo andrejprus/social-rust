@@ -1,8 +1,17 @@
 # Changelog
 
-**Current version 01.28**
+**Current version 01.29**
 
 ## 2026-12-29
+
+### Authentication
+
+- **01.29** · Sign in with email or handle, with attempt limits, temporary account freeze, session protection and a notice on sign-in from a new device.
+- **01.11** · Two-factor authentication with an authenticator app and recovery codes.
+- **01.10** · Password confirmation before sensitive settings, password change and log out of other sessions.
+- **01.09** · Forgotten password reset by email.
+- **01.08** · Log in with "Remember me", log out, and rate-limited sign-in.
+- **01.07** · Registration with first and last name, optional birth date and gender, and email confirmation.
 
 ### Profile
 
@@ -48,14 +57,6 @@
 - **01.04** · Fixed the continuous integration workflow file.
 - **01.01** · Switched the database to SQLite and removed the Redis and SQS features.
 - **01.00** · Created the project from the official Laravel for Rust starter application.
-
-### Authentication
-
-- **01.11** · Two-factor authentication with an authenticator app and recovery codes.
-- **01.10** · Password confirmation before sensitive settings, password change and log out of other sessions.
-- **01.09** · Forgotten password reset by email.
-- **01.08** · Log in with "Remember me", log out, and rate-limited sign-in.
-- **01.07** · Registration with first and last name, optional birth date and gender, and email confirmation.
 
 ### Localization
 

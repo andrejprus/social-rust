@@ -5,8 +5,10 @@ use laravel::inertia::{self, Inertia, Page, props};
 use laravel::mail::{self, Message};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
+use laravel::validation::invalid;
 use laravel::{db, lang};
 
+use crate::domain::login as sign_in;
 use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::{self, MinimumAge, NewAccount, VisibleText, mask_email, normalize_email};
 use crate::http::handlers::pages;
@@ -15,7 +17,8 @@ use crate::models::User;
 #[laravel::input]
 #[validate(anyone)]
 pub struct Login {
-    #[validate(required, email, label = "attribute.email")]
+    /// An email address or a handle; the field keeps its name for password managers.
+    #[validate(required, max_length(255), label = "attribute.login")]
     email: String,
     #[validate(required, label = "attribute.password")]
     password: Password,
@@ -61,12 +64,18 @@ pub async fn root(auth: Auth<User>) -> laravel::Result<Response> {
     Ok(inertia::render("Auth/Login", props! {}).into_response())
 }
 
-pub async fn login(auth: Auth<User>, form: Valid<Login>) -> laravel::Result<Redirect> {
-    auth.attempt(&normalize_email(&form.email), &form.password)
-        .remember(form.remember)
-        .await?;
+pub async fn login(auth: Auth<User>, request: Request) -> laravel::Result<Redirect> {
+    let form: Login = request.validate().await?;
+    let mut user = match sign_in::check(&auth, &form.email, &form.password, request.ip()).await? {
+        Ok(user) => user,
+        Err(refusal) => invalid!(email => refusal.message()),
+    };
+    if form.remember {
+        sign_in::retire_remember_token(&mut user).await?;
+    }
+    auth.login(&user).with_two_factor().remember(form.remember).await?;
 
-    Ok(Redirect::intended(pages::feed, ()))
+    sign_in::complete(&user, &request).await
 }
 
 pub async fn show_register() -> Page {
@@ -125,5 +134,5 @@ pub async fn logout(auth: Auth<User>, inertia: Inertia) -> laravel::Result<Redir
     auth.logout().await?;
     inertia.clear_history();
 
-    Ok(Redirect::to("/"))
+    Ok(Redirect::to("/").with_header("Clear-Site-Data", "\"cache\""))
 }
