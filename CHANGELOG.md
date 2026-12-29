@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 04.00**
+**Current version 04.01**
 
 ## 2026-12-30
+
+### Friends
+
+- **04.01** · A friend's page opens again instead of failing while it loads
 
 ### Profile
 

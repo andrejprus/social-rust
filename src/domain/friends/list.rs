@@ -224,6 +224,7 @@ pub struct Kept {
 
 /// What ending the friendship would take away, part by part of the two profiles.
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Removal {
     /// Parts of the friend's profile the owner would no longer see.
     pub lose: Vec<&'static str>,
