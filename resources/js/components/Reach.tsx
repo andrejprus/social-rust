@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { useT } from '../lib/i18n';
 import type { Audience, ProfilePart, Reach } from '../types';
+import { Pending } from './Loading';
 
 /** Who sees something, in words. */
 export function ReachText({ reach }: { reach: Reach | undefined }) {
@@ -41,4 +42,22 @@ export function useReach(choices: Record<ProfilePart, Audience>) {
     const reach = answer !== null && answer !== 'failed' && answer.asked === query ? answer.reach : null;
 
     return { failed, reach, busy: !failed && reach === null, retry: () => setAttempt((count) => count + 1) };
+}
+
+/** The count under an audience, with its progress and a retry. */
+export function ReachLine({ asked, part }: { asked: ReturnType<typeof useReach>; part: ProfilePart }) {
+    const t = useT();
+
+    return (
+        <div className="reach-line">
+            <Pending
+                busy={asked.busy}
+                label={t('privacy.reach_checking')}
+                error={asked.failed ? t('privacy.reach_failed') : undefined}
+                onRetry={asked.retry}
+            >
+                <ReachText reach={asked.reach?.[part]} />
+            </Pending>
+        </div>
+    );
 }

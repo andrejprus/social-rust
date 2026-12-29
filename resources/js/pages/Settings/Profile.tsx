@@ -8,8 +8,7 @@ import { ProfileDetails } from '../../components/ProfileDetails';
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
 import { ConfirmDialog } from '../../components/Dialog';
 import { FilePicker } from '../../components/FilePicker';
-import { Pending } from '../../components/Loading';
-import { ReachText, useReach } from '../../components/Reach';
+import { ReachLine, useReach } from '../../components/Reach';
 import { Avatar, Button, Field } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import { useAction } from '../../lib/action';
@@ -178,16 +177,7 @@ export default function ProfileSettings({
                                     value={form.data[name]}
                                     onChange={(value) => form.setData(name, value)}
                                 />
-                                <div className="reach-line">
-                                    <Pending
-                                        busy={reach.busy}
-                                        label={t('privacy.reach_checking')}
-                                        error={reach.failed ? t('privacy.reach_failed') : undefined}
-                                        onRetry={reach.retry}
-                                    >
-                                        <ReachText reach={reach.reach?.[part]} />
-                                    </Pending>
-                                </div>
+                                <ReachLine asked={reach} part={part} />
                             </div>
                         ))}
                     </div>

@@ -1,11 +1,15 @@
 # Changelog
 
-**Current version 01.50**
+**Current version 01.54**
 
 ## 2026-12-29
 
 ### Privacy
 
+- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
+- **01.53** · Check what a chosen person sees of your profile, and why
+- **01.52** · Exclude particular people from a part of your profile
+- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
 - **01.50** · Accounts under a temporary block are no longer shown to others
 - **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
 - **01.48** · The profile form shows how many people each part reaches

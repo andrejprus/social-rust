@@ -36,6 +36,8 @@ A new account confirms its address from the link in the email before it can go o
 
 One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
 
+Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the profile, with filters. There the owner excludes particular people, checks what a chosen person sees and why, and turns on limited mode, which keeps everyone who is not a friend to the name, handle and photo. Every change that would show more to anybody is confirmed with the numbers first.
+
 ## Checks
 
 `npm run verify:setup` installs the test browsers and `cargo-audit`/`cargo-deny` inside the project folder. `npm run verify` then runs everything: rustfmt, clippy, Rust tests, dependency audits, type checks, lint and format, the production and SSR builds, unit and project-rule tests, and browser tests (end-to-end with real mail links through Mailpit, visual comparison at widths from 320 to 3840 pixels in light and dark, accessibility, layout, Lighthouse budgets).
@@ -70,12 +72,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.50**
+**Current version 01.54**
 
 ### 2026-12-29
 
 #### Privacy
 
+- **01.54** · Limited profile mode shows only your name, handle and photo to people who are not your friends
+- **01.53** · Check what a chosen person sees of your profile, and why
+- **01.52** · Exclude particular people from a part of your profile
+- **01.51** · A Privacy screen in Settings lists who sees each part of your profile, with filters
 - **01.50** · Accounts under a temporary block are no longer shown to others
 - **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
 - **01.48** · The profile form shows how many people each part reaches

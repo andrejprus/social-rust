@@ -5,8 +5,8 @@ use laravel::prelude::*;
 use crate::http::middleware::require_onboarded;
 
 use crate::http::handlers::{
-    account, auth, avatar, confirmation, handle, name, onboarding, pages, passwords, privacy_reach, profile, recovery,
-    two_factor, verification,
+    account, auth, avatar, confirmation, handle, name, onboarding, pages, passwords, privacy, privacy_check,
+    privacy_exceptions, privacy_reach, profile, recovery, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -134,6 +134,20 @@ fn members(route: &mut Router) {
     route
         .post("/settings/handle-disputes", handle::store_dispute)
         .middleware(Throttle::per_hour(5).bucket("handle-dispute"));
+    route.group(privacy_settings);
+}
+
+/// Who may see what: the owner's own screen only, so no address names an account.
+fn privacy_settings(route: &mut Router) {
+    route.get("/settings/privacy", privacy::edit);
+    route.put("/settings/privacy", privacy::update);
+    route
+        .post("/settings/privacy/exceptions", privacy_exceptions::store)
+        .middleware(Throttle::per_minute(20).bucket("privacy-exception"));
+    route.delete("/settings/privacy/exceptions/{id}", privacy_exceptions::destroy);
+    route
+        .get("/settings/privacy/check", privacy_check::show)
+        .middleware(Throttle::per_minute(20).bucket("privacy-check"));
     route
         .get("/settings/privacy/reach", privacy_reach::show)
         .middleware(Throttle::per_minute(60).bucket("privacy-reach"));

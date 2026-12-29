@@ -8,7 +8,8 @@ import AppLayout from './AppLayout';
 const links: { href: string; label: Key; icon: IconName }[] = [
     { href: '/settings/profile', icon: 'user', label: 'settings.profile' },
     { href: '/settings/name', icon: 'at', label: 'settings.name' },
-    { href: '/settings/security', icon: 'lock', label: 'settings.security' },
+    { href: '/settings/privacy', icon: 'lock', label: 'settings.privacy' },
+    { href: '/settings/security', icon: 'key', label: 'settings.security' },
     { href: '/settings/two-factor', icon: 'shield', label: 'settings.two_factor' },
     { href: '/settings/delete-account', icon: 'delete', label: 'settings.delete_account' },
 ];
@@ -26,7 +27,7 @@ export default function SettingsLayout({ title, children }: { title: string; chi
                         <Link
                             key={link.href}
                             href={link.href}
-                            aria-current={url === link.href ? 'page' : undefined}
+                            aria-current={url.split('?')[0] === link.href ? 'page' : undefined}
                             className="settings-link"
                         >
                             <AppIcon name={link.icon} />
