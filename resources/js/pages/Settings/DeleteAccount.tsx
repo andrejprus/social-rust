@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 
-import { Button, Field } from '../../components/ui';
+import { PasswordField, clearSecrets } from '../../components/PasswordField';
+import { Button } from '../../components/ui';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import { useT } from '../../lib/i18n';
 
@@ -16,18 +17,18 @@ export default function DeleteAccount() {
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
-                        form.delete('/settings/account', { onError: () => form.reset() });
+                        form.delete('/settings/account', { onError: () => clearSecrets(form, 'password') });
                     }}
                     className="form-stack"
+                    noValidate
                 >
-                    <Field
+                    <PasswordField
                         label={t('field.password')}
                         name="password"
-                        type="password"
                         autoComplete="current-password"
                         required
                         value={form.data.password}
-                        onChange={(event) => form.setData('password', event.target.value)}
+                        onChange={(value) => form.setData('password', value)}
                         error={form.errors.password}
                     />
                     <Button variant="danger" disabled={form.processing}>

@@ -44,9 +44,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.25**
+**Current version 01.26**
 
 ### 2026-12-29
+
+#### Passwords
+
+- **01.26** · New passwords follow one server policy, shown while typing, with a reveal button, a Caps Lock hint and a list of common passwords that are refused.
 
 #### Demo data
 

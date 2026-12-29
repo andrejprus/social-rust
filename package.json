@@ -18,6 +18,7 @@
     "dependencies": {
         "@inertiajs/react": "^3.11.0",
         "@inertiajs/vite": "^3.11.0",
+        "@tabler/icons-react": "^3.64.0",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.1.1",

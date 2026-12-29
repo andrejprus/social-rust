@@ -1,10 +1,19 @@
 import { useForm } from '@inertiajs/react';
 
+import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
 import { Button, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
 
-export default function ResetPassword({ token, email }: { token: string; email: string }) {
+export default function ResetPassword({
+    token,
+    email,
+    passwordPolicy,
+}: {
+    token: string;
+    email: string;
+    passwordPolicy: PasswordPolicy;
+}) {
     const t = useT();
     const form = useForm({ token, email, password: '', password_confirmation: '' });
 
@@ -14,9 +23,13 @@ export default function ResetPassword({ token, email }: { token: string; email: 
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
-                    form.post('/reset-password', { onError: () => form.reset('password', 'password_confirmation') });
+                    form.post('/reset-password', {
+                        onSuccess: () => clearSecrets(form, 'password', 'password_confirmation'),
+                        onError: () => clearSecrets(form, 'password', 'password_confirmation'),
+                    });
                 }}
                 className="form-stack"
+                noValidate
             >
                 <Field
                     label={t('field.email')}
@@ -27,24 +40,26 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                     value={form.data.email}
                     error={form.errors.email}
                 />
-                <Field
+                <PasswordField
                     label={t('field.new_password')}
                     name="password"
-                    type="password"
                     autoComplete="new-password"
                     required
+                    policy={passwordPolicy}
+                    login={form.data.email}
                     value={form.data.password}
-                    onChange={(event) => form.setData('password', event.target.value)}
+                    onChange={(value) => form.setData('password', value)}
                     error={form.errors.password}
                 />
-                <Field
+                <PasswordField
                     label={t('field.password_confirmation')}
                     name="password_confirmation"
-                    type="password"
                     autoComplete="new-password"
                     required
+                    repeats={form.data.password}
                     value={form.data.password_confirmation}
-                    onChange={(event) => form.setData('password_confirmation', event.target.value)}
+                    onChange={(value) => form.setData('password_confirmation', value)}
+                    error={form.errors.password_confirmation}
                 />
                 <Button disabled={form.processing} className="w-full">
                     {t('password.reset_submit')}

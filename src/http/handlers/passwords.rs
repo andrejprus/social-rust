@@ -4,6 +4,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
 
+use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::normalize_email;
 use crate::http::handlers::auth;
 use crate::models::User;
@@ -22,8 +23,10 @@ pub struct ResetPassword {
     token: String,
     #[validate(required, email, label = "attribute.email")]
     email: String,
-    #[validate(required, password, confirmed, label = "attribute.password")]
+    #[validate(required, NewPassword, label = "attribute.password")]
     password: Password,
+    #[validate(required, same(password), label = "attribute.password_confirmation")]
+    password_confirmation: Password,
 }
 
 #[laravel::query]
@@ -58,7 +61,7 @@ pub async fn show_reset_password(
 
     Ok(inertia::render(
         "Auth/ResetPassword",
-        props! { "token" => token, "email" => email },
+        props! { "token" => token, "email" => email, "passwordPolicy" => POLICY },
     ))
 }
 

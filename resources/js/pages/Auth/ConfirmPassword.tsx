@@ -1,6 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 
-import { Button, Field } from '../../components/ui';
+import { PasswordField, clearSecrets } from '../../components/PasswordField';
+import { Button } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
 
@@ -15,19 +16,19 @@ export default function ConfirmPassword() {
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
-                    form.post('/confirm-password', { onFinish: () => form.reset() });
+                    form.post('/confirm-password', { onFinish: () => clearSecrets(form, 'password') });
                 }}
                 className="form-stack"
+                noValidate
             >
-                <Field
+                <PasswordField
                     label={t('field.password')}
                     name="password"
-                    type="password"
                     autoComplete="current-password"
                     required
                     autoFocus
                     value={form.data.password}
-                    onChange={(event) => form.setData('password', event.target.value)}
+                    onChange={(value) => form.setData('password', value)}
                     error={form.errors.password}
                 />
                 <Button disabled={form.processing} className="w-full">

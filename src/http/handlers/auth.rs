@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::{db, lang};
 
+use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::{self, MinimumAge, NewAccount, VisibleText, mask_email, normalize_email};
 use crate::http::handlers::pages;
 use crate::models::User;
@@ -31,8 +32,10 @@ pub struct Register {
     last_name: String,
     #[validate(required, email, max_length(255), label = "attribute.email")]
     email: String,
-    #[validate(required, password, confirmed, label = "attribute.password")]
+    #[validate(required, NewPassword, label = "attribute.password")]
     password: Password,
+    #[validate(required, same(password), label = "attribute.password_confirmation")]
+    password_confirmation: Password,
     #[validate(required, before_today, MinimumAge, label = "attribute.birth_date")]
     birth_date: Option<Date>,
     #[validate(one_of(["female", "male", "custom"]), label = "attribute.gender")]
@@ -67,7 +70,10 @@ pub async fn login(auth: Auth<User>, form: Valid<Login>) -> laravel::Result<Redi
 }
 
 pub async fn show_register() -> Page {
-    inertia::render("Auth/Register", props! { "minimumAge" => registration::MINIMUM_AGE })
+    inertia::render(
+        "Auth/Register",
+        props! { "minimumAge" => registration::MINIMUM_AGE, "passwordPolicy" => POLICY },
+    )
 }
 
 /// Answers the same whether the address is new or taken, so accounts cannot be probed.
