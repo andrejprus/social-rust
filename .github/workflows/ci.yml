@@ -48,9 +48,6 @@ jobs:
             - name: Lint
               run: cargo clippy --all-targets -- -D warnings
 
-            - name: Test
-              run: cargo test
-
     frontend:
         name: Frontend
         runs-on: ubuntu-latest

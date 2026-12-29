@@ -8,6 +8,8 @@ pub mod models;
 pub mod routes;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;
+// The test harness is kept out of git, so a fresh clone builds without it.
+#[cfg(local_test_harness)]
 pub mod testing;
 
 pub use app::{configure, create};

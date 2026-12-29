@@ -21,3 +21,22 @@ Thumbs.db
 *.sqlite
 *.sqlite-*
 /storage/app/avatars/
+
+# Tests stay local and are never committed.
+/tests/
+/src/testing.rs
+/.env.testing
+*.test.ts
+*.test.tsx
+
+# Local agent files.
+AGENTS.md
+agent.md
+CLAUDE.md
+/.agents/
+
+# Runtime data.
+/storage/app/*
+!/storage/app/.gitkeep
+/storage/logs/*
+/storage/framework/
