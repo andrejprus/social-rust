@@ -157,6 +157,8 @@ export const dataRoutes = [
     '/comments/{id}/clarification',
     '/comments/{id}/editorial-note',
     '/comments/{id}/justifications',
+    '/comments/{id}/promotion-requests',
+    '/promotion-requests/{id}',
     '/comment-links',
     '/comment-links/{from}/{to}',
 ];

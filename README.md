@@ -102,6 +102,7 @@ Signed-in members reply to a post and to each other. A reply follows the post: i
 - Between two people with a block, neither sees the other's replies. A removed or hidden reply that has replies under it stays as an empty place.
 - `/comments/{id}` is the permanent address of a reply.
 - A discussion or one branch can be followed, a branch muted so it stays folded and stops counting as unread, and a follow can end once its question is solved.
+- The post author can ask to make a separate post from a branch; a draft is created only after everybody who wrote in it agrees, and private replies are never included.
 - `/discussions` lists the replies you can read, filtered by post, branch, writer, whose replies, who sees them, questions, links, your unanswered mentions, replies after an edit, or branches the post author has not answered.
 - A reply to the post can ask a question; its asker or the post author marks a solution, which keeps earlier ones, and can reopen it. The author pins one of their own replies, links related branches and adds editorial notes; writers can add reasoning to their own answers.
 - The post author decides when replies open and close, what is said on closing, whether only people named in the post may reply, one branch that stays open, and whether readers may give several reactions.
@@ -171,12 +172,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.77**
+**Current version 03.78**
 
 ### 2026-12-30
 
 #### Comments
 
+- **03.78** · Make a separate post from a useful branch once everybody who wrote in it agrees
 - **03.77** · Follow a discussion or a branch, mute a branch, stop following once a question is solved and see what is new since your last visit
 - **03.76** · Find replies across discussions on the new Discussions page, with filters by post, branch, writer, questions, links, mentions and more
 - **03.75** · Pin your own reply, link related branches and add editorial notes to the discussion under your post

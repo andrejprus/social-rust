@@ -12,6 +12,7 @@ use serde::Serialize;
 use super::controls::{self, Settings};
 use super::curation;
 use super::follows;
+use super::promotion;
 use super::tree::{self, Tree};
 use super::{Access, Closed, MAX_BODY, excerpt, hidden_handles, quote, without_handles};
 use crate::domain::feed::prefs;
@@ -177,6 +178,8 @@ pub struct Branch {
     pub position: Option<i64>,
     /// What they chose about following it.
     pub follow: Option<follows::Choice>,
+    /// Where the questions about making a post of it stand, as far as the reader is told.
+    pub promotion: Option<promotion::Standing>,
     /// In reading order, parents before their replies.
     pub nodes: Vec<View>,
 }
@@ -203,6 +206,8 @@ pub struct Meta {
     pub unread_new: u64,
     /// The reader has read this discussion before.
     pub returning: bool,
+    /// The branch whose writers are asked about a post, the reader among them.
+    pub asked: Option<u64>,
     /// What the reader chose about following the whole discussion.
     pub follow: Option<follows::Choice>,
     /// Why no reply is taken: `post`, `audience`, `not_yet`, `ended` or `mentioned`.
@@ -649,6 +654,7 @@ pub async fn meta(access: &Access, wanted: Wanted) -> laravel::Result<Meta> {
     Ok(Meta {
         unread_new: awaiting.iter().filter(|kind| **kind == "new").count() as u64,
         returning: !read.is_empty(),
+        asked: promotion::asked(access, &listed.iter().map(|row| row.id).collect::<Vec<_>>()).await?,
         follow: chosen_here.get(&follows::WHOLE_POST).copied(),
         pinned,
         editor: curation::edits(access).await?,
@@ -729,12 +735,13 @@ pub async fn roots(access: &Access, wanted: Wanted) -> laravel::Result<Roots> {
     let loaded = load(access, wanted.newest_first, wanted.cursor.map(|cursor| cursor.as_of)).await?;
     let viewer = access.viewer;
     let chosen_here = follows::of(viewer, access.post.id).await?;
-    let single = |root: u64, nodes: Vec<View>| Roots {
+    let single = |root: u64, nodes: Vec<View>, promotion: Option<promotion::Standing>| Roots {
         data: vec![Branch {
             id: root,
             view: "open".to_owned(),
             position: None,
             follow: chosen_here.get(&root).copied(),
+            promotion,
             nodes,
         }],
         next: None,
@@ -769,7 +776,7 @@ pub async fn roots(access: &Access, wanted: Wanted) -> laravel::Result<Roots> {
             depths.insert(node.id, node.depth);
         }
 
-        return Ok(single(root, nodes));
+        return Ok(single(root, nodes, promotion::standing(access, root).await?));
     }
     if let Some(focus) = wanted.focus {
         let path = loaded.tree.path(focus);
@@ -787,7 +794,9 @@ pub async fn roots(access: &Access, wanted: Wanted) -> laravel::Result<Roots> {
                 .filter(|id| kept.contains(id))
                 .collect();
 
-            return Ok(single(root, views(access, &loaded, &held).await?));
+            let standing = promotion::standing(access, root).await?;
+
+            return Ok(single(root, views(access, &loaded, &held).await?, standing));
         }
     }
     let as_of = wanted.cursor.map_or(loaded.latest, |cursor| cursor.as_of);
@@ -835,6 +844,7 @@ pub async fn roots(access: &Access, wanted: Wanted) -> laravel::Result<Roots> {
                 .filter(|place| u64::try_from(*place).is_ok_and(|place| place != root)),
             view,
             follow,
+            promotion: promotion::standing(access, root).await?,
             nodes: views(access, &loaded, &kept).await?,
         });
     }

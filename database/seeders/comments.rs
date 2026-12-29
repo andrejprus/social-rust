@@ -6,9 +6,10 @@ use super::Demo;
 use super::posts::picture;
 use crate::domain::comments::controls::{self, Settings};
 use crate::domain::comments::follows::{self, Wanted};
+use crate::domain::comments::promotion;
 use crate::domain::comments::write::{self, Draft, Picked};
 use crate::domain::comments::{self, Access, Closed, curation, quote, reads};
-use crate::models::{Comment, CommentMark, CommentSetting, Post, User};
+use crate::models::{Comment, CommentMark, CommentSetting, Post, PromotionRequest, User};
 use laravel::model::update;
 use laravel::time::ToSpan;
 
@@ -261,6 +262,20 @@ async fn follow(access: &Access, said: &[u64]) -> laravel::Result<()> {
     Ok(())
 }
 
+/// The author asks the writers of the first branch whether it may become a post; they have
+/// not answered yet. Kept as it is once asked.
+async fn ask_to_promote(access: &Access, said: &[u64]) -> laravel::Result<()> {
+    let Some(root) = said.first().copied() else {
+        return Ok(());
+    };
+    let asked = PromotionRequest::first_where(PromotionRequest::root_id.eq(root)).await?;
+    if asked.is_none() && promotion::ask(access, root).await?.is_err() {
+        return Err(laravel::abort_with(422, "A demo request for consent was refused."));
+    }
+
+    Ok(())
+}
+
 /// The post the account published under this key.
 async fn demo_post(author: u64, client: &str) -> laravel::Result<Option<Post>> {
     Post::query()
@@ -332,6 +347,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         };
         curate(&access, index, &said).await?;
         follow(&access, &said).await?;
+        ask_to_promote(&access, &said).await?;
         // The author has seen all but the newest, and left the first branch open.
         if let Some((_, seen)) = said.split_last() {
             reads::mark(&access, seen).await?;

@@ -18,6 +18,7 @@ import { Checkbox } from '../Choice';
 import { EditReply } from './EditReply';
 import { LinkDialog } from './LinkDialog';
 import { NoteDialog, type Noting } from './NoteDialog';
+import { PromotionPanel } from './PromotionPanel';
 import { Reply } from './Reply';
 import { ThreadSettings } from './ThreadSettings';
 import {
@@ -549,6 +550,13 @@ function Branches({
                     href: `/discussions?post=${post}&by=${node.author.handle}`,
                 });
             }
+            if (isRoot && meta.postAuthor && !node.gone && !node.private && !held.promotion?.draft) {
+                items.push({
+                    label: t('comments.promote'),
+                    icon: 'posts',
+                    onSelect: () => curate('post', `/comments/${held.id}/promotion-requests`),
+                });
+            }
             if (isRoot && meta.postAuthor && branches.length > 1) {
                 items.push({ label: t('comments.link'), icon: 'link', onSelect: () => setLinking(node.id) });
             }
@@ -692,6 +700,7 @@ function Branches({
                         {t(choiceOf(held.id, held.follow).muted ? 'comments.muted' : 'comments.following')}
                     </p>
                 )}
+                {held.promotion && <PromotionPanel promotion={held.promotion} onAnswered={() => reload()} />}
                 <ul className="form-stack">{tops.map(render)}</ul>
                 {held.position !== null && (
                     <Button type="button" variant="link" icon="history" onClick={() => jump(held.position!)}>
@@ -823,6 +832,14 @@ function Branches({
                         />
                     )}
                 </div>
+                {meta.asked !== null && (
+                    <div className="alert-info">
+                        <span>{t('comments.consent_text')}</span>
+                        <Button type="button" variant="link" icon="reply" onClick={() => jump(meta.asked!)}>
+                            {t('comments.consent_show')}
+                        </Button>
+                    </div>
+                )}
                 {meta.returning && meta.unread > 0 && (
                     <p role="status" className="alert-info">
                         {t('comments.away', { new: meta.unreadNew, edited: meta.unread - meta.unreadNew })}

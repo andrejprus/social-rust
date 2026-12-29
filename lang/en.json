@@ -2857,5 +2857,17 @@
     "comments.outcome_thread": "Tell me when a question is answered",
     "comments.away": "Since your last visit: :new new, :edited edited.",
     "comments.bad_follow": "Choose follow, mute or neither.",
-    "discussions.only_followed": "What I follow"
+    "discussions.only_followed": "What I follow",
+    "comments.promote": "Make a post from this branch",
+    "comments.consent_title": "Your consent",
+    "comments.consent_text": "The post author asks to include your replies from this branch in a separate post. Anonymous replies stay unsigned.",
+    "comments.consent_accept": "Include my replies",
+    "comments.consent_decline": "Do not include them",
+    "comments.consent_show": "Show the branch",
+    "comments.consent_waiting": "Waiting for consent: :count",
+    "comments.consent_declined": "Somebody declined, so no post was made.",
+    "comments.consent_given": "You agreed to include your replies.",
+    "comments.draft_made": "Open the draft made from this branch",
+    "comments.branch_too_long": "This branch is too long for one post.",
+    "comments.branch_changed": "The replies changed since you were asked. Look again and answer."
 }

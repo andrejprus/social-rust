@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 03.77**
+**Current version 03.78**
 
 ## 2026-12-30
 
 ### Comments
 
+- **03.78** · Make a separate post from a useful branch once everybody who wrote in it agrees
 - **03.77** · Follow a discussion or a branch, mute a branch, stop following once a question is solved and see what is new since your last visit
 - **03.76** · Find replies across discussions on the new Discussions page, with filters by post, branch, writer, questions, links, mentions and more
 - **03.75** · Pin your own reply, link related branches and add editorial notes to the discussion under your post

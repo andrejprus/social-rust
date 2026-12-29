@@ -65,6 +65,7 @@ export interface Branch {
     view: 'auto' | 'open' | 'closed';
     position: number | null;
     follow: FollowChoice | null;
+    promotion: Promotion | null;
     nodes: ReplyView[];
 }
 
@@ -88,12 +89,25 @@ export interface FollowChoice {
     notifyOutcome: boolean;
 }
 
+/** Where the questions about making a post of a branch stand, for this reader. */
+export interface Promotion {
+    /** The question put to the reader and not yet answered. */
+    request: number | null;
+    agreed: boolean;
+    /** For the post author. */
+    waiting: number;
+    declined: boolean;
+    draft: string | null;
+}
+
 export interface ThreadMeta {
     total: number;
     /** New or edited since the reader saw them, muted branches apart. */
     unread: number;
     /** Of those, the ones that are new. */
     unreadNew: number;
+    /** A branch whose writers are asked about a post, the reader among them. */
+    asked: number | null;
     /** The reader has read this discussion before. */
     returning: boolean;
     follow: FollowChoice | null;

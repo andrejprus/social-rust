@@ -340,6 +340,9 @@ pub async fn unlink(access: &Access, from: u64, to: u64) -> Outcome {
 /// Takes the marks and links of a reply that loses its words. A question whose solution it
 /// was is open again.
 pub async fn forget(comment: &Comment) -> laravel::Result<()> {
+    if let Some(root) = comment.root_id {
+        super::promotion::cancel(root).await?;
+    }
     let solved = CommentMark::query()
         .filter(CommentMark::comment_id.eq(comment.id))
         .filter(CommentMark::kind.eq(MarkKind::Solution))

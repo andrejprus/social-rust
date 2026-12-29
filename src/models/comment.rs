@@ -88,6 +88,21 @@ pub struct ThreadState {
     pub updated_at: Timestamp,
 }
 
+/// One writer's consent to their branch becoming a post.
+#[model]
+pub struct PromotionRequest {
+    pub id: u64,
+    pub root_id: u64,
+    pub participant_id: u64,
+    pub requested_by: Option<u64>,
+    pub status: String,
+    /// The replies and their versions the answer is about.
+    pub words: String,
+    pub new_post_id: Option<u64>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
 /// A discussion or a branch an account follows or keeps quiet.
 #[model]
 pub struct ThreadFollow {
