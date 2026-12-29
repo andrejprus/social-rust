@@ -1,6 +1,7 @@
 //! Hands the browser the same language files the server translates with.
 
 use std::collections::BTreeMap;
+use std::time::UNIX_EPOCH;
 
 use serde_json::Value;
 
@@ -17,6 +18,20 @@ pub fn messages(locale: &str, fallback: &str) -> laravel::Result<BTreeMap<String
     }
 
     Ok(messages)
+}
+
+/// Names the strings of `locale` as they are on disk, so a browser that holds them is sent
+/// them again only when a language file changed.
+pub fn revision(locale: &str, fallback: &str) -> String {
+    let written = |locale: &str| {
+        std::fs::metadata(format!("lang/{locale}.json"))
+            .and_then(|file| file.modified())
+            .ok()
+            .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |since| since.as_nanos())
+    };
+
+    format!("translations:{locale}:{}:{}", written(locale), written(fallback))
 }
 
 fn read(locale: &str) -> laravel::Result<BTreeMap<String, Value>> {

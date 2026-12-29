@@ -20,9 +20,16 @@ impl inertia::Middleware for HandleInertiaRequests {
             None => None,
         };
 
+        let revision = translations::revision(&locale, &fallback);
+        let strings = {
+            let (locale, fallback) = (locale.clone(), fallback.clone());
+            // By far the largest shared prop, so a browser receives it once per language file.
+            inertia::once(async move || translations::messages(&locale, &fallback)).once_as(revision)
+        };
+
         Ok(props! {
             name => config.app.name.clone(),
-            translations => translations::messages(&locale, &fallback)?,
+            translations => strings,
             direction => translations::direction(&locale),
             locale => locale,
             navigation => navigation::build(account.as_ref()).await?,

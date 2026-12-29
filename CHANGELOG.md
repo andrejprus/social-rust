@@ -1,17 +1,18 @@
 # Changelog
 
-**Current version 03.91**
+**Current version 03.92**
 
 ## 2026-12-30
+
+### Design
+
+- **03.92** · Pages arrive lighter: the interface texts are sent once and kept by the browser
+- **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
 
 ### Errors
 
 - **03.91** · Blocks that load or refresh by themselves no longer cancel the placeholder or the time limit of the page you are opening
 - **03.90** · A form sent from a page left open too long, or after being signed out elsewhere, keeps what you typed and says how to send it again
-
-### Design
-
-- **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
 
 ### Setup
 
