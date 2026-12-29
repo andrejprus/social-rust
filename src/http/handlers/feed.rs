@@ -146,7 +146,9 @@ pub async fn show(
         .or_else(|| Tab::parse(&settings.tab))
         .unwrap_or_default();
     let filters = reading.filters();
-    let fresh = reading.fresh.is_some();
+    // After publishing the reader has to find the post here, whatever slice was kept.
+    let published = super::posts::published_notice(user.id, &session).await?;
+    let fresh = reading.fresh.is_some() || published.is_some();
     let paging = reading.cursor.as_deref().and_then(Cursor::decode);
     // Paging on is part of the same visit.
     let visit = match paging {
@@ -248,7 +250,7 @@ pub async fn show(
                 let scope = Scope::of(viewer).await?;
                 let found = window::page(&scope, tab, &narrowing, cursor, arrangement).await?;
                 let empty = match found.items.is_empty() && first_page {
-                    true => Some(window::why_empty(&scope, tab, &narrowing).await?),
+                    true => Some(window::why_empty(&scope, tab, &narrowing, cursor.slice).await?),
                     false => None,
                 };
 
@@ -281,7 +283,7 @@ pub async fn show(
             "keys" => settings.keys,
             "historyPrivate" => settings.history_private,
             "linked" => linked.map(|post| json!({ "post": post })),
-            "published" => super::posts::published_notice(user.id, &session).await?,
+            "published" => published,
             if starting {
                 suggestions => inertia::defer(async move || window::suggestions(viewer).await)
                     .group("start")

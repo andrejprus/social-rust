@@ -48,6 +48,9 @@ export function useSeen(cards: string, reading: Reading) {
     const visible = useRef(new Set<Element>());
     const dwell = useRef(new Map<string, number>());
     const timer = useRef<number | undefined>(undefined);
+    // The card at the top, and the one the server was last told of.
+    const top = useRef<string | undefined>(undefined);
+    const placed = useRef<string | undefined>(undefined);
     const { tab, ranged, zone, silent } = reading;
 
     useEffect(() => {
@@ -59,15 +62,14 @@ export function useSeen(cards: string, reading: Reading) {
             timer.current = undefined;
             const posts = [...waiting.current.seen].slice(0, MOST);
             const readNow = [...waiting.current.read].slice(0, MOST);
-            const top = [...visible.current].sort(
-                (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top,
-            )[0] as HTMLElement | undefined;
-            if (posts.length === 0 && readNow.length === 0) return;
+            const position = top.current;
+            if (posts.length === 0 && readNow.length === 0 && position === placed.current) return;
+            placed.current = position;
             for (const id of posts) waiting.current.seen.delete(id);
             for (const id of readNow) waiting.current.read.delete(id);
             const order = [...root.querySelectorAll<HTMLElement>('[data-post]')].map((card) => card.dataset.post!);
             const range = ranged ? stretch(order, read.current, new Set(readNow)) : undefined;
-            const body = { posts, read: readNow, position: top?.dataset.post, range, tab, zone };
+            const body = { posts, read: readNow, position, range, tab, zone };
             sendJson('PUT', '/feed/reads', body, true)
                 .then(({ status }) => {
                     if (status !== 200) throw new Error(String(status));
@@ -78,6 +80,7 @@ export function useSeen(cards: string, reading: Reading) {
                         told.current.delete(id);
                     }
                     for (const id of readNow) waiting.current.read.add(id);
+                    placed.current = undefined;
                 });
         };
         const later = () => {
@@ -114,6 +117,11 @@ export function useSeen(cards: string, reading: Reading) {
                         );
                     }
                 }
+                // Measured while the cards are on the page: the last report may go out after.
+                const first = [...visible.current].sort(
+                    (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top,
+                )[0] as HTMLElement | undefined;
+                top.current = first?.dataset.post ?? top.current;
                 later();
             },
             // Steps fine enough to notice when a card taller than the screen fills half of it.

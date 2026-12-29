@@ -177,10 +177,10 @@ pub async fn report(user: u64, report: Report) -> laravel::Result<()> {
                 keep_range(user, tab, *from, *to).await?;
             }
         }
-        if let Some(post) = report
-            .position
-            .as_ref()
-            .and_then(|position| found.iter().find(|post| post.public_id == *position))
+        // The card at the top was usually reported before: it is looked up on its own.
+        if let Some(position) = report.position.clone()
+            && let Some(post) = readable(user, vec![position]).await?.pop()
+            && row.last_post_id != Some(post.id)
         {
             update!(row {
                 last_post_id: Some(post.id)

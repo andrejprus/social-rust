@@ -40,8 +40,8 @@ export interface SourceReturn {
 }
 
 export interface SourceAudit {
-    silent: { person: PersonSummary; lastPostAt: string | null }[];
-    unseen: PersonSummary[];
+    silent: { person: PersonSummary; following: boolean; lastPostAt: string | null }[];
+    unseen: { person: PersonSummary; following: boolean }[];
     duplicates: { first: PersonSummary; second: PersonSummary; shared: number }[];
     lost: { author: number; since: string | null }[];
 }
@@ -63,6 +63,8 @@ export interface SourcePreview {
     key: string;
     name: string | null;
     following: boolean;
+    /** Asked for and not yet approved. */
+    requested: boolean;
     posts: PostView[];
 }
 

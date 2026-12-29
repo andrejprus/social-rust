@@ -15,6 +15,7 @@ use crate::domain::follows;
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::onboarding;
 use crate::domain::posts::audience;
+use crate::domain::privacy::profile::may_see_card;
 use crate::models::{FeedRead, Follow, FollowStatus, Mute, Post, User};
 
 /// The most people the sources screen lists.
@@ -78,12 +79,34 @@ async fn friend_ids(reader: u64) -> laravel::Result<Vec<u64>> {
         .collect())
 }
 
+/// These people as far as the reader may still see them: whoever closed their card or blocked
+/// the reader is not named, not even by a list the reader made earlier.
+async fn visible(reader: u64, ids: &[u64]) -> laravel::Result<Vec<PersonSummary>> {
+    let mut open = Vec::new();
+    for user in User::query().filter(User::id.is_in(ids.to_vec())).get().await?.into_iter() {
+        if may_see_card(&user, Some(reader)).await? {
+            open.push(user.id);
+        }
+    }
+
+    friends::summaries(reader, &open).await
+}
+
 /// Followed authors and friends, favourites first in their order, the rest by name.
 pub async fn people(scope: &Scope) -> laravel::Result<Vec<Source>> {
     let friends_of_reader = friend_ids(scope.viewer).await?;
-    let mut ids: BTreeSet<u64> = scope.follows.iter().map(|row| row.followed_id).collect();
-    ids.extend(friends_of_reader.iter().copied());
-    let ids: Vec<u64> = ids.into_iter().take(MAX_PEOPLE).collect();
+    // Favourites first, so that the longest list still holds every one of them.
+    let mut favourites: Vec<&Follow> = scope.follows.iter().filter(|row| row.fave_rank > 0).collect();
+    favourites.sort_by_key(|row| row.fave_rank);
+    let mut listed = BTreeSet::new();
+    let ids: Vec<u64> = favourites
+        .into_iter()
+        .chain(scope.follows.iter())
+        .map(|row| row.followed_id)
+        .chain(friends_of_reader.iter().copied())
+        .filter(|id| listed.insert(*id))
+        .take(MAX_PEOPLE)
+        .collect();
     let mut found: Vec<Source> = friends::summaries(scope.viewer, &ids)
         .await?
         .into_iter()
@@ -185,7 +208,7 @@ pub async fn returns(scope: &Scope) -> laravel::Result<Vec<Return>> {
                 .map(|row| row.followed_id),
         )
         .collect();
-    let names = friends::summaries(scope.viewer, &authors).await?;
+    let names = visible(scope.viewer, &authors).await?;
     let name = |id: u64| {
         names
             .iter()
@@ -235,8 +258,16 @@ pub async fn returns(scope: &Scope) -> laravel::Result<Vec<Return>> {
 #[serde(rename_all = "camelCase")]
 pub struct Silent {
     pub person: PersonSummary,
+    /// Only a follow can be ended from here.
+    pub following: bool,
     /// Nothing where the reader never could read a post of theirs.
     pub last_post_at: Option<Timestamp>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Unseen {
+    pub person: PersonSummary,
+    pub following: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -259,7 +290,7 @@ pub struct Lost {
 #[derive(Debug, Serialize)]
 pub struct Audit {
     pub silent: Vec<Silent>,
-    pub unseen: Vec<PersonSummary>,
+    pub unseen: Vec<Unseen>,
     pub duplicates: Vec<Duplicate>,
     pub lost: Vec<Lost>,
 }
@@ -290,6 +321,7 @@ pub async fn audit(scope: &Scope) -> laravel::Result<Audit> {
     let reader = scope.viewer;
     let people: Vec<PersonSummary> = people(scope).await?.into_iter().map(|source| source.person).collect();
     let quiet_since = now() - (SILENT_DAYS * 24).hours();
+    let followed = |id: u64| scope.follows.iter().any(|row| row.followed_id == id);
     let mut silent = Vec::new();
     let mut unseen = Vec::new();
     let mut addresses: BTreeMap<String, BTreeSet<u64>> = BTreeMap::new();
@@ -304,6 +336,7 @@ pub async fn audit(scope: &Scope) -> laravel::Result<Audit> {
         if last.is_none_or(|at| at < quiet_since) {
             silent.push(Silent {
                 person: person.clone(),
+                following: followed(person.id),
                 last_post_at: last,
             });
             continue;
@@ -314,7 +347,10 @@ pub async fn audit(scope: &Scope) -> laravel::Result<Audit> {
             .exists()
             .await?;
         if !looked {
-            unseen.push(person.clone());
+            unseen.push(Unseen {
+                person: person.clone(),
+                following: followed(person.id),
+            });
         }
         for post in recent.iter() {
             if let Some(address) = &post.canonical_url {
@@ -424,7 +460,7 @@ pub async fn accidental(reader: u64) -> laravel::Result<Vec<Added>> {
     let (rows, topics) = manage::accidental(reader).await?;
     let mut found = Vec::new();
     for row in rows {
-        if let Some(person) = friends::summary(reader, row.followed_id).await? {
+        if let Some(person) = visible(reader, &[row.followed_id]).await?.pop() {
             found.push(Added {
                 person: Some(person),
                 topic: None,

@@ -58,7 +58,7 @@ export function FeedWelcome({
                     )}
                 </Deferred>
                 <div className="flex flex-wrap gap-2">
-                    <Link href="/people" className={buttonClass('secondary')}>
+                    <Link href="/feed/sources#add-source" className={buttonClass('secondary')}>
                         <AppIcon name="search" />
                         {t('feed.find_author')}
                     </Link>

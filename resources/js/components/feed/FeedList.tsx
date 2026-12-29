@@ -120,6 +120,8 @@ export function FeedList({
     useSteadyCards(list, signature);
     useCardKeys(list, keys);
     const marks = useMarks(all);
+    // One line, below the last post that is new: what the reader wrote is neither new nor old.
+    const visit = days ? all.map((item) => item.newSinceVisit).lastIndexOf(true) + 1 : 0;
     const [refused, setRefused] = useState(false);
     const [allowed, setAllowed] = useRemember(sessionLimit, `feed-allowed:${remember}`);
     // The server says the counts with the pages that can: the last one said holds.
@@ -266,7 +268,7 @@ export function FeedList({
                                     <time dateTime={day(item)}>{local ? dayName(day(item), locale) : day(item)}</time>
                                 </p>
                             )}
-                            {index > 0 && all[index - 1].newSinceVisit && !item.newSinceVisit && (
+                            {index > 0 && index === visit && (
                                 <p className="feed-boundary">
                                     <AppIcon name="clock" />
                                     {t('feed.last_visit_here')}

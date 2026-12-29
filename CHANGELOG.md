@@ -1,11 +1,18 @@
 # Changelog
 
-**Current version 03.12**
+**Current version 03.19**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.19** · Find an author opens the search by address
+- **03.18** · A post just published shows in the feed at once, and an older view no longer claims everything is hidden
+- **03.17** · A follow request that is still waiting is shown as waiting when looking a source up
+- **03.16** · Only followed authors can be unfollowed from the source review, and favourites are never cut from the source list
+- **03.15** · The source review and return calendar no longer name people whose profile is closed to you
+- **03.14** · One line marks the last visit, below the newest posts that came out since
+- **03.13** · The place where reading stopped is kept even when no new post came on screen
 - **03.12** · A post counts as read only when at least half of it stays on the screen, and new posts you ask for are brought into view with your filters kept
 - **03.11** · Fixed a page link that could show a post still within its undo time
 - **03.10** · Day headings, a count of posts left, a pause after a chosen number of posts, a button back to the top and J and K to move between posts

@@ -498,7 +498,9 @@ pub enum Empty {
     Quiet,
 }
 
-pub async fn why_empty(scope: &Scope, tab: Tab, filters: &Filters) -> laravel::Result<Empty> {
+/// `slice` is the moment the list was read at: an older slice may be empty where the feed is
+/// not, and nothing hides that.
+pub async fn why_empty(scope: &Scope, tab: Tab, filters: &Filters, slice: Timestamp) -> laravel::Result<Empty> {
     if filters.active() {
         return Ok(Empty::Filtered);
     }
@@ -506,7 +508,7 @@ pub async fn why_empty(scope: &Scope, tab: Tab, filters: &Filters) -> laravel::R
         return Ok(Empty::NoSources);
     }
     let unmuted = Post::query()
-        .filter(readable(scope.viewer, now()) & scope.sources(tab))
+        .filter(readable(scope.viewer, slice) & scope.sources(tab))
         .exists()
         .await?;
 

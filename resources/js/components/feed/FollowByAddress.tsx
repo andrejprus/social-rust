@@ -38,7 +38,7 @@ export function FollowByAddress({ preview, follows }: { preview: SourcePreview |
     const name = preview?.kind === 'topic' ? t(`interest.${preview.key}` as Key) : (preview?.name ?? '');
 
     return (
-        <section className="card-body form-stack">
+        <section id="add-source" className="card-body form-stack">
             <Form
                 title={t('feed.add_by_address')}
                 icon="link"
@@ -74,10 +74,10 @@ export function FollowByAddress({ preview, follows }: { preview: SourcePreview |
                         <AppIcon name={preview.kind === 'topic' ? 'list' : 'user'} />
                         {t('feed.preview_of', { name })}
                     </h3>
-                    {preview.following ? (
-                        <p className="status status-ok">
-                            <AppIcon name="done" />
-                            {t('feed.following_already')}
+                    {preview.following || preview.requested ? (
+                        <p className={preview.following ? 'status status-ok' : 'status status-quiet'}>
+                            <AppIcon name={preview.following ? 'done' : 'pending'} />
+                            {t(preview.following ? 'feed.following_already' : 'feed.follow_requested')}
                         </p>
                     ) : (
                         (preview.kind === 'topic' || follows) && (

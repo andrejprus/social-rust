@@ -11,7 +11,7 @@ use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::feed::manage::{self, Length, Muted};
 use crate::domain::feed::scope::Scope;
 use crate::domain::feed::{audit, window};
-use crate::domain::follows::{self, Followed};
+use crate::domain::follows::{self, Followed, State};
 use crate::domain::posts::view::View;
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::profiles::{self, Seen};
@@ -37,6 +37,8 @@ struct Preview {
     key: String,
     name: Option<String>,
     following: bool,
+    /// Asked for and not yet approved.
+    requested: bool,
     posts: Vec<View>,
 }
 
@@ -48,6 +50,7 @@ impl Preview {
             key: String::new(),
             name: None,
             following: false,
+            requested: false,
             posts: Vec::new(),
         }
     }
@@ -112,7 +115,7 @@ async fn named(reader: u64, address: &str) -> laravel::Result<Option<(&'static s
 }
 
 async fn preview(reader: u64, kind: &'static str, key: String) -> laravel::Result<Preview> {
-    let (name, following) = match kind {
+    let (name, state) = match kind {
         "author" => {
             let Ok(id) = key.parse::<u64>() else {
                 return Ok(Preview::unknown());
@@ -123,9 +126,7 @@ async fn preview(reader: u64, kind: &'static str, key: String) -> laravel::Resul
             if !may_see_card(&user, Some(reader)).await? {
                 return Ok(Preview::unknown());
             }
-            let following = follows::find(reader, id).await?.is_some();
-
-            (Some(user.name), following)
+            (Some(user.name), follows::state(reader, id).await?)
         }
         _ => {
             if !onboarding::offered_interests().contains(&key) {
@@ -133,7 +134,7 @@ async fn preview(reader: u64, kind: &'static str, key: String) -> laravel::Resul
             }
             let following = Scope::of(reader).await?.topics.contains(&key);
 
-            (None, following)
+            (None, if following { State::Active } else { State::None })
         }
     };
 
@@ -142,7 +143,8 @@ async fn preview(reader: u64, kind: &'static str, key: String) -> laravel::Resul
         kind: Some(kind),
         key,
         name,
-        following,
+        following: state == State::Active,
+        requested: state == State::Pending,
     })
 }
 

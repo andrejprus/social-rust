@@ -51,7 +51,7 @@ export function Review({ audit }: { audit?: SourceAudit }) {
                 {audit && (
                     <>
                         <Group title={t('feed.silent')} icon="clock" empty={audit.silent.length === 0}>
-                            {audit.silent.map(({ person, lastPostAt }) => (
+                            {audit.silent.map(({ person, following, lastPostAt }) => (
                                 <li key={person.id} className="row flex-wrap">
                                     <Name person={person}>
                                         <p className="muted">
@@ -62,15 +62,15 @@ export function Review({ audit }: { audit?: SourceAudit }) {
                                             )}
                                         </p>
                                     </Name>
-                                    {stop(person.id, person.name)}
+                                    {following && stop(person.id, person.name)}
                                 </li>
                             ))}
                         </Group>
                         <Group title={t('feed.unseen')} icon="hide" empty={audit.unseen.length === 0}>
-                            {audit.unseen.map((person) => (
+                            {audit.unseen.map(({ person, following }) => (
                                 <li key={person.id} className="row flex-wrap">
                                     <Name person={person} />
-                                    {stop(person.id, person.name)}
+                                    {following && stop(person.id, person.name)}
                                 </li>
                             ))}
                         </Group>
