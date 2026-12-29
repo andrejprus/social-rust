@@ -91,13 +91,13 @@ export function Menu({
                 ref={button}
                 type="button"
                 className={triggerClass}
-                aria-label={label}
                 aria-haspopup="menu"
                 aria-expanded={open !== false}
                 aria-controls={id}
                 onClick={() => setOpen(open ? false : 'first')}
             >
-                {trigger}
+                <span className="sr-only">{label}</span>
+                <span aria-hidden="true">{trigger}</span>
             </button>
             <div ref={list} id={id} role="menu" aria-label={label} className="popover" hidden={!open}>
                 {items.map((item) => {

@@ -1,4 +1,8 @@
 import {
+    IconEyeOff,
+    IconEye,
+    IconCircle,
+    IconArrowBigUp,
     IconAlertTriangle,
     IconArticle,
     IconBan,
@@ -31,7 +35,6 @@ import {
     IconMailCheck,
     IconMessage,
     IconMoon,
-    IconPassword,
     IconPencil,
     IconPhoto,
     IconPlus,
@@ -61,6 +64,12 @@ export const icons = {
     filter: IconFilter,
     lock: IconLock,
     about: IconInfoCircle,
+    'caps-lock': IconArrowBigUp,
+    done: IconCheck,
+    hide: IconEyeOff,
+    pending: IconCircle,
+    reveal: IconEye,
+    x: IconX,
     'arrow-down': IconChevronDown,
     'arrow-left': IconChevronLeft,
     'arrow-right': IconChevronRight,
@@ -89,7 +98,6 @@ export const icons = {
     messages: IconMessage,
     moon: IconMoon,
     notifications: IconBell,
-    password: IconPassword,
     photo: IconPhoto,
     posts: IconArticle,
     refresh: IconRefresh,
@@ -107,6 +115,7 @@ export const icons = {
 };
 
 export type IconName = keyof typeof icons;
+export type AppIconName = IconName;
 
 /** Decorative unless it gets a `label`, which then is its accessible name. */
 export function AppIcon({ name, label, className = '' }: { name: IconName; label?: string; className?: string }) {

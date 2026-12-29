@@ -59,7 +59,7 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                                     type="search"
                                     readOnly
                                     aria-disabled="true"
-                                    aria-label={t('search.placeholder')}
+                                    aria-label={t('search.unavailable')}
                                     placeholder={t('search.placeholder')}
                                 />
                             </span>

@@ -37,7 +37,6 @@ export default function Login() {
                     hideLabel
                     type="password"
                     name="password"
-                    icon="password"
                     autoComplete="current-password"
                     required
                     value={form.data.password}

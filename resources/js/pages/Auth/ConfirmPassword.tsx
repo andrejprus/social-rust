@@ -24,7 +24,6 @@ export default function ConfirmPassword() {
                 <Field
                     label={t('field.password')}
                     name="password"
-                    icon="password"
                     type="password"
                     autoComplete="current-password"
                     required

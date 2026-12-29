@@ -116,7 +116,12 @@ export function Select({
                         aria-activedescendant={open ? `${id}-${active}` : undefined}
                         aria-invalid={error ? true : undefined}
                         aria-describedby={error ? errorId(id) : undefined}
-                        onClick={() => (open ? close() : show())}
+                        onClick={() => {
+                            // Safari does not focus a clicked button, and the keys are read here.
+                            button.current?.focus();
+                            if (open) close();
+                            else show();
+                        }}
                         onKeyDown={onKeyDown}
                     >
                         <span className="truncate">{selected?.label ?? t('select.placeholder')}</span>

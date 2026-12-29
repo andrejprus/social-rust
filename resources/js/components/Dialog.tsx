@@ -43,6 +43,10 @@ function Modal({ title, icon = 'about', onClose, children }: Omit<Props, 'open'>
                 event.preventDefault();
                 onClose();
             }}
+            // The browser may close it on its own, for example on a second Escape.
+            onClose={(event) => {
+                if (!event.currentTarget.open) onClose();
+            }}
             onClick={(event) => {
                 if (event.target === event.currentTarget) onClose();
             }}

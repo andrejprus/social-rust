@@ -76,7 +76,6 @@ export default function Register({ minimumAge }: { minimumAge: number }) {
                 <Field
                     label={t('field.password')}
                     name="password"
-                    icon="password"
                     type="password"
                     autoComplete="new-password"
                     required
@@ -87,7 +86,6 @@ export default function Register({ minimumAge }: { minimumAge: number }) {
                 <Field
                     label={t('field.password_confirmation')}
                     name="password_confirmation"
-                    icon="password"
                     type="password"
                     autoComplete="new-password"
                     required

@@ -69,7 +69,6 @@ export default function Security() {
                     <Field
                         label={t('field.new_password')}
                         name="password"
-                        icon="password"
                         type="password"
                         autoComplete="new-password"
                         required
@@ -80,7 +79,6 @@ export default function Security() {
                     <Field
                         label={t('field.password_confirmation')}
                         name="password_confirmation"
-                        icon="password"
                         type="password"
                         autoComplete="new-password"
                         required
