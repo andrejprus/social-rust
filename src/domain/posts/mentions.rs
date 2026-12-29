@@ -16,7 +16,7 @@ use super::{audience, list::excerpt, revisions};
 use crate::domain::friends::{self, Page, PersonSummary};
 use crate::domain::privacy::policy::{self, TagStatus};
 use crate::domain::privacy::profile::{may_see_card, may_see_card_as_told};
-use crate::domain::{accounts, blocking, profiles};
+use crate::domain::{accounts, blocking, follows, profiles};
 use crate::events::MentionSignalled;
 use crate::models::{AVATAR_PATH, Audience, MentionStatus, Post, PostMention, User};
 
@@ -162,6 +162,30 @@ pub(crate) async fn sync(post: &Post, blocks: &[Block]) -> laravel::Result<Vec<u
     Ok(fresh)
 }
 
+/// Whether each person may still be linked, asked again as the post goes out: a draft may
+/// have named them days before. Whoever may not be becomes words. Call inside the
+/// transaction that publishes.
+pub(crate) async fn recheck(post: &Post) -> laravel::Result<()> {
+    for mut row in rows(post.id).await? {
+        if row.removed_at.is_some() || still_allowed(post.author_id, row.user_id).await? {
+            continue;
+        }
+        update!(row {
+            removed_at: Some(now())
+        })
+        .await?;
+    }
+
+    Ok(())
+}
+
+async fn still_allowed(author: u64, target: u64) -> laravel::Result<bool> {
+    match User::find(target).await? {
+        Some(user) => allowed(author, &user).await,
+        None => Ok(false),
+    }
+}
+
 /// A public mention waits for the person's consent where they ask for that; with a narrower
 /// audience there is nothing to ask. Answers already given stay.
 pub(crate) async fn consent(post: &Post) -> laravel::Result<()> {
@@ -197,6 +221,8 @@ pub(crate) async fn signal(post: &Post, only: Option<&[u64]>) -> laravel::Result
             || only.is_some_and(|only| !only.contains(&row.user_id))
             || row.notified_at.is_some_and(|at| at > quiet_since)
             || !audience::can_read(post, Some(row.user_id)).await?
+            // The time between publishing and telling is long enough to change one's mind.
+            || !still_allowed(post.author_id, row.user_id).await?
         {
             continue;
         }
@@ -327,7 +353,8 @@ pub async fn project(
             };
             let row = held.get(&user).filter(|row| row.removed_at.is_none());
             let words = covered(&written, mark);
-            let target = !told && viewer == Some(user);
+            // Only a mention the server accepted marks words as the reader's own name.
+            let target = !told && viewer == Some(user) && row.is_some();
             let renamed = person.name.as_ref().filter(|name| **name != words).cloned();
             let linkable = row.is_some_and(|row| {
                 matches!(row.status, MentionStatus::Linked | MentionStatus::Accepted)
@@ -546,7 +573,8 @@ fn listed(user: u64, inbox: Inbox) -> Condition {
     let held = col("post_mentions.removed_at").is_null() & status & col("post_mentions.post_id").is_in(posts);
 
     match inbox {
-        Inbox::Sent => held,
+        // Nobody stays listed past a block, in either direction.
+        Inbox::Sent => held & follows::around("post_mentions.user_id", user),
         _ => col("post_mentions.user_id").eq(user) & held,
     }
 }

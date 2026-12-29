@@ -124,12 +124,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.88**
+**Current version 02.91**
 
 ### 2026-12-29
 
 #### Posts
 
+- **02.91** · A refused mention no longer highlights words as the reader's name
+- **02.90** · A block now removes a waiting mention request from your sent list
+- **02.89** · Permission to mention somebody is checked again when the post is published
 - **02.88** · The link card form keeps what you saved, the card stays when tracking tags are removed and names the page's language
 - **02.87** · A co-author's approval now covers the link card too, and a waiting scheduled post says why
 - **02.86** · Demo accounts show co-authors, posts with an end and link cards

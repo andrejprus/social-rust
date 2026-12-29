@@ -379,6 +379,7 @@ pub(crate) async fn go_live(post: &mut Post, blocks: &[Block], undo: i64) -> lar
     })
     .await?;
     drafts::shelve_others(post).await?;
+    mentions::recheck(post).await?;
     polls::sync(post, blocks).await?;
     super::cards::sync(post, blocks).await?;
     AnnouncePost {
