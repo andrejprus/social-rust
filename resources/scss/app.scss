@@ -876,22 +876,27 @@
     }
 
     /* The day in view stays at hand; the next one takes its place. */
-    .feed-day,
-    .feed-new:not(:empty) {
-        @apply sticky z-[5] flex items-center justify-center gap-2 text-sm font-semibold;
+    .feed-day {
+        @apply sticky z-[5] flex items-center justify-center gap-2 bg-canvas py-1 text-sm font-semibold;
         top: calc(3.5rem + env(safe-area-inset-top) + 1px);
     }
 
-    .feed-day {
-        @apply bg-canvas py-1;
-    }
-
+    /* The count of new posts floats low, clear of the held title and of its buttons. */
     .feed-new {
-        @apply z-10;
+        @apply pointer-events-none fixed inset-x-0 z-20 flex justify-center;
+        bottom: calc(8rem + env(safe-area-inset-bottom));
+
+        > * {
+            @apply pointer-events-auto shadow-lg;
+        }
 
         /* Silent, it takes no room but stays there to be heard. */
         &:empty {
             @apply absolute;
+        }
+
+        @media (width >= 64rem) {
+            bottom: 1.5rem;
         }
     }
 

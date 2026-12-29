@@ -54,7 +54,11 @@ export default function History({ entries, q, private: hidden, days }: Props) {
                 if (status !== 200) return failure();
                 // The row goes with the focus in it: its neighbour takes over.
                 const row = document.querySelector(`[data-entry="${id}"]`);
-                const next = (row?.nextElementSibling ?? row?.previousElementSibling) as HTMLElement | null;
+                let next = (row?.nextElementSibling ?? row?.previousElementSibling) as HTMLElement | null;
+                if (!next) {
+                    next = document.querySelector<HTMLElement>('main h1');
+                    if (next) next.tabIndex = -1;
+                }
                 next?.focus();
                 setRemoved((held) => [...held, id]);
                 toast('feed.history_removed');
@@ -147,33 +151,41 @@ export default function History({ entries, q, private: hidden, days }: Props) {
                         </div>
                     )}
                 >
-                    <ul className="rows card-body">
-                        {shown.map((entry) => (
-                            <li key={entry.id} data-entry={entry.id} tabIndex={-1} className="row flex-wrap">
-                                <Avatar user={entry.author} className="avatar-small" />
-                                <div className="min-w-0 flex-1">
-                                    <Link href={`/posts/${entry.id}`} className="link break-words">
-                                        {entry.excerpt || t('posts.open')}
-                                    </Link>
-                                    <p className="muted break-words">
-                                        {t('feed.history_by', { name: entry.author.name })}
-                                        {' · '}
-                                        <When text="feed.history_shown" at={entry.shownAt} time />
-                                    </p>
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    icon="clear"
-                                    busy={removing === entry.id}
-                                    aria-label={t('feed.history_remove_label', { name: entry.author.name })}
-                                    onClick={() => remove(entry.id)}
-                                >
-                                    {t('feed.history_remove')}
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
+                    {shown.length === 0 ? (
+                        <EmptyState
+                            icon="history"
+                            title={t('feed.history_empty_title')}
+                            text={t('feed.history_empty_text')}
+                        />
+                    ) : (
+                        <ul className="rows card-body">
+                            {shown.map((entry) => (
+                                <li key={entry.id} data-entry={entry.id} tabIndex={-1} className="row flex-wrap">
+                                    <Avatar user={entry.author} className="avatar-small" />
+                                    <div className="min-w-0 flex-1">
+                                        <Link href={`/posts/${entry.id}`} className="link break-words">
+                                            {entry.excerpt || t('posts.open')}
+                                        </Link>
+                                        <p className="muted break-words">
+                                            {t('feed.history_by', { name: entry.author.name })}
+                                            {' · '}
+                                            <When text="feed.history_shown" at={entry.shownAt} time />
+                                        </p>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        icon="clear"
+                                        busy={removing === entry.id}
+                                        aria-label={t('feed.history_remove_label', { name: entry.author.name })}
+                                        onClick={() => remove(entry.id)}
+                                    >
+                                        {t('feed.history_remove')}
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </InfiniteScroll>
             )}
         </AppLayout>

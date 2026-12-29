@@ -16,6 +16,12 @@ export interface Reading {
     silent: boolean;
 }
 
+/** At least half of the card is on the screen, or it fills half of the screen. */
+export const halfSeen = (entry: IntersectionObserverEntry) =>
+    entry.isIntersecting &&
+    (entry.intersectionRatio >= 0.5 ||
+        (entry.rootBounds !== null && entry.intersectionRect.height >= entry.rootBounds.height / 2));
+
 /** The first and last card of the stretch read without a gap that holds a card just read. */
 export function stretch(cards: string[], read: Set<string>, fresh: Set<string>): [string, string] | undefined {
     let from = 0;
@@ -85,7 +91,7 @@ export function useSeen(cards: string, reading: Reading) {
             (entries) => {
                 for (const entry of entries) {
                     const id = (entry.target as HTMLElement).dataset.post!;
-                    if (!entry.isIntersecting) {
+                    if (!halfSeen(entry)) {
                         visible.current.delete(entry.target);
                         leave(id);
                         continue;
@@ -110,18 +116,19 @@ export function useSeen(cards: string, reading: Reading) {
                 }
                 later();
             },
-            // Half of a card, or half of the screen for a card taller than it.
-            { threshold: [0, 0.5], rootMargin: '0px 0px -25% 0px' },
+            // Steps fine enough to notice when a card taller than the screen fills half of it.
+            { threshold: Array.from({ length: 21 }, (_, step) => step / 20), rootMargin: '0px 0px -25% 0px' },
         );
         for (const card of root.querySelectorAll<HTMLElement>('[data-post]')) observer.observe(card);
         const held = dwell.current;
 
         return () => {
             observer.disconnect();
-            visible.current.clear();
             for (const id of held.keys()) window.clearTimeout(held.get(id));
             held.clear();
+            // The last report still needs what was on the screen.
             if (timer.current !== undefined) send();
+            visible.current.clear();
         };
     }, [cards, tab, ranged, zone, silent]);
 

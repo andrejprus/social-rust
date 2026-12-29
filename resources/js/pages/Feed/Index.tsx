@@ -202,7 +202,7 @@ export default function Feed({
     const jump = (where: { date: string } | { at: string }) =>
         router.get(
             '/feed',
-            { tab, ...filled({ ...filters, zone }), ...where },
+            { tab, ...filled({ ...filters }), zone, ...where },
             action.track('day', {
                 only: ['posts', 'filters', 'resumed', 'window', 'day'],
                 reset: ['posts'],
@@ -215,15 +215,23 @@ export default function Feed({
         jump({ date });
     };
     // The wish for the newest is for this once: it does not stay in the address.
-    const newest = () =>
+    // The filters stay: what was counted as new matched them.
+    const newest = () => {
+        const chosen = { tab, ...filled({ ...filters }) };
         router.get(
             '/feed',
-            { tab, fresh: 1 },
+            { ...chosen, fresh: 1 },
             action.track('refresh', {
                 preserveState: false,
-                onSuccess: () => router.replace({ url: `/feed?tab=${tab}`, preserveState: true, preserveScroll: true }),
+                onSuccess: () =>
+                    router.replace({
+                        url: `/feed?${new URLSearchParams(chosen)}`,
+                        preserveState: true,
+                        preserveScroll: true,
+                    }),
             }),
         );
+    };
 
     return (
         <AppLayout title={t('nav.home')} endless>

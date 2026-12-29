@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 03.11**
+**Current version 03.12**
 
 ## 2026-12-29
 
 ### Feed
 
+- **03.12** · A post counts as read only when at least half of it stays on the screen, and new posts you ask for are brought into view with your filters kept
 - **03.11** · Fixed a page link that could show a post still within its undo time
 - **03.10** · Day headings, a count of posts left, a pause after a chosen number of posts, a button back to the top and J and K to move between posts
 - **03.09** · Open the feed on any day or the start of a week and return to where you were

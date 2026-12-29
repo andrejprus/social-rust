@@ -13,6 +13,8 @@ import type { FeedItem } from './types';
 export interface Marking {
     mark: (id: string, read: boolean) => void;
     until: (id: string) => void;
+    /** The post whose mark is being saved. */
+    busy: string | null;
 }
 
 /** One post of a feed, with what marks it out and the way to open it. */
@@ -55,6 +57,7 @@ export function FeedCard({
                     <Menu
                         label={t('feed.marks', { name: post.author.name })}
                         icon="expand"
+                        busy={marking.busy === item.id}
                         trigger={<AppIcon name="done" />}
                         triggerClass="control-button"
                         items={[

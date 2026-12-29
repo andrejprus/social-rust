@@ -225,7 +225,12 @@ pub async fn show(
     let window_of = json!({
         // A page that starts elsewhere is another list; the pages after it are the same one.
         "key": format!(
-            "{tab}.{slice}.{day}.{at}",
+            "{tab}.{slice}.{day}.{at}.{source}.{format}.{period}.{read}.{language}",
+            source = filters.source,
+            format = filters.format,
+            period = filters.period,
+            read = filters.read,
+            language = filters.language,
             tab = tab.as_str(),
             slice = cursor.slice.as_microsecond(),
             day = reading.date.as_deref().unwrap_or_default(),

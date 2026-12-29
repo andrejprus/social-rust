@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, ty
 import { useDismiss } from '../lib/control';
 import { AppIcon, type IconName } from './AppIcon';
 import { ThemeIcon } from './icons';
+import { Spinner } from './Loading';
 import { Tooltip } from './Tooltip';
 
 export interface MenuItem {
@@ -26,6 +27,7 @@ export function Menu({
     items,
     className = '',
     panelClass = '',
+    busy = false,
 }: {
     label: string;
     icon: IconName;
@@ -34,6 +36,8 @@ export function Menu({
     items: MenuItem[];
     className?: string;
     panelClass?: string;
+    /** What was chosen is still being done. */
+    busy?: boolean;
 }) {
     const id = useId();
     const root = useRef<HTMLDivElement>(null);
@@ -96,10 +100,13 @@ export function Menu({
                     aria-haspopup="menu"
                     aria-expanded={open !== false}
                     aria-controls={id}
-                    onClick={() => setOpen(open ? false : 'first')}
+                    aria-busy={busy || undefined}
+                    // Not `disabled`, which would drop the focus the menu has just given back.
+                    aria-disabled={busy || undefined}
+                    onClick={() => !busy && setOpen(open ? false : 'first')}
                 >
                     <span className="sr-only">{label}</span>
-                    <span aria-hidden="true">{trigger}</span>
+                    {busy ? <Spinner /> : <span aria-hidden="true">{trigger}</span>}
                     <AppIcon name={icon} className="menu-icon" />
                 </button>
             </Tooltip>

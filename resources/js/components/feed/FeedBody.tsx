@@ -1,5 +1,5 @@
 import { Link, useRemember } from '@inertiajs/react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useT } from '../../lib/i18n';
 import { AppIcon } from '../AppIcon';
@@ -8,7 +8,7 @@ import { Avatar, Button, buttonClass } from '../ui';
 import type { PostView } from '../posts/types';
 import { Card, GoneCard } from './FeedCard';
 import { FeedList } from './FeedList';
-import { useKeptPlace } from './scroll';
+import { goTo } from './scroll';
 import { useFeedSync } from './sync';
 import type { FeedFilters, FeedPosts, FeedTab, FeedWindow } from './types';
 
@@ -47,10 +47,17 @@ export function FeedBody({
     empty: ReactNode;
 }) {
     const t = useT();
-    const root = useRef<HTMLDivElement>(null);
     const cards = useRef<HTMLDivElement>(null);
     const sync = useFeedSync({ tab, filters, window: slice, items: posts.data, root: cards, onTabs });
-    const kept = useKeptPlace(root, sync.revealed.map((item) => item.id).join(' '));
+    const [asking, setAsking] = useState<'reveal' | 'retry' | null>(null);
+    // The first of the posts just asked for, to be gone to once it is on the page.
+    const [first, setFirst] = useState<string | null>(null);
+    useEffect(() => {
+        const card = first && cards.current?.querySelector<HTMLElement>(`[data-post="${first}"]`);
+        if (!card) return;
+        goTo(card);
+        setFirst(null);
+    }, [first, sync.revealed]);
     const { count, authors } = sync.fresh;
     // A list that does not start at the newest cannot have new posts slipped in above it. Only
     // the pages that can tell say how much is above, so what was said last is kept.
@@ -60,11 +67,19 @@ export function FeedBody({
     }, [posts.above, setAbove]);
     const reveal = () => {
         if (above > 0 || posts.data.length === 0) return onNewest();
-        kept();
-        void sync.check(true).then((delta) => {
-            // Too many to slip in: the feed is read again from the top.
-            if (delta && !delta.items && delta.fresh.count > 0) onNewest();
-        });
+        setAsking('reveal');
+        void sync
+            .check(true)
+            .then((delta) => {
+                if (delta?.items?.length) setFirst(delta.items[0].id);
+                // Too many to slip in: the feed is read again from the top.
+                else if (delta && !delta.items && delta.fresh.count > 0) onNewest();
+            })
+            .finally(() => setAsking(null));
+    };
+    const retry = () => {
+        setAsking('retry');
+        void sync.check().finally(() => setAsking(null));
     };
 
     return (
@@ -72,7 +87,7 @@ export function FeedBody({
             {/* Said to a screen reader without moving the focus. */}
             <div role="status" className="feed-new">
                 {count > 0 && (
-                    <Button type="button" icon="move-up" onClick={reveal}>
+                    <Button type="button" icon="move-up" busy={asking === 'reveal'} onClick={reveal}>
                         {t('feed.new_posts', { count })}
                         <span className="flex" aria-hidden="true">
                             {authors.map((author) => (
@@ -102,7 +117,7 @@ export function FeedBody({
                         <AppIcon name="offline" />
                         {t('feed.check_failed')}
                     </span>
-                    <Button type="button" variant="secondary" icon="refresh" onClick={() => void sync.check()}>
+                    <Button type="button" variant="secondary" icon="refresh" busy={asking === 'retry'} onClick={retry}>
                         {t('state.retry')}
                     </Button>
                 </p>
@@ -138,10 +153,10 @@ export function FeedBody({
                     silent={silent}
                     keys={keys}
                     sessionLimit={sessionLimit}
+                    remember={slice.key}
                     remaining={posts.remaining}
                     above={posts.above}
                     oldest={posts.oldest}
-                    root={root}
                     onNewest={onNewest}
                 />
             )}

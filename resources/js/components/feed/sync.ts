@@ -59,8 +59,9 @@ export function applied(
     shown: (id: string) => PostView | undefined,
     height: (id: string) => number,
 ): State {
-    // An answer that was overtaken changes nothing.
-    if (delta.seq < state.seq) return state;
+    // An answer that was overtaken changes nothing. One that asks for a reload always counts:
+    // its number is lower when the page is ahead of the log.
+    if (!delta.refresh && delta.seq < state.seq) return state;
     const gone = { ...state.gone };
     const patched = { ...state.patched };
     const waiting = { ...state.waiting };
@@ -155,7 +156,7 @@ export function useFeedSync({
                     );
                     if (lost) {
                         const at = cards.indexOf(card(lost)!);
-                        (cards[at + 1] ?? cards[at - 1])?.focus();
+                        (cards[at + 1] ?? cards[at - 1])?.focus({ preventScroll: true });
                     }
                     setFailed(false);
                     held.current.onTabs?.(data.tabs);

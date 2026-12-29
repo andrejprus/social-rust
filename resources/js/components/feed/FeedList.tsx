@@ -1,5 +1,5 @@
 import { InfiniteScroll, router, usePage, useRemember } from '@inertiajs/react';
-import { Fragment, useEffect, useState, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { useT } from '../../lib/i18n';
 import { useSeen } from '../../lib/seen';
@@ -31,14 +31,19 @@ function useMarks(items: FeedItem[]) {
     const [marks, setMarks] = useRemember<Record<string, boolean>>({}, 'feed-marks');
     const [boundary, setBoundary] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [marking, setMarking] = useState<string | null>(null);
     const failed = () => toast('feed.mark_failed', 'error');
-    const mark = (id: string, read: boolean) =>
-        sendJson(read ? 'PUT' : 'DELETE', `/feed/reads/${id}`, {})
+    const mark = (id: string, read: boolean) => {
+        setMarking(id);
+
+        return sendJson(read ? 'PUT' : 'DELETE', `/feed/reads/${id}`, {})
             .then(({ status }) => {
                 if (status !== 200) return failed();
                 setMarks((previous) => ({ ...previous, [id]: read }));
             })
-            .catch(failed);
+            .catch(failed)
+            .finally(() => setMarking(null));
+    };
     const confirm = () => {
         const from = items.findIndex((item) => item.id === boundary);
         setBusy(true);
@@ -57,7 +62,7 @@ function useMarks(items: FeedItem[]) {
 
     return {
         unread: (item: FeedItem) => (item.id in marks ? !marks[item.id] : item.unread),
-        marking: { mark: (id: string, read: boolean) => void mark(id, read), until: setBoundary },
+        marking: { mark: (id: string, read: boolean) => void mark(id, read), until: setBoundary, busy: marking },
         boundary,
         busy,
         confirm,
@@ -80,10 +85,10 @@ export function FeedList({
     silent = false,
     keys = false,
     sessionLimit = 0,
+    remember = '',
     remaining,
     above,
     oldest,
-    root,
     onNewest,
 }: {
     items: FeedItem[];
@@ -98,10 +103,11 @@ export function FeedList({
     silent?: boolean;
     keys?: boolean;
     sessionLimit?: number;
+    /** Which reading of the feed what is remembered here belongs to. */
+    remember?: string;
     remaining?: number;
     above?: number;
     oldest?: string | null;
-    root?: RefObject<HTMLDivElement | null>;
     onNewest?: () => void;
 }) {
     const t = useT();
@@ -115,7 +121,7 @@ export function FeedList({
     useCardKeys(list, keys);
     const marks = useMarks(all);
     const [refused, setRefused] = useState(false);
-    const [allowed, setAllowed] = useRemember(sessionLimit, 'feed-allowed');
+    const [allowed, setAllowed] = useRemember(sessionLimit, `feed-allowed:${remember}`);
     // The server says the counts with the pages that can: the last one said holds.
     const [counts, setCounts] = useState({ remaining, above, oldest });
     // Weekdays and months are written by the browser, so the first render shows the plain date.
@@ -134,7 +140,11 @@ export function FeedList({
     const failed = rescuedProps?.includes('posts') || refused;
     const total = items.length + (counts.remaining ?? 0) + (counts.above ?? 0);
     const day = (item: FeedItem) => (item.post.publishedAt ? dayIn(item.post.publishedAt, zone) : '');
+    // Left to itself the component would hold the list's own box in place, which does not move
+    // when posts are added inside it, and undo what keeps the card being read where it is.
+    const unheld = useRef<HTMLSpanElement>(null);
     const scrollParams = {
+        onBeforeUpdate: () => kept(),
         onStart: () => setRefused(false),
         onHttpException: () => setRefused(true),
         onNetworkError: () => setRefused(true),
@@ -149,13 +159,11 @@ export function FeedList({
         );
 
     return (
-        <div
-            ref={(node) => {
-                if (root) root.current = node;
-            }}
-        >
+        <div>
+            <span ref={unheld} hidden />
             <InfiniteScroll
                 data="posts"
+                itemsElement={unheld}
                 manual
                 preserveUrl
                 params={scrollParams}
@@ -168,10 +176,7 @@ export function FeedList({
                                 icon={failed ? 'refresh' : 'collapse'}
                                 busy={loading}
                                 className="w-full"
-                                onClick={() => {
-                                    kept();
-                                    fetch();
-                                }}
+                                onClick={fetch}
                             >
                                 {t(failed ? 'state.retry' : 'feed.show_newer')}
                             </Button>
