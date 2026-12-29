@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 02.77**
+**Current version 02.80**
 
 ## 2026-12-29
 
 ### Posts
 
+- **02.80** · Late, held or failed publications are shown to their author instead of going out silently
+- **02.79** · A queue of scheduled posts: move one or several, publish early, take them back to drafts or hold them all
+- **02.78** · Schedule a finished draft for a date, time and time zone, with a warning when that time comes twice, never or close to another post
 - **02.77** · Tabs in code pasted into a code block are kept
 - **02.76** · Copied blocks keep their structure in another tab, and new blocks and pictures land exactly where they were asked for
 - **02.75** · Cutting and pasting inside the editor keeps list levels, pictures, column settings, polls and bold or italic text from other editors

@@ -1,3 +1,4 @@
+mod dispatch_posts;
 mod expire_friend_requests;
 mod inspire;
 mod maintain_posts;
@@ -12,4 +13,8 @@ fn schedule(schedule: &mut Schedule) {
     schedule.command("accounts:purge-unverified").daily();
     schedule.command("friends:expire-requests").daily();
     schedule.command("posts:maintenance").hourly();
+    schedule
+        .command("posts:dispatch-due")
+        .every_minute()
+        .without_overlapping();
 }

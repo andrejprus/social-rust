@@ -31,6 +31,7 @@ export interface PostRow {
 const stageIcons: Record<PostStage, IconName> = {
     draft: 'edit',
     shelved: 'saved',
+    scheduled: 'calendar',
     published: 'done',
     archived: 'saved',
     trashed: 'delete',

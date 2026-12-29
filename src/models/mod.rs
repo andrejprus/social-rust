@@ -29,8 +29,8 @@ pub use password_reset::{PasswordReset, PasswordResetFactory, RecoveryRequest, R
 pub use poll::{PollAnswer, PollBallot, PollOption, PostPoll};
 pub use post::{
     EditKind, ExceptionRule, MentionStatus, Post, PostAttachment, PostAudienceChange, PostAudienceList,
-    PostAudienceMember, PostBlockUsage, PostFactory, PostFormat, PostMention, PostRevision, PostShareLink, PostStage,
-    PostTopic, RevisionKind,
+    PostAudienceMember, PostBlockUsage, PostFactory, PostFormat, PostMention, PostPublishRun, PostQueuePause,
+    PostRevision, PostShareLink, PostStage, PostTopic, RevisionKind, RunStatus,
 };
 pub use privacy::{
     AudienceListEntry, AudienceMemberEntry, AudienceMemberEntryFactory, AudienceRule, AudienceRuleFactory, BulkStatus,

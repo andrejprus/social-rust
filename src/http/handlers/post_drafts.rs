@@ -75,6 +75,9 @@ async fn autosave(user: &User, target: Target, form: Compose) -> laravel::Result
                 .with_status(StatusCode::CONFLICT))
         }
         Saved::NotFound => laravel::abort!(404),
+        Saved::Scheduled => Ok(Json(json!({ "scheduled": true }))
+            .into_response()
+            .with_status(StatusCode::CONFLICT)),
         Saved::Published => Ok(Json(json!({ "published": true }))
             .into_response()
             .with_status(StatusCode::CONFLICT)),

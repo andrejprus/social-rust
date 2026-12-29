@@ -60,6 +60,8 @@ Each post has its own audience: everyone, members, friends, close friends, chose
 
 While somebody writes, the draft is saved after a short pause and says when it is not. Every save is checked against the version it started from: a draft changed in another tab is merged block by block, and blocks both sides changed are shown side by side. `/posts/drafts` searches and filters drafts, puts them aside and deletes pictures nothing shows any more; a draft keeps checkpoints (before a large paste or a clearing) and named points, and can be branched, compared and merged. A published post can be corrected at the same address, with a note and a history that readers see only if the author opens it, pinned to the profile (at most `POST_MAX_PINS`, 3), moved to the archive or deleted. A deleted post is gone from every address at once and can be restored for `POST_TRASH_DAYS` (30) days; `posts:maintenance` runs hourly and removes what is past that. A profile lists the posts its visitor may read, pinned ones first.
 
+A finished draft can be published later: the author picks a date, a time and a time zone, is told when clocks make that time come twice or never, sees other posts close to it and is offered the next free time. A scheduled post is not written on until it is taken off the schedule. `/posts/scheduled` moves one post or several at once, publishes early, returns posts to the drafts and holds the whole queue. `posts:dispatch-due` runs every minute (the scheduler and a queue worker have to run): the author's rights and the post are checked again at that moment, each time of a post is taken up once, a failure is retried on a growing delay and then left for the author, and a post more than `POST_SKIP_AFTER_HOURS` (24) late goes back to the drafts instead of going out. Posts within `POST_NEIGHBOUR_MINUTES` (30) of each other are pointed out. Pages with a time zone and a queue of their own are not built.
+
 Typing `@` and a name in the composer offers people, friends first, with their photo and handle. A name becomes a link only for somebody who lets the author mention them (friends by default; members or nobody under Settings, Privacy) and with whom no block stands; otherwise it stays plain text, and the composer says so before publishing. Erasing a letter of the name removes the link. Nobody is told of a mention in a draft, and nobody twice within a day for one post. A mention in a post open to everyone waits for the person's consent unless they switch that off. The mentioned person accepts, declines or later removes their own mention under `/posts/mentions` or below the post; the post itself stays. A reader with a block against a mentioned person sees "someone" in place of the name. Pages and several authors per post are not built, so only people can be mentioned.
 
 A post can ask a poll: one answer, several (with a limit), a ranking or a rating on a scale, with an optional hint, pictures per answer, a closing time after publication, a quorum and results hidden until the end. Answers are reordered by dragging, with the arrow keys or with buttons, and answers worded alike are merged when the post is published. Voters confirm their vote, can change or withdraw it until voting closes, may abstain and, where the author lets them, add an answer. Only verified members who can read the post vote. A ballot is stored under a signature the application makes from the poll and the voter, not under their name. Results are a table with the number of people they are shares of, ties and the quorum; while they are hidden no numbers reach the browser. Once somebody has voted, corrections can no longer change the question, its answers or its rules.
@@ -116,12 +118,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.77**
+**Current version 02.80**
 
 ### 2026-12-29
 
 #### Posts
 
+- **02.80** · Late, held or failed publications are shown to their author instead of going out silently
+- **02.79** · A queue of scheduled posts: move one or several, publish early, take them back to drafts or hold them all
+- **02.78** · Schedule a finished draft for a date, time and time zone, with a warning when that time comes twice, never or close to another post
 - **02.77** · Tabs in code pasted into a code block are kept
 - **02.76** · Copied blocks keep their structure in another tab, and new blocks and pictures land exactly where they were asked for
 - **02.75** · Cutting and pasting inside the editor keeps list levels, pictures, column settings, polls and bold or italic text from other editors

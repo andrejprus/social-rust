@@ -4,6 +4,8 @@ import { AppIcon } from '../../components/AppIcon';
 import { CopyLink } from '../../components/CopyLink';
 import { PostArticle } from '../../components/posts/PostArticle';
 import { PostLifeActions, type Pin } from '../../components/posts/PostLifeActions';
+import type { Planned } from '../../components/posts/ScheduleDialog';
+import { ScheduledActions } from '../../components/posts/ScheduledActions';
 import { postAudienceIcons, type PostAudience, type PostView } from '../../components/posts/types';
 import { UndoPublication } from '../../components/posts/UndoPublication';
 import { buttonClass } from '../../components/ui';
@@ -20,7 +22,12 @@ export default function Show({
     pinned = false,
     pins = [],
     maxPins = 3,
+    version = null,
+    schedule = null,
 }: {
+    /** Of one's own post, for the changes that name it. */
+    version?: number | null;
+    schedule?: Planned | null;
     post: PostView;
     own: boolean;
     shared: boolean;
@@ -53,6 +60,9 @@ export default function Show({
                     {post.stage === 'draft' && <p className="muted">{t('posts.is_draft')}</p>}
                     {post.stage === 'shelved' && <p className="muted">{t('posts.is_shelved')}</p>}
                     {post.stage === 'archived' && <p className="muted">{t('posts.is_archived')}</p>}
+                    {schedule && version !== null && (
+                        <ScheduledActions post={post.id} version={version} planned={schedule} />
+                    )}
                     {pinned && (
                         <p className="label-icon">
                             <AppIcon name="pin" />

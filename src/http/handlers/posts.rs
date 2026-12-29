@@ -18,6 +18,7 @@ use crate::domain::posts::audience::{self, Choice, ChoiceError, Reach};
 use crate::domain::posts::blocks;
 use crate::domain::posts::content::{self, Block, ContentError, PollFault};
 use crate::domain::posts::list::{self, Filters};
+use crate::domain::posts::schedule;
 use crate::domain::posts::share::{self, Opened};
 use crate::domain::posts::write::{self, Saved, Submission, Target, Undone, Uploaded};
 use crate::domain::posts::{self, life, view};
@@ -363,6 +364,8 @@ async fn draft_value(post: &Post) -> laravel::Result<Value> {
         "choice": audience::stored(post).await?,
         "language": view.language,
         "topics": view.topics,
+        // Why it did not go out at its time.
+        "scheduleProblem": post.schedule_problem,
     }))
 }
 
@@ -378,7 +381,8 @@ pub async fn edit(
     match post.stage {
         PostStage::Published => return super::post_life::correcting(&post).await,
         PostStage::Draft | PostStage::Shelved => {}
-        PostStage::Archived | PostStage::Trashed => {
+        // Taken off the schedule before it is written on; the post page offers that.
+        PostStage::Scheduled | PostStage::Archived | PostStage::Trashed => {
             return Ok(Redirect::to(format!("/posts/{id}")).into_response());
         }
     }
@@ -426,6 +430,7 @@ async fn submit(user: &User, target: Target, form: Compose) -> laravel::Result<R
         Saved::NotFound => laravel::abort!(404),
         Saved::Stale => Err(invalid("version", lang::get!("posts.stale"))),
         Saved::Published => Err(invalid("version", lang::get!("posts.already_published"))),
+        Saved::Scheduled => Err(invalid("version", lang::get!("schedule.locked"))),
         Saved::Content(error) => Err(content_error(error)),
         Saved::Audience(error) => Err(choice_error(error)),
         Saved::UnknownTopic => Err(invalid("topics", lang::get!("follow.unknown_topic"))),
@@ -485,6 +490,7 @@ pub async fn store_picture(
         Uploaded::Done(public_id) => Ok(editing(&public_id, safe(form.from.as_deref()))),
         Uploaded::NotFound => laravel::abort!(404),
         Uploaded::Published => Err(invalid("image", lang::get!("posts.already_published"))),
+        Uploaded::Scheduled => Err(invalid("image", lang::get!("schedule.locked"))),
         Uploaded::TooMany => Err(content_error(ContentError::TooManyImages)),
         Uploaded::Unreadable => Err(invalid("image", lang::get!("posts.picture_unreadable"))),
     }
@@ -526,6 +532,17 @@ async fn guarded(post: &Post, response: impl IntoResponse, shared: bool) -> lara
     Ok(response)
 }
 
+/// What the author of a scheduled post is shown about its time.
+fn planned(post: &Post) -> Option<Value> {
+    let (PostStage::Scheduled, Some(at)) = (post.stage, post.scheduled_at) else {
+        return None;
+    };
+    let zone = post.scheduled_zone.as_deref().unwrap_or("UTC");
+    let (date, time) = schedule::local(at, zone)?;
+
+    Some(json!({ "at": at, "zone": zone, "date": date, "time": time, "problem": post.schedule_problem }))
+}
+
 async fn reading(post: &Post, viewer: Option<u64>, token: Option<&str>) -> laravel::Result<Page> {
     let Some(view) = view::view(post, viewer, token).await? else {
         laravel::abort!(404);
@@ -540,6 +557,7 @@ async fn reading(post: &Post, viewer: Option<u64>, token: Option<&str>) -> larav
             "shared" => token.is_some(),
             "undoUntil" => own.then_some(post.announce_at).flatten().filter(|_| write::can_undo(post)),
             "audience" => own.then(|| post.audience.clone()),
+            "schedule" => own.then(|| planned(post)).flatten(),
             "version" => own.then_some(post.version),
             "pinned" => life::is_pinned(post),
             "pins" => if own { life::pinned(post.author_id).await? } else { Vec::new() },

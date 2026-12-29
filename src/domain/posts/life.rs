@@ -527,7 +527,8 @@ pub async fn unarchive(author: u64, public_id: &str, confirmed: bool) -> laravel
 /// nobody else.
 fn stage_named(name: Option<&str>) -> PostStage {
     name.and_then(PostStage::parse)
-        .filter(|stage| *stage != PostStage::Trashed)
+        // A time set before the deletion is not kept: it may be long past.
+        .filter(|stage| !matches!(stage, PostStage::Trashed | PostStage::Scheduled))
         .unwrap_or(PostStage::Draft)
 }
 
@@ -576,6 +577,9 @@ pub async fn trash(author: u64, public_id: &str) -> laravel::Result<Thrown> {
             version: next,
             trashed_at: Some(now()),
             trashed_from: Some(from.as_str().to_owned()),
+            scheduled_at: None::<Timestamp>,
+            scheduled_zone: None::<String>,
+            schedule_problem: None::<String>,
             purge_after: Some(now() + (days * 24).hours()),
             set_aside_audience: mark,
         })

@@ -26,6 +26,8 @@ import type { PictureSpot } from '../../components/posts/editor/commands';
 import type { BlockRules } from '../../components/posts/editor/palette';
 import { PollEditor } from '../../components/posts/PollEditor';
 import { PostArticle } from '../../components/posts/PostArticle';
+import { ScheduleDialog } from '../../components/posts/ScheduleDialog';
+import { scheduleProblem } from '../../components/posts/problems';
 import { paragraphs } from '../../components/posts/text';
 import {
     choiceInput,
@@ -53,6 +55,8 @@ export interface Draft {
     choice: Choice;
     language: string;
     topics: string[];
+    /** Why it did not go out at its scheduled time. */
+    scheduleProblem?: string | null;
 }
 
 export interface ComposeProps {
@@ -135,6 +139,7 @@ type Question =
     | { kind: 'clear' }
     | { kind: 'delete' }
     | { kind: 'preview' }
+    | { kind: 'schedule'; id: string; version: number }
     | { kind: 'leave'; to: string };
 
 export default function Compose({
@@ -276,6 +281,7 @@ export default function Compose({
                     Saved & {
                         conflict?: Conflict;
                         published?: boolean;
+                        scheduled?: boolean;
                         errors?: Record<string, string[]>;
                         choice?: Choice;
                     }
@@ -328,6 +334,8 @@ export default function Compose({
                     keep({ id: data.id, version: post.current?.version ?? 0 });
                     setConflict(data.conflict);
                     setProblem(t('posts.conflict_title'));
+                } else if (status === 409 && data?.scheduled) {
+                    setProblem(t('schedule.locked'));
                 } else if (status === 409 && data?.published) {
                     setProblem(t('posts.already_published'));
                 } else {
@@ -494,6 +502,16 @@ export default function Compose({
         setQuestion({ kind: 'preview' });
     };
 
+    /** Stores what is on screen, then asks when it should go out. */
+    const plan = async () => {
+        if (reason) return area.current?.focus();
+        setQuestion(null);
+        await running.current;
+        if (unsaved.current || !post.current) await writing.current();
+        const at = post.current;
+        if (failed.current === null && at) setQuestion({ kind: 'schedule', ...at });
+    };
+
     /** Takes a picture for the post, or for one answer of a poll. */
     const upload = async (picture: File | null, answer?: string) => {
         if (!answer) setFile(picture);
@@ -612,6 +630,14 @@ export default function Compose({
                     title={t(draft ? 'posts.edit_title' : 'posts.compose_title')}
                     icon="posts"
                     level={1}
+                    intro={
+                        draft?.scheduleProblem && (
+                            <p className="status status-warn">
+                                <AppIcon name="error" />
+                                {t(scheduleProblem(draft.scheduleProblem))}
+                            </p>
+                        )
+                    }
                     onSubmit={review}
                 >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -856,6 +882,17 @@ export default function Compose({
                         >
                             {t('posts.publish')}
                         </Button>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            icon="calendar"
+                            disabled={action.running !== null || conflict !== null}
+                            aria-disabled={reason ? true : undefined}
+                            aria-describedby={reason ? `${id}-reason` : undefined}
+                            onClick={() => void plan()}
+                        >
+                            {t('schedule.open')}
+                        </Button>
                         {reason && (
                             <p id={`${id}-reason`} className="muted w-full">
                                 {reason}
@@ -948,6 +985,9 @@ export default function Compose({
                     </Button>
                 </div>
             </Dialog>
+            {question?.kind === 'schedule' && (
+                <ScheduleDialog open post={question.id} version={question.version} onClose={() => setQuestion(null)} />
+            )}
             <ConfirmDialog
                 open={question?.kind === 'widen'}
                 title={t('posts.widen_title')}

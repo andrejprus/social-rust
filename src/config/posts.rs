@@ -10,4 +10,8 @@ pub struct PostsConfig {
     pub max_pins: u64,
     /// How long a deleted post can be had back.
     pub trash_days: i64,
+    /// Scheduled posts closer together than this are warned about.
+    pub neighbour_minutes: i64,
+    /// A scheduled post this late is not sent out any more.
+    pub skip_after_hours: i64,
 }

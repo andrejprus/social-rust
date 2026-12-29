@@ -13,6 +13,8 @@ pub enum PostStage {
     Draft,
     /// A draft put aside.
     Shelved,
+    /// Finished and waiting for its time; only its author sees it.
+    Scheduled,
     Published,
     /// Taken off view by its author and kept.
     Archived,
@@ -25,6 +27,7 @@ impl PostStage {
         match self {
             Self::Draft => "draft",
             Self::Shelved => "shelved",
+            Self::Scheduled => "scheduled",
             Self::Published => "published",
             Self::Archived => "archived",
             Self::Trashed => "trashed",
@@ -35,6 +38,7 @@ impl PostStage {
         [
             Self::Draft,
             Self::Shelved,
+            Self::Scheduled,
             Self::Published,
             Self::Archived,
             Self::Trashed,
@@ -160,6 +164,67 @@ pub struct Post {
     pub trashed_from: Option<String>,
     pub purge_after: Option<Timestamp>,
     pub set_aside_audience: Option<String>,
+    /// When a scheduled post goes out, and the time zone the author chose it in.
+    pub scheduled_at: Option<Timestamp>,
+    pub scheduled_zone: Option<String>,
+    /// Why a scheduled post did not go out, for its author.
+    pub schedule_problem: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// Where one attempt to publish a scheduled post stands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum RunStatus {
+    /// Due, and waiting to be taken up or tried again.
+    #[default]
+    Waiting,
+    Running,
+    Done,
+    /// Too late to be worth sending out; the post went back to the drafts.
+    Skipped,
+    /// Left for the author to settle.
+    Stuck,
+}
+
+impl RunStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Running => "running",
+            Self::Done => "done",
+            Self::Skipped => "skipped",
+            Self::Stuck => "stuck",
+        }
+    }
+}
+
+/// One scheduled time of one post: unique, so that it is taken up once.
+#[model]
+pub struct PostPublishRun {
+    pub id: u64,
+    pub post_id: u64,
+    #[belongs_to]
+    pub post: BelongsTo<Post>,
+    pub scheduled_at: Timestamp,
+    #[default]
+    pub status: RunStatus,
+    #[default]
+    pub attempts: i64,
+    pub next_try_at: Option<Timestamp>,
+    pub last_error: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// An author whose scheduled posts wait until the queue is taken up again.
+#[model]
+pub struct PostQueuePause {
+    pub id: u64,
+    pub user_id: u64,
+    #[belongs_to]
+    pub user: BelongsTo<User>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -319,6 +384,16 @@ impl PostFactory {
 
     pub fn public(self) -> Self {
         self.state(|post, _| post.audience("everyone").comment_audience("members"))
+    }
+
+    /// Waiting for a time a week from now.
+    pub fn scheduled(self) -> Self {
+        self.state(|post, _| {
+            post.stage(PostStage::Scheduled)
+                .published_at(None::<Timestamp>)
+                .scheduled_at(Some(laravel::now().timestamp() + (7 * 24).hours()))
+                .scheduled_zone(Some("Europe/Vilnius".to_owned()))
+        })
     }
 
     /// Published a moment ago, so it can still be taken back.

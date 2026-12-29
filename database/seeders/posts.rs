@@ -23,7 +23,8 @@ use crate::domain::posts::polls::{self, Answer, Cast};
 use crate::models::{
     Audience, BulkStatus, Circle, EditKind, ExceptionRule, MediaAsset, MediaStatus, MentionStatus, PollOption, Post,
     PostAttachment, PostAudienceChange, PostAudienceList, PostAudienceMember, PostBlockUsage, PostMention, PostPoll,
-    PostRevision, PostShareLink, PostStage, PostTopic, PrivacyBulkChange, RevisionKind, User,
+    PostPublishRun, PostQueuePause, PostRevision, PostShareLink, PostStage, PostTopic, PrivacyBulkChange, RevisionKind,
+    RunStatus, User,
 };
 
 use super::{Demo, ensure_not_production};
@@ -475,7 +476,7 @@ async fn post(
     let kinds = match stage {
         PostStage::Draft => vec![RevisionKind::Checkpoint, RevisionKind::Draft],
         PostStage::Published | PostStage::Archived => vec![RevisionKind::Published],
-        PostStage::Shelved | PostStage::Trashed => vec![RevisionKind::Draft],
+        PostStage::Shelved | PostStage::Scheduled | PostStage::Trashed => vec![RevisionKind::Draft],
     };
     let mut current = None;
     // What is stored may hold a picture attached by an earlier run.
@@ -728,6 +729,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         life(author, number, &topics, age).await?;
         mentioning(author, &ids, index, &topics, age).await?;
         polling(author, &ids, index, &topics, age).await?;
+        waiting(author, index, &topics).await?;
 
         // A temporary link on every other open post; its token is known to nobody.
         if number % 2 == 1 {
@@ -915,6 +917,56 @@ async fn life(author: u64, number: usize, topics: &[String], age: i64) -> larave
 
 /// What becomes of the mention each account makes of the next one: every answer there is,
 /// with one request waiting for the first account.
+/// A post waiting for a day far enough ahead that the dispatcher of a development server
+/// never sends it, and one queue held back.
+async fn waiting(author: u64, index: usize, topics: &[String]) -> laravel::Result<()> {
+    let number = index + 1;
+    let choice = Choice::default();
+    let text = paragraph("plan", WRITING[index % WRITING.len()][0]);
+    let mut planned = post(
+        author,
+        &format!("demo-post-{number}-11"),
+        PostStage::Scheduled,
+        &choice,
+        std::slice::from_ref(&text),
+        topics,
+        0,
+    )
+    .await?;
+    let at = days_from_now(200 + i64::try_from(index).unwrap_or(0));
+    let at = planned
+        .scheduled_at
+        .filter(|kept| *kept > days_from_now(100))
+        .unwrap_or(at);
+    update!(planned {
+        scheduled_at: Some(at),
+        scheduled_zone: Some("Europe/Vilnius".to_owned()),
+        schedule_problem: Some("media".to_owned()),
+    })
+    .await?;
+    PostPublishRun::first_or_create(
+        PostPublishRun::post_id.eq(planned.id) & PostPublishRun::scheduled_at.eq(at),
+        create!(PostPublishRun {
+            post_id: planned.id,
+            scheduled_at: at,
+            status: RunStatus::Waiting,
+            attempts: 1_i64,
+            next_try_at: Some(at),
+            last_error: Some("media".to_owned()),
+        }),
+    )
+    .await?;
+    if number == 10 {
+        PostQueuePause::first_or_create(
+            PostQueuePause::user_id.eq(author),
+            create!(PostQueuePause { user_id: author }),
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
 const ANSWERS: [MentionStatus; 10] = [
     MentionStatus::Accepted,
     MentionStatus::Pending,
@@ -1204,6 +1256,24 @@ pub async fn post_states() -> laravel::Result<()> {
             media_asset_id: asset.id,
             block_key: "picture",
             alt: "",
+        })
+        .await?;
+        // A scheduled post the dispatcher gave up on. Its time has passed, and a stuck run
+        // is never taken up by itself.
+        let stuck = Post::factory().scheduled().create().await?;
+        let due = days_ago(1);
+        let mut late = stuck.clone();
+        update!(late {
+            scheduled_at: Some(due),
+            schedule_problem: Some("stuck".to_owned()),
+        })
+        .await?;
+        create!(PostPublishRun {
+            post_id: stuck.id,
+            scheduled_at: due,
+            status: RunStatus::Stuck,
+            attempts: 5_i64,
+            last_error: Some("stuck".to_owned()),
         })
         .await?;
         let draft = Post::factory().draft().create().await?;

@@ -169,7 +169,7 @@ export type PostBlock =
 
 export type BlockKind = PostBlock['type'];
 
-export type PostStage = 'draft' | 'shelved' | 'published' | 'archived' | 'trashed';
+export type PostStage = 'draft' | 'shelved' | 'scheduled' | 'published' | 'archived' | 'trashed';
 
 export interface PostView {
     id: string;

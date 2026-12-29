@@ -8,8 +8,8 @@ use crate::http::middleware::{require_friends_module, require_onboarded};
 use crate::http::handlers::{
     account, auth, avatar, blocks, circles, confirmation, follows, friend_requests, friend_settings, friends, handle,
     introductions, name, navigation_preferences, onboarding, pages, passwords, post_audience, post_drafts, post_life,
-    post_mentions, post_polls, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach,
-    profile, recovery, starter_sets, two_factor, verification,
+    post_mentions, post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts,
+    privacy_reach, profile, recovery, starter_sets, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -237,6 +237,8 @@ fn writing_posts(route: &mut Router) {
     route
         .patch("/posts/{post}", posts::update)
         .middleware(Throttle::per_minute(60).bucket("post-save"));
+    // The fixed addresses come before those that start with a post's own.
+    route.group(scheduling_posts);
     route.group(drafting_posts);
     route.group(published_posts);
     route.group(mentioning);
@@ -250,6 +252,26 @@ fn writing_posts(route: &mut Router) {
         .post("/posts/{post}/share-links", post_audience::store_link)
         .middleware(Throttle::per_minute(20).bucket("share-link"));
     route.delete("/posts/{post}/share-links/{link}", post_audience::destroy_link);
+}
+
+/// Publishing later: the queue, its times and posts sent out early.
+fn scheduling_posts(route: &mut Router) {
+    route.get("/posts/scheduled", post_schedule::index);
+    route
+        .get("/posts/schedule/check", post_schedule::check)
+        .middleware(Throttle::per_minute(120).bucket("schedule-check"));
+    route
+        .post("/posts/schedule/shift", post_schedule::shift)
+        .middleware(Throttle::per_minute(20).bucket("schedule-change"));
+    route.put("/posts/queue-pause", post_schedule::pause);
+    route.delete("/posts/queue-pause", post_schedule::resume);
+    route
+        .put("/posts/{post}/schedule", post_schedule::update)
+        .middleware(Throttle::per_minute(30).bucket("schedule-change"));
+    route.delete("/posts/{post}/schedule", post_schedule::destroy);
+    route
+        .post("/posts/{post}/publication", post_schedule::store_publication)
+        .middleware(Throttle::per_minute(20).bucket("schedule-change"));
 }
 
 /// Unfinished posts: saving as one writes, putting aside, kept points and branches.

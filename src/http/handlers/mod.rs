@@ -20,6 +20,7 @@ pub mod post_drafts;
 pub mod post_life;
 pub mod post_mentions;
 pub mod post_polls;
+pub mod post_schedule;
 pub mod posts;
 pub mod privacy;
 pub mod privacy_check;

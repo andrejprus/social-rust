@@ -45,6 +45,8 @@ pub fn configure() -> ApplicationBuilder {
                 undo_seconds: env.get("POST_UNDO_SECONDS").unwrap_or(30),
                 max_pins: env.get("POST_MAX_PINS").unwrap_or(3),
                 trash_days: env.get("POST_TRASH_DAYS").unwrap_or(30),
+                neighbour_minutes: env.get("POST_NEIGHBOUR_MINUTES").unwrap_or(30),
+                skip_after_hours: env.get("POST_SKIP_AFTER_HOURS").unwrap_or(24),
             });
             config.set(HandleConfig {
                 cooldown_days: env.get("HANDLE_COOLDOWN_DAYS").unwrap_or(30),

@@ -63,6 +63,8 @@ pub enum Saved {
     Stale,
     /// A published post is not a draft.
     Published,
+    /// Waiting for its time: taken off the schedule before it is written on.
+    Scheduled,
     Content(ContentError),
     Audience(ChoiceError),
     UnknownTopic,
@@ -220,6 +222,8 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
                 });
             }
             PostStage::Archived | PostStage::Trashed => return Ok(Saved::NotFound),
+            // Writing on it would quietly take it off the schedule.
+            PostStage::Scheduled => return Ok(Saved::Scheduled),
             PostStage::Draft | PostStage::Shelved => {}
         }
         match target {
@@ -338,23 +342,7 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
     })
     .await?;
     if submission.publish {
-        let published = now();
-        let undo = limits.undo_seconds.max(0);
-        update!(post {
-            stage: PostStage::Published,
-            published_at: Some(published),
-            announce_at: Some(published + undo.seconds()),
-        })
-        .await?;
-        drafts::shelve_others(&post).await?;
-        polls::sync(&post, &blocks).await?;
-        AnnouncePost {
-            post_id: post.id,
-            published_at: published,
-        }
-        .dispatch()
-        .delay(undo.seconds())
-        .await?;
+        go_live(&mut post, &blocks, limits.undo_seconds).await?;
     }
 
     Ok(Saved::Done {
@@ -362,6 +350,33 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
         published: submission.publish,
         version: post.version,
     })
+}
+
+/// Makes a checked post public. Its text, pictures and audience are already stored; call
+/// inside the transaction that stored them. Others are told after `undo` seconds.
+pub(crate) async fn go_live(post: &mut Post, blocks: &[Block], undo: i64) -> laravel::Result<()> {
+    let published = now();
+    let undo = undo.max(0);
+    update!(post {
+        stage: PostStage::Published,
+        published_at: Some(published),
+        announce_at: Some(published + undo.seconds()),
+        scheduled_at: None::<Timestamp>,
+        scheduled_zone: None::<String>,
+        schedule_problem: None::<String>,
+    })
+    .await?;
+    drafts::shelve_others(post).await?;
+    polls::sync(post, blocks).await?;
+    AnnouncePost {
+        post_id: post.id,
+        published_at: published,
+    }
+    .dispatch()
+    .delay(undo.seconds())
+    .await?;
+
+    Ok(())
 }
 
 /// Whether the author can still take the publication back.
@@ -446,6 +461,7 @@ pub enum Uploaded {
     Done(String),
     NotFound,
     Published,
+    Scheduled,
     TooMany,
     /// Not a picture that can be kept.
     Unreadable,
@@ -468,6 +484,9 @@ pub async fn add_picture(
         None => Post::first_where(Post::author_id.eq(author) & Post::client_id.eq(client_id)).await?,
     };
     if let Some(post) = &existing {
+        if post.stage == PostStage::Scheduled {
+            return Ok(Uploaded::Scheduled);
+        }
         if !matches!(post.stage, PostStage::Draft | PostStage::Shelved) {
             return Ok(Uploaded::Published);
         }

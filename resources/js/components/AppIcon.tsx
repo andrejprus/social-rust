@@ -206,6 +206,7 @@ export const dataIcons = {
     'user-plus': IconUserPlus,
     birthday: IconCake,
     calendar: IconCalendar,
+    clock: IconClock,
     gender: IconGenderBigender,
     female: IconGenderFemale,
     male: IconGenderMale,

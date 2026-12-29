@@ -13,6 +13,7 @@ pub mod merge;
 pub mod polls;
 pub mod preview;
 pub mod revisions;
+pub mod schedule;
 pub mod share;
 pub mod view;
 pub mod write;
