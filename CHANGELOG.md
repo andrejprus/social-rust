@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 04.03**
+**Current version 04.05**
 
 ## 2026-12-30
 
 ### Setup
 
+- **04.05** · Long scheduled tasks are never run twice at the same time
+- **04.04** · Work queued just before an interruption, such as a confirmation email, the announcement of a post or a change of older posts, is asked for again on its own, and done once
 - **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health
 - **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
 - **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page

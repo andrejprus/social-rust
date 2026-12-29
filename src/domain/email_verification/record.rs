@@ -15,6 +15,10 @@ pub struct EmailVerification {
     pub expires_at: Option<Timestamp>,
     pub failed_at: Option<Timestamp>,
     pub failure: Option<String>,
+    /// Set while an email waits for the worker.
+    pub queued_at: Option<Timestamp>,
+    /// When the last email left.
+    pub delivered_at: Option<Timestamp>,
     /// Set only for accounts created by registration, which may be purged if never confirmed.
     pub registered_at: Option<Timestamp>,
     pub first_verified_at: Option<Timestamp>,

@@ -1,4 +1,4 @@
-use laravel::db::{self, col};
+use laravel::db;
 use laravel::prelude::*;
 use laravel::time::ToSpan;
 
@@ -47,10 +47,6 @@ pub async fn purge_unverified(days: i64) -> laravel::Result<u64> {
         })
         .await?;
         if removed {
-            db::table("sessions")
-                .filter(col("user_id").eq(user.id))
-                .delete()
-                .await?;
             delete_avatar_file(user.avatar.clone()).await?;
             media::delete_files(pictures).await?;
             purged += 1;

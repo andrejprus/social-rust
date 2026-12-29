@@ -43,6 +43,10 @@ impl SendVerificationEmail {
         if record.nonce != self.nonce || record.email != user.email || has_expired(&record) {
             return Ok(());
         }
+        // Asked for twice, sent once.
+        if record.delivered_at.is_some() && record.delivered_at >= record.sent_at {
+            return Ok(());
+        }
 
         let url =
             laravel::url::temporary_signed_route(verification::preview, expires, (user.id, record.nonce.clone()))?;
@@ -53,6 +57,8 @@ impl SendVerificationEmail {
             })
             .await?;
         update!(record {
+            queued_at: None::<Timestamp>,
+            delivered_at: laravel::now().timestamp(),
             failed_at: None::<Timestamp>,
             failure: None::<String>
         })
@@ -67,6 +73,7 @@ impl SendVerificationEmail {
             EmailVerification::query()
                 .filter(EmailVerification::id.eq(self.verification_id))
                 .filter(EmailVerification::nonce.eq(self.nonce.clone())) {
+                queued_at: None::<Timestamp>,
                 failed_at: laravel::now().timestamp(),
                 failure: reason,
             }

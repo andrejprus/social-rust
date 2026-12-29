@@ -27,6 +27,8 @@ The application listens on `127.0.0.1:3010` (change `SERVER_PORT` in `.env`) and
 
 While Redis does not answer, requests are refused with status 503, a translated page and a way to try again; nothing is served without sessions or limits. `GET /api/health` answers 503 then and logs the reason, `/up` only says that the application boots. Turn on append-only persistence (`appendonly yes`) on a server whose queued jobs must survive a restart.
 
+Jobs are pushed to Redis after the SQLite commit that asks for them. `jobs:recover`, run by the scheduler every five minutes, asks again for what was lost between the two: unsent confirmation emails of the last hour, posts that were never announced and unfinished changes of older posts. A lost password-reset email cannot be rebuilt, since only a hash of its token is stored; the person asks for another.
+
 To move a running installation from the database drivers: stop new requests (`cargo run -- down`), run `cargo run -- queue:work database --stop-when-empty` until the `jobs` table is empty (delayed jobs included), change `.env`, start the worker again and `cargo run -- up`. Everybody signs in again.
 
 ## Demo accounts
@@ -195,12 +197,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.03**
+**Current version 04.05**
 
 ### 2026-12-30
 
 #### Setup
 
+- **04.05** · Long scheduled tasks are never run twice at the same time
+- **04.04** · Work queued just before an interruption, such as a confirmation email, the announcement of a post or a change of older posts, is asked for again on its own, and done once
 - **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health
 - **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
 - **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page

@@ -12,6 +12,7 @@ use crate::domain::media;
 use crate::domain::passwords::{self, NewPassword, POLICY};
 use crate::domain::posts::cards;
 use crate::domain::registration::normalize_email;
+use crate::domain::shared::{self, Source};
 use crate::http::handlers::profile::delete_avatar_file;
 use crate::models::User;
 
@@ -120,9 +121,11 @@ pub async fn destroy(
     })
     .await?;
     pictures.extend(replies);
-    laravel::db::query!("DELETE FROM sessions WHERE user_id = {id}")
-        .delete()
-        .await?;
+    // Sessions elsewhere find no account and are refused. Lists and numbers that held it are
+    // read again.
+    for source in [Source::Graph, Source::Reactions, Source::Polls] {
+        shared::changed(source).await?;
+    }
     delete_avatar_file(avatar).await?;
     media::delete_files(pictures).await?;
     inertia.clear_history();

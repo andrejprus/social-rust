@@ -9,6 +9,7 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 
+use crate::domain::lost_jobs::LOST_AFTER_MINUTES;
 use crate::models::User;
 
 pub use delivery::{SendVerificationEmail, VerifyEmailAddress};
@@ -17,6 +18,7 @@ pub use record::{EmailVerification, EmailVerificationFactory};
 
 pub const LINK_MINUTES: i64 = 60;
 pub const RESEND_SECONDS: i64 = 60;
+const RESEND_BATCH: u64 = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Confirmation {
@@ -85,6 +87,7 @@ pub async fn send_link(user: &User) -> laravel::Result<bool> {
     };
     let claimed = update!(claim {
         sent_at: now,
+        queued_at: now,
         expires_at: laravel::now().plus(LINK_MINUTES.minutes()).timestamp(),
         failed_at: None::<Timestamp>,
         failure: None::<String>,
@@ -103,6 +106,36 @@ pub async fn send_link(user: &User) -> laravel::Result<bool> {
     .await?;
 
     Ok(true)
+}
+
+/// Asks again for confirmation emails whose job never ran. Only an email that was asked for
+/// within the hour and has not left, to an address that is still unconfirmed.
+pub async fn send_undelivered() -> laravel::Result<u64> {
+    let now = laravel::now().timestamp();
+    let waiting = EmailVerification::query()
+        .filter(EmailVerification::queued_at.lt(Some(now - LOST_AFTER_MINUTES.minutes())))
+        .filter(EmailVerification::sent_at.gt(Some(now - LINK_MINUTES.minutes())))
+        .limit(RESEND_BATCH)
+        .get()
+        .await?;
+    let mut asked = 0;
+    for record in waiting.into_iter() {
+        update!(
+            EmailVerification::query().filter(EmailVerification::id.eq(record.id)) {
+                queued_at: now,
+            }
+        )
+        .await?;
+        SendVerificationEmail {
+            verification_id: record.id,
+            nonce: record.nonce,
+        }
+        .dispatch()
+        .await?;
+        asked += 1;
+    }
+
+    Ok(asked)
 }
 
 /// Seconds until another link may be requested.
@@ -143,6 +176,7 @@ pub async fn change_address(user: &mut User, email: &str) -> laravel::Result<()>
                 email: email,
                 nonce: laravel::str::random(40),
                 sent_at: None::<Timestamp>,
+                queued_at: None::<Timestamp>,
                 expires_at: None::<Timestamp>,
             }
         )

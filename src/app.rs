@@ -15,7 +15,7 @@ use crate::config::onboarding::OnboardingConfig;
 use crate::config::posts::PostsConfig;
 use crate::config::ssr::SsrConfig;
 use crate::config::verification::VerificationConfig;
-use crate::http::middleware::{HandleInertiaRequests, guard_sessions};
+use crate::http::middleware::{HandleInertiaRequests, guard_sessions, refresh_own_choices};
 use crate::mail::smtp::{SmtpConfig, SmtpTransport};
 use crate::models::User;
 use crate::routes;
@@ -115,6 +115,7 @@ pub fn configure() -> ApplicationBuilder {
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests));
                 web.append(guard_sessions);
+                web.append(refresh_own_choices);
             });
         })
 }

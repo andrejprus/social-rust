@@ -10,6 +10,7 @@ pub mod follows;
 pub mod friends;
 pub mod handles;
 pub mod login;
+pub mod lost_jobs;
 pub mod media;
 pub mod names;
 pub mod navigation;
@@ -21,6 +22,7 @@ pub mod privacy;
 pub mod profiles;
 pub mod reactions;
 pub mod registration;
+pub mod shared;
 pub mod starter_sets;
 
 use laravel::time::civil::Date;

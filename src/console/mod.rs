@@ -4,19 +4,31 @@ mod inspire;
 mod maintain_posts;
 mod purge_feed;
 mod purge_unverified;
+mod recover_jobs;
 mod recovery;
 
 use laravel::schedule::{self, Schedule};
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
+    // The locks live in Redis, so a run that takes long is not joined by a second.
     schedule.command("inspire").hourly();
-    schedule.command("accounts:purge-unverified").daily();
-    schedule.command("friends:expire-requests").daily();
-    schedule.command("posts:maintenance").hourly();
-    schedule.command("feed:purge").daily();
+    schedule
+        .command("accounts:purge-unverified")
+        .daily()
+        .without_overlapping();
+    schedule
+        .command("friends:expire-requests")
+        .daily()
+        .without_overlapping();
+    schedule.command("posts:maintenance").hourly().without_overlapping();
+    schedule.command("feed:purge").daily().without_overlapping();
     schedule
         .command("posts:dispatch-due")
         .every_minute()
+        .without_overlapping();
+    schedule
+        .command("jobs:recover")
+        .every_five_minutes()
         .without_overlapping();
 }

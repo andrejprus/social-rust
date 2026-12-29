@@ -3,6 +3,7 @@
 use laravel::queue::{Queueable, job};
 use laravel::time::Timestamp;
 
+use crate::domain::shared;
 use crate::events::PostPublished;
 use crate::models::{Post, PostStage};
 
@@ -28,6 +29,9 @@ impl AnnouncePost {
     }
 }
 
+/// Longer than one batch takes.
+const BATCH_SECONDS: i64 = 600;
+
 /// One batch of a change of older posts; it queues the next until none is left.
 #[derive(Queueable)]
 pub struct NarrowAudience {
@@ -37,12 +41,14 @@ pub struct NarrowAudience {
 #[job(tries = 3, backoff = [10.seconds(), 1.minutes()])]
 impl NarrowAudience {
     async fn handle(self) -> laravel::Result<()> {
-        if super::bulk::work(self.change_id).await? {
-            NarrowAudience {
-                change_id: self.change_id,
-            }
-            .dispatch()
-            .await?;
+        let change_id = self.change_id;
+        // A batch asked for twice is worked once: the other run finds the lock taken.
+        let more = shared::alone(&format!("narrow:{change_id}"), BATCH_SECONDS, || async move {
+            super::bulk::work(change_id).await
+        })
+        .await?;
+        if more == Some(true) {
+            NarrowAudience { change_id }.dispatch().await?;
         }
 
         Ok(())
