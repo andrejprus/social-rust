@@ -20,12 +20,9 @@ const tabs: NavItem[] = [
     { href: '/groups', icon: 'groups', label: 'nav.groups' },
 ];
 
+// The other destinations are in the labelled tabs.
 const shortcuts: NavItem[] = [
-    { href: '/people', icon: 'friends', label: 'nav.people' },
     { href: '/messages', icon: 'messages', label: 'nav.messages' },
-    { href: '/groups', icon: 'groups', label: 'nav.groups' },
-    { href: '/marketplace', icon: 'market', label: 'nav.marketplace' },
-    { href: '/videos', icon: 'videos', label: 'nav.videos' },
     { href: '/saved', icon: 'saved', label: 'nav.saved' },
 ];
 
@@ -117,10 +114,6 @@ export default function AppLayout({ title, children, sidebars = true }: Props) {
                         <Link href={user.handle ? `/u/${user.handle}` : '/onboarding'} className="nav-row">
                             <Avatar user={user} className="avatar-small" />
                             <span className="truncate">{user.name}</span>
-                        </Link>
-                        <Link href="/feed" aria-current={current('/feed') ? 'page' : undefined} className="nav-row">
-                            <AppIcon name="home" className="nav-icon" />
-                            {t('nav.home')}
                         </Link>
                         {shortcuts.map((item) => (
                             <Link

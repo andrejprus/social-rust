@@ -127,7 +127,7 @@ export default function Register({ minimumAge }: { minimumAge: number }) {
                     onChange={(event) => form.setData('newsletter', event.target.checked)}
                 />
                 <Button icon="user-plus" disabled={form.processing} className="w-full">
-                    {t('auth.register')}
+                    {t('auth.create_account')}
                 </Button>
             </form>
             <p className="text-center">

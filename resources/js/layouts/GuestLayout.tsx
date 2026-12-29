@@ -68,8 +68,8 @@ export default function GuestLayout({ title, variant = 'entry', children }: Prop
                                         <Link href="/login" className={buttonClass('secondary')}>
                                             {t('auth.login')}
                                         </Link>
-                                        <Link href="/register" className={buttonClass()}>
-                                            {t('auth.register')}
+                                        <Link href="/register" className={`${buttonClass()} max-sm:hidden`}>
+                                            {t('auth.create_account')}
                                         </Link>
                                     </>
                                 )}
