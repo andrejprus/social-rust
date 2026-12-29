@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use laravel::db::{self, Condition, col};
 
+use super::reads::Marks;
 use super::{EVERY_TAB, Tab};
 use crate::domain::{blocking, follows, friends, onboarding};
 use crate::models::{FeedSubscription, Follow, Mute};
@@ -21,6 +22,8 @@ pub struct Scope {
     pub topics: Vec<String>,
     /// The mutes that run now.
     pub mutes: Vec<Mute>,
+    /// What counts as read.
+    pub marks: Marks,
 }
 
 /// Mutes without an end, or whose end is still ahead.
@@ -75,6 +78,7 @@ impl Scope {
             quiet_friends: friends::muted_ids(viewer).await?,
             topics: subscribed_topics(viewer).await?,
             mutes: running_mutes(viewer).await?,
+            marks: Marks::of(viewer).await?,
         })
     }
 

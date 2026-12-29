@@ -67,6 +67,12 @@ pub struct MentionSignalled {
     pub user_id: u64,
 }
 
+/// The votes of a poll of a post changed.
+#[derive(Event)]
+pub struct PostCountersChanged {
+    pub post_id: u64,
+}
+
 /// Who may read a published post changed. Whatever keeps a copy or a preview drops it.
 #[derive(Event)]
 pub struct PostAudienceChanged {

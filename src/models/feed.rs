@@ -59,6 +59,20 @@ pub struct FeedPreference {
     pub last_visit_at: Option<Timestamp>,
     pub previous_visit_at: Option<Timestamp>,
     pub last_post_id: Option<u64>,
+    /// Nothing is noted of what the reader sees.
+    #[default]
+    pub history_private: bool,
+    #[default]
+    pub history_days: i64,
+    pub read_before: Option<Timestamp>,
+    #[default]
+    pub session_limit: i64,
+    /// J and K move from post to post.
+    #[default]
+    pub keys: bool,
+    /// The time zone the reader's days are cut in.
+    #[default]
+    pub zone: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -73,9 +87,55 @@ pub struct FeedRead {
     pub post_id: u64,
     #[belongs_to]
     pub post: BelongsTo<Post>,
+    /// The first time.
     pub seen_at: Timestamp,
+    /// The latest time, which orders the history.
+    pub shown_at: Option<Timestamp>,
+    pub read_at: Option<Timestamp>,
+    /// Put back among the unread by the reader, whatever else says it was read.
+    #[default]
+    pub forced_unread: bool,
+    #[default]
+    pub in_history: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+/// A stretch of one feed that was read through, by when its posts came out.
+#[model]
+pub struct FeedReadRange {
+    pub id: u64,
+    pub user_id: u64,
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+    pub tab: String,
+    pub from_at: Timestamp,
+    pub to_at: Timestamp,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// One change of one post, numbered in the order it happened.
+#[model]
+pub struct FeedChange {
+    pub id: u64,
+    pub post_id: u64,
+    /// `published`, `revised`, `counters`, `audience` or `withdrawn`.
+    pub kind: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(FeedChange)]
+pub struct FeedChangeFactory;
+
+impl FeedChangeFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<FeedChange> {
+        create!(FeedChange {
+            post_id: 1_u64,
+            kind: "revised".to_owned(),
+        })
+    }
 }
 
 #[factory(Mute)]

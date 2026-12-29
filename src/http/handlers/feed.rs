@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::domain::feed::scope::Scope;
 use crate::domain::feed::window::{self, Arrangement, Cursor, Empty, Filters, Item};
-use crate::domain::feed::{Tab, prefs};
+use crate::domain::feed::{Tab, prefs, reads, sync};
 use crate::domain::friends;
 use crate::domain::posts::LANGUAGES;
 use crate::models::User;
@@ -32,6 +32,10 @@ pub struct Reading {
     zone: Option<String>,
     /// A post a link from elsewhere points at.
     post: Option<String>,
+    /// Opens the feed on a day, `YYYY-MM-DD`.
+    date: Option<String>,
+    /// Opens the feed at a post, to come back to it after a jump.
+    at: Option<String>,
     /// Asks for the newest, from the top.
     fresh: Option<String>,
 }
@@ -57,15 +61,24 @@ struct Posts {
     data: Vec<Item>,
     /// Said only where the first page holds nothing.
     empty: Option<Empty>,
+    /// What of the slice is below and above this page, and how far back it goes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remaining: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    above: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    oldest: Option<laravel::time::Timestamp>,
     #[serde(skip)]
     current: Option<String>,
+    #[serde(skip)]
+    previous: Option<String>,
     #[serde(skip)]
     next: Option<String>,
 }
 
 impl ProvidesScrollMetadata for Posts {
     fn scroll_metadata(&self) -> ScrollMetadata {
-        ScrollMetadata::cursors("cursor", None, self.next.clone(), self.current.clone())
+        ScrollMetadata::cursors("cursor", self.previous.clone(), self.next.clone(), self.current.clone())
     }
 }
 
@@ -147,8 +160,44 @@ pub async fn show(
     };
     let mut cursor = paging.unwrap_or_else(|| Cursor::start(visit.slice));
     let mut resumed = false;
-    let resume =
-        paging.is_none() && settings.open_at == "resume" && !fresh && !filters.active() && reading.post.is_none();
+    let scope = Scope::of(user.id).await?;
+    let zone = prefs::find(user.id).await?.map(|row| row.zone);
+    let zone = Some(filters.zone.clone())
+        .filter(|zone| prefs::known_zone(zone))
+        .or(zone)
+        .unwrap_or_else(|| "UTC".to_owned());
+    // A day is asked for once; the pages after it carry a cursor.
+    let mut day = None;
+    if paging.is_none()
+        && let Some(asked) = reading.date.as_deref()
+    {
+        let Some(end) = crate::domain::day_start(asked, 1, &zone) else {
+            let mut errors = InvalidInput::new();
+            errors.add("date", laravel::lang::get!("feed.bad_date"));
+            return Err(errors.into());
+        };
+        let shown = window::nearest_day(&scope, tab, &filters, asked, &zone).await?;
+        let end = shown
+            .as_deref()
+            .and_then(|shown| crate::domain::day_start(shown, 1, &zone))
+            .unwrap_or(end);
+        cursor = Cursor::before(visit.slice, end);
+        day = Some(json!({ "asked": asked, "shown": shown }));
+    }
+    if paging.is_none()
+        && let Some(id) = reading.at.as_deref()
+        && let Some(post) = crate::domain::posts::find(id).await?
+        && window::linked(user.id, id).await?.is_some()
+    {
+        cursor = Cursor::from(visit.slice, &post);
+    }
+    let resume = paging.is_none()
+        && day.is_none()
+        && reading.at.is_none()
+        && settings.open_at == "resume"
+        && !fresh
+        && !filters.active()
+        && reading.post.is_none();
     if resume
         && let Some(id) = visit.last_post
         && let Some(post) = crate::models::Post::find(id).await?
@@ -161,7 +210,6 @@ pub async fn show(
         Some(id) if paging.is_none() => Some(window::linked(user.id, id).await?),
         _ => None,
     };
-    let scope = Scope::of(user.id).await?;
     // Whoever has nothing to read yet is offered somewhere to start.
     let starting = !scope.has_sources(Tab::All).await?;
     let arrangement = Arrangement {
@@ -173,6 +221,20 @@ pub async fn show(
     let narrowing = filters.clone();
     let first_page = paging.is_none();
     let current = paging.map(|cursor| cursor.encode());
+    let ranged = !filters.active() && settings.order_by == "newest";
+    let window_of = json!({
+        // A page that starts elsewhere is another list; the pages after it are the same one.
+        "key": format!(
+            "{tab}.{slice}.{day}.{at}",
+            tab = tab.as_str(),
+            slice = cursor.slice.as_microsecond(),
+            day = reading.date.as_deref().unwrap_or_default(),
+            at = reading.at.as_deref().unwrap_or_default(),
+        ),
+        "slice": cursor.slice.as_microsecond().to_string(),
+        "seq": sync::latest().await?,
+        "ranged": ranged,
+    });
 
     let page = inertia::render(
         "Feed/Index",
@@ -188,7 +250,12 @@ pub async fn show(
                 Ok(Posts {
                     data: found.items,
                     empty,
+                    remaining: found.remaining,
+                    // Paging down, what is above the page includes what the reader already holds.
+                    above: found.above.filter(|_| first_page || cursor.newer),
+                    oldest: found.oldest,
                     current,
+                    previous: found.previous.map(|previous| previous.encode()),
                     next: found.next.map(|next| next.encode()),
                 })
             })
@@ -202,6 +269,12 @@ pub async fn show(
             "order" => settings.order_by,
             "welcome" => json!({ "first": visit.first, "starting": starting }),
             "resumed" => resumed,
+            "window" => window_of,
+            "day" => day,
+            "zone" => zone,
+            "sessionLimit" => settings.session_limit,
+            "keys" => settings.keys,
+            "historyPrivate" => settings.history_private,
             "linked" => linked.map(|post| json!({ "post": post })),
             "published" => super::posts::published_notice(user.id, &session).await?,
             if starting {
@@ -240,18 +313,97 @@ pub async fn count(
 pub struct Seen {
     #[serde(default)]
     posts: Vec<String>,
+    #[serde(default)]
+    read: Vec<String>,
     /// The card at the top of the screen.
     position: Option<String>,
+    /// The first and last of a stretch read through.
+    #[serde(default)]
+    range: Vec<String>,
+    tab: Option<String>,
+    zone: Option<String>,
 }
 
 /// Notes what was on the reader's screen.
 pub async fn seen(Authenticated(user): Authenticated<User>, Valid(form): Valid<Seen>) -> laravel::Result<Json<Value>> {
-    if form.posts.len() > prefs::MAX_SEEN {
+    if form.posts.len() > prefs::MAX_SEEN || form.read.len() > prefs::MAX_SEEN {
         let mut errors = InvalidInput::new();
         errors.add("posts", laravel::lang::get!("feed.too_many"));
         return Err(errors.into());
     }
-    prefs::seen(user.id, &form.posts, form.position.as_deref()).await?;
+    let range = match form.range.as_slice() {
+        [first, last] => Some((first.clone(), last.clone())),
+        _ => None,
+    };
+    reads::report(
+        user.id,
+        reads::Report {
+            seen: form.posts,
+            read: form.read,
+            position: form.position,
+            range,
+            tab: form.tab.as_deref().and_then(Tab::parse),
+            zone: form.zone,
+        },
+    )
+    .await?;
 
     Ok(Json(json!({ "ok": true })))
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Watching {
+    tab: Option<String>,
+    source: Option<String>,
+    format: Option<String>,
+    period: Option<String>,
+    read: Option<String>,
+    language: Option<String>,
+    zone: Option<String>,
+    /// The number of the last change the page knows of.
+    #[serde(default)]
+    after: u64,
+    /// The moment its slice was taken, in microseconds.
+    since: String,
+    #[serde(default)]
+    shown: Vec<String>,
+    #[serde(default)]
+    reveal: bool,
+}
+
+/// What changed for an open page: new posts, changed ones and those to take off it. Asking
+/// is no visit and moves nothing of the reader's feed.
+pub async fn updates(
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<Watching>,
+) -> laravel::Result<Json<sync::Delta>> {
+    let since = form
+        .since
+        .parse()
+        .ok()
+        .and_then(|since| laravel::time::Timestamp::from_microsecond(since).ok());
+    let Some(since) = since.filter(|_| form.shown.len() <= sync::MAX_SHOWN) else {
+        let mut errors = InvalidInput::new();
+        errors.add("since", laravel::lang::get!("feed.too_many"));
+        return Err(errors.into());
+    };
+    let value = |value: Option<String>| value.unwrap_or_default();
+    let check = sync::Check {
+        tab: form.tab.as_deref().and_then(Tab::parse).unwrap_or_default(),
+        filters: Filters {
+            source: value(form.source),
+            format: value(form.format),
+            period: value(form.period),
+            read: value(form.read),
+            language: value(form.language),
+            zone: value(form.zone),
+        },
+        after: form.after,
+        since,
+        shown: form.shown,
+        reveal: form.reveal,
+    };
+
+    Ok(Json(sync::check(&Scope::of(user.id).await?, check).await?))
 }

@@ -3,44 +3,83 @@ import { useEffect, useRef } from 'react';
 import { sendJson } from './send';
 
 const WAIT_MS = 1500;
+/** A card half on the screen for this long was read, not only passed. */
+export const READ_MS = 3000;
 const MOST = 100;
 
+export interface Reading {
+    tab: string;
+    /** The list is a plain chronology: a stretch read through is noted as one. */
+    ranged: boolean;
+    zone: string;
+    /** Nothing is noted of what the reader sees. */
+    silent: boolean;
+}
+
+/** The first and last card of the stretch read without a gap that holds a card just read. */
+export function stretch(cards: string[], read: Set<string>, fresh: Set<string>): [string, string] | undefined {
+    let from = 0;
+    for (let at = 0; at <= cards.length; at += 1) {
+        if (at < cards.length && read.has(cards[at])) continue;
+        const run = cards.slice(from, at);
+        from = at + 1;
+        if (run.length > 1 && run.some((id) => fresh.has(id))) return [run[0], run[run.length - 1]];
+    }
+
+    return undefined;
+}
+
 /**
- * Tells the server which cards of `list` were on the screen, and which one is at the top, so
- * that they stop counting as new and the feed can be opened where it was left. A report
- * that fails is sent again with the next one.
+ * Tells the server which cards of the list were on the screen, which stayed long enough to
+ * count as read and which one is at the top, so that the feed can be opened where it was
+ * left. A report that fails is sent again with the next one.
  */
-export function useSeen(cards: string) {
+export function useSeen(cards: string, reading: Reading) {
     const list = useRef<HTMLDivElement>(null);
-    const waiting = useRef(new Set<string>());
+    const waiting = useRef({ seen: new Set<string>(), read: new Set<string>() });
     const told = useRef(new Set<string>());
+    const read = useRef(new Set<string>());
     const visible = useRef(new Set<Element>());
+    const dwell = useRef(new Map<string, number>());
     const timer = useRef<number | undefined>(undefined);
+    const { tab, ranged, zone, silent } = reading;
 
     useEffect(() => {
         const root = list.current;
-        if (!root || typeof IntersectionObserver === 'undefined') return;
+        if (!root || silent || typeof IntersectionObserver === 'undefined') return;
 
         const send = () => {
             window.clearTimeout(timer.current);
             timer.current = undefined;
-            const posts = [...waiting.current].slice(0, MOST);
+            const posts = [...waiting.current.seen].slice(0, MOST);
+            const readNow = [...waiting.current.read].slice(0, MOST);
             const top = [...visible.current].sort(
                 (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top,
             )[0] as HTMLElement | undefined;
-            const position = top?.dataset.post;
-            if (posts.length === 0) return;
-            for (const id of posts) waiting.current.delete(id);
-            sendJson('PUT', '/feed/reads', { posts, position }, true)
+            if (posts.length === 0 && readNow.length === 0) return;
+            for (const id of posts) waiting.current.seen.delete(id);
+            for (const id of readNow) waiting.current.read.delete(id);
+            const order = [...root.querySelectorAll<HTMLElement>('[data-post]')].map((card) => card.dataset.post!);
+            const range = ranged ? stretch(order, read.current, new Set(readNow)) : undefined;
+            const body = { posts, read: readNow, position: top?.dataset.post, range, tab, zone };
+            sendJson('PUT', '/feed/reads', body, true)
                 .then(({ status }) => {
                     if (status !== 200) throw new Error(String(status));
                 })
                 .catch(() => {
                     for (const id of posts) {
-                        waiting.current.add(id);
+                        waiting.current.seen.add(id);
                         told.current.delete(id);
                     }
+                    for (const id of readNow) waiting.current.read.add(id);
                 });
+        };
+        const later = () => {
+            timer.current ??= window.setTimeout(send, WAIT_MS);
+        };
+        const leave = (id: string) => {
+            window.clearTimeout(dwell.current.get(id));
+            dwell.current.delete(id);
         };
         const observer = new IntersectionObserver(
             (entries) => {
@@ -48,27 +87,43 @@ export function useSeen(cards: string) {
                     const id = (entry.target as HTMLElement).dataset.post!;
                     if (!entry.isIntersecting) {
                         visible.current.delete(entry.target);
+                        leave(id);
                         continue;
                     }
                     visible.current.add(entry.target);
                     if (!told.current.has(id)) {
                         told.current.add(id);
-                        waiting.current.add(id);
+                        waiting.current.seen.add(id);
+                    }
+                    if (!read.current.has(id) && !dwell.current.has(id)) {
+                        dwell.current.set(
+                            id,
+                            window.setTimeout(() => {
+                                // A tab nobody looks at reads nothing.
+                                if (document.hidden) return leave(id);
+                                read.current.add(id);
+                                waiting.current.read.add(id);
+                                later();
+                            }, READ_MS),
+                        );
                     }
                 }
-                timer.current ??= window.setTimeout(send, WAIT_MS);
+                later();
             },
             // Half of a card, or half of the screen for a card taller than it.
             { threshold: [0, 0.5], rootMargin: '0px 0px -25% 0px' },
         );
         for (const card of root.querySelectorAll<HTMLElement>('[data-post]')) observer.observe(card);
+        const held = dwell.current;
 
         return () => {
             observer.disconnect();
             visible.current.clear();
+            for (const id of held.keys()) window.clearTimeout(held.get(id));
+            held.clear();
             if (timer.current !== undefined) send();
         };
-    }, [cards]);
+    }, [cards, tab, ranged, zone, silent]);
 
     return list;
 }

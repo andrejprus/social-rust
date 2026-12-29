@@ -46,6 +46,7 @@ export function shapeOf(path: string): Shape {
     if (
         path === '/settings/blocks' ||
         path === '/feed/sources' ||
+        path === '/feed/history' ||
         /^\/(friends|circles|following|starter-sets)(\/|$)/.test(path)
     )
         return 'list';

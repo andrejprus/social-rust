@@ -1,77 +1,299 @@
-import { InfiniteScroll, router, usePage } from '@inertiajs/react';
-import { Fragment, useState } from 'react';
+import { InfiniteScroll, router, usePage, useRemember } from '@inertiajs/react';
+import { Fragment, useEffect, useState, type RefObject } from 'react';
 
 import { useT } from '../../lib/i18n';
 import { useSeen } from '../../lib/seen';
+import { sendJson } from '../../lib/send';
+import { toast } from '../../lib/toast';
 import { AppIcon } from '../AppIcon';
+import { ConfirmDialog } from '../Dialog';
 import { Skeleton } from '../Loading';
 import { ErrorState } from '../States';
 import { Button } from '../ui';
-import { FeedCard } from './FeedCard';
-import type { FeedItem } from './types';
+import { When } from '../When';
+import { dayIn, dayName } from './days';
+import { FeedCard, GoneCard } from './FeedCard';
+import { useCardKeys, useKeptPlace, useSteadyCards } from './scroll';
+import type { PostView } from '../posts/types';
+import type { FeedItem, FeedTab } from './types';
 
-/** The posts of a feed, a page at a time and only when the reader asks. */
-export function FeedList({ items }: { items: FeedItem[] }) {
+export interface ListChanges {
+    gone: Record<string, number>;
+    patched: Record<string, PostView>;
+    waiting: Record<string, PostView>;
+    update: (id: string) => void;
+}
+
+const unchanged: ListChanges = { gone: {}, patched: {}, waiting: {}, update: () => {} };
+
+/** Marks the reader set on this screen, over what the list was loaded with. */
+function useMarks(items: FeedItem[]) {
+    const [marks, setMarks] = useRemember<Record<string, boolean>>({}, 'feed-marks');
+    const [boundary, setBoundary] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const failed = () => toast('feed.mark_failed', 'error');
+    const mark = (id: string, read: boolean) =>
+        sendJson(read ? 'PUT' : 'DELETE', `/feed/reads/${id}`, {})
+            .then(({ status }) => {
+                if (status !== 200) return failed();
+                setMarks((previous) => ({ ...previous, [id]: read }));
+            })
+            .catch(failed);
+    const confirm = () => {
+        const from = items.findIndex((item) => item.id === boundary);
+        setBusy(true);
+        sendJson('PUT', '/feed/reads/boundary', { post: boundary })
+            .then(({ status }) => {
+                if (status !== 200) return failed();
+                setMarks((previous) => ({
+                    ...previous,
+                    ...Object.fromEntries(items.slice(from).map((item) => [item.id, true])),
+                }));
+                setBoundary(null);
+            })
+            .catch(failed)
+            .finally(() => setBusy(false));
+    };
+
+    return {
+        unread: (item: FeedItem) => (item.id in marks ? !marks[item.id] : item.unread),
+        marking: { mark: (id: string, read: boolean) => void mark(id, read), until: setBoundary },
+        boundary,
+        busy,
+        confirm,
+        cancel: () => setBoundary(null),
+    };
+}
+
+/**
+ * The posts of a feed, newest first, a page at a time in either direction and only when the
+ * reader asks.
+ */
+export function FeedList({
+    items,
+    revealed = [],
+    changes = unchanged,
+    tab = 'all',
+    zone = 'UTC',
+    ranged = false,
+    days = false,
+    silent = false,
+    keys = false,
+    sessionLimit = 0,
+    remaining,
+    above,
+    oldest,
+    root,
+    onNewest,
+}: {
+    items: FeedItem[];
+    /** Posts slipped in above since the list was loaded. */
+    revealed?: FeedItem[];
+    changes?: ListChanges;
+    tab?: FeedTab;
+    zone?: string;
+    ranged?: boolean;
+    /** Whether a heading stands where one day ends and the next begins. */
+    days?: boolean;
+    silent?: boolean;
+    keys?: boolean;
+    sessionLimit?: number;
+    remaining?: number;
+    above?: number;
+    oldest?: string | null;
+    root?: RefObject<HTMLDivElement | null>;
+    onNewest?: () => void;
+}) {
     const t = useT();
-    const list = useSeen(items.map((item) => item.id).join(' '));
+    const { props, rescuedProps } = usePage();
+    const { locale } = props;
+    const all = [...revealed.filter((one) => !items.some((item) => item.id === one.id)), ...items];
+    const signature = all.map((item) => item.id).join(' ');
+    const list = useSeen(signature, { tab, ranged, zone, silent });
+    const kept = useKeptPlace(list, signature);
+    useSteadyCards(list, signature);
+    useCardKeys(list, keys);
+    const marks = useMarks(all);
     const [refused, setRefused] = useState(false);
+    const [allowed, setAllowed] = useRemember(sessionLimit, 'feed-allowed');
+    // The server says the counts with the pages that can: the last one said holds.
+    const [counts, setCounts] = useState({ remaining, above, oldest });
+    // Weekdays and months are written by the browser, so the first render shows the plain date.
+    const [local, setLocal] = useState(false);
+    useEffect(() => setLocal(true), []);
+    useEffect(
+        () =>
+            setCounts((held) => ({
+                remaining: remaining ?? held.remaining,
+                above: above ?? held.above,
+                oldest: oldest ?? held.oldest,
+            })),
+        [remaining, above, oldest, signature],
+    );
     // A page the server could not read comes back without the posts, named as rescued.
-    const failed = usePage().rescuedProps?.includes('posts') || refused;
+    const failed = rescuedProps?.includes('posts') || refused;
+    const total = items.length + (counts.remaining ?? 0) + (counts.above ?? 0);
+    const day = (item: FeedItem) => (item.post.publishedAt ? dayIn(item.post.publishedAt, zone) : '');
+    const scrollParams = {
+        onStart: () => setRefused(false),
+        onHttpException: () => setRefused(true),
+        onNetworkError: () => setRefused(true),
+    };
+    const problem = (loading: boolean) =>
+        failed &&
+        !loading && (
+            <p role="alert" className="pending field-error">
+                <AppIcon name="error" />
+                <span>{t('feed.more_failed')}</span>
+            </p>
+        );
 
     return (
-        <InfiniteScroll
-            data="posts"
-            manual
-            preserveUrl
-            onlyNext
-            params={{
-                onStart: () => setRefused(false),
-                onHttpException: () => setRefused(true),
-                onNetworkError: () => setRefused(true),
+        <div
+            ref={(node) => {
+                if (root) root.current = node;
             }}
-            next={({ fetch, hasMore, loading }) => (
-                <div className="form-stack">
-                    {loading && <Skeleton shape="post" />}
-                    {failed && !loading && (
-                        <p role="alert" className="pending field-error">
-                            <AppIcon name="error" />
-                            <span>{t('feed.more_failed')}</span>
-                        </p>
-                    )}
-                    {hasMore ? (
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            icon={failed ? 'refresh' : 'expand'}
-                            busy={loading}
-                            className="w-full"
-                            onClick={fetch}
-                        >
-                            {t(failed ? 'state.retry' : 'feed.show_more')}
-                        </Button>
-                    ) : (
-                        <p className="muted label-icon justify-center">
-                            <AppIcon name="done" />
-                            {t('feed.end')}
-                        </p>
-                    )}
-                </div>
-            )}
         >
-            <div ref={list} role="feed" aria-label={t('feed.posts')} className="form-stack">
-                {items.map((item, index) => (
-                    <Fragment key={item.id}>
-                        {index > 0 && items[index - 1].newSinceVisit && !item.newSinceVisit && (
-                            <p className="feed-boundary">
-                                <AppIcon name="clock" />
-                                {t('feed.last_visit_here')}
-                            </p>
+            <InfiniteScroll
+                data="posts"
+                manual
+                preserveUrl
+                params={scrollParams}
+                previous={({ fetch, hasMore, loading }) =>
+                    hasMore && (
+                        <div className="form-stack">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                icon={failed ? 'refresh' : 'collapse'}
+                                busy={loading}
+                                className="w-full"
+                                onClick={() => {
+                                    kept();
+                                    fetch();
+                                }}
+                            >
+                                {t(failed ? 'state.retry' : 'feed.show_newer')}
+                            </Button>
+                            {loading && <Skeleton shape="post" />}
+                            {problem(loading)}
+                        </div>
+                    )
+                }
+                next={({ fetch, hasMore, loading }) => (
+                    <div className="form-stack">
+                        {loading && <Skeleton shape="post" />}
+                        {problem(loading)}
+                        {total > items.length && (
+                            <div>
+                                <p className="muted">
+                                    {t('feed.progress', {
+                                        shown: items.length,
+                                        total,
+                                        left: counts.remaining ?? 0,
+                                    })}
+                                </p>
+                                <progress
+                                    className="progress"
+                                    max={total}
+                                    value={total - (counts.remaining ?? 0)}
+                                    aria-label={t('feed.progress_label')}
+                                />
+                            </div>
                         )}
-                        <FeedCard item={item} />
-                    </Fragment>
-                ))}
-            </div>
-        </InfiniteScroll>
+                        {hasMore && allowed > 0 && items.length >= allowed ? (
+                            <div className="card-body form-stack" role="status">
+                                <p className="label-icon">
+                                    <AppIcon name="pause" />
+                                    {t('feed.session_limit', { count: items.length })}
+                                </p>
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    icon="play"
+                                    busy={loading}
+                                    onClick={() => {
+                                        setAllowed(items.length + sessionLimit);
+                                        fetch();
+                                    }}
+                                >
+                                    {t('feed.continue')}
+                                </Button>
+                            </div>
+                        ) : hasMore ? (
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                icon={failed ? 'refresh' : 'expand'}
+                                busy={loading}
+                                className="w-full"
+                                onClick={fetch}
+                            >
+                                {t(failed ? 'state.retry' : 'feed.show_more')}
+                            </Button>
+                        ) : (
+                            <div className="form-stack text-center">
+                                <p className="muted label-icon justify-center">
+                                    <AppIcon name="done" />
+                                    {t('feed.end')}
+                                </p>
+                                {counts.oldest && (
+                                    <p className="muted">
+                                        <When text="feed.oldest" at={counts.oldest} />
+                                    </p>
+                                )}
+                                {onNewest && (
+                                    <Button type="button" variant="secondary" icon="refresh" onClick={onNewest}>
+                                        {t('feed.show_newest')}
+                                    </Button>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
+            >
+                <div ref={list} role="feed" aria-label={t('feed.posts')} className="form-stack">
+                    {all.map((item, index) => (
+                        <Fragment key={item.id}>
+                            {days && day(item) !== '' && (index === 0 || day(all[index - 1]) !== day(item)) && (
+                                <p className="feed-day">
+                                    <AppIcon name="calendar" />
+                                    <time dateTime={day(item)}>{local ? dayName(day(item), locale) : day(item)}</time>
+                                </p>
+                            )}
+                            {index > 0 && all[index - 1].newSinceVisit && !item.newSinceVisit && (
+                                <p className="feed-boundary">
+                                    <AppIcon name="clock" />
+                                    {t('feed.last_visit_here')}
+                                </p>
+                            )}
+                            {item.id in changes.gone ? (
+                                <GoneCard height={changes.gone[item.id]} />
+                            ) : (
+                                <FeedCard
+                                    item={item}
+                                    post={changes.patched[item.id]}
+                                    unread={marks.unread(item)}
+                                    updated={item.id in changes.waiting ? () => changes.update(item.id) : undefined}
+                                    marking={marks.marking}
+                                />
+                            )}
+                        </Fragment>
+                    ))}
+                </div>
+            </InfiniteScroll>
+            <ConfirmDialog
+                open={marks.boundary !== null}
+                title={t('feed.mark_until_title')}
+                text={t('feed.mark_until_text')}
+                confirmLabel={t('feed.mark_until')}
+                icon="list-check"
+                variant="primary"
+                busy={marks.busy}
+                onConfirm={marks.confirm}
+                onClose={marks.cancel}
+            />
+        </div>
     );
 }
 

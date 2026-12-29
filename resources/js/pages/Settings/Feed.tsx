@@ -15,9 +15,23 @@ interface FeedSettingsValues {
     autoRefresh: boolean;
     orderBy: 'newest' | 'faves';
     faveShare: number;
+    sessionLimit: number;
+    historyPrivate: boolean;
+    historyDays: number;
+    keys: boolean;
 }
 
-export default function FeedSettings({ settings, shares }: { settings: FeedSettingsValues; shares: number[] }) {
+export default function FeedSettings({
+    settings,
+    shares,
+    sessionLimits,
+    historyDays,
+}: {
+    settings: FeedSettingsValues;
+    shares: number[];
+    sessionLimits: number[];
+    historyDays: number[];
+}) {
     const t = useT();
     const form = useForm({
         tab: settings.tab,
@@ -26,6 +40,10 @@ export default function FeedSettings({ settings, shares }: { settings: FeedSetti
         auto_refresh: settings.autoRefresh,
         order_by: settings.orderBy,
         fave_share: settings.faveShare,
+        session_limit: settings.sessionLimit,
+        history_private: settings.historyPrivate,
+        history_days: settings.historyDays,
+        keys: settings.keys,
     });
 
     return (
@@ -97,6 +115,48 @@ export default function FeedSettings({ settings, shares }: { settings: FeedSetti
                     }))}
                     onChange={(share) => form.setData('fave_share', Number(share))}
                     error={form.errors.fave_share}
+                />
+                <Select
+                    label={t('feed.session_setting')}
+                    name="session_limit"
+                    icon="pause"
+                    value={String(form.data.session_limit)}
+                    options={sessionLimits.map((limit) => ({
+                        value: String(limit),
+                        label: limit ? t('feed.session_after', { count: limit }) : t('feed.session_never'),
+                        icon: limit ? 'pause' : 'play',
+                    }))}
+                    onChange={(limit) => form.setData('session_limit', Number(limit))}
+                    error={form.errors.session_limit}
+                />
+                <Switch
+                    label={t('feed.keys_setting')}
+                    icon="move-down"
+                    name="keys"
+                    checked={form.data.keys}
+                    onChange={(event) => form.setData('keys', event.target.checked)}
+                />
+                <p className="muted">{t('feed.keys_hint')}</p>
+                <Switch
+                    label={t('feed.private_setting')}
+                    icon="hide"
+                    name="history_private"
+                    checked={form.data.history_private}
+                    onChange={(event) => form.setData('history_private', event.target.checked)}
+                />
+                <p className="muted">{t('feed.private_hint')}</p>
+                <Select
+                    label={t('feed.history_setting')}
+                    name="history_days"
+                    icon="history"
+                    value={String(form.data.history_days)}
+                    options={historyDays.map((days) => ({
+                        value: String(days),
+                        label: days ? t('feed.history_for', { count: days }) : t('feed.history_forever'),
+                        icon: 'calendar',
+                    }))}
+                    onChange={(days) => form.setData('history_days', Number(days))}
+                    error={form.errors.history_days}
                 />
                 <Button icon="save" busy={form.processing}>
                     {t('common.save')}

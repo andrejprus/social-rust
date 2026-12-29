@@ -13,6 +13,7 @@ use sha2::Sha256;
 
 use super::audience;
 use super::content::{self, Block, MAX_OPTION, MAX_OPTIONS, PictureFile, Poll, PollChoice, PollMode};
+use crate::events::PostCountersChanged;
 use crate::models::{PollAnswer, PollBallot, PollOption, Post, PostPoll, PostStage};
 
 fn now() -> Timestamp {
@@ -355,6 +356,11 @@ async fn open_to(post: &Post, key: &str, user: u64) -> laravel::Result<Option<Po
     PostPoll::first_where(PostPoll::post_id.eq(post.id) & PostPoll::block_key.eq(key)).await
 }
 
+/// Tells open pages that the counts of a post's poll moved.
+async fn counted(post: u64) -> laravel::Result<()> {
+    PostCountersChanged { post_id: post }.dispatch().await
+}
+
 /// Casts or replaces a ballot. Sent twice, it is counted once.
 pub async fn vote(post: &Post, key: &str, user: u64, cast: Cast) -> laravel::Result<Voted> {
     db::transaction(async |_| {
@@ -399,6 +405,8 @@ pub async fn vote(post: &Post, key: &str, user: u64, cast: Cast) -> laravel::Res
             .await?;
         }
 
+        counted(post.id).await?;
+
         Ok(Voted::Done)
     })
     .await
@@ -419,6 +427,8 @@ pub async fn retract(post: &Post, key: &str, user: u64) -> laravel::Result<Voted
             }
             held.delete().await?;
         }
+
+        counted(post.id).await?;
 
         Ok(Voted::Done)
     })
@@ -472,6 +482,8 @@ pub async fn add_option(post: &Post, key: &str, user: u64, label: &str) -> larav
             voter_added: true,
         })
         .await?;
+
+        counted(post.id).await?;
 
         Ok(Added::Done)
     })
@@ -531,6 +543,8 @@ pub async fn remove_option(post: &Post, key: &str, author: u64, option: &str) ->
             }
         }
         found.delete().await?;
+
+        counted(post.id).await?;
 
         Ok(Removed::Done)
     })

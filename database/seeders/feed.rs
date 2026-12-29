@@ -8,7 +8,7 @@ use laravel::time::ToSpan;
 use crate::domain::feed::EVERY_TAB;
 use crate::domain::onboarding;
 use crate::domain::posts::audience;
-use crate::models::{FeedPreference, FeedRead, FeedSubscription, Follow, Mute, Post, User};
+use crate::models::{FeedPreference, FeedRead, FeedReadRange, FeedSubscription, Follow, Mute, Post, User};
 
 use super::Demo;
 
@@ -35,6 +35,15 @@ const HABITS: [(&str, &str, bool, bool, &str, i64); 10] = [
     ("all", "resume", true, false, "faves", 75),
     ("faves", "top", false, true, "faves", 50),
     ("all", "top", false, true, "newest", 100),
+];
+
+/// Days the history is kept, the posts before the feed asks to go on, and the keys.
+const READING: [(i64, i64, bool); 5] = [
+    (90, 100, true),
+    (30, 50, true),
+    (365, 200, false),
+    (7, 100, true),
+    (0, 0, true),
 ];
 
 /// Running it again brings the same rows up to date.
@@ -108,23 +117,58 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         let posts = Post::query()
             .filter(audience::readable_by(Some(user)) & col("posts.stage").eq("published"))
             .order_by(Post::published_at.desc())
-            .limit(6)
+            .limit(8)
             .get()
             .await?;
-        // The newest two stay unread, where there are enough to choose from.
+        // The newest two stay new, where there are enough to choose from.
         let skip = posts.len().saturating_sub(1).min(2);
         let read: Vec<u64> = posts.iter().skip(skip).map(|post| post.id).collect();
-        for post in &read {
-            let known = FeedRead::query().filter(FeedRead::user_id.eq(user) & FeedRead::post_id.eq(*post));
-            if known.first().await?.is_none() {
+        for (place, post) in read.iter().copied().enumerate() {
+            let shown = now - (2 + place as i64).hours();
+            let pair = FeedRead::user_id.eq(user) & FeedRead::post_id.eq(post);
+            let mut mark = FeedRead::first_or_create(
+                pair,
                 create!(FeedRead {
                     user_id: user,
-                    post_id: *post,
-                    seen_at: now - 2.hours(),
-                })
-                .await?;
-            }
+                    post_id: post,
+                    seen_at: shown,
+                }),
+            )
+            .await?;
+            // The first was only scrolled past, the second put back among the unread.
+            update!(mark {
+                shown_at: Some(shown),
+                read_at: (place > 1).then_some(shown),
+                forced_unread: place == 1,
+                in_history: true,
+            })
+            .await?;
         }
+
+        let times: Vec<_> = posts
+            .iter()
+            .skip(skip + 2)
+            .filter_map(|post| post.published_at)
+            .collect();
+        let (from, to) = match (times.iter().min(), times.iter().max()) {
+            (Some(from), Some(to)) => (*from, *to),
+            _ => (now - 72.hours(), now - 48.hours()),
+        };
+        let mut range = FeedReadRange::first_or_create(
+            FeedReadRange::user_id.eq(user) & col("feed_read_ranges.tab").eq("all"),
+            create!(FeedReadRange {
+                user_id: user,
+                tab: "all".to_owned(),
+                from_at: from,
+                to_at: to,
+            }),
+        )
+        .await?;
+        update!(range {
+            from_at: from,
+            to_at: to,
+        })
+        .await?;
 
         let (tab, open_at, remember_tab, auto_refresh, order_by, fave_share) = HABITS[number % HABITS.len()];
         let mut preference = FeedPreference::first_or_create(
@@ -142,6 +186,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         )
         .await?;
         let last_post = read.first().copied().or(preference.last_post_id);
+        let (history_days, session_limit, keys) = READING[number % READING.len()];
         update!(preference {
             tab: tab.to_owned(),
             open_at: open_at.to_owned(),
@@ -154,6 +199,12 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
             last_visit_at: Some(now - 2.hours()),
             previous_visit_at: Some(now - 26.hours()),
             last_post_id: last_post,
+            history_private: false,
+            history_days: history_days,
+            read_before: Some(now - (30 * 24).hours()),
+            session_limit: session_limit,
+            keys: keys,
+            zone: "Europe/Vilnius".to_owned(),
         })
         .await?;
     }

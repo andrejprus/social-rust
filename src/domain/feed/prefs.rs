@@ -1,13 +1,12 @@
 //! How a reader's feed opens, when they were last here and what was on their screen.
 
-use laravel::db::{self, col};
+use laravel::db;
 use laravel::model::{create, update};
 use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
 use super::{Tab, rank};
-use crate::domain::posts::audience;
-use crate::models::{FeedPreference, FeedRead, Post};
+use crate::models::FeedPreference;
 
 /// A pause longer than this makes the next opening a new visit.
 const VISIT_GAP_MINUTES: i64 = 30;
@@ -17,6 +16,10 @@ const SLICE_KEPT_HOURS: i64 = 24;
 pub const MAX_SEEN: usize = 100;
 
 pub const OPEN_AT: [&str; 2] = ["top", "resume"];
+/// Posts after which the feed asks before going on; nought never asks.
+pub const SESSION_LIMITS: [i64; 4] = [0, 50, 100, 200];
+/// Days the history is kept; nought keeps it.
+pub const HISTORY_DAYS: [i64; 5] = [0, 7, 30, 90, 365];
 
 fn now() -> Timestamp {
     laravel::now().timestamp()
@@ -32,6 +35,10 @@ pub struct Settings {
     pub auto_refresh: bool,
     pub order_by: String,
     pub fave_share: i64,
+    pub session_limit: i64,
+    pub history_private: bool,
+    pub history_days: i64,
+    pub keys: bool,
 }
 
 impl Default for Settings {
@@ -43,6 +50,10 @@ impl Default for Settings {
             auto_refresh: true,
             order_by: "newest".to_owned(),
             fave_share: 100,
+            session_limit: 100,
+            history_private: false,
+            history_days: 90,
+            keys: true,
         }
     }
 }
@@ -54,6 +65,8 @@ impl Settings {
             && OPEN_AT.contains(&self.open_at.as_str())
             && rank::ORDERS.contains(&self.order_by.as_str())
             && rank::SHARES.contains(&self.fave_share)
+            && SESSION_LIMITS.contains(&self.session_limit)
+            && HISTORY_DAYS.contains(&self.history_days)
     }
 }
 
@@ -61,7 +74,12 @@ pub async fn find(user: u64) -> laravel::Result<Option<FeedPreference>> {
     FeedPreference::first_where(FeedPreference::user_id.eq(user)).await
 }
 
-async fn row(user: u64) -> laravel::Result<FeedPreference> {
+/// Whether `zone` names a time zone.
+pub fn known_zone(zone: &str) -> bool {
+    now().in_tz(zone).is_ok()
+}
+
+pub(super) async fn row(user: u64) -> laravel::Result<FeedPreference> {
     let usual = Settings::default();
 
     FeedPreference::first_or_create(
@@ -88,6 +106,10 @@ pub async fn settings(user: u64) -> laravel::Result<Settings> {
         auto_refresh: row.auto_refresh,
         order_by: row.order_by,
         fave_share: row.fave_share,
+        session_limit: row.session_limit,
+        history_private: row.history_private,
+        history_days: row.history_days,
+        keys: row.keys,
     }))
 }
 
@@ -105,6 +127,10 @@ pub async fn save(user: u64, chosen: Settings) -> laravel::Result<bool> {
             auto_refresh: chosen.auto_refresh,
             order_by: chosen.order_by.clone(),
             fave_share: chosen.fave_share,
+            session_limit: chosen.session_limit,
+            history_private: chosen.history_private,
+            history_days: chosen.history_days,
+            keys: chosen.keys,
         })
         .await?;
 
@@ -160,44 +186,6 @@ pub async fn visit(user: u64, fresh: bool) -> laravel::Result<Visit> {
             slice,
             last_post,
         })
-    })
-    .await
-}
-
-/// Notes the posts that were on the screen, and the card the reader is at. Posts the reader
-/// may not read are ignored; sent twice, it is counted once.
-pub async fn seen(user: u64, posts: &[String], position: Option<&str>) -> laravel::Result<()> {
-    let ids: Vec<String> = posts.iter().take(MAX_SEEN).cloned().collect();
-    let position = position.map(str::to_owned);
-    db::transaction(async |_| {
-        let found = Post::query()
-            .filter(col("posts.public_id").is_in(ids.clone()))
-            .filter(audience::readable_by(Some(user)))
-            .get()
-            .await?;
-        for post in found.iter() {
-            FeedRead::first_or_create(
-                FeedRead::user_id.eq(user) & FeedRead::post_id.eq(post.id),
-                create!(FeedRead {
-                    user_id: user,
-                    post_id: post.id,
-                    seen_at: now(),
-                }),
-            )
-            .await?;
-        }
-        if let Some(post) = position
-            .as_ref()
-            .and_then(|position| found.iter().find(|post| post.public_id == *position))
-        {
-            let mut row = row(user).await?;
-            update!(row {
-                last_post_id: Some(post.id)
-            })
-            .await?;
-        }
-
-        Ok(())
     })
     .await
 }

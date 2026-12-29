@@ -15,6 +15,8 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
         props! {
             "settings" => prefs::settings(user.id).await?,
             "shares" => rank::SHARES,
+            "sessionLimits" => prefs::SESSION_LIMITS,
+            "historyDays" => prefs::HISTORY_DAYS,
         },
     ))
 }
@@ -30,6 +32,12 @@ pub struct Chosen {
     auto_refresh: bool,
     order_by: String,
     fave_share: i64,
+    session_limit: i64,
+    #[serde(default)]
+    history_private: bool,
+    history_days: i64,
+    #[serde(default)]
+    keys: bool,
 }
 
 pub async fn update(Authenticated(user): Authenticated<User>, Valid(form): Valid<Chosen>) -> laravel::Result<Redirect> {
@@ -40,6 +48,10 @@ pub async fn update(Authenticated(user): Authenticated<User>, Valid(form): Valid
         auto_refresh: form.auto_refresh,
         order_by: form.order_by,
         fave_share: form.fave_share,
+        session_limit: form.session_limit,
+        history_private: form.history_private,
+        history_days: form.history_days,
+        keys: form.keys,
     };
     if !prefs::save(user.id, chosen).await? {
         let mut errors = InvalidInput::new();

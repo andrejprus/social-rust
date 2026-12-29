@@ -23,6 +23,7 @@ export const routeIcons: Record<string, IconName> = {
     '/onboarding': 'list-check',
     '/feed': 'feed',
     '/feed/sources': 'rss',
+    '/feed/history': 'history',
     '/settings/feed': 'feed',
     '/people': 'friends',
     '/friends': 'friends',

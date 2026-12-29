@@ -1,15 +1,19 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, router, usePage, useRemember } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { AppIcon, type IconName } from '../../components/AppIcon';
-import { FeedFailed, FeedList } from '../../components/feed/FeedList';
-import { Card } from '../../components/feed/FeedCard';
+import { FeedBody } from '../../components/feed/FeedBody';
+import { dayName } from '../../components/feed/days';
+import { GoToDay, ToTop, type Place } from '../../components/feed/FeedJump';
+import { FeedFailed } from '../../components/feed/FeedList';
 import { FeedWelcome } from '../../components/feed/FeedWelcome';
+import { topCard } from '../../components/feed/scroll';
 import {
     tabIcons,
     type FeedFilters,
     type FeedPosts,
     type FeedTab,
+    type FeedWindow,
     type SourceChoice,
     type Suggestion,
 } from '../../components/feed/types';
@@ -18,7 +22,6 @@ import { filled, LiveCount } from '../../components/LiveCount';
 import { Skeleton } from '../../components/Loading';
 import { UndoPublication } from '../../components/posts/UndoPublication';
 import type { PostView } from '../../components/posts/types';
-import { ForbiddenState } from '../../components/States';
 import { Avatar, Button, buttonClass, EmptyState } from '../../components/ui';
 import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
@@ -38,6 +41,13 @@ interface Props {
     resumed: boolean;
     linked: { post: PostView | null } | null;
     published?: { id: string; undoUntil: string | null } | null;
+    window: FeedWindow;
+    /** The day asked for and the nearest one with posts. */
+    day: { asked: string; shown: string | null } | null;
+    zone: string;
+    sessionLimit: number;
+    keys: boolean;
+    historyPrivate: boolean;
     suggestions?: Suggestion[];
     sample?: PostView[];
 }
@@ -81,12 +91,27 @@ export default function Feed({
     resumed,
     linked,
     published = null,
+    window: slice,
+    day,
+    zone: cut,
+    sessionLimit,
+    keys,
+    historyPrivate,
     suggestions,
     sample,
 }: Props) {
     const t = useT();
+    const { locale } = usePage().props;
     const user = usePage().props.user!;
-    const action = useAction<'refresh' | 'filters'>();
+    const action = useAction<'refresh' | 'filters' | 'day'>();
+    // Days are cut where the reader's own clock cuts them, known once the page is in the browser.
+    const [zone, setZone] = useState(cut);
+    useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone || cut), [cut]);
+    const [bookmark, setBookmark] = useRemember<Place | null>(null, 'feed-bookmark');
+    // Feeds that gained something while this page was open.
+    const [gained, setGained] = useState<FeedTab[]>([]);
+    const [dated, setDated] = useState(false);
+    useEffect(() => setDated(true), []);
     const held = useHeldOnScrollUp();
     const narrowing = useLatched(action.running === 'filters');
     // Filters that could not be applied leave the old posts behind: they are not the answer.
@@ -165,7 +190,7 @@ export default function Feed({
             '/feed',
             { tab, ...filled(values) },
             action.track('filters', {
-                only: ['posts', 'filters', 'resumed'],
+                only: ['posts', 'filters', 'resumed', 'window', 'day'],
                 reset: ['posts'],
                 preserveState: true,
                 preserveScroll: true,
@@ -173,6 +198,22 @@ export default function Feed({
                 onSuccess: (page) => setUnfiltered(page.rescuedProps.includes('posts')),
             }),
         );
+    // A jump reads the list again from elsewhere; the page and its bookmark stay.
+    const jump = (where: { date: string } | { at: string }) =>
+        router.get(
+            '/feed',
+            { tab, ...filled({ ...filters, zone }), ...where },
+            action.track('day', {
+                only: ['posts', 'filters', 'resumed', 'window', 'day'],
+                reset: ['posts'],
+                preserveState: true,
+            }),
+        );
+    const toDay = (date: string) => {
+        const reading = topCard(document.body)?.dataset.post;
+        setBookmark(reading ? { post: reading } : null);
+        jump({ date });
+    };
     // The wish for the newest is for this once: it does not stay in the address.
     const newest = () =>
         router.get(
@@ -193,6 +234,7 @@ export default function Feed({
                     {t(`feed.order_${order}`)}
                 </p>
                 <div className="ml-auto flex flex-wrap gap-2">
+                    <GoToDay zone={zone} busy={action.running === 'day'} onDay={toDay} />
                     <Button type="button" icon="refresh" busy={action.running === 'refresh'} onClick={newest}>
                         {t('feed.refresh')}
                     </Button>
@@ -240,9 +282,19 @@ export default function Feed({
                             <AppIcon name="rss" />
                             {t('feed.sources')}
                         </Link>
+                        <Link href="/feed/history" className={buttonClass('secondary')}>
+                            <AppIcon name="history" />
+                            {t('feed.history')}
+                        </Link>
                     </div>
                 ) : (
-                    <p className="muted">{t('posts.confirm_first')}</p>
+                    <>
+                        <p className="muted">{t('posts.confirm_first')}</p>
+                        <Link href="/feed/history" className={buttonClass('secondary')}>
+                            <AppIcon name="history" />
+                            {t('feed.history')}
+                        </Link>
+                    </>
                 )}
                 {!user.avatarUrl && (
                     <Link href="/settings/profile" className={buttonClass('secondary')}>
@@ -252,15 +304,6 @@ export default function Feed({
                 )}
             </section>
             {welcome.starting && <FeedWelcome first={welcome.first} suggestions={suggestions} sample={sample} />}
-            {linked && (
-                <section className="form-stack" aria-labelledby="linked">
-                    <h2 id="linked" className="title-card label-icon">
-                        <AppIcon name="link" />
-                        {t('feed.linked')}
-                    </h2>
-                    {linked.post ? <Card post={linked.post} /> : <ForbiddenState text={t('feed.linked_unavailable')} />}
-                </section>
-            )}
             <nav aria-label={t('feed.tabs')} className="tabs card-body">
                 {tabs.map(({ key, hasNew }) => (
                     <Link
@@ -271,7 +314,7 @@ export default function Feed({
                     >
                         <AppIcon name={tabIcons[key]} />
                         {t(`feed.tab_${key}`)}
-                        {hasNew && (
+                        {(hasNew || (key !== tab && gained.includes(key))) && (
                             <>
                                 <span aria-hidden="true" className="feed-dot" />
                                 <span className="sr-only">{t('feed.has_new')}</span>
@@ -298,31 +341,81 @@ export default function Feed({
                     </Button>
                 </p>
             )}
-            {narrowing ? (
+            {(day || bookmark) && (
+                <div className="card-body flex flex-wrap items-center justify-between gap-2" role="status">
+                    {day && (
+                        <span className="label-icon">
+                            <AppIcon name="calendar" />
+                            {day.shown === null
+                                ? t('feed.day_none', { day: dated ? dayName(day.asked, locale) : day.asked })
+                                : t(day.shown === day.asked ? 'feed.day_shown' : 'feed.day_nearest', {
+                                      day: dated ? dayName(day.shown, locale) : day.shown,
+                                  })}
+                        </span>
+                    )}
+                    {bookmark && (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            icon="undo"
+                            busy={action.running === 'day'}
+                            onClick={() => {
+                                jump({ at: bookmark.post });
+                                setBookmark(null);
+                            }}
+                        >
+                            {t('feed.return')}
+                        </Button>
+                    )}
+                </div>
+            )}
+            {historyPrivate && (
+                <p className="muted label-icon">
+                    <AppIcon name="hide" />
+                    {t('feed.private_mode')}
+                </p>
+            )}
+            {narrowing || action.running === 'day' ? (
                 <Skeleton shape="post" />
             ) : posts === undefined || (unfiltered && rescued) ? (
                 <FeedFailed onRead={() => setUnfiltered(false)} />
-            ) : posts.data.length === 0 ? (
-                <EmptyState
-                    icon={emptyIcons[posts.empty ?? 'quiet']}
-                    title={t(`feed.empty_${posts.empty ?? 'quiet'}_title`)}
-                    text={t(`feed.empty_${posts.empty ?? 'quiet'}_text`)}
-                >
-                    {posts.empty === 'filtered' && narrowed ? (
-                        <Button type="button" variant="secondary" icon="clear" onClick={() => apply({})}>
-                            {t('filter.reset')}
-                        </Button>
-                    ) : (
-                        <Link href="/feed/sources" className={`${buttonClass('secondary')} mt-4`}>
-                            <AppIcon name="rss" />
-                            {t('feed.sources')}
-                        </Link>
-                    )}
-                </EmptyState>
             ) : (
-                // A new first page starts the list again: the key tells it from more of the old.
-                <FeedList key={`${tab}:${posts.data[0].id}`} items={posts.data} />
+                <FeedBody
+                    // Another slice, day or starting card is another list, with nothing carried over.
+                    key={slice.key}
+                    tab={tab}
+                    filters={filters}
+                    window={slice}
+                    posts={posts}
+                    linked={linked}
+                    zone={zone}
+                    days={order !== 'faves'}
+                    keys={keys}
+                    silent={historyPrivate}
+                    sessionLimit={sessionLimit}
+                    onNewest={newest}
+                    onTabs={setGained}
+                    empty={
+                        <EmptyState
+                            icon={emptyIcons[posts.empty ?? 'quiet']}
+                            title={t(`feed.empty_${posts.empty ?? 'quiet'}_title`)}
+                            text={t(`feed.empty_${posts.empty ?? 'quiet'}_text`)}
+                        >
+                            {posts.empty === 'filtered' && narrowed ? (
+                                <Button type="button" variant="secondary" icon="clear" onClick={() => apply({})}>
+                                    {t('filter.reset')}
+                                </Button>
+                            ) : (
+                                <Link href="/feed/sources" className={`${buttonClass('secondary')} mt-4`}>
+                                    <AppIcon name="rss" />
+                                    {t('feed.sources')}
+                                </Link>
+                            )}
+                        </EmptyState>
+                    }
+                />
             )}
+            <ToTop />
         </AppLayout>
     );
 }

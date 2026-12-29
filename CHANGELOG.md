@@ -1,8 +1,23 @@
 # Changelog
 
-**Current version 03.04**
+**Current version 03.11**
 
 ## 2026-12-29
+
+### Feed
+
+- **03.11** · Fixed a page link that could show a post still within its undo time
+- **03.10** · Day headings, a count of posts left, a pause after a chosen number of posts, a button back to the top and J and K to move between posts
+- **03.09** · Open the feed on any day or the start of a week and return to where you were
+- **03.08** · A reading history you can search and clean up, with private reading and a choice of how long it is kept
+- **03.07** · Read and unread marks, with a way to mark one post or everything older
+- **03.06** · Posts that are withdrawn or restricted leave an open feed at once, and corrected posts wait for your click
+- **03.05** · An open feed now tells you about new posts and shows them when you ask, without moving your place
+- **03.00** · A feed that fails to load or to filter now says so with a retry, a paused author can be given another month, and topic or starter set addresses are accepted.
+- **02.99** · An empty feed now says why, and suggests people and example posts when you follow nobody yet.
+- **02.98** · Feed settings: start tab, remember it per device, open where you left off and put favourites first.
+- **02.97** · A new Feed sources screen: add by address, hide for a month or for good, favourites, return dates, a review of quiet sources and bulk unfollowing.
+- **02.96** · The home screen is now a feed of your friends, followed authors and topics, with tabs, filters, new-post marks and a show more button.
 
 ### Posts
 
@@ -81,14 +96,6 @@
 - **02.20** · Take a publication back for a short while after posting
 - **02.19** · Choose who reads each post, with exclusions, chosen circles and a preview of the readers
 - **02.18** · Write posts with text and pictures, save drafts and continue the last one
-
-### Feed
-
-- **03.00** · A feed that fails to load or to filter now says so with a retry, a paused author can be given another month, and topic or starter set addresses are accepted.
-- **02.99** · An empty feed now says why, and suggests people and example posts when you follow nobody yet.
-- **02.98** · Feed settings: start tab, remember it per device, open where you left off and put favourites first.
-- **02.97** · A new Feed sources screen: add by address, hide for a month or for good, favourites, return dates, a review of quiet sources and bulk unfollowing.
-- **02.96** · The home screen is now a feed of your friends, followed authors and topics, with tabs, filters, new-post marks and a show more button.
 
 ### Privacy
 

@@ -9,7 +9,7 @@ export interface Answer<T> {
 const token = () => decodeURIComponent(/(?:^|; )XSRF-TOKEN=([^;]*)/.exec(document.cookie)?.[1] ?? '');
 
 export async function sendJson<T>(
-    method: 'POST' | 'PUT',
+    method: 'POST' | 'PUT' | 'DELETE',
     url: string,
     body: unknown,
     /** Lets the request outlive the page that made it. */

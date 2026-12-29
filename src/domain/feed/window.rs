@@ -1,7 +1,7 @@
 //! One page of a feed. A page is found by `(published_at, id)` below the last one shown, never
 //! past the moment the reader started reading: what appears meanwhile moves nothing.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use laravel::db::{Condition, col};
 use laravel::time::{Timestamp, ToSpan};
@@ -27,44 +27,71 @@ fn now() -> Timestamp {
     laravel::now().timestamp()
 }
 
-/// Where the next page starts: the slice being read and the last post shown of it.
+/// Where a page starts: the slice being read, the post it goes on from and in which
+/// direction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cursor {
     pub slice: Timestamp,
     /// Nothing for the first page.
     pub after: Option<(Timestamp, u64)>,
+    /// Towards the newer posts: the page above the one that starts here.
+    pub newer: bool,
 }
 
 impl Cursor {
     pub fn start(slice: Timestamp) -> Self {
-        Self { slice, after: None }
+        Self {
+            slice,
+            after: None,
+            newer: false,
+        }
     }
 
     /// Everything from `post` down, itself first.
     pub fn from(slice: Timestamp, post: &Post) -> Self {
         Self {
-            slice,
             after: post.published_at.map(|at| (at, post.id.saturating_add(1))),
+            ..Self::start(slice)
+        }
+    }
+
+    /// Everything that came out before `end`.
+    pub fn before(slice: Timestamp, end: Timestamp) -> Self {
+        Self {
+            after: Some((end, 0)),
+            ..Self::start(slice)
         }
     }
 
     pub fn encode(&self) -> String {
         let (at, id) = self.after.unwrap_or((self.slice, u64::MAX));
+        let direction = if self.newer { ".n" } else { "" };
 
-        format!("{}.{}.{id}", self.slice.as_microsecond(), at.as_microsecond())
+        format!(
+            "{}.{}.{id}{direction}",
+            self.slice.as_microsecond(),
+            at.as_microsecond()
+        )
     }
 
-    /// Anything that is not a cursor reads as none. It holds nothing to protect: the right
-    /// to read is asked of every row whatever the cursor says.
+    /// Anything that is not a cursor reads as none. The right to read is asked of every row
+    /// whatever the cursor says, and no slice reaches past this moment: what may still be
+    /// taken back is not out.
     pub fn decode(value: &str) -> Option<Self> {
         let mut parts = value.split('.');
         let slice = Timestamp::from_microsecond(parts.next()?.parse().ok()?).ok()?;
         let at = Timestamp::from_microsecond(parts.next()?.parse().ok()?).ok()?;
         let id = parts.next()?.parse().ok()?;
+        let newer = match parts.next() {
+            None => false,
+            Some("n") => true,
+            Some(_) => return None,
+        };
 
         parts.next().is_none().then_some(Self {
-            slice,
+            slice: slice.min(now()),
             after: Some((at, id)),
+            newer,
         })
     }
 }
@@ -105,22 +132,13 @@ fn out(viewer: u64, as_of: Timestamp) -> Condition {
 }
 
 /// What the reader may read of what is out.
-fn readable(viewer: u64, as_of: Timestamp) -> Condition {
+pub(super) fn readable(viewer: u64, as_of: Timestamp) -> Condition {
     audience::readable_by(Some(viewer)) & out(viewer, as_of)
 }
 
 /// Everything `tab` holds for the reader.
 fn held(scope: &Scope, tab: Tab, as_of: Timestamp) -> Condition {
     readable(scope.viewer, as_of) & scope.sources(tab) & scope.allowed(tab)
-}
-
-/// The posts the reader has had on their screen.
-fn seen_by(viewer: u64) -> Condition {
-    col("posts.id").is_in(
-        laravel::db::table("feed_reads")
-            .select(["post_id"])
-            .filter(col("feed_reads.user_id").eq(viewer)),
-    )
 }
 
 /// The first moment of the period, in the reader's zone.
@@ -141,7 +159,7 @@ fn since(period: &str, zone: &str) -> Option<Timestamp> {
     day_start(&today, back, zone)
 }
 
-fn narrowed(viewer: u64, filters: &Filters) -> Condition {
+fn narrowed(scope: &Scope, tab: Tab, filters: &Filters) -> Condition {
     let mut wanted = col("posts.id").is_not_null();
     if !filters.source.is_empty() {
         wanted &= match filters.source.split_once(':') {
@@ -164,7 +182,7 @@ fn narrowed(viewer: u64, filters: &Filters) -> Condition {
     }
     match filters.read.as_str() {
         "" => {}
-        "unread" => wanted &= !seen_by(viewer) & col("posts.author_id").ne(viewer),
+        "unread" => wanted &= scope.marks.unread(tab),
         _ => wanted &= nothing(),
     }
     if !filters.language.is_empty() {
@@ -180,7 +198,7 @@ pub const FORMATS: [PostFormat; 4] = [PostFormat::Text, PostFormat::Image, PostF
 /// How many posts these filters leave in `tab`, counted after everything that hides one.
 pub async fn count(scope: &Scope, tab: Tab, filters: &Filters) -> laravel::Result<u64> {
     Post::query()
-        .filter(held(scope, tab, now()) & narrowed(scope.viewer, filters))
+        .filter(held(scope, tab, now()) & narrowed(scope, tab, filters))
         .count()
         .await
 }
@@ -191,8 +209,10 @@ pub async fn count(scope: &Scope, tab: Tab, filters: &Filters) -> laravel::Resul
 pub struct Item {
     pub id: String,
     pub post: View,
-    /// Never on the reader's screen before.
+    /// Not read yet.
     pub unread: bool,
+    /// Was on the reader's screen before.
+    pub seen: bool,
     /// Came out after the reader's previous visit.
     pub new_since_visit: bool,
     pub fave: bool,
@@ -202,6 +222,14 @@ pub struct Item {
 pub struct Page {
     pub items: Vec<Item>,
     pub next: Option<Cursor>,
+    /// The page above, where the reading did not start at the top.
+    pub previous: Option<Cursor>,
+    /// Posts of the slice below this page.
+    pub remaining: Option<u64>,
+    /// Posts of the slice above it.
+    pub above: Option<u64>,
+    /// When the oldest post of the slice came out.
+    pub oldest: Option<Timestamp>,
 }
 
 /// How the reader wants a page arranged.
@@ -218,15 +246,25 @@ fn announced(post: &Post) -> Option<Timestamp> {
     post.announce_at.or(post.published_at)
 }
 
-async fn items(scope: &Scope, found: Vec<Post>, arrangement: Arrangement) -> laravel::Result<Vec<Item>> {
-    let seen: HashSet<u64> = FeedRead::query()
-        .filter(FeedRead::user_id.eq(scope.viewer))
-        .filter(FeedRead::post_id.is_in(found.iter().map(|post| post.id).collect::<Vec<_>>()))
+async fn marks_of(viewer: u64, posts: &[Post]) -> laravel::Result<HashMap<u64, FeedRead>> {
+    Ok(FeedRead::query()
+        .filter(FeedRead::user_id.eq(viewer))
+        .filter(FeedRead::post_id.is_in(posts.iter().map(|post| post.id).collect::<Vec<_>>()))
         .get()
         .await?
-        .iter()
-        .map(|row| row.post_id)
-        .collect();
+        .into_iter()
+        .map(|row| (row.post_id, row.clone()))
+        .collect())
+}
+
+/// The posts as cards of `tab`.
+pub(super) async fn items(
+    scope: &Scope,
+    tab: Tab,
+    found: Vec<Post>,
+    arrangement: Arrangement,
+) -> laravel::Result<Vec<Item>> {
+    let marks = marks_of(scope.viewer, &found).await?;
     let faves = scope.faves();
     let mut items = Vec::new();
     for post in found {
@@ -234,10 +272,12 @@ async fn items(scope: &Scope, found: Vec<Post>, arrangement: Arrangement) -> lar
             continue;
         };
         let own = post.author_id == scope.viewer;
+        let mark = marks.get(&post.id);
         items.push(Item {
             id: post.public_id.clone(),
             post: view,
-            unread: !own && !seen.contains(&post.id),
+            unread: scope.marks.is_unread(tab, &post, mark),
+            seen: own || mark.is_some(),
             new_since_visit: !own
                 && arrangement
                     .previous_visit
@@ -249,6 +289,20 @@ async fn items(scope: &Scope, found: Vec<Post>, arrangement: Arrangement) -> lar
     Ok(items)
 }
 
+/// Posts further on from `(at, id)` in the given direction.
+fn beyond(at: Timestamp, id: u64, newer: bool) -> Condition {
+    let (time, row) = (col("posts.published_at"), col("posts.id"));
+    if newer {
+        time.gt(at) | (col("posts.published_at").eq(at) & row.gt(id))
+    } else {
+        time.lt(at) | (col("posts.published_at").eq(at) & row.lt(id))
+    }
+}
+
+async fn counted(wanted: Condition) -> laravel::Result<u64> {
+    Post::query().filter(wanted).count().await
+}
+
 pub async fn page(
     scope: &Scope,
     tab: Tab,
@@ -256,42 +310,179 @@ pub async fn page(
     cursor: Cursor,
     arrangement: Arrangement,
 ) -> laravel::Result<Page> {
-    let mut wanted = held(scope, tab, cursor.slice) & narrowed(scope.viewer, filters);
-    if let Some((at, id)) = cursor.after {
-        wanted &= col("posts.published_at").lt(at) | (col("posts.published_at").eq(at) & col("posts.id").lt(id));
+    let slice = || held(scope, tab, cursor.slice) & narrowed(scope, tab, filters);
+    let newer = cursor.newer;
+    let mut from = cursor.after;
+    let mut found: Vec<Post> = Vec::new();
+    let mut items_found: Vec<Item> = Vec::new();
+    let mut more = false;
+    // A post that turns out not to be shown is made up for by the next one.
+    'pages: loop {
+        let mut wanted = slice();
+        if let Some((at, id)) = from {
+            wanted &= beyond(at, id, newer);
+        }
+        let query = Post::query().filter(wanted);
+        let query = match newer {
+            true => query.order_by(Post::published_at).order_by(Post::id),
+            false => query.order_by(Post::published_at.desc()).order_by(Post::id.desc()),
+        };
+        let batch: Vec<Post> = query.limit(PER_PAGE as u64 + 1).get().await?.into_iter().collect();
+        let last = batch.len() <= PER_PAGE;
+        let cards = items(scope, tab, batch.clone(), arrangement).await?;
+        let mut cards: HashMap<String, Item> = cards.into_iter().map(|item| (item.id.clone(), item)).collect();
+        for post in batch {
+            from = post.published_at.map(|at| (at, post.id));
+            let Some(item) = cards.remove(&post.public_id) else {
+                continue;
+            };
+            if found.len() == PER_PAGE {
+                more = true;
+                break 'pages;
+            }
+            found.push(post);
+            items_found.push(item);
+        }
+        if last {
+            break;
+        }
     }
-    let mut found: Vec<Post> = Post::query()
-        .filter(wanted)
-        .order_by(Post::published_at.desc())
-        .order_by(Post::id.desc())
-        .limit(PER_PAGE as u64 + 1)
-        .get()
-        .await?
-        .into_iter()
-        .collect();
-    let more = found.len() > PER_PAGE;
-    found.truncate(PER_PAGE);
-    let next = found
-        .last()
-        .filter(|_| more)
-        .and_then(|last| last.published_at.map(|at| (at, last.id)))
-        .map(|after| Cursor {
-            slice: cursor.slice,
-            after: Some(after),
-        });
+    // Both directions are shown newest first.
+    if newer {
+        found.reverse();
+        items_found.reverse();
+    }
+    let at = |post: Option<&Post>| post.and_then(|post| post.published_at.map(|at| (at, post.id)));
+    let (first, last) = (at(found.first()), at(found.last()));
+    let turn = |after: (Timestamp, u64), newer: bool| Cursor {
+        slice: cursor.slice,
+        after: Some(after),
+        newer,
+    };
+
+    let above = match (newer, cursor.after.is_some(), first) {
+        (false, false, _) => Some(0),
+        (_, _, Some((time, id))) => Some(counted(slice() & beyond(time, id, true)).await?),
+        _ => None,
+    };
+    let remaining = match (newer, last) {
+        (false, Some((time, id))) if more => Some(counted(slice() & beyond(time, id, false)).await?),
+        (false, _) => Some(0),
+        _ => None,
+    };
+    let previous = first
+        .filter(|_| above.is_some_and(|count| count > 0))
+        .map(|first| turn(first, true));
+    let next = last.filter(|_| !newer && more).map(|last| turn(last, false));
+    let oldest = match newer {
+        true => None,
+        false => Post::query()
+            .filter(slice())
+            .order_by(Post::published_at)
+            .first()
+            .await?
+            .and_then(|post| post.published_at),
+    };
+
     if arrangement.faves_first {
         let faves = scope.faves();
-        found = rank::faves_first(
-            found,
-            |post| faves.get(&post.author_id).copied().unwrap_or(0),
+        let rank: HashMap<String, i64> = found
+            .iter()
+            .map(|post| (post.public_id.clone(), faves.get(&post.author_id).copied().unwrap_or(0)))
+            .collect();
+        items_found = rank::faves_first(
+            items_found,
+            |item| rank.get(&item.id).copied().unwrap_or(0),
             arrangement.fave_share,
         );
     }
 
     Ok(Page {
-        items: items(scope, found, arrangement).await?,
+        items: items_found,
         next,
+        previous,
+        remaining,
+        above,
+        oldest,
     })
+}
+
+/// The posts out between `since` and `until` that the page does not show yet: how many, and
+/// the newest of them.
+pub(super) async fn fresh(
+    scope: &Scope,
+    tab: Tab,
+    filters: &Filters,
+    since: Timestamp,
+    until: Timestamp,
+    shown: &[String],
+) -> laravel::Result<(u64, Vec<Post>)> {
+    let announced_in = (col("posts.announce_at").gt(since)
+        | (col("posts.announce_at").is_null() & col("posts.published_at").gt(since)))
+        & col("posts.author_id").ne(scope.viewer);
+    let wanted = || {
+        held(scope, tab, until)
+            & narrowed(scope, tab, filters)
+            & announced_in.clone()
+            & !col("posts.public_id").is_in(shown.to_vec())
+    };
+    let count = counted(wanted()).await?;
+    let newest = Post::query()
+        .filter(wanted())
+        .order_by(Post::published_at.desc())
+        .order_by(Post::id.desc())
+        .limit(PER_PAGE as u64)
+        .get()
+        .await?
+        .into_iter()
+        .collect();
+
+    Ok((count, newest))
+}
+
+/// The day with posts nearest to the one asked for, itself included, in the reader's zone.
+/// `None` for text that is no date, or where the feed holds nothing at all.
+pub async fn nearest_day(
+    scope: &Scope,
+    tab: Tab,
+    filters: &Filters,
+    date: &str,
+    zone: &str,
+) -> laravel::Result<Option<String>> {
+    let (Some(start), Some(end)) = (day_start(date, 0, zone), day_start(date, 1, zone)) else {
+        return Ok(None);
+    };
+    let slice = || held(scope, tab, now()) & narrowed(scope, tab, filters);
+    let older = Post::query()
+        .filter(slice() & col("posts.published_at").lt(end))
+        .order_by(Post::published_at.desc())
+        .first()
+        .await?
+        .and_then(|post| post.published_at);
+    let newer = match older {
+        Some(at) if at >= start => None,
+        _ => Post::query()
+            .filter(slice() & col("posts.published_at").ge(end))
+            .order_by(Post::published_at)
+            .first()
+            .await?
+            .and_then(|post| post.published_at),
+    };
+    // The earlier day where both are as far.
+    let found = match (older, newer) {
+        (Some(before), Some(after)) => {
+            let back = start.as_second() - before.as_second();
+            let ahead = after.as_second() - end.as_second();
+            Some(if ahead < back { after } else { before })
+        }
+        (before, after) => before.or(after),
+    };
+
+    Ok(found.and_then(|at| {
+        let zoned = at.in_tz(zone).or_else(|_| at.in_tz("UTC")).ok()?;
+
+        Some(zoned.date().to_string())
+    }))
 }
 
 /// Why a feed shows nothing.
@@ -328,7 +519,7 @@ pub async fn has_new(scope: &Scope, tab: Tab, visit: Timestamp) -> laravel::Resu
         col("posts.announce_at").gt(visit) | (col("posts.announce_at").is_null() & col("posts.published_at").gt(visit));
 
     Post::query()
-        .filter(held(scope, tab, now()) & later & col("posts.author_id").ne(scope.viewer) & !seen_by(scope.viewer))
+        .filter(held(scope, tab, now()) & later & scope.marks.unread(tab))
         .exists()
         .await
 }

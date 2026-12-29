@@ -1,4 +1,4 @@
-import { Deferred, Link, router, usePage } from '@inertiajs/react';
+import { Deferred, Link, router, usePage, useRemember } from '@inertiajs/react';
 
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
@@ -21,10 +21,11 @@ export function FeedWelcome({
     sample?: PostView[];
 }) {
     const t = useT();
+    // Open on the first visit; afterwards it waits to be asked. Coming back keeps it as left.
+    const [open, setOpen] = useRemember(first, 'feed-welcome');
 
-    // Open on the first visit; afterwards it waits to be asked.
     return (
-        <details className="card-body feed-welcome" open={first}>
+        <details className="card-body feed-welcome" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
             <summary className="label-icon">
                 <AppIcon name="user-plus" />
                 <h2 className="title-card">{t('feed.welcome_title')}</h2>

@@ -50,7 +50,11 @@ Following is separate from friendship: neither starts nor ends the other. Under 
 
 `/feed` shows the posts a member may read from what they chose: their own, friends, followed authors and followed public topics, newest first, with tabs for everything, following, close friends and favourites. A tab with nothing to draw from is not shown, and a dot marks one with posts newer than the last visit. Posts load twenty at a time, only when asked, and a post that arrives meanwhile does not move the reading place. The list can be narrowed by source, format, period, language and by what has not been seen yet. An empty feed says whether it has no sources, everything in it is hidden, the filters match nothing or nothing was posted; somebody without sources is offered people to follow and a sample of public posts. What one may read is checked again for every page, so drafts, scheduled posts, blocked people and narrowed audiences never appear.
 
-`/feed/sources` adds a source by the address of a profile or topic on this site, with a look at its posts first; raises favourite authors and orders them; hides an author or topic for a month or until brought back, from every tab or one; shows when hidden sources return; points out silent, never opened, doubled and no longer readable follows; compares how often two authors post; and unfollows several at once. Hiding is private: the author is never told. Under Settings, Feed a member chooses the tab to start with, whether each device remembers the last one, whether to open at the top or where reading stopped, whether entering loads the latest posts, and whether favourites come first.
+An open feed checks for news every thirty seconds while it is visible, from one tab of the browser: new posts are counted and shown when asked, a withdrawn or newly restricted post is taken off in place, and a corrected one waits for a click so the words do not change under the reader. Further posts are counted with how many are left, with a pause after a chosen number of them, and the list can be opened on a day or at the start of its week, in either direction, with a way back. J and K move between posts.
+
+Shown is not read: a post counts as read when it stays on the screen or is opened. A post can be marked read or unread, or everything from it backwards marked read, and the marks follow the account to other devices. `/feed/history` lists what was on the screen, searchable and removable one by one, kept for a chosen time; private reading notes nothing at all.
+
+`/feed/sources` adds a source by the address of a profile or topic on this site, with a look at its posts first; raises favourite authors and orders them; hides an author or topic for a month or until brought back, from every tab or one; shows when hidden sources return; points out silent, never opened, doubled and no longer readable follows; compares how often two authors post; and unfollows several at once. Hiding is private: the author is never told. Under Settings, Feed a member chooses the tab to start with, whether each device remembers the last one, whether to open at the top or where reading stopped, whether entering loads the latest posts, whether favourites come first, when the feed pauses, the J and K keys, private reading and how long history is kept.
 
 ## Privacy
 
@@ -130,9 +134,24 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.04**
+**Current version 03.11**
 
 ### 2026-12-29
+
+#### Feed
+
+- **03.11** · Fixed a page link that could show a post still within its undo time
+- **03.10** · Day headings, a count of posts left, a pause after a chosen number of posts, a button back to the top and J and K to move between posts
+- **03.09** · Open the feed on any day or the start of a week and return to where you were
+- **03.08** · A reading history you can search and clean up, with private reading and a choice of how long it is kept
+- **03.07** · Read and unread marks, with a way to mark one post or everything older
+- **03.06** · Posts that are withdrawn or restricted leave an open feed at once, and corrected posts wait for your click
+- **03.05** · An open feed now tells you about new posts and shows them when you ask, without moving your place
+- **03.00** · A feed that fails to load or to filter now says so with a retry, a paused author can be given another month, and topic or starter set addresses are accepted.
+- **02.99** · An empty feed now says why, and suggests people and example posts when you follow nobody yet.
+- **02.98** · Feed settings: start tab, remember it per device, open where you left off and put favourites first.
+- **02.97** · A new Feed sources screen: add by address, hide for a month or for good, favourites, return dates, a review of quiet sources and bulk unfollowing.
+- **02.96** · The home screen is now a feed of your friends, followed authors and topics, with tabs, filters, new-post marks and a show more button.
 
 #### Posts
 
@@ -211,14 +230,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **02.20** · Take a publication back for a short while after posting
 - **02.19** · Choose who reads each post, with exclusions, chosen circles and a preview of the readers
 - **02.18** · Write posts with text and pictures, save drafts and continue the last one
-
-#### Feed
-
-- **03.00** · A feed that fails to load or to filter now says so with a retry, a paused author can be given another month, and topic or starter set addresses are accepted.
-- **02.99** · An empty feed now says why, and suggests people and example posts when you follow nobody yet.
-- **02.98** · Feed settings: start tab, remember it per device, open where you left off and put favourites first.
-- **02.97** · A new Feed sources screen: add by address, hide for a month or for good, favourites, return dates, a review of quiet sources and bulk unfollowing.
-- **02.96** · The home screen is now a feed of your friends, followed authors and topics, with tabs, filters, new-post marks and a show more button.
 
 #### Privacy
 

@@ -18,7 +18,10 @@ pub use block::{BlockMode, UserBlock, UserBlockFactory};
 pub use circle::{
     Circle, CircleAction, CircleChange, CircleColor, CircleFactory, CircleMember, CircleMemberFactory, CircleSymbol,
 };
-pub use feed::{FeedPreference, FeedRead, FeedSubscription, FeedSubscriptionFactory, Mute, MuteFactory};
+pub use feed::{
+    FeedChange, FeedChangeFactory, FeedPreference, FeedRead, FeedReadRange, FeedSubscription, FeedSubscriptionFactory,
+    Mute, MuteFactory,
+};
 pub use follow::{Follow, FollowFactory, FollowPolicy, FollowStatus, StarterSet, StarterSetAuthor, StarterSetFactory};
 pub use friendship::{
     FriendRequest, FriendRequestFactory, FriendSettings, FriendSettingsFactory, Friendship, FriendshipFactory,

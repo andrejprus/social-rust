@@ -6,7 +6,9 @@ pub mod audit;
 pub mod manage;
 pub mod prefs;
 pub mod rank;
+pub mod reads;
 pub mod scope;
+pub mod sync;
 pub mod window;
 
 use serde::Serialize;

@@ -870,6 +870,52 @@
         }
     }
 
+    /* A card takes the focus when reached by key, clear of what is held above it. */
+    .feed-item {
+        @apply scroll-mt-20 space-y-1;
+    }
+
+    /* The day in view stays at hand; the next one takes its place. */
+    .feed-day,
+    .feed-new:not(:empty) {
+        @apply sticky z-[5] flex items-center justify-center gap-2 text-sm font-semibold;
+        top: calc(3.5rem + env(safe-area-inset-top) + 1px);
+    }
+
+    .feed-day {
+        @apply bg-canvas py-1;
+    }
+
+    .feed-new {
+        @apply z-10;
+
+        /* Silent, it takes no room but stays there to be heard. */
+        &:empty {
+            @apply absolute;
+        }
+    }
+
+    .feed-gone {
+        @apply relative rounded-card border border-dashed border-line;
+
+        p {
+            @apply absolute inset-0 justify-center;
+        }
+    }
+
+    .feed-jump {
+        @apply fixed right-3 z-20;
+        bottom: calc(4.5rem + env(safe-area-inset-bottom));
+
+        .control-button {
+            @apply border border-line bg-surface shadow-lg;
+        }
+
+        @media (width >= 64rem) {
+            bottom: 1.5rem;
+        }
+    }
+
     .feed-item-unread > .card-body {
         @apply border-l-4 border-l-accent;
     }

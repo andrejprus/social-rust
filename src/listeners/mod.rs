@@ -1,3 +1,5 @@
+pub mod feed;
+
 use laravel::event::{Event, listener};
 
 use crate::events::ExampleEvent;

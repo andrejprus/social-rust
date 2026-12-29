@@ -6,11 +6,11 @@ use laravel::prelude::*;
 use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, circles, confirmation, feed, feed_settings, feed_sources, follows, friend_requests,
-    friend_settings, friends, handle, introductions, name, navigation_preferences, onboarding, pages, passwords,
-    post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
-    post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, recovery,
-    starter_sets, two_factor, verification,
+    account, auth, avatar, blocks, circles, confirmation, feed, feed_reads, feed_settings, feed_sources, follows,
+    friend_requests, friend_settings, friends, handle, introductions, name, navigation_preferences, onboarding, pages,
+    passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions,
+    post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach,
+    profile, recovery, starter_sets, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -176,6 +176,22 @@ fn feeds(route: &mut Router) {
     route
         .put("/feed/reads", feed::seen)
         .middleware(Throttle::per_minute(120).bucket("feed-seen"));
+    route
+        .post("/feed/updates", feed::updates)
+        .middleware(Throttle::per_minute(60).bucket("feed-updates"));
+    route
+        .put("/feed/reads/boundary", feed_reads::boundary)
+        .middleware(Throttle::per_minute(30).bucket("feed-mark"));
+    route
+        .put("/feed/reads/{post}", feed_reads::read)
+        .middleware(Throttle::per_minute(60).bucket("feed-mark"));
+    route
+        .delete("/feed/reads/{post}", feed_reads::unread)
+        .middleware(Throttle::per_minute(60).bucket("feed-mark"));
+    route.get("/feed/history", feed_reads::history);
+    route
+        .delete("/feed/history/{post}", feed_reads::forget)
+        .middleware(Throttle::per_minute(60).bucket("feed-history"));
     route.get("/feed/sources", feed_sources::index);
     route
         .post("/feed/sources", feed_sources::store)
