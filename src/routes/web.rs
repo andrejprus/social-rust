@@ -5,7 +5,8 @@ use laravel::prelude::*;
 use crate::http::middleware::require_onboarded;
 
 use crate::http::handlers::{
-    account, auth, confirmation, handle, name, onboarding, pages, passwords, profile, two_factor, verification,
+    account, auth, confirmation, handle, name, onboarding, pages, passwords, profile, recovery, two_factor,
+    verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -46,6 +47,10 @@ fn guest(route: &mut Router) {
     route
         .post("/reset-password", passwords::reset_password)
         .middleware(Throttle::per_minute(5).bucket("reset-password"));
+    route.get("/account-recovery", recovery::create);
+    route
+        .post("/account-recovery", recovery::store)
+        .middleware(Throttle::per_minute(5).bucket("account-recovery"));
     route.get("/two-factor-challenge", two_factor::show_challenge);
     route.post("/two-factor-challenge", two_factor::challenge);
 }

@@ -7,5 +7,6 @@ pub mod onboarding;
 pub mod pages;
 pub mod passwords;
 pub mod profile;
+pub mod recovery;
 pub mod two_factor;
 pub mod verification;

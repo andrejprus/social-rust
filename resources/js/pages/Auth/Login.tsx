@@ -57,7 +57,15 @@ export default function Login() {
                 </Button>
             </form>
             <p className="text-center">
-                <Link href="/forgot-password" className="link">
+                <Link
+                    href="/forgot-password"
+                    className="link"
+                    onClick={() => {
+                        // Carried to the reset form without entering a URL.
+                        if (form.data.email.includes('@'))
+                            sessionStorage.setItem('reset-email', form.data.email.trim());
+                    }}
+                >
                     <AppIcon name="key" />
                     {t('auth.forgot_password')}
                 </Link>

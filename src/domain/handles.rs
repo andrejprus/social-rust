@@ -18,6 +18,7 @@ pub const MAX_LENGTH: usize = 30;
 /// First segments of the site's own addresses and names that would read as official.
 /// Compared without `_` and `-`, so `log_in` is as reserved as `login`.
 const RESERVED: &[&str] = &[
+    "account-recovery",
     "admin",
     "administrator",
     "api",

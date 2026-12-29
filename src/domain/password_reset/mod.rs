@@ -1,0 +1,236 @@
+//! Password reset links and the contact path for people without their mailbox. The framework's
+//! `Passwords` makes, hashes and checks the token; the row here gives each link a shorter life,
+//! a state, and the claim that lets it be used only once.
+
+use laravel::auth::Passwords;
+use laravel::hash::{self, Password};
+use laravel::mail::{self, Mailable, Message};
+use laravel::model::{create, update};
+use laravel::rate_limit::{self, Limit};
+use laravel::time::{Timestamp, ToSpan};
+use laravel::validation::invalid;
+use laravel::view::{data, view};
+use laravel::{db, lang, str};
+
+use crate::models::{PasswordReset, RecoveryRequest, User};
+
+pub const LINK_MINUTES: i64 = 30;
+
+/// Reset requests one address may make per hour, whether or not it has an account.
+pub const REQUESTS_PER_HOUR: u32 = 5;
+
+/// Contact requests accepted per contact address per day.
+pub const RECOVERY_PER_DAY: u32 = 3;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResetState {
+    New,
+    Sent,
+    Used,
+    Expired,
+}
+
+impl PasswordReset {
+    pub fn state(&self, now: Timestamp) -> ResetState {
+        if self.used_at.is_some() {
+            ResetState::Used
+        } else if self.cancelled_at.is_some() || self.expires_at <= now {
+            ResetState::Expired
+        } else if self.sent_at.is_some() {
+            ResetState::Sent
+        } else {
+            ResetState::New
+        }
+    }
+
+    pub fn is_open(&self) -> bool {
+        matches!(
+            self.state(Timestamp::from(laravel::now())),
+            ResetState::New | ResetState::Sent
+        )
+    }
+}
+
+pub async fn find_link(public_id: &str) -> laravel::Result<Option<PasswordReset>> {
+    PasswordReset::first_where(PasswordReset::public_id.eq(public_id.to_owned())).await
+}
+
+/// The link a new reset opens. The token travels in the fragment, which browsers never send, so it
+/// reaches no request log, proxy log or `Referer`. The origin is the configured one, never the
+/// request's `Host`.
+fn link(public_id: &str, token: &str, email: &str) -> String {
+    let origin = laravel::config().app.url.clone();
+
+    format!(
+        "{origin}/reset-password/{public_id}#token={token}&email={}",
+        encode(email)
+    )
+}
+
+fn encode(value: &str) -> String {
+    value
+        .bytes()
+        .map(|byte| match byte {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => char::from(byte).to_string(),
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
+}
+
+pub struct ResetLinkMail {
+    pub url: String,
+}
+
+impl Mailable for ResetLinkMail {
+    fn build(&self) -> laravel::Result<Message> {
+        Ok(Message::new().subject(lang::get!("Reset your password")).view(view(
+            "laravel::auth.reset-password",
+            data! { url => self.url, minutes => LINK_MINUTES },
+        )))
+    }
+}
+
+/// Mails a link if the address has an account. The outcome looks the same either way.
+pub async fn request_link(passwords: &Passwords<User>, email: &str) -> laravel::Result<()> {
+    if let Err(limit) =
+        rate_limit::attempt(&format!("password-reset:{email}"), Limit::per_hour(REQUESTS_PER_HOUR)).await?
+    {
+        let minutes = limit.retry_after().as_secs().div_ceil(60).max(1);
+        invalid!(email => lang::get!("password.too_many_requests", minutes = minutes));
+    }
+
+    passwords
+        .send_reset_link_with(email, async |user: User, token| {
+            let now = Timestamp::from(laravel::now());
+            let public_id = str::random(32);
+            // A new link replaces every earlier one.
+            update!(
+                PasswordReset::query().filter(
+                    PasswordReset::user_id.eq(user.id)
+                        & PasswordReset::used_at.is_null()
+                        & PasswordReset::cancelled_at.is_null()
+                ) {
+                    cancelled_at: Some(now),
+                }
+            )
+            .await?;
+            let reset = create!(PasswordReset {
+                public_id: public_id.clone(),
+                user_id: user.id,
+                expires_at: now + LINK_MINUTES.minutes(),
+            })
+            .await?;
+
+            mail::to(&user).queue(ResetLinkMail { url: link(&public_id, &token, email) }).await?;
+            update!(PasswordReset::query().filter(PasswordReset::id.eq(reset.id)) { sent_at: Some(Timestamp::from(laravel::now())) }).await?;
+
+            Ok(())
+        })
+        .await
+}
+
+pub struct ResetDoneMail {
+    pub login_url: String,
+}
+
+impl Mailable for ResetDoneMail {
+    fn build(&self) -> laravel::Result<Message> {
+        Ok(Message::new()
+            .subject(lang::get!("mail.password_reset_done_subject"))
+            .text(lang::get!(
+                "mail.password_reset_done_text",
+                url = self.login_url.clone()
+            )))
+    }
+}
+
+/// The answer for a link that cannot be used, whatever the reason.
+fn invalid_link() -> laravel::Error {
+    laravel::validation::InvalidInput::new()
+        .with("email", lang::get!("This password reset token is invalid."))
+        .into()
+}
+
+/// Sets the new password with a link. Claiming the link, spending the token, storing the hash and
+/// ending old access commit together or not at all, so of two concurrent submissions one wins.
+pub async fn complete(
+    passwords: &Passwords<User>,
+    public_id: &str,
+    email: &str,
+    token: &str,
+    password: &Password,
+) -> laravel::Result<()> {
+    let Some(reset) = find_link(public_id).await?.filter(PasswordReset::is_open) else {
+        return Err(invalid_link());
+    };
+    let Some(user) = passwords
+        .validate(email, token)
+        .await?
+        .filter(|user| user.id == reset.user_id)
+    else {
+        return Err(invalid_link());
+    };
+    // Only for someone who holds a valid token, so this answers no guesses.
+    if hash::check(password, &user.password).await {
+        invalid!(password => lang::get!("password.same_as_current"));
+    }
+
+    db::transaction(async |_| {
+        let now = Timestamp::from(laravel::now());
+        let claimed = update!(
+            PasswordReset::query().filter(
+                PasswordReset::id.eq(reset.id)
+                    & PasswordReset::used_at.is_null()
+                    & PasswordReset::cancelled_at.is_null()
+                    & PasswordReset::expires_at.gt(now)
+            ) {
+                used_at: Some(now),
+            }
+        )
+        .await?;
+        if claimed != 1 {
+            return Err(invalid_link());
+        }
+
+        // Checks the token and the address again, then stores the hash and ends stored sessions.
+        let user = passwords.reset(email, token, password).await?;
+        update!(User::query().filter(User::id.eq(user.id)) { remember_token: None }).await?;
+
+        let login_url = format!("{}/login", laravel::config().app.url);
+        mail::to(&user).queue(ResetDoneMail { login_url }).await?;
+
+        Ok(())
+    })
+    .await
+}
+
+/// Keeps a contact request for a person to read. It never touches an account, and the answer does
+/// not depend on whether one exists.
+pub async fn request_recovery(account_email: &str, contact_email: &str, details: &str) -> laravel::Result<()> {
+    let key = format!("account-recovery:{contact_email}");
+    if rate_limit::attempt(&key, Limit::per_day(RECOVERY_PER_DAY))
+        .await?
+        .is_err()
+    {
+        invalid!(contact_email => lang::get!("recovery.too_many"));
+    }
+
+    let repeated = RecoveryRequest::query()
+        .filter(
+            RecoveryRequest::account_email.eq(account_email.to_owned())
+                & RecoveryRequest::contact_email.eq(contact_email.to_owned())
+                & RecoveryRequest::details.eq(details.to_owned()),
+        )
+        .exists()
+        .await?;
+    if !repeated {
+        create!(RecoveryRequest {
+            account_email: account_email,
+            contact_email: contact_email,
+            details: details,
+        })
+        .await?;
+    }
+
+    Ok(())
+}

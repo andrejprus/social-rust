@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 01.29**
+**Current version 01.30**
 
 ## 2026-12-29
 
 ### Authentication
 
+- **01.30** · Password recovery with single-use links, sign-out of other sessions after a reset, and a recovery request page for a lost mailbox.
 - **01.29** · Sign in with email or handle, with attempt limits, temporary account freeze, session protection and a notice on sign-in from a new device.
 - **01.11** · Two-factor authentication with an authenticator app and recovery codes.
 - **01.10** · Password confirmation before sensitive settings, password change and log out of other sessions.

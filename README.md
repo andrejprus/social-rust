@@ -24,6 +24,10 @@ The application listens on `127.0.0.1:3010` (change `SERVER_PORT` in `.env`) and
 
 `cargo run -- db:seed` creates or updates `user1@example.com` to `user10@example.com`, all with the password `password`, for trying the screens locally. It refuses to run when `APP_ENV` is `production`.
 
+## Password reset
+
+Reset links have the form `/reset-password/{public id}#token=...&email=...`, so the token stays out of request logs. Keep `CACHE_STORE=database`: the guarantee that a link works only once depends on it.
+
 ## Checks
 
 `npm run verify:setup` installs the test browsers and `cargo-audit`/`cargo-deny` inside the project folder. `npm run verify` then runs everything: rustfmt, clippy, Rust tests, dependency audits, type checks, lint and format, the production and SSR builds, unit and project-rule tests, and browser tests (end-to-end with real mail links through Mailpit, visual comparison at widths from 320 to 3840 pixels in light and dark, accessibility, layout, Lighthouse budgets).
@@ -44,12 +48,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.29**
+**Current version 01.30**
 
 ### 2026-12-29
 
 #### Authentication
 
+- **01.30** · Password recovery with single-use links, sign-out of other sessions after a reset, and a recovery request page for a lost mailbox.
 - **01.29** · Sign in with email or handle, with attempt limits, temporary account freeze, session protection and a notice on sign-in from a new device.
 - **01.11** · Two-factor authentication with an authenticator app and recovery codes.
 - **01.10** · Password confirmation before sensitive settings, password change and log out of other sessions.

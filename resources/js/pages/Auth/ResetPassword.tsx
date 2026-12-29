@@ -1,33 +1,61 @@
-import { useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 
+import { AppIcon } from '../../components/AppIcon';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
-import { Button, Field } from '../../components/ui';
+import { Button, buttonClass, ErrorText, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
 
-export default function ResetPassword({
-    token,
-    email,
-    passwordPolicy,
-}: {
-    token: string;
-    email: string;
-    passwordPolicy: PasswordPolicy;
-}) {
+/** The secret arrives after the `#`, which the browser keeps to itself. */
+export default function ResetPassword({ link, passwordPolicy }: { link: string; passwordPolicy: PasswordPolicy }) {
     const t = useT();
-    const form = useForm({ token, email, password: '', password_confirmation: '' });
+    const form = useForm({ link, token: '', email: '', password: '', password_confirmation: '' });
+    const [read, setRead] = useState(false);
+
+    useEffect(() => {
+        const secret = new URLSearchParams(window.location.hash.slice(1));
+        const token = secret.get('token');
+        const email = secret.get('email');
+        if (token && email) {
+            form.setData((data) => ({ ...data, token, email }));
+            // Takes the secret out of the address bar and this history entry.
+            router.replace({ url: window.location.pathname, preserveState: true, preserveScroll: true });
+        }
+        setRead(true);
+        // Once, when the link is opened.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    if (read && form.data.token === '') {
+        return (
+            <GuestLayout title={t('password.reset_title')}>
+                <h1 className="label-icon text-xl font-bold">
+                    <AppIcon name="mail-forward" />
+                    {t('password.reset_title')}
+                </h1>
+                <p className="muted">{t('password.incomplete_link')}</p>
+                <Link href="/forgot-password" className={`${buttonClass()} w-full`}>
+                    <AppIcon name="send" />
+                    {t('password.send_link')}
+                </Link>
+            </GuestLayout>
+        );
+    }
+
+    const clear = () => clearSecrets(form, 'password', 'password_confirmation');
 
     return (
         <GuestLayout title={t('password.reset_title')}>
-            <h1 className="text-xl font-bold">{t('password.reset_title')}</h1>
+            <h1 className="label-icon text-xl font-bold">
+                <AppIcon name="mail-forward" />
+                {t('password.reset_title')}
+            </h1>
             <form
                 noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
-                    form.post('/reset-password', {
-                        onSuccess: () => clearSecrets(form, 'password', 'password_confirmation'),
-                        onError: () => clearSecrets(form, 'password', 'password_confirmation'),
-                    });
+                    form.post('/reset-password', { onSuccess: clear, onError: clear });
                 }}
                 className="form-stack"
             >
@@ -41,6 +69,13 @@ export default function ResetPassword({
                     value={form.data.email}
                     error={form.errors.email}
                 />
+                {form.errors.email && (
+                    <Link href="/forgot-password" className="link">
+                        <AppIcon name="send" />
+                        {t('password.send_link')}
+                    </Link>
+                )}
+                <ErrorText>{form.errors.link ?? form.errors.token}</ErrorText>
                 <PasswordField
                     label={t('field.new_password')}
                     name="password"
@@ -62,7 +97,7 @@ export default function ResetPassword({
                     onChange={(value) => form.setData('password_confirmation', value)}
                     error={form.errors.password_confirmation}
                 />
-                <Button icon="save" disabled={form.processing} className="w-full">
+                <Button icon="key" disabled={form.processing || form.data.token === ''} className="w-full">
                     {t('password.reset_submit')}
                 </Button>
             </form>

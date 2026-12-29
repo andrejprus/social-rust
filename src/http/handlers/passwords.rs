@@ -4,6 +4,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
 
+use crate::domain::password_reset;
 use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::normalize_email;
 use crate::http::handlers::auth;
@@ -20,6 +21,8 @@ pub struct ForgotPassword {
 #[validate(anyone)]
 pub struct ResetPassword {
     #[validate(required)]
+    link: String,
+    #[validate(required)]
     token: String,
     #[validate(required, email, label = "attribute.email")]
     email: String,
@@ -27,12 +30,6 @@ pub struct ResetPassword {
     password: Password,
     #[validate(required, same(password), label = "attribute.password_confirmation")]
     password_confirmation: Password,
-}
-
-#[laravel::query]
-pub struct ResetLink {
-    #[default]
-    email: String,
 }
 
 pub async fn show_forgot_password() -> Page {
@@ -43,35 +40,41 @@ pub async fn send_reset_link(
     passwords: Passwords<User>,
     Valid(form): Valid<ForgotPassword>,
 ) -> laravel::Result<Redirect> {
-    passwords.send_reset_link(&normalize_email(&form.email)).await?;
+    password_reset::request_link(&passwords, &normalize_email(&form.email)).await?;
 
     // The same answer whether or not the account exists.
     Ok(Redirect::back().with("status", lang::get!("flash.reset_link_sent")))
 }
 
-#[laravel::auth::page(reset_password)]
-pub async fn show_reset_password(
-    passwords: Passwords<User>,
-    Params(token): Params<String>,
-    Query(ResetLink { email }): Query<ResetLink>,
-) -> laravel::Result<Page> {
-    if passwords.validate(&email, &token).await?.is_none() {
-        return Ok(inertia::render("Auth/ResetLinkExpired", props! {}));
-    }
+/// Only reads, so a mail scanner or a preview that opens the link spends nothing.
+pub async fn show_reset_password(Params(token): Params<String>) -> laravel::Result<Response> {
+    let link = password_reset::find_link(&token).await?;
+    let page = match &link {
+        Some(link) if link.is_open() => inertia::render(
+            "Auth/ResetPassword",
+            props! { "link" => token, "passwordPolicy" => POLICY },
+        ),
+        _ => inertia::render(
+            "Auth/ResetLinkExpired",
+            props! { "used" => link.is_some_and(|link| link.used_at.is_some()) },
+        ),
+    };
 
-    Ok(inertia::render(
-        "Auth/ResetPassword",
-        props! { "token" => token, "email" => email, "passwordPolicy" => POLICY },
-    ))
+    Ok(page.into_response().with_header("referrer-policy", "no-referrer"))
 }
 
 pub async fn reset_password(
     passwords: Passwords<User>,
     Valid(form): Valid<ResetPassword>,
 ) -> laravel::Result<Redirect> {
-    passwords
-        .reset(&normalize_email(&form.email), &form.token, &form.password)
-        .await?;
+    password_reset::complete(
+        &passwords,
+        &form.link,
+        &normalize_email(&form.email),
+        &form.token,
+        &form.password,
+    )
+    .await?;
 
     Ok(redirect!(auth::show_login).with("status", lang::get!("flash.password_reset")))
 }

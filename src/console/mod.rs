@@ -1,4 +1,5 @@
 mod inspire;
+mod recovery;
 
 use laravel::schedule::{self, Schedule};
 
