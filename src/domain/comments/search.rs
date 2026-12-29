@@ -151,7 +151,7 @@ impl Reader {
         let mut any = col("comments.id").is_null();
         for post in edited.iter() {
             if let Some(at) = post.edited_at {
-                any = any | (col("comments.post_id").eq(post.id) & col("comments.created_at").gt(at));
+                any |= (col("comments.post_id").eq(post.id) & col("comments.created_at").gt(at));
             }
         }
 
@@ -163,35 +163,34 @@ impl Reader {
         let mut wanted = self.shown();
         if !filters.post.is_empty() {
             let post = Post::first_where(Post::public_id.eq(filters.post.as_str())).await?;
-            wanted = wanted & post.map_or_else(none, |post| col("comments.post_id").eq(post.id));
+            wanted &= post.map_or_else(none, |post| col("comments.post_id").eq(post.id));
         }
         if !filters.root.is_empty() {
             let root = filters.root.parse::<u64>().ok();
-            wanted = wanted & root.map_or_else(none, |root| col("comments.root_id").eq(root));
+            wanted &= root.map_or_else(none, |root| col("comments.root_id").eq(root));
         }
         if !filters.by.is_empty() {
             let handle = filters.by.trim_start_matches('@').to_ascii_lowercase();
             let profile = Profile::first_where(Profile::handle.eq(handle)).await?;
-            wanted = wanted
-                & profile.map_or_else(none, |profile| {
-                    let named = col("comments.anonymous").eq(false) | col("comments.author_id").eq(self.viewer);
-                    col("comments.author_id").eq(profile.user_id) & named
-                });
+            wanted &= profile.map_or_else(none, |profile| {
+                let named = col("comments.anonymous").eq(false) | col("comments.author_id").eq(self.viewer);
+                col("comments.author_id").eq(profile.user_id) & named
+            });
         }
         match filters.replies.as_str() {
-            "mine" => wanted = wanted & col("comments.author_id").eq(self.viewer),
+            "mine" => wanted &= col("comments.author_id").eq(self.viewer),
             "to_me" => {
                 let mine = db::table("comments")
                     .select(["id"])
                     .filter(col("comments.author_id").eq(self.viewer));
                 wanted = wanted & col("comments.parent_id").is_in(mine) & col("comments.author_id").ne(self.viewer);
             }
-            "unanswered" => wanted = wanted & self.unanswered(None),
+            "unanswered" => wanted &= self.unanswered(None),
             _ => {}
         }
         match filters.visibility.as_str() {
-            "thread" => wanted = wanted & col("comments.visibility").eq(EVERY_READER),
-            "post_author" => wanted = wanted & col("comments.visibility").ne(EVERY_READER),
+            "thread" => wanted &= col("comments.visibility").eq(EVERY_READER),
+            "post_author" => wanted &= col("comments.visibility").ne(EVERY_READER),
             _ => {}
         }
         match filters.only.as_str() {
@@ -199,8 +198,7 @@ impl Reader {
                 wanted = wanted & col("comments.is_question").eq(true) & col("comments.parent_id").is_null();
             }
             "links" => {
-                wanted =
-                    wanted & (col("comments.body").contains("http://") | col("comments.body").contains("https://"));
+                wanted &= (col("comments.body").contains("http://") | col("comments.body").contains("https://"));
             }
             "mentions" => {
                 let named: Vec<u64> = CommentAddressee::query()
@@ -213,8 +211,8 @@ impl Reader {
                     .collect();
                 wanted = wanted & col("comments.id").is_in(named) & self.unanswered(Some(self.viewer));
             }
-            "unanswered_by_author" => wanted = wanted & self.untouched_by_author().await?,
-            "after_edit" => wanted = wanted & self.after_edit().await?,
+            "unanswered_by_author" => wanted &= self.untouched_by_author().await?,
+            "after_edit" => wanted &= self.after_edit().await?,
             _ => {}
         }
 
