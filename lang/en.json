@@ -1456,5 +1456,9 @@
     "privacy.bulk_submit": "Narrow older posts",
     "privacy.bulk_queued": "Last change: waiting to start.",
     "privacy.bulk_running": "Last change: :changed of :matched posts narrowed so far.",
-    "privacy.bulk_done": "Last change: finished, :changed of :matched posts narrowed."
+    "privacy.bulk_done": "Last change: finished, :changed of :matched posts narrowed.",
+    "posts.not_available": "This post is not available.",
+    "posts.as_guest": "What a signed-out visitor sees",
+    "posts.as_person": "What :name sees",
+    "posts.readers_hidden": ":count more on this page do not show their profile to you."
 }

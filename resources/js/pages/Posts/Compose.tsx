@@ -39,6 +39,8 @@ export interface ComposeProps {
     defaults: Choice;
     circles: CircleSummary[];
     friends: PersonSummary[];
+    /** Everybody the defaults or the draft already name. */
+    named?: PersonSummary[];
     topics: string[];
     languages: string[];
     maxChars: number;
@@ -85,6 +87,7 @@ export default function Compose({
     defaults,
     circles,
     friends,
+    named = [],
     topics,
     languages,
     maxChars,
@@ -169,6 +172,25 @@ export default function Compose({
               ? t('posts.reason_empty')
               : null;
     const back = from ?? '/feed';
+    // A named person who is not a friend still has to be visible to be removed.
+    const people = [...friends, ...named.filter((person) => !friends.some((friend) => friend.id === person.id))];
+    const author = identities.find((it) => it.key === identity) ?? identities[0];
+    const shownPost = {
+        id: draft?.id ?? '',
+        author: { id: 0, name: author.name, handle: '', avatarUrl: author.avatarUrl },
+        blocks: [
+            ...paragraphs(text).map((part, index) => ({
+                type: 'paragraph' as const,
+                key: `p${index + 1}`,
+                text: part,
+            })),
+            ...pictures,
+        ],
+        language,
+        topics: chosen,
+        stage: 'draft' as const,
+        publishedAt: null,
+    };
 
     const change = (next: Choice) => {
         setChoice(next);
@@ -179,9 +201,9 @@ export default function Compose({
         name: 'publish' | 'save',
         extra: { confirm_widening?: boolean; checkpoint?: boolean; blocks?: ReturnType<typeof blocksOf> } = {},
         done?: () => void,
+        sent = snapshot,
     ) => {
         const publish = name === 'publish';
-        const sent = snapshot;
         const data = {
             client_id: composer,
             version: draft?.version,
@@ -252,7 +274,8 @@ export default function Compose({
             textarea.current?.focus();
         };
         // A draft keeps what was there as a checkpoint.
-        if (draft) send('save', { checkpoint: true, blocks: [] }, reset);
+        const cleared = JSON.stringify(['', [], choice, language, chosen]);
+        if (draft) send('save', { checkpoint: true, blocks: [] }, reset, cleared);
         else reset();
     };
 
@@ -277,7 +300,10 @@ export default function Compose({
                         <When text="posts.saved_on" at={resume.updatedAt} time />
                     </p>
                     <div className="flex flex-wrap gap-2">
-                        <Link href={`/posts/${resume.id}/edit`} className={buttonClass()}>
+                        <Link
+                            href={`/posts/${resume.id}/edit${from ? `?from=${encodeURIComponent(from)}` : ''}`}
+                            className={buttonClass()}
+                        >
                             <AppIcon name="edit" />
                             {t('posts.resume')}
                         </Link>
@@ -516,9 +542,14 @@ export default function Compose({
                     choice={choice}
                     onChange={change}
                     keepMembers={keepMembers}
-                    onKeepMembers={setKeepMembers}
+                    onKeepMembers={(keep) => {
+                        setKeepMembers(keep);
+                        setFingerprint(null);
+                    }}
                     circles={circles}
-                    friends={friends}
+                    friends={people}
+                    post={draft?.id}
+                    shownPost={shownPost}
                     media={pictures.map((picture) => picture.media)}
                     onFingerprint={setFingerprint}
                     onDone={() => setDetails(false)}

@@ -1,8 +1,21 @@
 # Changelog
 
-**Current version 02.25**
+**Current version 02.29**
 
 ## 2026-12-29
+
+### Posts
+
+- **02.29** · Icons for installing the site and using it from the share menu
+- **02.28** · The preview no longer lets a reader's block be noticed
+- **02.27** · People named on a post can be seen and removed even when they are not friends
+- **02.26** · The audience preview shows the post as a signed-out visitor or a friend would get it
+- **02.23** · Send text and links to the composer from the share menu of an installed site
+- **02.22** · Your posts are listed with filters by audience, format, stage and date
+- **02.21** · Temporary links, embedding and search engine choices for public posts
+- **02.20** · Take a publication back for a short while after posting
+- **02.19** · Choose who reads each post, with exclusions, chosen circles and a preview of the readers
+- **02.18** · Write posts with text and pictures, save drafts and continue the last one
 
 ### Privacy
 
@@ -21,15 +34,6 @@
 - **01.49** · Showing more of your profile to anyone now asks you to confirm, with the numbers
 - **01.48** · The profile form shows how many people each part reaches
 - **01.47** · Profile photos are shown only to people who may see your profile card
-
-### Posts
-
-- **02.23** · Send text and links to the composer from the share menu of an installed site
-- **02.22** · Your posts are listed with filters by audience, format, stage and date
-- **02.21** · Temporary links, embedding and search engine choices for public posts
-- **02.20** · Take a publication back for a short while after posting
-- **02.19** · Choose who reads each post, with exclusions, chosen circles and a preview of the readers
-- **02.18** · Write posts with text and pictures, save drafts and continue the last one
 
 ### Friends
 

@@ -10,10 +10,11 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::domain::friends::{self, PersonSummary};
 use crate::domain::privacy::reach::{Crowd, Known};
 use crate::domain::privacy::scope::{self, Memberships};
 use crate::domain::privacy::{self, Reason, Relation, Rule, decide, policy};
-use crate::domain::{accounts, blocking, circles, friends};
+use crate::domain::{accounts, blocking, circles};
 use crate::events::PostAudienceChanged;
 use crate::models::{
     Audience, ExceptionRule, MediaAsset, Post, PostAttachment, PostAudienceChange, PostAudienceList,
@@ -154,6 +155,35 @@ pub async fn members_today(author: u64, ids: &[u64]) -> laravel::Result<Vec<u64>
     }
 
     Ok(sorted(members))
+}
+
+/// "Keep today's members": the chosen circles become the people on them now, so that later
+/// changes of the circles change nothing. Refused unless every circle is the author's own.
+pub async fn keep_today(author: u64, choice: &mut Choice, kept: &Choice) -> laravel::Result<Option<ChoiceError>> {
+    if choice.include_circles.is_empty() || choice.audience != Audience::Custom {
+        return Ok(None);
+    }
+    if let Some(error) = check(author, choice, kept).await? {
+        return Ok(Some(error));
+    }
+    let members = members_today(author, &choice.include_circles).await?;
+    choice.include_people.extend(members);
+    choice.include_circles.clear();
+    *choice = std::mem::take(choice).tidied();
+
+    Ok(None)
+}
+
+/// Everybody the choices name, so that a picker can show and remove each of them, friends or
+/// not.
+pub async fn named_people(author: u64, choices: &[&Choice]) -> laravel::Result<Vec<PersonSummary>> {
+    let ids: BTreeSet<u64> = choices
+        .iter()
+        .flat_map(|choice| choice.include_people.iter().chain(&choice.exclude_people))
+        .copied()
+        .collect();
+
+    friends::summaries(author, &ids.into_iter().collect::<Vec<_>>()).await
 }
 
 /// What the author chose for a new post by default, with the exceptions kept there.

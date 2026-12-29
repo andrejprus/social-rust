@@ -9,7 +9,7 @@ import { Select } from '../Select';
 import { Tabs } from '../Tabs';
 import { Button } from '../ui';
 import { LivePreview } from './AudiencePreview';
-import { postAudienceIcons, postAudiences, type Choice, type PostAudience } from './types';
+import { postAudienceIcons, postAudiences, type Choice, type PostAudience, type PostView } from './types';
 
 type Tab = 'readers' | 'except' | 'sharing' | 'preview';
 
@@ -99,7 +99,11 @@ export function AudienceDetails({
     onDone,
     submitLabel,
     busy = false,
+    post,
+    shownPost,
 }: {
+    post?: string;
+    shownPost: PostView;
     choice: Choice;
     onChange: (choice: Choice) => void;
     keepMembers: boolean;
@@ -224,7 +228,15 @@ export function AudienceDetails({
                         </>
                     )}
                     {tab === 'preview' && (
-                        <LivePreview choice={choice} media={media} friends={friends} onFingerprint={onFingerprint} />
+                        <LivePreview
+                            choice={choice}
+                            media={media}
+                            friends={friends}
+                            onFingerprint={onFingerprint}
+                            post={post}
+                            keepMembers={keepMembers}
+                            shownPost={shownPost}
+                        />
                     )}
                 </div>
             </Tabs>

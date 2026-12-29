@@ -8,12 +8,14 @@ import { Pending, Skeleton } from '../Loading';
 import { ReachText } from '../Reach';
 import { Select } from '../Select';
 import { Avatar, Button } from '../ui';
-import type { Choice } from './types';
+import { PostArticle } from './PostArticle';
+import type { Choice, PostView } from './types';
 
 export interface Preview {
     reach: Reach;
     empty: boolean;
     people: PersonSummary[];
+    hidden: number;
     total: number;
     previous: string | null;
     next: string | null;
@@ -26,6 +28,25 @@ export interface Guest {
     reason: string;
 }
 
+/** The post as one reader gets it, or the answer they get instead. */
+function AsSeen({ label, post }: { label: string; post: PostView | null }) {
+    const t = useT();
+
+    return (
+        <section className="form-stack" aria-label={label}>
+            <p className="label">{label}</p>
+            {post ? (
+                <PostArticle post={post} linked={false} level={3} />
+            ) : (
+                <p className="card-body label-icon">
+                    <AppIcon name="forbidden" />
+                    {t('posts.not_available')}
+                </p>
+            )}
+        </section>
+    );
+}
+
 /** The answer for a choice: who is in, what one person gets and what a signed-out visitor gets. */
 export function PreviewResult({
     preview,
@@ -34,7 +55,12 @@ export function PreviewResult({
     viewer,
     onViewer,
     onPage,
+    guestPost,
+    personPost,
 }: {
+    /** The post as a signed-out visitor and the checked person would be shown it. */
+    guestPost: PostView | null;
+    personPost: PostView | null;
     preview: Preview;
     guest: Guest;
     friends: PersonSummary[];
@@ -58,6 +84,7 @@ export function PreviewResult({
                 {t(guest.allowed ? 'posts.guest_sees' : 'posts.guest_sees_not')}
             </p>
             {!guest.allowed && <p className="muted">{t(`privacy_reason.${guest.reason}` as Key)}</p>}
+            <AsSeen label={t('posts.as_guest')} post={guest.allowed ? guestPost : null} />
 
             {friends.length > 0 && (
                 <Select
@@ -84,6 +111,10 @@ export function PreviewResult({
                         })}
                     </p>
                     <p className="muted">{t(`privacy_reason.${preview.person.reason}` as Key)}</p>
+                    <AsSeen
+                        label={t('posts.as_person', { name: preview.person.person.name })}
+                        post={preview.person.allowed ? personPost : null}
+                    />
                 </div>
             )}
 
@@ -100,6 +131,9 @@ export function PreviewResult({
                             </li>
                         ))}
                     </ul>
+                    {preview.hidden > 0 && (
+                        <p className="muted">{t('posts.readers_hidden', { count: preview.hidden })}</p>
+                    )}
                     <div className="flex justify-between gap-2">
                         {preview.previous ? (
                             <Button
@@ -130,8 +164,15 @@ export function PreviewResult({
     );
 }
 
-export function previewQuery(choice: Choice, media: number[], viewer: number | null) {
+export function previewQuery(
+    choice: Choice,
+    media: number[],
+    viewer: number | null,
+    { post, keepMembers }: { post?: string; keepMembers?: boolean } = {},
+) {
     const query = new URLSearchParams({ audience: choice.audience, comment: choice.comment });
+    if (post) query.set('post', post);
+    if (keepMembers) query.set('keep_members', '1');
     for (const [name, values] of [
         ['include_people', choice.includePeople],
         ['exclude_people', choice.excludePeople],
@@ -152,17 +193,24 @@ export function LivePreview({
     media,
     friends,
     onFingerprint,
+    post,
+    keepMembers,
+    shownPost,
 }: {
     choice: Choice;
     media: number[];
     friends: PersonSummary[];
     onFingerprint: (fingerprint: string) => void;
+    post?: string;
+    keepMembers: boolean;
+    /** The post as it stands in the form, shown to whoever may read it. */
+    shownPost: PostView;
 }) {
     const t = useT();
     const [viewer, setViewer] = useState<number | null>(null);
     const [page, setPage] = useState('1');
     const [attempt, setAttempt] = useState(0);
-    const query = previewQuery(choice, media, viewer);
+    const query = previewQuery(choice, media, viewer, { post, keepMembers });
     const address = `/posts/audience/preview?${query}&page=${page}`;
     const [answer, setAnswer] = useState<{ asked: string; preview: Preview; guest: Guest } | 'failed' | null>(null);
 
@@ -199,6 +247,8 @@ export function LivePreview({
         >
             {shown && (
                 <PreviewResult
+                    guestPost={shownPost}
+                    personPost={shownPost}
                     preview={shown.preview}
                     guest={shown.guest}
                     friends={friends}

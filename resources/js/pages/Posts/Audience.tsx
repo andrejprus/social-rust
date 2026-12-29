@@ -47,7 +47,13 @@ export default function Audience({
     changes,
     circles,
     friends,
+    named,
+    guestPost,
+    viewerPost,
 }: {
+    named: PersonSummary[];
+    guestPost: PostView | null;
+    viewerPost: PostView | null;
     post: PostView;
     version: number;
     published: boolean;
@@ -71,6 +77,7 @@ export default function Audience({
     const [keepMembers, setKeepMembers] = useState(false);
     const [widening, setWidening] = useState<string | null>(null);
     const [days, setDays] = useState(String(lifetimes[1] ?? lifetimes[0]));
+    const people = [...friends, ...named.filter((person) => !friends.some((friend) => friend.id === person.id))];
     const audienceName = (audience: PostAudience | null) =>
         audience ? t(`post_audience.${audience}`) : t('filter.unknown');
     const look = (url: string, data: Record<string, string | number> = {}) =>
@@ -82,7 +89,9 @@ export default function Audience({
             action.track('save', {
                 preserveScroll: true,
                 preserveState: true,
-                onSuccess: () => {
+                onSuccess: (page) => {
+                    // As stored: kept members are now people, not circles.
+                    setChoice(page.props.choice as Choice);
                     setWidening(null);
                     setKeepMembers(false);
                 },
@@ -108,7 +117,9 @@ export default function Audience({
                     keepMembers={keepMembers}
                     onKeepMembers={setKeepMembers}
                     circles={circles}
-                    friends={friends}
+                    friends={people}
+                    post={post.id}
+                    shownPost={post}
                     media={post.blocks.flatMap((block) => (block.type === 'image' ? [block.media] : []))}
                     onFingerprint={() => {}}
                     onDone={() => save(false)}
@@ -128,6 +139,8 @@ export default function Audience({
                     <Skeleton shape="list" />
                 ) : (
                     <PreviewResult
+                        guestPost={guestPost}
+                        personPost={viewerPost}
                         preview={preview}
                         guest={guest}
                         friends={friends}

@@ -313,15 +313,10 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
         Some(post) => audience::stored(post).await?,
         None => audience::default_choice(author).await?,
     };
-    if submission.keep_members && !choice.include_circles.is_empty() {
-        // Checked first, so that only the author's own circles are ever read.
-        if let Some(error) = audience::check(author, &choice, &kept).await? {
-            return Ok(Saved::Audience(error));
-        }
-        let members = audience::members_today(author, &choice.include_circles).await?;
-        choice.include_people.extend(members);
-        choice.include_circles.clear();
-        choice = choice.tidied();
+    if submission.keep_members
+        && let Some(error) = audience::keep_today(author, &mut choice, &kept).await?
+    {
+        return Ok(Saved::Audience(error));
     }
     if let Some(error) = audience::check(author, &choice, &kept).await? {
         return Ok(Saved::Audience(error));

@@ -1,7 +1,7 @@
 //! Writing, listing and reading posts. The composer's submissions are all one shape.
 
 use laravel::auth::Auth;
-use laravel::http::UploadedFile;
+use laravel::http::{Request, UploadedFile};
 use laravel::inertia::{self, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::config::posts::PostsConfig;
 use crate::domain::email_verification::ensure_can_publish;
-use crate::domain::friends::list as friend_list;
+use crate::domain::friends::{PersonSummary, list as friend_list};
 use crate::domain::login::internal_path;
 use crate::domain::posts::audience::{self, Choice, ChoiceError, Reach};
 use crate::domain::posts::content::{self, Block, ContentError};
@@ -245,16 +245,31 @@ fn blocks_of(input: &[BlockInput]) -> laravel::Result<Vec<Block>> {
 }
 
 /// Everything the composer offers, for a new post or a draft.
-async fn composer(user: &User, draft: Value, from: Option<String>, prefill: String) -> laravel::Result<Page> {
+async fn composer(
+    user: &User,
+    draft: Value,
+    named: Vec<PersonSummary>,
+    from: Option<String>,
+    prefill: String,
+) -> laravel::Result<Page> {
     let config = laravel::config();
     let limits = config.section::<PostsConfig>();
+    let defaults = audience::default_choice(user.id).await?;
+    // Everybody already named is offered in the pickers, so each can be seen and removed.
+    let mut people = audience::named_people(user.id, &[&defaults]).await?;
+    for person in named {
+        if !people.iter().any(|known| known.id == person.id) {
+            people.push(person);
+        }
+    }
 
     Ok(inertia::render(
         "Posts/Compose",
         props! {
             "draft" => draft,
             "identities" => posts::identities(user),
-            "defaults" => audience::default_choice(user.id).await?,
+            "defaults" => defaults,
+            "named" => people,
             "circles" => circles::choices(user.id).await?,
             "friends" => friend_list::choices(user.id).await?,
             "topics" => onboarding::offered_interests(),
@@ -268,7 +283,21 @@ async fn composer(user: &User, draft: Value, from: Option<String>, prefill: Stri
     ))
 }
 
-pub async fn create(Authenticated(user): Authenticated<User>, Query(query): Query<Opening>) -> laravel::Result<Page> {
+/// Where the composer was opened from: what the address says, else the page that linked to it.
+fn opened_from(from: Option<&str>, request: &Request) -> Option<String> {
+    safe(from).or_else(|| {
+        request
+            .header("referer")
+            .and_then(|referer| internal_path(referer, &request.origin()))
+            .filter(|path| !path.starts_with("/posts/create"))
+    })
+}
+
+pub async fn create(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<Opening>,
+    request: Request,
+) -> laravel::Result<Page> {
     ensure_can_publish(&user)?;
     // A name one may not write under is simply not preselected.
     let asked = query
@@ -284,7 +313,8 @@ pub async fn create(Authenticated(user): Authenticated<User>, Query(query): Quer
     let resume = write::latest_draft(user.id)
         .await?
         .map(|post| json!({ "id": post.public_id, "excerpt": list::excerpt(&post.plain_text), "updatedAt": post.updated_at }));
-    let page = composer(&user, Value::Null, safe(query.from.as_deref()), prefill).await?;
+    let from = opened_from(query.from.as_deref(), &request);
+    let page = composer(&user, Value::Null, Vec::new(), from, prefill).await?;
 
     Ok(page.with("resume", resume).with("identity", asked))
 }
@@ -320,10 +350,13 @@ pub async fn edit(
         return Ok(Redirect::to(format!("/posts/{id}")).into_response());
     }
     let draft = draft_value(&post).await?;
+    let named = audience::named_people(user.id, &[&audience::stored(&post).await?]).await?;
 
-    Ok(composer(&user, draft, safe(query.from.as_deref()), String::new())
-        .await?
-        .into_response())
+    Ok(
+        composer(&user, draft, named, safe(query.from.as_deref()), String::new())
+            .await?
+            .into_response(),
+    )
 }
 
 /// The composer of a stored draft, keeping where the author came from.

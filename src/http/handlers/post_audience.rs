@@ -8,13 +8,13 @@ use laravel::session::Session;
 use serde_json::{Value, json};
 
 use super::posts::{ChoiceInput, choice_error, invalid, widening_error};
+use crate::domain::circles;
 use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::friends::list as friend_list;
 use crate::domain::posts::audience::{self, Changed, Choice};
 use crate::domain::posts::share::{self, Linked};
 use crate::domain::posts::{self, content, preview, view, write};
 use crate::domain::privacy::policy;
-use crate::domain::{circles, friends};
 use crate::models::{Audience, PostAudienceChange, PostStage, User};
 
 /// Where a new link's token waits for the one page that shows it.
@@ -36,6 +36,10 @@ pub struct Looking {
     #[serde(default)]
     media: Vec<u64>,
     viewer: Option<u64>,
+    /// The draft or post being looked at, whose named people stay acceptable.
+    post: Option<String>,
+    #[serde(default)]
+    keep_members: bool,
 }
 
 #[laravel::input]
@@ -64,7 +68,7 @@ pub async fn preview(
     Authenticated(user): Authenticated<User>,
     Query(looking): Query<Looking>,
 ) -> laravel::Result<Json<Value>> {
-    let choice = Choice {
+    let mut choice = Choice {
         audience: looking
             .audience
             .as_deref()
@@ -82,7 +86,20 @@ pub async fn preview(
         ..Choice::default()
     }
     .tidied();
-    if let Some(error) = audience::check(user.id, &choice, &choice).await? {
+    let kept = match &looking.post {
+        Some(id) => match posts::owned(user.id, id).await? {
+            Some(post) => audience::stored(&post).await?,
+            None => laravel::abort!(404),
+        },
+        None => audience::default_choice(user.id).await?,
+    };
+    // Looked at exactly as publishing would store it, so that the two agree.
+    if looking.keep_members
+        && let Some(error) = audience::keep_today(user.id, &mut choice, &kept).await?
+    {
+        return Err(choice_error(error));
+    }
+    if let Some(error) = audience::check(user.id, &choice, &kept).await? {
         return Err(choice_error(error));
     }
     let (allowed, reason) = preview::guest(&choice, limited(user.id).await?);
@@ -140,6 +157,11 @@ pub async fn show(
             "choice" => choice.clone(),
             "preview" => preview::preview(user.id, &choice, &media, looking.viewer).await?,
             "viewer" => looking.viewer,
+            "guestPost" => view::view(&post, None, None).await?,
+            "viewerPost" => match looking.viewer {
+                Some(viewer) => view::view(&post, Some(viewer), None).await?,
+                None => None,
+            },
             "guest" => json!({ "allowed": allowed, "reason": reason }),
             "links" => share::links(post.id).await?,
             "lifetimes" => share::LIFETIMES,
@@ -147,7 +169,7 @@ pub async fn show(
             "changes" => changes,
             "circles" => circles::choices(user.id).await?,
             "friends" => friend_list::choices(user.id).await?,
-            "named" => friends::summaries(user.id, &choice.exclude_people).await?,
+            "named" => audience::named_people(user.id, &[&choice]).await?,
         },
     ))
 }
@@ -158,14 +180,15 @@ pub async fn update(
     Valid(form): Valid<Change>,
 ) -> laravel::Result<Redirect> {
     ensure_can_publish(&user)?;
-    let mut choice = form.choice.choice()?;
-    if form.choice.keeps_members() && !choice.include_circles.is_empty() {
-        if let Some(error) = audience::check(user.id, &choice.clone().tidied(), &choice).await? {
+    let mut choice = form.choice.choice()?.tidied();
+    if form.choice.keeps_members() {
+        let Some(post) = posts::owned(user.id, &id).await? else {
+            laravel::abort!(404);
+        };
+        let kept = audience::stored(&post).await?;
+        if let Some(error) = audience::keep_today(user.id, &mut choice, &kept).await? {
             return Err(choice_error(error));
         }
-        let members = audience::members_today(user.id, &choice.include_circles).await?;
-        choice.include_people.extend(members);
-        choice.include_circles.clear();
     }
 
     match audience::change(user.id, &id, choice, form.confirm_widening, form.version).await? {

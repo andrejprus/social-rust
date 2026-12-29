@@ -7,9 +7,19 @@ import { When } from '../When';
 import type { PostView } from './types';
 
 /** A post as its readers see it. */
-export function PostArticle({ post, linked = true }: { post: PostView; linked?: boolean }) {
+export function PostArticle({
+    post,
+    linked = true,
+    level = 1,
+}: {
+    post: PostView;
+    linked?: boolean;
+    /** Lower where the post is shown as an example inside another screen. */
+    level?: 1 | 3;
+}) {
     const t = useT();
     const id = useId();
+    const Heading = `h${level}` as const;
     const name = <span className="font-semibold break-words">{post.author.name}</span>;
 
     return (
@@ -17,7 +27,7 @@ export function PostArticle({ post, linked = true }: { post: PostView; linked?: 
             <header className="flex items-center gap-3">
                 <Avatar user={post.author} />
                 <div className="min-w-0">
-                    <h1 id={id}>
+                    <Heading id={id}>
                         {linked ? (
                             <Link href={`/u/${post.author.handle}`} className="link">
                                 {name}
@@ -25,7 +35,7 @@ export function PostArticle({ post, linked = true }: { post: PostView; linked?: 
                         ) : (
                             name
                         )}
-                    </h1>
+                    </Heading>
                     {post.publishedAt && (
                         <p className="muted">
                             <When text="posts.published_on" at={post.publishedAt} time />

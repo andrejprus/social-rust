@@ -29,6 +29,8 @@ pub struct Preview {
     /// Somebody besides the author was meant to read it and nobody can.
     pub empty: bool,
     pub people: Vec<PersonSummary>,
+    /// Readers of this page who do not show their card to the author.
+    pub hidden: u64,
     pub total: u64,
     pub previous: Option<String>,
     pub next: Option<String>,
@@ -36,8 +38,9 @@ pub struct Preview {
     pub fingerprint: String,
 }
 
-/// The accounts the choice lets in, by name, without those the author blocks and those whose
-/// card the author may not see.
+/// The accounts the choice lets in, by name, without those the author blocks. The pages and
+/// their total ignore who hides their card, so that no number moves when somebody blocks the
+/// author; `shown` then leaves such a name out, the same as for any closed card.
 async fn members(author: u64, crowd: &Crowd) -> laravel::Result<Paginator<User>> {
     let nobody = db::any(std::iter::empty::<db::Condition>());
     let listed = match crowd {
@@ -51,12 +54,32 @@ async fn members(author: u64, crowd: &Crowd) -> laravel::Result<Paginator<User>>
         .filter(listed)
         .filter(accounts::visible())
         .filter(!col("users.id").is_in(blocking::blocked_ids(author)))
-        .filter(friends::shown_to("users.id", author))
         .order_by(User::name)
         .order_by(User::id)
         .paginate(PER_PAGE)
         .await?
         .with_query_string())
+}
+
+/// Of one page of readers, those the author already knows or whose card they may see.
+async fn shown(author: u64, ids: &[u64], named: &[u64]) -> laravel::Result<Vec<u64>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let visible: Vec<u64> = User::query()
+        .filter(User::id.is_in(ids.to_vec()))
+        .filter(db::any([
+            friends::ids_condition("users.id", author),
+            friends::shown_to("users.id", author),
+            User::id.is_in(named.iter().copied().chain([0]).collect::<Vec<_>>()),
+        ]))
+        .get()
+        .await?
+        .iter()
+        .map(|user| user.id)
+        .collect();
+
+    Ok(ids.iter().copied().filter(|id| visible.contains(id)).collect())
 }
 
 /// `person` is looked up only among those the author knows: friends and people the choice
@@ -72,6 +95,7 @@ pub async fn preview(author: u64, choice: &Choice, media: &[u64], person: Option
     let rows = members(author, &crowd).await?;
     let (total, previous, next) = (rows.total(), rows.previous_page_url(), rows.next_page_url());
     let ids: Vec<u64> = rows.into_items().iter().map(|user| user.id).collect();
+    let listed = shown(author, &ids, &choice.include_people).await?;
 
     let person = match person {
         Some(id)
@@ -97,7 +121,8 @@ pub async fn preview(author: u64, choice: &Choice, media: &[u64], person: Option
     Ok(Preview {
         empty: choice.audience != Audience::OnlyMe && reach.members == 0 && !reach.signed_out,
         reach,
-        people: friends::summaries(author, &ids).await?,
+        people: friends::summaries(author, &listed).await?,
+        hidden: (ids.len() - listed.len()) as u64,
         total,
         previous,
         next,

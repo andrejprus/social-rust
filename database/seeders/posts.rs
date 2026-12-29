@@ -167,6 +167,8 @@ async fn post(
         kinds = vec![RevisionKind::Checkpoint, RevisionKind::Draft];
     }
     let mut current = None;
+    // What is stored may hold a picture attached by an earlier run.
+    let mut format = content::format(blocks);
     for (number, kind) in (1_i64..).zip(kinds) {
         let revision = PostRevision::first_or_create(
             PostRevision::post_id.eq(post.id) & PostRevision::number.eq(number),
@@ -181,6 +183,7 @@ async fn post(
         )
         .await?;
         current = Some(revision.id);
+        format = content::format(&serde_json::from_str::<Vec<Block>>(&revision.blocks)?);
     }
     let published = (stage == PostStage::Published).then(|| days_ago(age));
     let published_at = post.published_at.or(published);
@@ -190,7 +193,7 @@ async fn post(
         comment_audience: choice.comment.as_str(),
         language: "en",
         plain_text: plain,
-        format: content::format(blocks),
+        format: format,
         current_revision_id: current,
         allow_embed: choice.allow_embed,
         allow_reposts: choice.allow_reposts,
