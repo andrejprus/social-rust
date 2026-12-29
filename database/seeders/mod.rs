@@ -123,6 +123,20 @@ async fn seed(email: &str, demo: &Demo) -> laravel::Result<()> {
     })
     .await?;
 
+    EmailVerification::first_or_create(
+        EmailVerification::user_id.eq(user.id),
+        create!(EmailVerification {
+            user_id: user.id,
+            email: email,
+            nonce: laravel::str::random(40),
+            sent_at: verified_at,
+            expires_at: verified_at,
+            registered_at: verified_at,
+            first_verified_at: verified_at,
+        }),
+    )
+    .await?;
+
     let [card, bio, born, gender] = demo.audiences;
     match Profile::first_where(Profile::user_id.eq(user.id)).await? {
         Some(mut profile) => {
