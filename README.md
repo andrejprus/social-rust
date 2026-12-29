@@ -20,6 +20,10 @@ npm run dev
 
 The application listens on `127.0.0.1:3010` (change `SERVER_PORT` in `.env`) and Vite on `127.0.0.1:5273`. Set `APP_URL` in `.env` to the address you open in the browser. When it is an HTTPS address served by a local proxy, forward `/__vite` (including WebSocket upgrades) on that host to port `5273`, so assets and hot reload come from the same origin.
 
+## Demo accounts
+
+`cargo run -- db:seed` creates or updates `user1@example.com` to `user10@example.com`, all with the password `password`, for trying the screens locally. It refuses to run when `APP_ENV` is `production`.
+
 ## Checks
 
 `npm run verify:setup` installs the test browsers and `cargo-audit`/`cargo-deny` inside the project folder. `npm run verify` then runs everything: rustfmt, clippy, Rust tests, dependency audits, type checks, lint and format, the production and SSR builds, unit and project-rule tests, and browser tests (end-to-end with real mail links through Mailpit, visual comparison at widths from 320 to 3840 pixels in light and dark, accessibility, layout, Lighthouse budgets).
@@ -40,9 +44,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.24**
+**Current version 01.25**
 
 ### 2026-12-29
+
+#### Demo data
+
+- **01.25** · Ten demo accounts with complete English profiles can be seeded for local testing; seeding is refused in production.
 
 #### Profiles
 

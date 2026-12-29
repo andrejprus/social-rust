@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 01.24**
+**Current version 01.25**
 
 ## 2026-12-29
+
+### Demo data
+
+- **01.25** · Ten demo accounts with complete English profiles can be seeded for local testing; seeding is refused in production.
 
 ### Profiles
 

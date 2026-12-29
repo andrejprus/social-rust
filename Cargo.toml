@@ -26,3 +26,8 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# Password hashing is unusably slow without optimization.
+[profile.dev.package.blowfish]
+opt-level = 3
+debug = false

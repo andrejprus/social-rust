@@ -1,7 +1,175 @@
-use laravel::db::seeder;
+//! Demo accounts for trying every screen: `user1@example.com` to `user10@example.com`,
+//! all with the password `password`.
+//!
+//! Running it again brings the same accounts up to date and leaves other data alone.
+//! It refuses to run in production, where a known password must never exist.
 
-/// No accounts are seeded: a known password must never exist by default.
+use laravel::config::app::Environment;
+use laravel::db;
+use laravel::db::seeder;
+use laravel::model::{create, update};
+use laravel::time::civil::Date;
+
+use crate::domain::registration::TERMS_VERSION;
+use crate::models::{AccountStatus, Audience, ConsentRecord, HandleHistory, Profile, User};
+
+use Audience::{Everyone, Members, OnlyMe};
+
+struct Demo {
+    first_name: &'static str,
+    last_name: &'static str,
+    birth_date: &'static str,
+    gender: &'static str,
+    newsletter: bool,
+    handle: &'static str,
+    former_handle: &'static str,
+    bio: &'static str,
+    /// Who sees the card, the bio, the birth date and the gender.
+    audiences: [Audience; 4],
+}
+
+macro_rules! demo {
+    ($first:literal $last:literal, $born:literal, $gender:literal, $news:literal,
+     $handle:literal was $former:literal, $audiences:expr, $bio:literal) => {
+        Demo {
+            first_name: $first,
+            last_name: $last,
+            birth_date: $born,
+            gender: $gender,
+            newsletter: $news,
+            handle: $handle,
+            former_handle: $former,
+            bio: $bio,
+            audiences: $audiences,
+        }
+    };
+}
+
+#[rustfmt::skip]
+const DEMOS: [Demo; 10] = [
+    demo!("Emma" "Carter", "1994-03-18", "female", true, "emma_carter" was "emma_c", [Everyone, Everyone, Members, Everyone],
+        "Landscape photographer. I chase early light and strong coffee."),
+    demo!("Liam" "Bennett", "1988-11-02", "male", false, "liam_bennett" was "liamb", [Everyone, Members, OnlyMe, Members],
+        "Backend developer who bakes sourdough on weekends."),
+    demo!("Olivia" "Hughes", "2001-07-25", "female", true, "olivia_hughes" was "liv_h", [Members, Members, Members, Members],
+        "Architecture student, sketching every staircase I meet."),
+    demo!("Noah" "Sullivan", "1979-01-09", "male", false, "noah_sullivan" was "noah_s", [Everyone, Everyone, OnlyMe, OnlyMe],
+        "Trail runner and volunteer mountain guide."),
+    demo!("Ava" "Morgan", "1996-12-30", "custom", true, "ava_morgan" was "ava_draws", [Everyone, Members, Everyone, Everyone],
+        "Illustrator. Mostly birds, sometimes dragons."),
+    demo!("Ethan" "Brooks", "1984-05-14", "male", true, "ethan_brooks" was "ebrooks", [Members, OnlyMe, OnlyMe, Members],
+        "History teacher and amateur chess player."),
+    demo!("Sophia" "Reed", "1991-09-06", "female", false, "sophia_reed" was "sophie_r", [Everyone, Members, Members, OnlyMe],
+        "Nurse on night shifts, gardener by day."),
+    demo!("Mason" "Price", "2006-02-28", "male", false, "mason_price" was "mason_plays", [Members, Members, OnlyMe, OnlyMe],
+        "First year at university. Drums, skateboards, ramen."),
+    demo!("Isabella" "Ward", "1969-08-21", "female", true, "isabella_ward" was "bella_ward", [Everyone, Everyone, Everyone, Everyone],
+        "Retired pilot learning to sail."),
+    demo!("Lucas" "Foster", "1999-04-11", "male", false, "lucas_foster" was "lucas_f", [OnlyMe, OnlyMe, OnlyMe, OnlyMe],
+        "Keeps to himself: a private card to try the access rules."),
+];
+
+/// Fails in production, even when `db:seed --force` was given.
+pub fn ensure_not_production(environment: &Environment) -> laravel::Result<()> {
+    if environment.is_production() {
+        return Err(std::io::Error::other("demo accounts must never be seeded in production").into());
+    }
+
+    Ok(())
+}
+
+/// Seed the demo accounts.
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
+    ensure_not_production(&laravel::config().app.env)?;
+
+    for (number, demo) in (1..).zip(&DEMOS) {
+        db::transaction(async |_| seed(&format!("user{number}@example.com"), demo).await).await?;
+    }
+
+    Ok(())
+}
+
+async fn seed(email: &str, demo: &Demo) -> laravel::Result<()> {
+    let birth_date: Date = demo.birth_date.parse()?;
+    let name = User::full_name(demo.first_name, demo.last_name);
+    if User::first_where(User::email.eq(email)).await?.is_none() {
+        create!(User {
+            first_name: demo.first_name,
+            last_name: demo.last_name,
+            name: &name,
+            email: email,
+            password: "password",
+            status: AccountStatus::Active,
+            newsletter: demo.newsletter,
+        })
+        .await?;
+    }
+    let Some(mut user) = User::first_where(User::email.eq(email)).await? else {
+        return Ok(());
+    };
+    let verified_at = user.email_verified_at.unwrap_or_else(|| laravel::now().timestamp());
+    update!(user {
+        first_name: demo.first_name,
+        last_name: demo.last_name,
+        name: &name,
+        password: "password",
+        email_verified_at: Some(verified_at),
+        birth_date: Some(birth_date),
+        gender: Some(demo.gender.to_owned()),
+        status: AccountStatus::Active,
+        newsletter: demo.newsletter,
+    })
+    .await?;
+
+    let [card, bio, born, gender] = demo.audiences;
+    match Profile::first_where(Profile::user_id.eq(user.id)).await? {
+        Some(mut profile) => {
+            update!(profile {
+                handle: demo.handle,
+                bio: Some(demo.bio.to_owned()),
+                card_audience: card,
+                bio_audience: bio,
+                birth_date_audience: born,
+                gender_audience: gender,
+            })
+            .await?;
+        }
+        None => {
+            create!(Profile {
+                user_id: user.id,
+                handle: demo.handle,
+                bio: Some(demo.bio.to_owned()),
+                card_audience: card,
+                bio_audience: bio,
+                birth_date_audience: born,
+                gender_audience: gender,
+            })
+            .await?;
+        }
+    }
+
+    let history = HandleHistory::query()
+        .filter(HandleHistory::user_id.eq(user.id))
+        .filter(HandleHistory::handle.eq(demo.former_handle));
+    if history.first().await?.is_none() {
+        create!(HandleHistory {
+            user_id: user.id,
+            handle: demo.former_handle,
+        })
+        .await?;
+    }
+    let consent = ConsentRecord::query()
+        .filter(ConsentRecord::user_id.eq(user.id))
+        .filter(ConsentRecord::version.eq(TERMS_VERSION));
+    if consent.first().await?.is_none() {
+        create!(ConsentRecord {
+            user_id: user.id,
+            document: "terms",
+            version: TERMS_VERSION,
+        })
+        .await?;
+    }
+
     Ok(())
 }
