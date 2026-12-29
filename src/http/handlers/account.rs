@@ -4,7 +4,9 @@ use laravel::inertia::{self, Inertia, Page, props};
 use laravel::lang;
 use laravel::model::update;
 use laravel::prelude::*;
+use laravel::validation::invalid;
 
+use crate::domain::passwords::{self, NewPassword, POLICY};
 use crate::http::handlers::profile::delete_avatar_file;
 use crate::models::User;
 
@@ -27,8 +29,10 @@ pub struct UpdateEmail {
 pub struct UpdatePassword {
     #[validate(required, current_password, label = "attribute.current_password")]
     current_password: Password,
-    #[validate(required, password, confirmed, label = "attribute.new_password")]
+    #[validate(required, NewPassword, label = "attribute.new_password")]
     password: Password,
+    #[validate(required, same(password), label = "attribute.password_confirmation")]
+    password_confirmation: Password,
 }
 
 #[laravel::input]
@@ -39,7 +43,7 @@ pub struct CurrentPassword {
 }
 
 pub async fn security() -> Page {
-    inertia::render("Settings/Security", props! {})
+    inertia::render("Settings/Security", props! { "passwordPolicy" => POLICY })
 }
 
 pub async fn update_email(
@@ -61,7 +65,15 @@ pub async fn update_email(
     Ok(Redirect::back().with("status", lang::get!("flash.email_changed")))
 }
 
-pub async fn update_password(auth: Auth<User>, Valid(form): Valid<UpdatePassword>) -> laravel::Result<Redirect> {
+pub async fn update_password(
+    auth: Auth<User>,
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<UpdatePassword>,
+) -> laravel::Result<Redirect> {
+    if passwords::matches_login(form.password.as_str(), &user.email) {
+        invalid!(password => lang::get!("password.same_as_login"));
+    }
+
     auth.update_password(&form.password).await?;
 
     Ok(Redirect::back().with("status", lang::get!("flash.password_updated")))

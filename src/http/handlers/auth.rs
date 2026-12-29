@@ -6,6 +6,7 @@ use laravel::model::create;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
+use crate::domain::passwords::{NewPassword, POLICY};
 use crate::http::handlers::{pages, verification};
 use crate::models::User;
 
@@ -31,8 +32,10 @@ pub struct Register {
     #[transform(lowercase)]
     #[validate(required, email, max_length(255), unique(User::email), label = "attribute.email")]
     email: String,
-    #[validate(required, password, confirmed, label = "attribute.password")]
+    #[validate(required, NewPassword, label = "attribute.password")]
     password: Password,
+    #[validate(required, same(password), label = "attribute.password_confirmation")]
+    password_confirmation: Password,
     #[validate(before_today, label = "attribute.birth_date")]
     birth_date: Option<Date>,
     #[validate(one_of(["female", "male", "custom"]), label = "attribute.gender")]
@@ -62,7 +65,7 @@ pub async fn login(auth: Auth<User>, form: Valid<Login>) -> laravel::Result<Redi
 }
 
 pub async fn show_register() -> Page {
-    inertia::render("Auth/Register", props! {})
+    inertia::render("Auth/Register", props! { "passwordPolicy" => POLICY })
 }
 
 pub async fn register(
