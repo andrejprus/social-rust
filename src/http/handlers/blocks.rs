@@ -63,6 +63,9 @@ pub struct UpdateBlock {
 pub struct DestroyBlock {
     #[serde(default)]
     confirmed: bool,
+    /// Sent from the profile of the blocked person.
+    #[serde(default)]
+    from_profile: bool,
 }
 
 fn invalid(field: &str, message: String) -> laravel::Error {
@@ -203,10 +206,21 @@ pub async fn destroy(
     Params(id): Params<u64>,
     Valid(form): Valid<DestroyBlock>,
 ) -> laravel::Result<Redirect> {
-    match blocking::lift(user.id, id, form.confirmed).await? {
-        Lift::Done => Ok(Redirect::back().with("status", lang::get!("flash.block_lifted"))),
+    let lifted = blocking::lift(user.id, id, form.confirmed).await?;
+    // The page behind that profile may not be open to them: they hide their card, or block
+    // back. So from there it is the list, and the list keeps its filters and page.
+    let next = || {
+        if form.from_profile {
+            Redirect::to("/settings/blocks")
+        } else {
+            Redirect::back()
+        }
+    };
+
+    match lifted {
+        Lift::Done => Ok(next().with("status", lang::get!("flash.block_lifted"))),
         // Sent twice, or run out meanwhile.
-        Lift::Ended => Ok(Redirect::back()),
+        Lift::Ended => Ok(next()),
         Lift::NotFound => laravel::abort!(404),
         Lift::NeedsConfirmation => Err(invalid("confirmed", lang::get!("block.confirm_required"))),
     }

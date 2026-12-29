@@ -40,7 +40,7 @@ Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the pr
 
 ## Blocking
 
-A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and list queries and counts leave them out. The other person is never told. Whether a block still runs is decided by the clock at read time. After a block ends, `BLOCK_REQUEST_PAUSE_DAYS` (7 by default) must pass before either side may send the other a request. The demo accounts `user9` and `user7` block `user10` and `user8`.
+A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and the query form of the rule leaves them out. The counts of who sees a part of a profile leave out those the owner blocked, but not those who blocked the owner, so that no number tells of a block. The other person is never told. Whether a block still runs is decided by the clock at read time. When a block ends, a pause of `BLOCK_REQUEST_PAUSE_DAYS` days (7 by default) is recorded; it will hold back requests between the two once requests exist. The demo accounts `user9` and `user7` block `user10` and `user8`.
 
 Somebody is blocked from their profile, or by handle under Settings, Blocked people (`/settings/blocks`), which also works for a profile one cannot open. The form says what will happen and takes a term (without end, a day, a week or 30 days) and a private note. The list filters by term and start date, adds time to a temporary block without ever lifting it, and unblocks only after asking. At the address of a blocked person the blocker sees the name as it was and a way to unblock. Somebody without an account still sees whatever is open to everyone, and a blocked person could register a second account.
 
@@ -90,12 +90,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 01.81**
+**Current version 01.82**
 
 ### 2026-12-29
 
 #### Safety
 
+- **01.82** · Unblocking from a profile leads to the list of blocked people, so it never ends on a missing page
 - **01.81** · Somebody whose profile you cannot open can be blocked by their handle
 - **01.80** · Blocked people, under Settings, lists your blocks with filters, adds time to temporary ones and asks before unblocking
 - **01.79** · Block somebody from their profile, after seeing what happens, for a chosen time and with a private note

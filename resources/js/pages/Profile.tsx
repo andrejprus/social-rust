@@ -37,7 +37,10 @@ function Blocked({ id, name }: { id: number; name: string }) {
     const unblock = () =>
         router.delete(
             `/settings/blocks/${id}`,
-            action.track('unblock', { data: { confirmed: true }, onSuccess: () => setAsking(false) }),
+            action.track('unblock', {
+                data: { confirmed: true, from_profile: true },
+                onSuccess: () => setAsking(false),
+            }),
         );
 
     return (
