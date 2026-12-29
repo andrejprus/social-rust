@@ -8,9 +8,9 @@ import { Pager } from '../../components/Pager';
 import type { PostStage } from '../../components/posts/types';
 import { Button, buttonClass, ErrorText, Field } from '../../components/ui';
 import { When } from '../../components/When';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
+import { inApp } from '../../layouts/frames';
 
 export interface Sibling {
     id: string;
@@ -50,7 +50,7 @@ export default function Versions({
     const [restoring, setRestoring] = useState<Point | null>(null);
 
     return (
-        <AppLayout title={t('posts.versions')}>
+        <>
             <h1 className="title-page">{t('posts.versions')}</h1>
             <p className="muted break-words">{draft.excerpt || t('posts.no_words')}</p>
             <Link href={`/posts/${draft.id}/edit`} className={buttonClass('secondary')}>
@@ -182,6 +182,8 @@ export default function Versions({
                 }
                 onClose={() => setRestoring(null)}
             />
-        </AppLayout>
+        </>
     );
 }
+
+Versions.layout = inApp((_, t) => ({ title: t('posts.versions') }));

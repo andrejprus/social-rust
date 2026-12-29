@@ -2,9 +2,8 @@ import { Link, usePage } from '@inertiajs/react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { buttonClass, EmptyState } from '../../components/ui';
-import AppLayout from '../../layouts/AppLayout';
-import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
+import { forAnyone } from '../../layouts/frames';
 
 /** That there is nothing to see any more, at most with why, and no more than that. */
 export default function Unavailable({
@@ -32,11 +31,7 @@ export default function Unavailable({
         </EmptyState>
     );
 
-    return user ? (
-        <AppLayout title={t('posts.gone_title')}>{content}</AppLayout>
-    ) : (
-        <GuestLayout title={t('posts.gone_title')} variant="document">
-            {content}
-        </GuestLayout>
-    );
+    return user ? <>{content}</> : <>{content}</>;
 }
+
+Unavailable.layout = forAnyone((_, t) => ({ title: t('posts.gone_title') }));

@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import { useDismiss } from '../lib/control';
+import { useCloseOnVisit, useDismiss } from '../lib/control';
 import { AppIcon, type IconName } from './AppIcon';
 import { ThemeIcon } from './icons';
 import { Spinner } from './Loading';
@@ -50,6 +50,7 @@ export function Menu({
             (item) => !item.checkVisibility || item.checkVisibility(),
         );
 
+    useCloseOnVisit(close);
     useDismiss(root, open !== false, close);
 
     useEffect(() => {

@@ -8,9 +8,9 @@ import { ScheduledActions } from '../../components/posts/ScheduledActions';
 import { Select } from '../../components/Select';
 import { BACKGROUND } from '../../lib/poll';
 import { Button, EmptyState, ErrorText } from '../../components/ui';
-import PostsLayout from '../../layouts/PostsLayout';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
+import { inPosts } from '../../layouts/frames';
 
 export interface QueuedPost {
     id: string;
@@ -54,7 +54,7 @@ export default function Scheduled({ queue, paused }: { queue: QueuedPost[]; paus
     };
 
     return (
-        <PostsLayout title={t('posts.scheduled')}>
+        <>
             <section className="card-body form-stack" aria-label={t('schedule.queue')}>
                 <Switch
                     label={t('schedule.pause')}
@@ -145,6 +145,8 @@ export default function Scheduled({ queue, paused }: { queue: QueuedPost[]; paus
                     </section>
                 </>
             )}
-        </PostsLayout>
+        </>
     );
 }
+
+Scheduled.layout = inPosts((_, t) => t('posts.scheduled'));

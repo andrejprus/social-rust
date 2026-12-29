@@ -2,9 +2,9 @@ import { Link, router } from '@inertiajs/react';
 
 import { AppIcon, type IconName } from '../components/AppIcon';
 import { Button, buttonClass } from '../components/ui';
-import GuestLayout from '../layouts/GuestLayout';
 import { useT, type Key } from '../lib/i18n';
 import { lastVisit } from '../lib/loading';
+import { inGuest } from '../layouts/frames';
 
 interface Screen {
     title: Key;
@@ -32,7 +32,7 @@ export default function Error({ error }: { error: { status: number; message: str
     const retry = screen.passing === true && lastVisit.method === 'get';
 
     return (
-        <GuestLayout title={t(screen.title)} variant="focused">
+        <>
             <div className="error-page">
                 <AppIcon name={screen.icon} size="lg" className="state-icon" />
                 <p className="error-code">{t('error.code', { status: error.status })}</p>
@@ -58,6 +58,11 @@ export default function Error({ error }: { error: { status: number; message: str
                     </Button>
                 </div>
             </div>
-        </GuestLayout>
+        </>
     );
 }
+
+Error.layout = inGuest<{ error: { status: number } }>(({ error }, t) => ({
+    title: t((screens[error.status] ?? generic).title),
+    variant: 'focused',
+}));

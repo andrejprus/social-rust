@@ -12,13 +12,16 @@ import { forgetFormerFollows } from '../lib/formerFollows';
 import { forgetHeldPictures } from '../lib/heldPictures';
 import { useT } from '../lib/i18n';
 
-interface Props {
+export interface GuestFrame {
     title: string;
     /**
      * `entry` introduces the product beside a sign-in or sign-up card, `focused` asks for one
      * thing without distraction, `document` is a page to read and must not look like a form.
      */
     variant?: 'entry' | 'focused' | 'document';
+}
+
+interface Props extends GuestFrame {
     children: ReactNode;
 }
 

@@ -5,11 +5,11 @@ import { Skeleton } from '../../components/Loading';
 import { Pager } from '../../components/Pager';
 import { Button, buttonClass, EmptyState } from '../../components/ui';
 import { When } from '../../components/When';
-import PostsLayout from '../../layouts/PostsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { PersonSummary } from '../../types';
+import { inPosts } from '../../layouts/frames';
 
 export type MentionView = 'waiting' | 'mentioned' | 'sent';
 
@@ -47,7 +47,7 @@ export default function Mentions({
         router.delete(address(entry), action.track(`remove-${entry.key}`, { preserveScroll: true }));
 
     return (
-        <PostsLayout title={t('posts.mentions')}>
+        <>
             <nav aria-label={t('posts.mentions')} className="chips">
                 {views.map((it) => (
                     <Link
@@ -124,6 +124,8 @@ export default function Mentions({
                 </ul>
             )}
             <Pager label={t('posts.mentions')} previous={entries.previous} next={entries.next} />
-        </PostsLayout>
+        </>
     );
 }
+
+Mentions.layout = inPosts((_, t) => t('posts.mentions'));

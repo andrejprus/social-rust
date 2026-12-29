@@ -10,10 +10,10 @@ import { HandleField } from '../components/HandleField';
 import { Pending } from '../components/Loading';
 import { ReachLine, useReach } from '../components/Reach';
 import { Button, ErrorText, Field, TextArea } from '../components/ui';
-import GuestLayout from '../layouts/GuestLayout';
 import { useAction } from '../lib/action';
 import { useT, type Key } from '../lib/i18n';
 import type { Audience, ProfilePart, PublicCard } from '../types';
+import { inGuest } from '../layouts/frames';
 
 const steps = ['basics', 'about', 'privacy', 'summary'] as const;
 type Step = (typeof steps)[number];
@@ -78,7 +78,7 @@ export default function Onboarding(props: Partial<Questionnaire> & { interests?:
     const action = useAction();
 
     return (
-        <GuestLayout title={t('onboarding.title')} variant="focused">
+        <>
             {props.interests ? (
                 <Interests offered={props.interests} />
             ) : (
@@ -93,7 +93,7 @@ export default function Onboarding(props: Partial<Questionnaire> & { interests?:
             >
                 {t('auth.logout')}
             </Button>
-        </GuestLayout>
+        </>
     );
 }
 
@@ -573,3 +573,5 @@ function Interests({ offered }: { offered: string[] }) {
         </Form>
     );
 }
+
+Onboarding.layout = inGuest((_, t) => ({ title: t('onboarding.title'), variant: 'focused' }));

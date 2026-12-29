@@ -5,8 +5,8 @@ import { AppIcon } from '../../components/AppIcon';
 import { Form } from '../../components/Form';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
 import { Button, buttonClass, ErrorText, Field } from '../../components/ui';
-import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
+import { inGuest } from '../../layouts/frames';
 
 /** The secret arrives after the `#`, which the browser keeps to itself. */
 export default function ResetPassword({ link, passwordPolicy }: { link: string; passwordPolicy: PasswordPolicy }) {
@@ -30,7 +30,7 @@ export default function ResetPassword({ link, passwordPolicy }: { link: string; 
 
     if (read && form.data.token === '') {
         return (
-            <GuestLayout title={t('password.reset_title')} variant="focused">
+            <>
                 <h1 className="title-page label-icon">
                     <AppIcon name="mail-forward" />
                     {t('password.reset_title')}
@@ -40,14 +40,14 @@ export default function ResetPassword({ link, passwordPolicy }: { link: string; 
                     <AppIcon name="send" />
                     {t('password.send_link')}
                 </Link>
-            </GuestLayout>
+            </>
         );
     }
 
     const clear = () => clearSecrets(form, 'password', 'password_confirmation');
 
     return (
-        <GuestLayout title={t('password.reset_title')} variant="focused">
+        <>
             <Form
                 title={t('password.reset_title')}
                 level={1}
@@ -98,6 +98,8 @@ export default function ResetPassword({ link, passwordPolicy }: { link: string; 
                     {t('password.reset_submit')}
                 </Button>
             </Form>
-        </GuestLayout>
+        </>
     );
 }
+
+ResetPassword.layout = inGuest((_, t) => ({ title: t('password.reset_title'), variant: 'focused' }));

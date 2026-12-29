@@ -2,15 +2,15 @@ import { Link } from '@inertiajs/react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { buttonClass } from '../../components/ui';
-import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
+import { inGuest } from '../../layouts/frames';
 
 export default function ResetLinkExpired({ used = false }: { used?: boolean }) {
     const t = useT();
     const title = t(used ? 'password.used_title' : 'password.expired_title');
 
     return (
-        <GuestLayout title={title} variant="focused">
+        <>
             <h1 className="title-page label-icon">
                 <AppIcon name="mail-forward" />
                 {title}
@@ -28,6 +28,11 @@ export default function ResetLinkExpired({ used = false }: { used?: boolean }) {
                     </Link>
                 </p>
             )}
-        </GuestLayout>
+        </>
     );
 }
+
+ResetLinkExpired.layout = inGuest<{ used?: boolean }>(({ used }, t) => ({
+    title: t(used ? 'password.used_title' : 'password.expired_title'),
+    variant: 'focused',
+}));

@@ -12,11 +12,11 @@ import { PersonRow } from '../../components/PersonRow';
 import { Select } from '../../components/Select';
 import { Button, buttonClass, EmptyState, ErrorText } from '../../components/ui';
 import { When } from '../../components/When';
-import FriendsLayout from '../../layouts/FriendsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { CircleSummary, PersonSummary } from '../../types';
+import { inFriends } from '../../layouts/frames';
 
 export type FriendshipSource = 'profile' | 'mutual_friends' | 'introduction';
 
@@ -113,7 +113,7 @@ export default function FriendsIndex({
         router.put(`/friends/introductions/${waiting.id}`, { agree }, options(`answer-${waiting.id}-${agree}`));
 
     return (
-        <FriendsLayout title={t('nav.friends')}>
+        <>
             {introductions.length > 0 && (
                 <section className="card-body form-stack" aria-labelledby={`${id}-introductions`}>
                     <h2 id={`${id}-introductions`} className="title-card label-icon">
@@ -290,7 +290,7 @@ export default function FriendsIndex({
             >
                 <Introduce choices={choices} onDone={() => setIntroducing(false)} />
             </Dialog>
-        </FriendsLayout>
+        </>
     );
 }
 
@@ -340,3 +340,5 @@ function Introduce({ choices, onDone }: { choices: PersonSummary[]; onDone: () =
         </Form>
     );
 }
+
+FriendsIndex.layout = inFriends((_, t) => t('nav.friends'));

@@ -7,11 +7,11 @@ import { Skeleton } from '../../components/Loading';
 import { PersonRow } from '../../components/PersonRow';
 import { Select } from '../../components/Select';
 import { Button, ErrorText, Field } from '../../components/ui';
-import FriendsLayout from '../../layouts/FriendsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { CircleSummary, PersonSummary } from '../../types';
+import { inFriends } from '../../layouts/frames';
 
 interface Compared {
     onlyFirst: PersonSummary[];
@@ -42,7 +42,7 @@ export default function CircleCompare({
     const name = (id: number | null) => circles.find((circle) => circle.id === id)?.name ?? '';
 
     return (
-        <FriendsLayout title={t('circles.compare')}>
+        <>
             <p>
                 <Link href="/circles" className="link">
                     <AppIcon name="back" />
@@ -88,7 +88,7 @@ export default function CircleCompare({
                 </>
             )}
             {circles.length > 0 && <Combine options={options} />}
-        </FriendsLayout>
+        </>
     );
 }
 
@@ -189,3 +189,5 @@ function Combine({ options }: { options: { value: string; label: string; icon: '
         </section>
     );
 }
+
+CircleCompare.layout = inFriends((_, t) => t('circles.compare'));

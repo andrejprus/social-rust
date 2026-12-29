@@ -4,8 +4,8 @@ import { RadioGroup, Switch } from '../../components/Choice';
 import { FormCard } from '../../components/Form';
 import type { ReactionKey } from '../../components/reactions/types';
 import { Button } from '../../components/ui';
-import SettingsLayout from '../../layouts/SettingsLayout';
 import { useT, type Key } from '../../lib/i18n';
+import { inSettings } from '../../layouts/frames';
 
 type Audience = 'only_me' | 'friends' | 'members';
 
@@ -47,7 +47,7 @@ export default function ReactionSettings({
     ] as const;
 
     return (
-        <SettingsLayout title={t('settings.reactions')}>
+        <>
             <FormCard
                 title={t('reactions.settings_title')}
                 intro={<p className="muted">{t('reactions.settings_intro')}</p>}
@@ -87,6 +87,8 @@ export default function ReactionSettings({
                     {t('common.save')}
                 </Button>
             </FormCard>
-        </SettingsLayout>
+        </>
     );
 }
+
+ReactionSettings.layout = inSettings((_, t) => t('settings.reactions'));

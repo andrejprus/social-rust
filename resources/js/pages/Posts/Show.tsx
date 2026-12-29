@@ -13,10 +13,9 @@ import { ScheduledActions } from '../../components/posts/ScheduledActions';
 import { postAudienceIcons, type PostAudience, type PostView } from '../../components/posts/types';
 import { UndoPublication } from '../../components/posts/UndoPublication';
 import { buttonClass } from '../../components/ui';
-import AppLayout from '../../layouts/AppLayout';
-import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
 import { BACKGROUND } from '../../lib/poll';
+import { forAnyone } from '../../layouts/frames';
 
 const POLL_EVERY = 20_000;
 
@@ -53,7 +52,6 @@ export default function Show({
 }) {
     const t = useT();
     const { user } = usePage().props;
-    const title = t('posts.by', { name: post.author.name });
     // Votes of others and the closing of a poll show up by themselves, while one is running
     // and the tab is looked at.
     const running = post.blocks.some((block) => block.type === 'poll' && block.state && !block.state.closed);
@@ -145,11 +143,7 @@ export default function Show({
         </>
     );
 
-    return user ? (
-        <AppLayout title={title}>{content}</AppLayout>
-    ) : (
-        <GuestLayout title={title} variant="document">
-            {content}
-        </GuestLayout>
-    );
+    return user ? <>{content}</> : <>{content}</>;
 }
+
+Show.layout = forAnyone<{ post: PostView }>(({ post }, t) => ({ title: t('posts.by', { name: post.author.name }) }));

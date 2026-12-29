@@ -8,10 +8,10 @@ import { Form } from '../../components/Form';
 import { PersonRow } from '../../components/PersonRow';
 import { SetForm } from '../../components/SetForm';
 import { Button, ErrorText } from '../../components/ui';
-import FriendsLayout from '../../layouts/FriendsLayout';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 import type { FollowState, PersonSummary } from '../../types';
+import { inFriends } from '../../layouts/frames';
 
 export default function StarterSetShow({
     set,
@@ -44,7 +44,7 @@ export default function StarterSetShow({
     ];
 
     return (
-        <FriendsLayout title={set.name}>
+        <>
             <p>
                 <Link href="/starter-sets" className="link">
                     <AppIcon name="back" />
@@ -147,6 +147,8 @@ export default function StarterSetShow({
                     />
                 </>
             )}
-        </FriendsLayout>
+        </>
     );
 }
+
+StarterSetShow.layout = inFriends<{ set: { name: string } }>(({ set }) => set.name);

@@ -1,3 +1,4 @@
+import type { SharedPageProps } from '@inertiajs/core';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -9,10 +10,9 @@ import { ConfirmDialog } from '../components/Dialog';
 import { ProfileDetails } from '../components/ProfileDetails';
 import { ProfileWall, type Wall } from '../components/posts/ProfileWall';
 import { Avatar, Button, buttonClass } from '../components/ui';
-import AppLayout from '../layouts/AppLayout';
-import GuestLayout from '../layouts/GuestLayout';
 import { useAction } from '../lib/action';
 import { useT } from '../lib/i18n';
+import { inApp, inGuest } from '../layouts/frames';
 import type { ProfilePart, PublicCard, Relationship } from '../types';
 
 export default function Profile({
@@ -73,7 +73,7 @@ function Blocked({ id, name }: { id: number; name: string }) {
         );
 
     return (
-        <AppLayout title={name} sidebars={false}>
+        <>
             <section className="card overflow-hidden">
                 <div className="cover" />
                 <div className="profile-head pb-4">
@@ -105,7 +105,7 @@ function Blocked({ id, name }: { id: number; name: string }) {
                 onClose={() => setAsking(false)}
                 onConfirm={unblock}
             />
-        </AppLayout>
+        </>
     );
 }
 
@@ -141,7 +141,7 @@ function Shown({
     // Visitors without an account get the card alone.
     if (!user?.handle) {
         return (
-            <GuestLayout title={card.name} variant="document">
+            <>
                 <article className="card-body form-stack">
                     <div className="flex flex-col items-center gap-2 text-center">
                         <Avatar user={person} className="avatar-large" />
@@ -151,12 +151,12 @@ function Shown({
                     <ProfileDetails card={card} />
                 </article>
                 {wall && <ProfileWall wall={wall} />}
-            </GuestLayout>
+            </>
         );
     }
 
     return (
-        <AppLayout title={card.name} sidebars={false}>
+        <>
             <section className="card overflow-hidden">
                 <div className="cover" />
                 <div className="profile-head pb-4">
@@ -201,6 +201,23 @@ function Shown({
             {relationship && <FriendActions id={card.id} name={card.name} relationship={relationship} />}
             {details}
             {wall && <ProfileWall wall={wall} />}
-        </AppLayout>
+        </>
     );
 }
+
+interface Framed {
+    card: PublicCard | null;
+    blocked?: { name: string };
+}
+
+const full = inApp<Framed>(({ card, blocked }) => ({ title: blocked?.name ?? card?.name ?? '', sidebars: false }));
+// Visitors without an account get the card alone.
+const bare = inGuest<Framed>(({ card }) => ({ title: card?.name ?? '', variant: 'document' }));
+
+Profile.layout = (props: SharedPageProps) => {
+    const { card, blocked } = props as unknown as Framed;
+    if (blocked) return full(props);
+    if (!card) return [];
+
+    return props.user?.handle ? full(props) : bare(props);
+};

@@ -2,9 +2,8 @@ import { Link, usePage } from '@inertiajs/react';
 
 import { AppIcon, type IconName } from '../components/AppIcon';
 import { helpTopics, type HelpTopic } from '../lib/help';
-import AppLayout from '../layouts/AppLayout';
-import GuestLayout from '../layouts/GuestLayout';
 import { useT } from '../lib/i18n';
+import { forAnyone } from '../layouts/frames';
 
 export type DocumentName =
     | 'terms'
@@ -68,13 +67,10 @@ export default function Document({ document, version }: { document: DocumentName
     );
 
     // A signed-in reader keeps the header they came with, and with it the way back and out.
-    return user ? (
-        <AppLayout title={title} sidebars={false}>
-            {article}
-        </AppLayout>
-    ) : (
-        <GuestLayout title={title} variant="document">
-            {article}
-        </GuestLayout>
-    );
+    return user ? <>{article}</> : <>{article}</>;
 }
+
+Document.layout = forAnyone<{ document: DocumentName }>(({ document }, t) => ({
+    title: t(`document.${document}`),
+    sidebars: false,
+}));

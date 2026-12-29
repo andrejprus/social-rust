@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import { useEffect, type RefObject } from 'react';
 
 /** Empties a text control the way typing would, so `onChange` and dependents see it, then focuses it. */
@@ -28,4 +29,11 @@ export function useDismiss(container: RefObject<HTMLElement | null>, open: boole
             document.removeEventListener('focusin', outside);
         };
     }, [container, open, close]);
+}
+
+/** Closes a popup when the address changes: the header stays, so it would stay open. */
+export function useCloseOnVisit(close: () => void) {
+    const { url } = usePage();
+
+    useEffect(() => close(), [url, close]);
 }

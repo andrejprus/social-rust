@@ -132,6 +132,8 @@ The server builds the navigation for each visitor (`src/domain/navigation.rs`), 
 
 Each account keeps up to eight pinned sections in its own order, and a side menu that folds to icons and has three widths; `/sections` lists everything the account may open.
 
+The header, the menus, the side lists and their counters stay on screen between screens (persistent layouts, `resources/js/layouts/frames.ts` says which frame each page sits in); only the content changes and fades, open header menus close, and another account starts with a fresh frame.
+
 Screens below the feed show breadcrumbs and, after a detour, a link back to the section one came from. A page that takes long offers to cancel and is given up after 30 seconds; a change that was sent is never cancelled by the browser on its own.
 
 ## Icons
@@ -172,9 +174,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 03.88**
+**Current version 03.89**
 
 ### 2026-12-30
+
+#### Design
+
+- **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
 
 #### Setup
 

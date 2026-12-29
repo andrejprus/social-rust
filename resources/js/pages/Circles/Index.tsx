@@ -12,12 +12,12 @@ import { Skeleton } from '../../components/Loading';
 import { Pager } from '../../components/Pager';
 import { PersonRow } from '../../components/PersonRow';
 import { Button, buttonClass, EmptyState } from '../../components/ui';
-import FriendsLayout from '../../layouts/FriendsLayout';
 import { useAction } from '../../lib/action';
 import { useConfirmed } from '../../lib/confirmed';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { CircleSummary, PersonSummary } from '../../types';
+import { inFriends } from '../../layouts/frames';
 
 interface Friends {
     items: { person: PersonSummary; circles: string[] }[];
@@ -74,7 +74,7 @@ export default function CirclesIndex({
         router.get('/circles', filled(next), action.track('list', { preserveScroll: true, preserveState: true }));
 
     return (
-        <FriendsLayout title={t('nav.circles')}>
+        <>
             <section className="card-body form-stack" aria-labelledby={id}>
                 <h2 id={id} className="title-card label-icon">
                     <AppIcon name="circles" />
@@ -171,6 +171,8 @@ export default function CirclesIndex({
                     visit={action.track('list')}
                 />
             </section>
-        </FriendsLayout>
+        </>
     );
 }
+
+CirclesIndex.layout = inFriends((_, t) => t('nav.circles'));

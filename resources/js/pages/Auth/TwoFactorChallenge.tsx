@@ -3,15 +3,15 @@ import { Link, useForm } from '@inertiajs/react';
 import { Form } from '../../components/Form';
 import { Button, Field } from '../../components/ui';
 import { AppIcon } from '../../components/AppIcon';
-import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
+import { inGuest } from '../../layouts/frames';
 
 export default function TwoFactorChallenge() {
     const t = useT();
     const form = useForm({ code: '' });
 
     return (
-        <GuestLayout title={t('two_factor.challenge_title')} variant="focused">
+        <>
             <Form
                 title={t('two_factor.challenge_title')}
                 level={1}
@@ -42,6 +42,8 @@ export default function TwoFactorChallenge() {
                     {t('auth.back_to_login')}
                 </Link>
             </p>
-        </GuestLayout>
+        </>
     );
 }
+
+TwoFactorChallenge.layout = inGuest((_, t) => ({ title: t('two_factor.challenge_title'), variant: 'focused' }));

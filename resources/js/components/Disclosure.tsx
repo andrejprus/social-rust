@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
-import { useDismiss } from '../lib/control';
+import { useCloseOnVisit, useDismiss } from '../lib/control';
 import { AppIcon, type IconName } from './AppIcon';
 import { Tooltip } from './Tooltip';
 
@@ -36,6 +36,7 @@ export function Disclosure({
     const [open, setOpen] = useState(false);
     const close = useCallback(() => setOpen(false), []);
 
+    useCloseOnVisit(close);
     useDismiss(root, open, close);
 
     useEffect(() => {

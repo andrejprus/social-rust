@@ -4,7 +4,7 @@ import { useLayoutEffect, type RefObject } from 'react';
 export const FADE_MS = 200;
 export const REDUCED_FADE_MS = 150;
 
-// The page on screen. Every page brings its own layout, so this outlives them.
+// The page on screen. A visit may change the layout, so this outlives them.
 let shown: { page: string; area: string } | null = null;
 
 /**

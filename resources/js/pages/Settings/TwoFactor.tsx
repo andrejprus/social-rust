@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { ConfirmDialog } from '../../components/Dialog';
 import { Form } from '../../components/Form';
 import { Button, Field } from '../../components/ui';
-import SettingsLayout from '../../layouts/SettingsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
+import { inSettings } from '../../layouts/frames';
 
 interface Props {
     setup: { qrCode: string; key: string } | null;
@@ -23,7 +23,7 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
     const options = { preserveScroll: true };
 
     return (
-        <SettingsLayout title={t('settings.two_factor')}>
+        <>
             <section className="card-body space-y-3">
                 <h2 className="font-semibold">{t('settings.two_factor')}</h2>
                 <p className="muted">{user.twoFactor ? t('two_factor.on') : t('two_factor.off')}</p>
@@ -149,6 +149,8 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                     </>
                 )}
             </section>
-        </SettingsLayout>
+        </>
     );
 }
+
+TwoFactor.layout = inSettings((_, t) => t('settings.two_factor'));

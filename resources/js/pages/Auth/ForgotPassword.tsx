@@ -4,8 +4,8 @@ import { useEffect } from 'react';
 import { AppIcon } from '../../components/AppIcon';
 import { Form } from '../../components/Form';
 import { Button, Field } from '../../components/ui';
-import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
+import { inGuest } from '../../layouts/frames';
 
 export default function ForgotPassword() {
     const t = useT();
@@ -20,7 +20,7 @@ export default function ForgotPassword() {
     }, []);
 
     return (
-        <GuestLayout title={t('password.forgot_title')} variant="focused">
+        <>
             <Form
                 title={t('password.forgot_title')}
                 level={1}
@@ -62,6 +62,8 @@ export default function ForgotPassword() {
                     {t('auth.back_to_login')}
                 </Link>
             </p>
-        </GuestLayout>
+        </>
     );
 }
+
+ForgotPassword.layout = inGuest((_, t) => ({ title: t('password.forgot_title'), variant: 'focused' }));

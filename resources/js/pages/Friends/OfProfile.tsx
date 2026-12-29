@@ -6,11 +6,11 @@ import { Skeleton } from '../../components/Loading';
 import { Pager } from '../../components/Pager';
 import { PersonRow } from '../../components/PersonRow';
 import { buttonClass, EmptyState } from '../../components/ui';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { PersonSummary } from '../../types';
+import { inApp } from '../../layouts/frames';
 
 export default function FriendsOfProfile({
     owner,
@@ -29,7 +29,7 @@ export default function FriendsOfProfile({
     const title = t('friends.of', { name: owner.name });
 
     return (
-        <AppLayout title={title} sidebars={false}>
+        <>
             <h1 className="title-page break-words">{title}</h1>
             <Link href={`/u/${owner.handle}`} className={buttonClass('secondary')}>
                 <AppIcon name="back" />
@@ -58,6 +58,11 @@ export default function FriendsOfProfile({
                     <Pager label={title} previous={friends.previous} next={friends.next} visit={action.track('list')} />
                 )}
             </section>
-        </AppLayout>
+        </>
     );
 }
+
+FriendsOfProfile.layout = inApp<{ owner: { name: string } }>(({ owner }, t) => ({
+    title: t('friends.of', { name: owner.name }),
+    sidebars: false,
+}));

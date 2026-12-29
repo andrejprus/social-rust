@@ -10,10 +10,10 @@ import { ConfirmDialog } from '../../components/Dialog';
 import { FilePicker } from '../../components/FilePicker';
 import { ReachLine, useReach } from '../../components/Reach';
 import { Avatar, Button, Field } from '../../components/ui';
-import SettingsLayout from '../../layouts/SettingsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import type { Audience, PublicCard } from '../../types';
+import { inSettings } from '../../layouts/frames';
 
 interface Editable {
     bio: string | null;
@@ -58,7 +58,7 @@ export default function ProfileSettings({
     };
 
     return (
-        <SettingsLayout title={t('settings.profile')}>
+        <>
             <FormCard
                 title={t('field.avatar')}
                 className="flex flex-wrap items-center gap-3"
@@ -200,6 +200,8 @@ export default function ProfileSettings({
                     );
                 })}
             </section>
-        </SettingsLayout>
+        </>
     );
 }
+
+ProfileSettings.layout = inSettings((_, t) => t('settings.profile'));

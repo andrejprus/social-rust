@@ -8,10 +8,10 @@ import { ConfirmDialog } from '../../components/Dialog';
 import { FormCard } from '../../components/Form';
 import { PersonRow } from '../../components/PersonRow';
 import { Button } from '../../components/ui';
-import SettingsLayout from '../../layouts/SettingsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import type { CircleSummary, FollowPolicy, PersonSummary, WhoCanRequest } from '../../types';
+import { inSettings } from '../../layouts/frames';
 
 export default function FriendSettings({
     settings,
@@ -58,7 +58,7 @@ export default function FriendSettings({
     };
 
     return (
-        <SettingsLayout title={t('settings.friends')}>
+        <>
             <FormCard
                 title={t('friends.settings_title')}
                 intro={<p className="muted">{t('friends.settings_intro')}</p>}
@@ -198,6 +198,8 @@ export default function FriendSettings({
                     </ul>
                 )}
             </section>
-        </SettingsLayout>
+        </>
     );
 }
+
+FriendSettings.layout = inSettings((_, t) => t('settings.friends'));

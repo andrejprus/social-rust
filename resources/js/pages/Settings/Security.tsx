@@ -3,8 +3,8 @@ import { useForm, usePage } from '@inertiajs/react';
 import { FormCard } from '../../components/Form';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
 import { Button, Field } from '../../components/ui';
-import SettingsLayout from '../../layouts/SettingsLayout';
 import { useT } from '../../lib/i18n';
+import { inSettings } from '../../layouts/frames';
 
 export default function Security({ passwordPolicy }: { passwordPolicy: PasswordPolicy }) {
     const t = useT();
@@ -14,7 +14,7 @@ export default function Security({ passwordPolicy }: { passwordPolicy: PasswordP
     const sessions = useForm({ password: '' });
 
     return (
-        <SettingsLayout title={t('settings.security')}>
+        <>
             <FormCard
                 title={t('settings.change_email')}
                 onSubmit={() => {
@@ -107,6 +107,8 @@ export default function Security({ passwordPolicy }: { passwordPolicy: PasswordP
                     {t('settings.log_out_others')}
                 </Button>
             </FormCard>
-        </SettingsLayout>
+        </>
     );
 }
+
+Security.layout = inSettings((_, t) => t('settings.security'));

@@ -12,13 +12,13 @@ import { Skeleton } from '../../components/Loading';
 import { Pager } from '../../components/Pager';
 import { Avatar, Button, EmptyState, ErrorText } from '../../components/ui';
 import { When } from '../../components/When';
-import FriendsLayout from '../../layouts/FriendsLayout';
 import { useAction } from '../../lib/action';
 import { addDays } from '../../lib/date';
 import { formerFollows, keepFormerFollows, type FormerFollow } from '../../lib/formerFollows';
 import { useT, type Key } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { PersonSummary } from '../../types';
+import { inFriends } from '../../layouts/frames';
 
 export interface FollowRow {
     id: number;
@@ -122,7 +122,7 @@ export default function Following({
     };
 
     return (
-        <FriendsLayout title={t('nav.following')}>
+        <>
             <section className="card-body form-stack" aria-labelledby={id}>
                 <h2 id={id} className="title-card label-icon">
                     <AppIcon name="rss" />
@@ -296,7 +296,7 @@ export default function Following({
                     />
                 )}
             </Dialog>
-        </FriendsLayout>
+        </>
     );
 }
 
@@ -485,3 +485,5 @@ function Former({ former }: { former: ReturnType<typeof useFormer> }) {
         </section>
     );
 }
+
+Following.layout = inFriends((_, t) => t('nav.following'));

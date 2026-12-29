@@ -6,8 +6,8 @@ import { Checkbox } from '../../components/Choice';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
 import { Button, Field } from '../../components/ui';
 import { AppIcon } from '../../components/AppIcon';
-import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
+import { inGuest } from '../../layouts/frames';
 
 export default function Register({
     minimumAge,
@@ -31,7 +31,7 @@ export default function Register({
     const fullName = `${form.data.first_name.trim()} ${form.data.last_name.trim()}`.trim();
 
     return (
-        <GuestLayout title={t('auth.create_account')}>
+        <>
             <Form
                 title={t('auth.create_account')}
                 level={1}
@@ -146,6 +146,8 @@ export default function Register({
                     {t('auth.have_account')}
                 </Link>
             </p>
-        </GuestLayout>
+        </>
     );
 }
+
+Register.layout = inGuest((_, t) => ({ title: t('auth.create_account') }));

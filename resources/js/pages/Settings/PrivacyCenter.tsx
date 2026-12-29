@@ -16,11 +16,11 @@ import { profilePartNames as partNames, profileParts as parts } from '../../comp
 import { ReachText } from '../../components/Reach';
 import { Select } from '../../components/Select';
 import { Avatar, Button, Field } from '../../components/ui';
-import SettingsLayout from '../../layouts/SettingsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { Audience, ProfilePart, Reach } from '../../types';
+import { inSettings } from '../../layouts/frames';
 
 export interface Rule {
     part: ProfilePart;
@@ -115,7 +115,7 @@ export default function PrivacyCenter({
         );
 
     return (
-        <SettingsLayout title={t('settings.privacy')}>
+        <>
             <Card title={t('privacy.rules_title')} icon="lock">
                 <p className="muted">{t('privacy.rules_text')}</p>
                 <PrivacyScale />
@@ -175,7 +175,7 @@ export default function PrivacyCenter({
                     {t('privacy.phone_note')}
                 </p>
             </Card>
-        </SettingsLayout>
+        </>
     );
 }
 
@@ -419,3 +419,5 @@ function LimitedMode({ on }: { on: boolean }) {
         </FormCard>
     );
 }
+
+PrivacyCenter.layout = inSettings((_, t) => t('settings.privacy'));

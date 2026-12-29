@@ -28,10 +28,10 @@ import { Skeleton } from '../../components/Loading';
 import { UndoPublication } from '../../components/posts/UndoPublication';
 import type { PostView } from '../../components/posts/types';
 import { Avatar, Button, buttonClass, EmptyState } from '../../components/ui';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
+import { inApp } from '../../layouts/frames';
 
 interface Props {
     /** Absent where reading it failed. */
@@ -259,17 +259,7 @@ export default function Feed({
     };
 
     return (
-        <AppLayout
-            title={t('nav.home')}
-            endless
-            mainClass={
-                display.layout === 'columns' || display.layout === 'grid'
-                    ? 'feed-broad'
-                    : display.textWidth === 'wide'
-                      ? 'feed-wide'
-                      : ''
-            }
-        >
+        <>
             <header className={held ? 'feed-head is-held' : 'feed-head'}>
                 <h1 className="title-page">{t('nav.home')}</h1>
                 <p className="status status-quiet">
@@ -566,6 +556,17 @@ export default function Feed({
                 />
             )}
             <ToTop />
-        </AppLayout>
+        </>
     );
 }
+
+Feed.layout = inApp<{ display: FeedDisplay }>(({ display }, t) => ({
+    title: t('nav.home'),
+    endless: true,
+    mainClass:
+        display.layout === 'columns' || display.layout === 'grid'
+            ? 'feed-broad'
+            : display.textWidth === 'wide'
+              ? 'feed-wide'
+              : '',
+}));

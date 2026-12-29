@@ -16,8 +16,8 @@ import type {
     TopicSource,
 } from '../../components/feed/sources';
 import { TopicSources } from '../../components/feed/TopicSources';
-import AppLayout from '../../layouts/AppLayout';
 import { useT } from '../../lib/i18n';
+import { inApp } from '../../layouts/frames';
 
 export default function FeedSources({
     follows,
@@ -44,7 +44,7 @@ export default function FeedSources({
     const [muting, setMuting] = useState<MuteTarget | null>(null);
 
     return (
-        <AppLayout title={t('feed.sources')}>
+        <>
             <h1 className="title-page">{t('feed.sources')}</h1>
             <FollowByAddress preview={preview} follows={follows} />
             {follows && <Favourites people={people} />}
@@ -55,6 +55,8 @@ export default function FeedSources({
             <Review audit={audit} />
             <Compare people={people} found={comparison?.found ?? null} />
             <MuteDialog target={muting} onClose={() => setMuting(null)} />
-        </AppLayout>
+        </>
     );
 }
+
+FeedSources.layout = inApp((_, t) => ({ title: t('feed.sources') }));

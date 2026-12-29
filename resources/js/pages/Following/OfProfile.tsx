@@ -6,11 +6,11 @@ import { Skeleton } from '../../components/Loading';
 import { Pager } from '../../components/Pager';
 import { PersonRow } from '../../components/PersonRow';
 import { buttonClass, EmptyState } from '../../components/ui';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { PersonSummary } from '../../types';
+import { inApp } from '../../layouts/frames';
 
 export default function FollowsOfProfile({
     owner,
@@ -34,7 +34,7 @@ export default function FollowsOfProfile({
     const title = t(`follow.of_${tab}`, { name: owner.name });
 
     return (
-        <AppLayout title={title} sidebars={false}>
+        <>
             <h1 className="title-page break-words">{title}</h1>
             <div className="flex flex-wrap gap-2">
                 <Link href={`/u/${owner.handle}`} className={buttonClass('secondary')}>
@@ -83,6 +83,11 @@ export default function FollowsOfProfile({
                     <Pager label={title} previous={people.previous} next={people.next} visit={action.track('list')} />
                 )}
             </section>
-        </AppLayout>
+        </>
     );
 }
+
+FollowsOfProfile.layout = inApp<{ tab: 'followers' | 'following'; owner: { name: string } }>(({ tab, owner }, t) => ({
+    title: t(`follow.of_${tab}`, { name: owner.name }),
+    sidebars: false,
+}));

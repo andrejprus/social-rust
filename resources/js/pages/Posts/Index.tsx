@@ -11,10 +11,10 @@ import type { Pin } from '../../components/posts/PostLifeActions';
 import { postAudienceIcons, postAudiences, type PostAudience, type PostStage } from '../../components/posts/types';
 import { Button, buttonClass, EmptyState } from '../../components/ui';
 import { When } from '../../components/When';
-import PostsLayout from '../../layouts/PostsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
+import { inPosts } from '../../layouts/frames';
 
 export interface PostRow {
     id: string;
@@ -114,15 +114,7 @@ export default function PostsIndex({
     };
 
     return (
-        <PostsLayout
-            title={t('posts.yours')}
-            actions={
-                <Link href="/posts/create?from=/posts" className={buttonClass()}>
-                    <AppIcon name="create" />
-                    {t('nav.create_post')}
-                </Link>
-            }
-        >
+        <>
             {filters.stage === 'trashed' && <p className="muted">{t('posts.trash_text')}</p>}
             {pins.length > 0 && !filters.stage && (
                 <section className="card-body form-stack" aria-labelledby="pins">
@@ -297,6 +289,8 @@ export default function PostsIndex({
                 }
                 onClose={() => setPurging(null)}
             />
-        </PostsLayout>
+        </>
     );
 }
+
+PostsIndex.layout = inPosts((_, t) => t('posts.yours'), '/posts');

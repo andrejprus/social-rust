@@ -11,10 +11,10 @@ import { Pager } from '../../components/Pager';
 import type { PostStage } from '../../components/posts/types';
 import { Button, buttonClass, EmptyState, Field } from '../../components/ui';
 import { When } from '../../components/When';
-import PostsLayout from '../../layouts/PostsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
+import { inPosts } from '../../layouts/frames';
 
 export interface DraftRow {
     id: string;
@@ -82,15 +82,7 @@ export default function Drafts({
     const editorial = filters.scope === 'editorial';
 
     return (
-        <PostsLayout
-            title={t('posts.drafts')}
-            actions={
-                <Link href="/posts/create?from=/posts/drafts" className={buttonClass()}>
-                    <AppIcon name="create" />
-                    {t('nav.create_post')}
-                </Link>
-            }
-        >
+        <>
             {total > 0 && (
                 <>
                     <section className="card-body form-stack">
@@ -227,6 +219,8 @@ export default function Drafts({
                 }}
                 onClose={() => setAsking(null)}
             />
-        </PostsLayout>
+        </>
     );
 }
+
+Drafts.layout = inPosts((_, t) => t('posts.drafts'), '/posts/drafts');

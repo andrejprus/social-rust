@@ -3,9 +3,9 @@ import { Link, usePage } from '@inertiajs/react';
 import { AppIcon } from '../components/AppIcon';
 import { IconButton } from '../components/IconButton';
 import { PinButton } from '../components/PinButton';
-import AppLayout from '../layouts/AppLayout';
 import { MAX_PINS, useArrangement } from '../lib/arrangement';
 import { useT, type Key } from '../lib/i18n';
+import { inApp } from '../layouts/frames';
 
 /** Every module the account may open, with the pins and their order. */
 export default function Sections() {
@@ -15,7 +15,7 @@ export default function Sections() {
     const words = (key: string) => t(`nav.${key}` as Key);
 
     return (
-        <AppLayout title={t('nav.sections')} sidebars={false}>
+        <>
             <h1 className="title-page">{t('nav.sections')}</h1>
             <p className="muted">{t('sections.text')}</p>
 
@@ -66,6 +66,8 @@ export default function Sections() {
                     </li>
                 ))}
             </ul>
-        </AppLayout>
+        </>
     );
 }
+
+Sections.layout = inApp((_, t) => ({ title: t('nav.sections'), sidebars: false }));

@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 03.88**
+**Current version 03.89**
 
 ## 2026-12-30
+
+### Design
+
+- **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
 
 ### Setup
 

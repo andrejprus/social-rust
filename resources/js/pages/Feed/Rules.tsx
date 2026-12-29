@@ -10,10 +10,10 @@ import type { FeedTab } from '../../components/feed/types';
 import type { PostView } from '../../components/posts/types';
 import { ForbiddenState } from '../../components/States';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import type { PersonSummary } from '../../types';
+import { inApp } from '../../layouts/frames';
 
 interface Props {
     rules: Rule[];
@@ -48,7 +48,7 @@ export default function FeedRules({
     const number = (id: number) => rules.findIndex((rule) => rule.id === id) + 1;
 
     return (
-        <AppLayout title={t('feed.rules')}>
+        <>
             <h1 className="title-page">{t('feed.rules')}</h1>
             <p className="muted">{t('feed.rules_intro')}</p>
             <div className="card-body flex flex-wrap items-center justify-between gap-2">
@@ -170,6 +170,8 @@ export default function FeedRules({
                 <AppIcon name="home" />
                 {t('feed.to_everything')}
             </Link>
-        </AppLayout>
+        </>
     );
 }
+
+FeedRules.layout = inApp((_, t) => ({ title: t('feed.rules') }));

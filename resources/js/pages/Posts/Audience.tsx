@@ -12,11 +12,11 @@ import { choiceInput, type Choice, type PostAudience, type PostView } from '../.
 import { Select } from '../../components/Select';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
 import { When } from '../../components/When';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { CircleSummary, PersonSummary } from '../../types';
+import { inApp } from '../../layouts/frames';
 
 export interface ShareLink {
     id: number;
@@ -100,7 +100,7 @@ export default function Audience({
         );
 
     return (
-        <AppLayout title={t('posts.audience')}>
+        <>
             <h1 className="title-page">{t('posts.audience')}</h1>
             <Link
                 href={published ? `/posts/${post.id}` : `/posts/${post.id}/edit`}
@@ -271,6 +271,8 @@ export default function Audience({
                 onConfirm={() => save(true)}
                 onClose={() => setWidening(null)}
             />
-        </AppLayout>
+        </>
     );
 }
+
+Audience.layout = inApp((_, t) => ({ title: t('posts.audience') }));

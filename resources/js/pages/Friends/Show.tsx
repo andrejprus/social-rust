@@ -10,12 +10,12 @@ import { FormCard } from '../../components/Form';
 import { profileParts } from '../../components/profileParts';
 import { Avatar, Button, buttonClass, Field, TextArea } from '../../components/ui';
 import { When } from '../../components/When';
-import FriendsLayout from '../../layouts/FriendsLayout';
 import { useAction } from '../../lib/action';
 import { addDays } from '../../lib/date';
 import { useT, type Key } from '../../lib/i18n';
 import type { ProfilePart } from '../../types';
 import type { FriendRow } from './Index';
+import { inFriends } from '../../layouts/frames';
 
 interface Friend {
     row: FriendRow;
@@ -73,7 +73,7 @@ export default function FriendShow({ friend, today }: { friend: Friend; today: s
     ];
 
     return (
-        <FriendsLayout title={kept.alias ?? person.name}>
+        <>
             <section className="card-body form-stack" aria-labelledby={id}>
                 <h2 id={id} className="title-card label-icon">
                     <AppIcon name="friends" />
@@ -171,7 +171,7 @@ export default function FriendShow({ friend, today }: { friend: Friend; today: s
                     </div>
                 </div>
             </Dialog>
-        </FriendsLayout>
+        </>
     );
 }
 
@@ -250,3 +250,5 @@ function Preferences({ id, kept, today }: { id: number; kept: Friend['kept']; to
         </FormCard>
     );
 }
+
+FriendShow.layout = inFriends<{ friend: Friend }>(({ friend }) => friend.kept.alias ?? friend.row.person.name);

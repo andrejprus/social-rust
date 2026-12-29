@@ -3,14 +3,14 @@ import type { ReactNode } from 'react';
 
 import { AppIcon } from '../components/AppIcon';
 import { useT, type Key } from '../lib/i18n';
-import AppLayout from './AppLayout';
 
-export default function SettingsLayout({ title, children }: { title: string; children: ReactNode }) {
+/** The screens of the settings, side by side. Sits inside the application's layout. */
+export default function SettingsLayout({ children }: { children: ReactNode }) {
     const t = useT();
     const { url, props } = usePage();
 
     return (
-        <AppLayout title={title} sidebars={false}>
+        <>
             <h1 className="title-page">{t('settings.title')}</h1>
             <div className="settings-grid">
                 <nav aria-label={t('settings.title')} className="settings-nav">
@@ -30,6 +30,6 @@ export default function SettingsLayout({ title, children }: { title: string; chi
                     {children}
                 </div>
             </div>
-        </AppLayout>
+        </>
     );
 }

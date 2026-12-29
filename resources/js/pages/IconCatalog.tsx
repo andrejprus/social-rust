@@ -4,9 +4,9 @@ import { AppIcon, iconGroups, iconSizes, type IconName, type IconSize } from '..
 import { FilterPanel, type FilterValues } from '../components/FilterPanel';
 import { Spinner } from '../components/Loading';
 import { StatusBadge, statuses, type StatusName } from '../components/StatusBadge';
-import AppLayout from '../layouts/AppLayout';
 import { useT } from '../lib/i18n';
 import { routeIcons } from '../lib/routes';
+import { inApp } from '../layouts/frames';
 
 type Group = keyof typeof iconGroups;
 
@@ -39,7 +39,7 @@ export default function IconCatalog() {
     const state = filters.state || 'default';
 
     return (
-        <AppLayout title={t('catalog.title')} sidebars={false}>
+        <>
             <h1 className="title-page">{t('catalog.title')}</h1>
             <p className="muted">{t('catalog.text')}</p>
             <FilterPanel
@@ -124,6 +124,8 @@ export default function IconCatalog() {
                     ))}
                 </ul>
             </section>
-        </AppLayout>
+        </>
     );
 }
+
+IconCatalog.layout = inApp((_, t) => ({ title: t('catalog.title'), sidebars: false }));

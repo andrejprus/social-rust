@@ -5,8 +5,8 @@ import { ConfirmDialog } from '../../components/Dialog';
 import { Form } from '../../components/Form';
 import { PasswordField, clearSecrets } from '../../components/PasswordField';
 import { Button } from '../../components/ui';
-import SettingsLayout from '../../layouts/SettingsLayout';
 import { useT } from '../../lib/i18n';
+import { inSettings } from '../../layouts/frames';
 
 export default function DeleteAccount() {
     const t = useT();
@@ -14,7 +14,7 @@ export default function DeleteAccount() {
     const [asking, setAsking] = useState(false);
 
     return (
-        <SettingsLayout title={t('settings.delete_account')}>
+        <>
             <section className="card-body form-stack">
                 <Form
                     title={t('settings.delete_account')}
@@ -52,6 +52,8 @@ export default function DeleteAccount() {
                     }
                 />
             </section>
-        </SettingsLayout>
+        </>
     );
 }
+
+DeleteAccount.layout = inSettings((_, t) => t('settings.delete_account'));

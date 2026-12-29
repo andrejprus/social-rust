@@ -3,9 +3,9 @@ import { Link } from '@inertiajs/react';
 import { AppIcon } from '../../components/AppIcon';
 import { coauthorIcons, type CoauthorState } from '../../components/posts/CoauthorCard';
 import { Avatar, EmptyState } from '../../components/ui';
-import PostsLayout from '../../layouts/PostsLayout';
 import { useT } from '../../lib/i18n';
 import type { PersonSummary } from '../../types';
+import { inPosts } from '../../layouts/frames';
 
 export default function Coauthoring({
     shared,
@@ -15,7 +15,7 @@ export default function Coauthoring({
     const t = useT();
 
     return (
-        <PostsLayout title={t('posts.coauthoring')}>
+        <>
             {shared.length === 0 ? (
                 <EmptyState icon="friends" title={t('coauthors.empty_title')} text={t('coauthors.empty_text')} />
             ) : (
@@ -37,6 +37,8 @@ export default function Coauthoring({
                     ))}
                 </ul>
             )}
-        </PostsLayout>
+        </>
     );
 }
+
+Coauthoring.layout = inPosts((_, t) => t('posts.coauthoring'));

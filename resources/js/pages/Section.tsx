@@ -3,9 +3,9 @@ import { Link, usePage } from '@inertiajs/react';
 import { AppIcon, type IconName } from '../components/AppIcon';
 import { PinButton } from '../components/PinButton';
 import { buttonClass, EmptyState } from '../components/ui';
-import AppLayout from '../layouts/AppLayout';
 import { useT, type Key } from '../lib/i18n';
 import { iconOfPath } from '../lib/routes';
+import { inApp } from '../layouts/frames';
 
 interface Action {
     href: string;
@@ -41,7 +41,7 @@ export default function SectionPage({ section }: { section: string }) {
     const action = actions[section] ?? feed;
 
     return (
-        <AppLayout title={title}>
+        <>
             <div className="flex items-center justify-between gap-2">
                 <h1 className="title-page">{title}</h1>
                 {pinnable && <PinButton module={section} />}
@@ -56,6 +56,8 @@ export default function SectionPage({ section }: { section: string }) {
                     {t(action.label)}
                 </Link>
             </EmptyState>
-        </AppLayout>
+        </>
     );
 }
+
+SectionPage.layout = inApp<{ section: string }>(({ section }, t) => ({ title: t(`nav.${section}` as Key) }));

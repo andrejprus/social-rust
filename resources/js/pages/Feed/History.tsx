@@ -7,12 +7,12 @@ import { Skeleton } from '../../components/Loading';
 import { ErrorState } from '../../components/States';
 import { Avatar, Button, buttonClass, EmptyState, Field } from '../../components/ui';
 import { When } from '../../components/When';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { sendJson } from '../../lib/send';
 import { toast } from '../../lib/toast';
 import type { PersonSummary } from '../../types';
+import { inApp } from '../../layouts/frames';
 
 interface Entry {
     id: string;
@@ -68,7 +68,7 @@ export default function History({ entries, q, private: hidden, days }: Props) {
     };
 
     return (
-        <AppLayout title={t('feed.history')}>
+        <>
             <header className="flex flex-wrap items-center gap-2">
                 <h1 className="title-page">{t('feed.history')}</h1>
                 <Link href="/feed" className={`${buttonClass('secondary')} ml-auto`}>
@@ -188,6 +188,8 @@ export default function History({ entries, q, private: hidden, days }: Props) {
                     )}
                 </InfiniteScroll>
             )}
-        </AppLayout>
+        </>
     );
 }
+
+History.layout = inApp((_, t) => ({ title: t('feed.history') }));

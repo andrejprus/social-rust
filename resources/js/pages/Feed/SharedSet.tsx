@@ -5,9 +5,9 @@ import { Switch } from '../../components/Choice';
 import { fieldIcons, SetCover, valueName, type Cover } from '../../components/feed/sets';
 import { FormCard } from '../../components/Form';
 import { Avatar, Button, buttonClass, ErrorText } from '../../components/ui';
-import AppLayout from '../../layouts/AppLayout';
 import { useT, type Key } from '../../lib/i18n';
 import type { PersonSummary } from '../../types';
+import { inApp } from '../../layouts/frames';
 
 interface Props {
     set: { name: string; description: string; cover: Cover; windowDays: 0 | 1 | 7 | 30 | 90; matchAll: boolean };
@@ -25,7 +25,7 @@ export default function FeedSharedSet({ set, owner, own, authors, topics, criter
     const errors = form.errors as Partial<Record<string, string>>;
 
     return (
-        <AppLayout title={set.name}>
+        <>
             <h1 className="title-page label-icon break-words">
                 <SetCover cover={set.cover} />
                 {set.name}
@@ -109,6 +109,8 @@ export default function FeedSharedSet({ set, owner, own, authors, topics, criter
                 <AppIcon name="list" />
                 {t('feedsets.title')}
             </Link>
-        </AppLayout>
+        </>
     );
 }
+
+FeedSharedSet.layout = inApp<Props>(({ set }) => ({ title: set.name }));

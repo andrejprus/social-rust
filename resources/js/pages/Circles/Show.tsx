@@ -13,12 +13,12 @@ import { PickList } from '../../components/PickList';
 import { Select } from '../../components/Select';
 import { Button, buttonClass } from '../../components/ui';
 import { When } from '../../components/When';
-import FriendsLayout from '../../layouts/FriendsLayout';
 import { useAction } from '../../lib/action';
 import { useConfirmed } from '../../lib/confirmed';
 import { useT, type Key } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { CircleColor, CircleSummary, CircleSymbol, PersonSummary } from '../../types';
+import { inFriends } from '../../layouts/frames';
 
 export interface CircleDetails {
     id: number;
@@ -70,7 +70,7 @@ export default function CircleShow({
     const base = `/circles/${circle.id}`;
 
     return (
-        <FriendsLayout title={circle.name}>
+        <>
             <p className="flex flex-wrap items-center gap-2">
                 <CircleMark color={circle.color} symbol={circle.symbol} />
                 <Link href="/circles" className="link">
@@ -130,7 +130,7 @@ export default function CircleShow({
                 )}
             </Card>
             <Delete base={base} name={circle.name} others={others} />
-        </FriendsLayout>
+        </>
     );
 }
 
@@ -347,3 +347,5 @@ function Delete({ base, name, others }: { base: string; name: string; others: Ci
         </Card>
     );
 }
+
+CircleShow.layout = inFriends<{ circle: CircleDetails }>(({ circle }) => circle.name);

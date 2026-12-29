@@ -6,7 +6,6 @@ import { CircleMark } from '../components/CircleMark';
 import { useT, type Key } from '../lib/i18n';
 import { pathOf } from '../lib/nav';
 import type { CircleSummary } from '../types';
-import AppLayout from './AppLayout';
 
 const screens: { path: string; label: Key; icon: IconName }[] = [
     { path: '/friends', label: 'friends.all', icon: 'friends' },
@@ -33,7 +32,7 @@ export default function FriendsLayout({ title, children }: { title: string; chil
     const pinned = props.pinned ?? [];
 
     return (
-        <AppLayout title={title} sidebars={false}>
+        <>
             <h1 className="title-page">{title}</h1>
             {pinned.length > 0 && (
                 <ul className="chips" aria-label={t('circles.quick_access')}>
@@ -65,6 +64,6 @@ export default function FriendsLayout({ title, children }: { title: string; chil
                     {children}
                 </div>
             </div>
-        </AppLayout>
+        </>
     );
 }

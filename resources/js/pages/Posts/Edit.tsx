@@ -13,9 +13,9 @@ import type { BlockRules } from '../../components/posts/editor/palette';
 import type { PictureBlock, PostBlock, PostView } from '../../components/posts/types';
 import { Select } from '../../components/Select';
 import { Button, buttonClass, ErrorText, Field } from '../../components/ui';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
+import { inApp } from '../../layouts/frames';
 
 /** Corrections of a published post: its address, date and readers stay as they are. */
 export default function Edit({
@@ -77,7 +77,7 @@ export default function Edit({
         );
 
     return (
-        <AppLayout title={t('posts.correct_title')}>
+        <>
             <section className="card-body form-stack">
                 <Form
                     title={t('posts.correct_title')}
@@ -249,6 +249,8 @@ export default function Edit({
                 </Form>
                 <CardDialog open={dressing} post={post.id} onClose={() => setDressing(false)} />
             </section>
-        </AppLayout>
+        </>
     );
 }
+
+Edit.layout = inApp((_, t) => ({ title: t('posts.correct_title') }));

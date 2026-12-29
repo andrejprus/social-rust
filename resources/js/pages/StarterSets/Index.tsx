@@ -6,11 +6,11 @@ import { Skeleton } from '../../components/Loading';
 import { Pager } from '../../components/Pager';
 import { SetForm } from '../../components/SetForm';
 import { buttonClass, EmptyState } from '../../components/ui';
-import FriendsLayout from '../../layouts/FriendsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { PersonSummary } from '../../types';
+import { inFriends } from '../../layouts/frames';
 
 export interface SetCard {
     id: number;
@@ -35,7 +35,7 @@ export default function StarterSets({
     const refreshing = useLatched(action.running === 'list');
 
     return (
-        <FriendsLayout title={t('nav.starter_sets')}>
+        <>
             <section className="card-body form-stack" aria-labelledby={`${id}-own`}>
                 <h2 id={`${id}-own`} className="title-card label-icon">
                     <AppIcon name="star" />
@@ -69,7 +69,7 @@ export default function StarterSets({
                 initial={{ name: '', description: '', authors: [] }}
                 candidates={candidates}
             />
-        </FriendsLayout>
+        </>
     );
 }
 
@@ -99,3 +99,5 @@ function Cards({ sets }: { sets: SetCard[] }) {
         </ul>
     );
 }
+
+StarterSets.layout = inFriends((_, t) => t('nav.starter_sets'));

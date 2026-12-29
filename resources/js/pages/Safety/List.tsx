@@ -11,12 +11,12 @@ import { Pager } from '../../components/Pager';
 import { Select } from '../../components/Select';
 import { When } from '../../components/When';
 import { Avatar, Button, EmptyState, ErrorText, Field } from '../../components/ui';
-import SettingsLayout from '../../layouts/SettingsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { BlockMode } from '../../types';
 import { durations, type Duration } from './Block';
+import { inSettings } from '../../layouts/frames';
 
 export interface BlockRow {
     id: number;
@@ -104,7 +104,7 @@ export default function SafetyList({
         );
 
     return (
-        <SettingsLayout title={t('settings.blocks')}>
+        <>
             <AddByHandle />
             <section className="card-body form-stack" aria-labelledby={id}>
                 <h2 id={id} className="title-card label-icon">
@@ -203,7 +203,7 @@ export default function SafetyList({
                 onClose={() => setAsking(null)}
                 onConfirm={() => asking && lift(asking)}
             />
-        </SettingsLayout>
+        </>
     );
 }
 
@@ -275,3 +275,5 @@ function Extend({ row, onDone }: { row: BlockRow; onDone: () => void }) {
         </Form>
     );
 }
+
+SafetyList.layout = inSettings((_, t) => t('settings.blocks'));

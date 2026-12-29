@@ -1,5 +1,5 @@
-import { Head } from '@inertiajs/react';
-import { useRef, type ReactNode } from 'react';
+import { Head, usePage } from '@inertiajs/react';
+import { Fragment, useRef, type ReactNode } from 'react';
 
 import { AppHeader } from '../components/AppHeader';
 import { AppIcon } from '../components/AppIcon';
@@ -12,9 +12,8 @@ import { Status } from '../components/ui';
 import { usePageFade } from '../lib/fade';
 import { useT } from '../lib/i18n';
 
-interface Props {
+export interface AppFrame {
     title: string;
-    children: ReactNode;
     /** Pages such as settings and the profile take the whole width. */
     sidebars?: boolean;
     /** A list that keeps loading: its footer links live beside it, not under it. */
@@ -23,13 +22,19 @@ interface Props {
     mainClass?: string;
 }
 
+interface Props extends AppFrame {
+    children: ReactNode;
+}
+
 export default function AppLayout({ title, children, sidebars = true, endless = false, mainClass = '' }: Props) {
     const t = useT();
+    const { user } = usePage().props;
     const main = useRef<HTMLElement>(null);
     usePageFade(main);
 
+    // The frame stays between pages; another account gets a fresh one.
     return (
-        <>
+        <Fragment key={user?.id ?? 0}>
             <Head title={title} />
             <AppHeader endless={endless} />
 
@@ -56,6 +61,6 @@ export default function AppLayout({ title, children, sidebars = true, endless = 
             {/* An endless list is never scrolled past; the rail and the account menu carry its links. */}
             {!endless && <SiteFooter />}
             <Toaster />
-        </>
+        </Fragment>
     );
 }

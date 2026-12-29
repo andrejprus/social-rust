@@ -6,9 +6,9 @@ import { RadioGroup } from '../../components/Choice';
 import { FormCard } from '../../components/Form';
 import { Select } from '../../components/Select';
 import { Button, ErrorText, TextArea, buttonClass } from '../../components/ui';
-import SettingsLayout from '../../layouts/SettingsLayout';
 import { useT, type Key } from '../../lib/i18n';
 import type { BlockMode } from '../../types';
+import { inSettings } from '../../layouts/frames';
 
 export const durations = ['permanent', 'day', 'week', 'month'] as const;
 export type Duration = (typeof durations)[number];
@@ -50,7 +50,7 @@ export default function Block({
     };
 
     return (
-        <SettingsLayout title={title}>
+        <>
             <FormCard title={title} intro={<p className="muted">{t('block.intro')}</p>} onSubmit={submit}>
                 {quietAvailable && (
                     <RadioGroup
@@ -130,6 +130,8 @@ export default function Block({
                     </Link>
                 </div>
             </FormCard>
-        </SettingsLayout>
+        </>
     );
 }
+
+Block.layout = inSettings<{ person: { name: string } }>(({ person }, t) => t('block.title', { name: person.name }));

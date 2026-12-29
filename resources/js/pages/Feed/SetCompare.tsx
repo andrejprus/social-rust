@@ -7,11 +7,11 @@ import { Skeleton } from '../../components/Loading';
 import { Select } from '../../components/Select';
 import { Avatar, Button, buttonClass, EmptyState } from '../../components/ui';
 import { When } from '../../components/When';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { PersonSummary } from '../../types';
+import { inApp } from '../../layouts/frames';
 
 interface Side {
     id: number;
@@ -95,7 +95,7 @@ export default function FeedSetCompare({ sets, comparison, chosen, days }: Props
     const options = sets.map((set) => ({ value: String(set.id), label: set.name, icon: 'list' as const }));
 
     return (
-        <AppLayout title={t('feedsets.compare')}>
+        <>
             <h1 className="title-page">{t('feedsets.compare')}</h1>
             <p className="muted">{t('feedsets.compare_intro', { days })}</p>
             {sets.length < 2 ? (
@@ -195,6 +195,8 @@ export default function FeedSetCompare({ sets, comparison, chosen, days }: Props
                 <AppIcon name="back" />
                 {t('feedsets.title')}
             </Link>
-        </AppLayout>
+        </>
     );
 }
+
+FeedSetCompare.layout = inApp((_, t) => ({ title: t('feedsets.compare') }));

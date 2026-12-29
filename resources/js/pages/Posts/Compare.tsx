@@ -7,10 +7,10 @@ import { Form } from '../../components/Form';
 import { PostBody } from '../../components/posts/PostBody';
 import type { PostBlock } from '../../components/posts/types';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 import type { Sibling } from './Versions';
+import { inApp } from '../../layouts/frames';
 
 type Difference = 'same' | 'changed' | 'only_here' | 'only_there';
 
@@ -52,7 +52,7 @@ export default function Compare({ comparison }: { comparison: Comparison }) {
     const differences = rows.filter((row) => row.difference !== 'same');
 
     return (
-        <AppLayout title={t('posts.compare_title')}>
+        <>
             <Link href={`/posts/${here.id}/versions`} className={buttonClass('secondary')}>
                 <AppIcon name="back" />
                 {t('posts.versions')}
@@ -112,6 +112,8 @@ export default function Compare({ comparison }: { comparison: Comparison }) {
                     )}
                 </Form>
             </section>
-        </AppLayout>
+        </>
     );
 }
+
+Compare.layout = inApp((_, t) => ({ title: t('posts.compare_title') }));

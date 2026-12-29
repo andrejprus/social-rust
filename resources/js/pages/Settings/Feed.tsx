@@ -9,8 +9,8 @@ import { FeedTune, type Priorities } from '../../components/feed/FeedTune';
 import { orderIcons, tabIcons, type FeedOrder, type FeedTab } from '../../components/feed/types';
 import { Select } from '../../components/Select';
 import { Button } from '../../components/ui';
-import SettingsLayout from '../../layouts/SettingsLayout';
 import { useT } from '../../lib/i18n';
+import { inSettings } from '../../layouts/frames';
 
 interface FeedSettingsValues {
     tab: FeedTab;
@@ -65,7 +65,7 @@ export default function FeedSettings({
     });
 
     return (
-        <SettingsLayout title={t('settings.feed')}>
+        <>
             <FormCard
                 title={t('feed.settings_title')}
                 intro={<p className="muted">{t('feed.settings_intro')}</p>}
@@ -191,6 +191,8 @@ export default function FeedSettings({
                 applies={settings.orderBy !== 'newest'}
             />
             <FeedChoices choices={choices} />
-        </SettingsLayout>
+        </>
     );
 }
+
+FeedSettings.layout = inSettings((_, t) => t('settings.feed'));

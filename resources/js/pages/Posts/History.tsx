@@ -5,9 +5,8 @@ import { PostBody } from '../../components/posts/PostBody';
 import type { PostBlock } from '../../components/posts/types';
 import { buttonClass, EmptyState } from '../../components/ui';
 import { When } from '../../components/When';
-import AppLayout from '../../layouts/AppLayout';
-import GuestLayout from '../../layouts/GuestLayout';
 import { useT, type Key } from '../../lib/i18n';
+import { forAnyone } from '../../layouts/frames';
 
 interface Version {
     number: number;
@@ -75,11 +74,7 @@ export default function History({
         </>
     );
 
-    return user ? (
-        <AppLayout title={t('posts.history')}>{content}</AppLayout>
-    ) : (
-        <GuestLayout title={t('posts.history')} variant="document">
-            {content}
-        </GuestLayout>
-    );
+    return user ? <>{content}</> : <>{content}</>;
 }
+
+History.layout = forAnyone((_, t) => ({ title: t('posts.history') }));

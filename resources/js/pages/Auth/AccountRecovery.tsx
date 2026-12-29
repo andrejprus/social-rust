@@ -3,15 +3,15 @@ import { Link, useForm } from '@inertiajs/react';
 import { AppIcon } from '../../components/AppIcon';
 import { Form } from '../../components/Form';
 import { Button, Field, TextArea } from '../../components/ui';
-import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
+import { inGuest } from '../../layouts/frames';
 
 export default function AccountRecovery() {
     const t = useT();
     const form = useForm({ account_email: '', contact_email: '', details: '' });
 
     return (
-        <GuestLayout title={t('recovery.title')} variant="focused">
+        <>
             <Form
                 title={t('recovery.title')}
                 level={1}
@@ -63,6 +63,8 @@ export default function AccountRecovery() {
                     {t('auth.back_to_login')}
                 </Link>
             </p>
-        </GuestLayout>
+        </>
     );
 }
+
+AccountRecovery.layout = inGuest((_, t) => ({ title: t('recovery.title'), variant: 'focused' }));

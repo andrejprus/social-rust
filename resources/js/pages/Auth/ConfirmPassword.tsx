@@ -4,15 +4,15 @@ import { Form } from '../../components/Form';
 import { PasswordField, clearSecrets } from '../../components/PasswordField';
 import { Button } from '../../components/ui';
 import { AppIcon } from '../../components/AppIcon';
-import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
+import { inGuest } from '../../layouts/frames';
 
 export default function ConfirmPassword() {
     const t = useT();
     const form = useForm({ password: '' });
 
     return (
-        <GuestLayout title={t('confirm.title')} variant="focused">
+        <>
             <Form
                 title={t('confirm.title')}
                 level={1}
@@ -41,6 +41,8 @@ export default function ConfirmPassword() {
                     {t('common.cancel')}
                 </Link>
             </p>
-        </GuestLayout>
+        </>
     );
 }
+
+ConfirmPassword.layout = inGuest((_, t) => ({ title: t('confirm.title'), variant: 'focused' }));

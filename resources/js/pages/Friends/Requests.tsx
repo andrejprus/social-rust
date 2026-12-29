@@ -14,12 +14,12 @@ import { ProfileDetails } from '../../components/ProfileDetails';
 import { Tabs } from '../../components/Tabs';
 import { Avatar, Button, EmptyState, ErrorText } from '../../components/ui';
 import { When } from '../../components/When';
-import FriendsLayout from '../../layouts/FriendsLayout';
 import { useAction } from '../../lib/action';
 import { addDays } from '../../lib/date';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { CircleSummary, PersonSummary, PublicCard } from '../../types';
+import { inFriends } from '../../layouts/frames';
 
 export type RequestTab = 'incoming' | 'later' | 'outgoing';
 
@@ -117,7 +117,7 @@ export default function FriendRequests({
         router.post(`/friends/requests/${row.id}/refusal`, { forbid }, options(`decline-${row.id}-${forbid}`));
 
     return (
-        <FriendsLayout title={t('friends.requests')}>
+        <>
             <section className="card-body form-stack" aria-labelledby={id}>
                 <h2 id={id} className="title-card label-icon">
                     <AppIcon name="user-plus" />
@@ -346,7 +346,7 @@ export default function FriendRequests({
             >
                 {postponed && <Postpone row={postponed} today={today} onDone={() => setLater(null)} />}
             </Dialog>
-        </FriendsLayout>
+        </>
     );
 }
 
@@ -383,3 +383,5 @@ function Postpone({ row, today, onDone }: { row: RequestRow; today: string; onDo
         </Form>
     );
 }
+
+FriendRequests.layout = inFriends((_, t) => t('friends.requests'));

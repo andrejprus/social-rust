@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 
 import { AppIcon, type IconName } from '../../components/AppIcon';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
-import GuestLayout from '../../layouts/GuestLayout';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
+import { inGuest } from '../../layouts/frames';
 
 export interface Verification {
     state: 'waiting' | 'expired' | 'confirmed' | 'preview' | 'invalid' | 'mismatch';
@@ -121,7 +121,7 @@ export default function VerifyEmail({ verification }: { verification: Verificati
         router.post('/logout', {}, action.track('switch', { onSuccess: () => router.visit(link!) }));
 
     return (
-        <GuestLayout title={t(screen.title)} variant="focused">
+        <>
             <div className="text-center">
                 <AppIcon name={screen.icon} size="lg" className="mx-auto block" />
                 <h1 className="title-page mt-2">{t(screen.title)}</h1>
@@ -155,6 +155,11 @@ export default function VerifyEmail({ verification }: { verification: Verificati
                     <LogoutButton />
                 </div>
             )}
-        </GuestLayout>
+        </>
     );
 }
+
+VerifyEmail.layout = inGuest<{ verification: Verification }>(({ verification }, t) => ({
+    title: t(screens[verification.state].title),
+    variant: 'focused',
+}));

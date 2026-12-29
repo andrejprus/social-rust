@@ -9,9 +9,9 @@ import { Skeleton } from '../components/Loading';
 import { ErrorState } from '../components/States';
 import { Button, EmptyState, Field } from '../components/ui';
 import { When } from '../components/When';
-import AppLayout from '../layouts/AppLayout';
 import { useAction } from '../lib/action';
 import { useT } from '../lib/i18n';
+import { inApp } from '../layouts/frames';
 
 interface Found {
     id: number;
@@ -109,7 +109,7 @@ export default function Discussions({
     ];
 
     return (
-        <AppLayout title={t('nav.discussions')}>
+        <>
             <header className="flex flex-wrap items-center gap-2">
                 <h1 className="title-page">{t('nav.discussions')}</h1>
             </header>
@@ -231,6 +231,8 @@ export default function Discussions({
                     )}
                 </InfiniteScroll>
             )}
-        </AppLayout>
+        </>
     );
 }
+
+Discussions.layout = inApp((_, t) => ({ title: t('nav.discussions') }));

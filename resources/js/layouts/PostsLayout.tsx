@@ -2,8 +2,8 @@ import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { AppIcon, type IconName } from '../components/AppIcon';
+import { buttonClass } from '../components/ui';
 import { useT, type Key } from '../lib/i18n';
-import AppLayout from './AppLayout';
 
 const screens: { href: string; label: Key; icon: IconName }[] = [
     { href: '/posts', label: 'posts.all', icon: 'posts' },
@@ -27,11 +27,12 @@ function screenOf(url: string) {
 /** One's own posts: everything, the drafts, the archive and what was deleted. */
 export default function PostsLayout({
     title,
-    actions,
+    createFrom,
     children,
 }: {
     title: string;
-    actions?: ReactNode;
+    /** Offers a new post, returning to this address afterwards. */
+    createFrom?: string;
     children: ReactNode;
 }) {
     const t = useT();
@@ -39,10 +40,15 @@ export default function PostsLayout({
     const current = screenOf(url);
 
     return (
-        <AppLayout title={title}>
+        <>
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h1 className="title-page">{title}</h1>
-                {actions}
+                {createFrom && (
+                    <Link href={`/posts/create?from=${createFrom}`} className={buttonClass()}>
+                        <AppIcon name="create" />
+                        {t('nav.create_post')}
+                    </Link>
+                )}
             </div>
             <nav aria-label={t('posts.yours')} className="chips">
                 {screens.map((screen) => (
@@ -60,6 +66,6 @@ export default function PostsLayout({
             <div className="space-y-4" data-fade-panel>
                 {children}
             </div>
-        </AppLayout>
+        </>
     );
 }

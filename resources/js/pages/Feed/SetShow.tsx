@@ -10,10 +10,10 @@ import { SetReach } from '../../components/feed/SetReach';
 import { SetTest } from '../../components/feed/SetTest';
 import { SetCover, type Cover, type Named, type SetCard } from '../../components/feed/sets';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import type { PersonSummary } from '../../types';
+import { inApp } from '../../layouts/frames';
 
 interface Props {
     set: SetCard & {
@@ -59,7 +59,7 @@ export default function FeedSetShow({
     const quiet = { preserveScroll: true, preserveState: true };
 
     return (
-        <AppLayout title={set.name}>
+        <>
             <h1 className="title-page label-icon break-words">
                 <SetCover cover={set.cover} />
                 {set.name}
@@ -174,6 +174,8 @@ export default function FeedSetShow({
                 onClose={() => setRemoving(false)}
                 onConfirm={() => router.delete(`/feed/sets/${set.id}`, action.track('remove', {}))}
             />
-        </AppLayout>
+        </>
     );
 }
+
+FeedSetShow.layout = inApp<Props>(({ set }) => ({ title: set.name }));

@@ -5,9 +5,9 @@ import { Form, FormCard } from '../../components/Form';
 import { HandleField } from '../../components/HandleField';
 import { RadioGroup, Switch } from '../../components/Choice';
 import { Button, Field, TextArea } from '../../components/ui';
-import SettingsLayout from '../../layouts/SettingsLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
+import { inSettings } from '../../layouts/frames';
 
 type NameOrder = 'given_first' | 'family_first';
 
@@ -55,7 +55,7 @@ export default function ProfileName(props: Props) {
     };
 
     return (
-        <SettingsLayout title={t('settings.name')}>
+        <>
             <FormCard
                 title={t('name.title')}
                 onSubmit={() => {
@@ -272,6 +272,8 @@ export default function ProfileName(props: Props) {
                     {t('dispute.send')}
                 </Button>
             </FormCard>
-        </SettingsLayout>
+        </>
     );
 }
+
+ProfileName.layout = inSettings((_, t) => t('settings.name'));

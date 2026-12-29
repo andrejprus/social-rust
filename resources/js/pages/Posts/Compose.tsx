@@ -42,12 +42,12 @@ import {
 import { Select } from '../../components/Select';
 import { Avatar, Button, buttonClass, ErrorText, Field } from '../../components/ui';
 import { When } from '../../components/When';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 import { useLeaveGuard } from '../../lib/leave';
 import { sendJson } from '../../lib/send';
 import type { CircleSummary, PersonSummary } from '../../types';
+import { inApp } from '../../layouts/frames';
 
 export interface Draft {
     id: string;
@@ -608,7 +608,7 @@ export default function Compose({
         );
 
     return (
-        <AppLayout title={t('posts.compose_title')}>
+        <>
             {resume && resuming && !draft && (
                 <section className="card-body form-stack" aria-labelledby={`${id}-resume`}>
                     <h2 id={`${id}-resume`} className="title-card label-icon">
@@ -1106,6 +1106,8 @@ export default function Compose({
                     </Button>
                 </div>
             </Dialog>
-        </AppLayout>
+        </>
     );
 }
+
+Compose.layout = inApp((_, t) => ({ title: t('posts.compose_title') }));

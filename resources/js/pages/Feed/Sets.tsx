@@ -12,9 +12,9 @@ import { SortableList } from '../../components/SortableList';
 import { ErrorState } from '../../components/States';
 import { When } from '../../components/When';
 import { buttonClass, EmptyState, ErrorText } from '../../components/ui';
-import AppLayout from '../../layouts/AppLayout';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
+import { inApp } from '../../layouts/frames';
 
 interface Props {
     sets: SetCard[];
@@ -37,7 +37,7 @@ export default function FeedSets({ sets, covers, windows, limit, today, counts }
     const failed = page.rescuedProps?.includes('counts');
 
     return (
-        <AppLayout title={t('feedsets.title')}>
+        <>
             <h1 className="title-page">{t('feedsets.title')}</h1>
             <p className="muted">{t('feedsets.intro')}</p>
             <div className="flex flex-wrap gap-2">
@@ -218,6 +218,8 @@ export default function FeedSets({ sets, covers, windows, limit, today, counts }
                     })
                 }
             />
-        </AppLayout>
+        </>
     );
 }
+
+FeedSets.layout = inApp((_, t) => ({ title: t('feedsets.title') }));
