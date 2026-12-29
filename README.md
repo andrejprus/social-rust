@@ -62,6 +62,10 @@ While somebody writes, the draft is saved after a short pause and says when it i
 
 A finished draft can be published later: the author picks a date, a time and a time zone, is told when clocks make that time come twice or never, sees other posts close to it and is offered the next free time. A scheduled post is not written on until it is taken off the schedule. `/posts/scheduled` moves one post or several at once, publishes early, returns posts to the drafts and holds the whole queue. `posts:dispatch-due` runs every minute (the scheduler and a queue worker have to run): the author's rights and the post are checked again at that moment, each time of a post is taken up once, a failure is retried on a growing delay and then left for the author, and a post more than `POST_SKIP_AFTER_HOURS` (24) late goes back to the drafts instead of going out. Posts within `POST_NEIGHBOUR_MINUTES` (30) of each other are pointed out. Pages with a time zone and a queue of their own are not built.
 
+A post can be signed together: the author asks friends (at most `POST_MAX_COAUTHORS`, 5), each reads the unpublished text and approves or declines it, and it does not go out until everyone asked has approved it as it is. `/posts/coauthoring` lists what one was asked to sign; approved co-authors are named under the post to those who may see them.
+
+An author can set when a post stops being shown. They are told `POST_EXPIRY_WARNING_HOURS` (24) before, may keep it up, and may point readers to a newer post of theirs, which is offered only to somebody who could read the old one. An ended post is closed to everyone but its author at every address.
+
 Typing `@` and a name in the composer offers people, friends first, with their photo and handle. A name becomes a link only for somebody who lets the author mention them (friends by default; members or nobody under Settings, Privacy) and with whom no block stands; otherwise it stays plain text, and the composer says so before publishing. Erasing a letter of the name removes the link. Nobody is told of a mention in a draft, and nobody twice within a day for one post. A mention in a post open to everyone waits for the person's consent unless they switch that off. The mentioned person accepts, declines or later removes their own mention under `/posts/mentions` or below the post; the post itself stays. A reader with a block against a mentioned person sees "someone" in place of the name. Pages and several authors per post are not built, so only people can be mentioned.
 
 A post can ask a poll: one answer, several (with a limit), a ranking or a rating on a scale, with an optional hint, pictures per answer, a closing time after publication, a quorum and results hidden until the end. Answers are reordered by dragging, with the arrow keys or with buttons, and answers worded alike are merged when the post is published. Voters confirm their vote, can change or withdraw it until voting closes, may abstain and, where the author lets them, add an answer. Only verified members who can read the post vote. A ballot is stored under a signature the application makes from the poll and the voter, not under their name. Results are a table with the number of people they are shares of, ties and the quorum; while they are hidden no numbers reach the browser. Once somebody has voted, corrections can no longer change the question, its answers or its rules.
@@ -118,12 +122,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 02.80**
+**Current version 02.82**
 
 ### 2026-12-29
 
 #### Posts
 
+- **02.82** · Set when a post stops being shown, get a warning before and point readers to a newer post
+- **02.81** · Ask friends to sign a post with you; it waits for their approval of the text as it is and names them underneath
 - **02.80** · Late, held or failed publications are shown to their author instead of going out silently
 - **02.79** · A queue of scheduled posts: move one or several, publish early, take them back to drafts or hold them all
 - **02.78** · Schedule a finished draft for a date, time and time zone, with a warning when that time comes twice, never or close to another post

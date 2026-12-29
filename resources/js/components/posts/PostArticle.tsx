@@ -39,6 +39,19 @@ export function PostArticle({
                             name
                         )}
                     </Heading>
+                    {post.coauthors.length > 0 && (
+                        <p className="muted break-words">
+                            {t('coauthors.with')}{' '}
+                            {post.coauthors.map((person, index) => (
+                                <span key={person.id}>
+                                    {index > 0 && ', '}
+                                    <Link href={`/u/${person.handle}`} className="link">
+                                        {person.name}
+                                    </Link>
+                                </span>
+                            ))}
+                        </p>
+                    )}
                     {post.publishedAt && (
                         <p className="muted">
                             <When text="posts.published_on" at={post.publishedAt} time />

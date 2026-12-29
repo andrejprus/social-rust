@@ -28,9 +28,9 @@ pub use navigation::{NavigationPreference, NavigationPreferenceFactory};
 pub use password_reset::{PasswordReset, PasswordResetFactory, RecoveryRequest, RecoveryRequestFactory};
 pub use poll::{PollAnswer, PollBallot, PollOption, PostPoll};
 pub use post::{
-    EditKind, ExceptionRule, MentionStatus, Post, PostAttachment, PostAudienceChange, PostAudienceList,
-    PostAudienceMember, PostBlockUsage, PostFactory, PostFormat, PostMention, PostPublishRun, PostQueuePause,
-    PostRevision, PostShareLink, PostStage, PostTopic, RevisionKind, RunStatus,
+    CoauthorStatus, EditKind, ExceptionRule, MentionStatus, Post, PostAttachment, PostAudienceChange, PostAudienceList,
+    PostAudienceMember, PostBlockUsage, PostCoauthor, PostFactory, PostFormat, PostMention, PostPublishRun,
+    PostQueuePause, PostRevision, PostShareLink, PostStage, PostTopic, RevisionKind, RunStatus,
 };
 pub use privacy::{
     AudienceListEntry, AudienceMemberEntry, AudienceMemberEntryFactory, AudienceRule, AudienceRuleFactory, BulkStatus,

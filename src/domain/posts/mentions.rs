@@ -413,7 +413,12 @@ pub async fn suggest(author: u64, query: &str) -> laravel::Result<Vec<Suggestion
         & !col("users.id").is_in(mine)
         & !col("users.id").is_in(theirs);
     let lately = if query.is_empty() {
-        let lately = recent(author).await?;
+        let mut lately = super::coauthors::recent(author).await?;
+        for id in recent(author).await? {
+            if !lately.contains(&id) {
+                lately.push(id);
+            }
+        }
         if lately.is_empty() {
             return Ok(Vec::new());
         }

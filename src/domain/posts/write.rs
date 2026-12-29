@@ -14,7 +14,6 @@ use super::revisions::{self, About};
 use super::{LANGUAGES, advance, drafts, list, owned};
 use crate::config::posts::PostsConfig;
 use crate::domain::{media, onboarding};
-use crate::events::PostWithdrawn;
 use crate::models::{MediaAsset, MediaStatus, Post, PostAttachment, PostRevision, PostStage, PostTopic, RevisionKind};
 
 /// Now, no finer than the database keeps it: the queued announcement compares the two.
@@ -65,6 +64,10 @@ pub enum Saved {
     Published,
     /// Waiting for its time: taken off the schedule before it is written on.
     Scheduled,
+    /// A co-author has not approved this text.
+    AwaitingCoauthors,
+    /// The end set for the post has passed.
+    Ended,
     Content(ContentError),
     Audience(ChoiceError),
     UnknownTopic,
@@ -284,6 +287,15 @@ async fn write(author: u64, target: &Target, submission: &Submission) -> laravel
         return Ok(Saved::Audience(error));
     }
     if submission.publish {
+        if let Some(post) = &existing {
+            if super::expiry::ended(post) {
+                return Ok(Saved::Ended);
+            }
+            let mark = super::coauthors::mark(&blocks, &choice).await?;
+            if super::coauthors::pending(post.id, &mark).await? {
+                return Ok(Saved::AwaitingCoauthors);
+            }
+        }
         if let Some(seen) = &submission.fingerprint
             && *seen != audience::fingerprint(author, &choice, &content::media_of(&blocks)).await?
         {
@@ -432,7 +444,7 @@ pub async fn undo(author: u64, public_id: &str) -> laravel::Result<Undone> {
             .await?;
         }
         audience::revoke_links(post.id).await?;
-        PostWithdrawn { post_id: post.id }.dispatch().await?;
+        super::life::withdrawn(post.id).await?;
 
         Ok(Undone::Done)
     })

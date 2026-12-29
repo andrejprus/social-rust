@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 
 use super::content::{Block, PictureFile};
-use super::{mentions, polls, revisions};
+use super::{coauthors, mentions, polls, revisions};
 use crate::domain::friends::PersonSummary;
 use crate::domain::privacy::profile::{may_see_card, may_see_card_as_told};
 use crate::domain::profiles;
@@ -29,6 +29,8 @@ pub struct View {
     pub edit_note: Option<String>,
     /// Readers may look at how it was corrected.
     pub history_public: bool,
+    /// Those who sign it with the author.
+    pub coauthors: Vec<PersonSummary>,
 }
 
 /// The author as the post signs itself: publishing under one's name shows the name, while the
@@ -186,5 +188,6 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
         edited_at: post.edited_at,
         edit_note: post.edit_note.clone(),
         history_public: post.history_public,
+        coauthors: coauthors::credited(post, viewer).await?,
     }))
 }

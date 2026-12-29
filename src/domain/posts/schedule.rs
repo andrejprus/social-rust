@@ -11,7 +11,7 @@ use serde::Serialize;
 use super::audience::{self, ChoiceError, Reach};
 use super::content::{self, Block, ContentError};
 use super::revisions::{self, About};
-use super::{advance, list, mentions, owned, write};
+use super::{advance, coauthors, expiry, list, mentions, owned, write};
 use crate::config::posts::PostsConfig;
 use crate::domain::accounts;
 use crate::models::{Post, PostPublishRun, PostQueuePause, PostStage, RevisionKind, RunStatus, User};
@@ -129,6 +129,8 @@ pub enum Scheduled {
     Stale,
     /// The time has passed, or lies too far ahead.
     Past,
+    /// The post would end before it goes out.
+    AfterEnd,
     TooFar,
     Content(ContentError),
     Audience(ChoiceError),
@@ -173,6 +175,9 @@ pub async fn schedule(
         }
         if at > now() + (MAX_DAYS * 24).hours() {
             return Ok(Scheduled::TooFar);
+        }
+        if post.expires_at.is_some_and(|end| end <= at) {
+            return Ok(Scheduled::AfterEnd);
         }
         let config = laravel::config();
         let limits = config.section::<PostsConfig>();
@@ -260,6 +265,10 @@ pub enum Hold {
     Media,
     /// The named readers are no longer the author's to name.
     Audience,
+    /// A co-author has not approved the text.
+    Coauthor,
+    /// The end set for the post has passed.
+    Ended,
 }
 
 impl Hold {
@@ -269,6 +278,8 @@ impl Hold {
             Self::Content => "content",
             Self::Media => "media",
             Self::Audience => "audience",
+            Self::Coauthor => "coauthor",
+            Self::Ended => "ended",
         }
     }
 }
@@ -292,6 +303,12 @@ async fn hold(post: &Post, blocks: &[Block]) -> laravel::Result<Option<Hold>> {
     let choice = audience::stored(post).await?;
     if audience::check(post.author_id, &choice, &choice).await?.is_some() {
         return Ok(Some(Hold::Audience));
+    }
+    if expiry::ended(post) {
+        return Ok(Some(Hold::Ended));
+    }
+    if coauthors::waiting(post).await? {
+        return Ok(Some(Hold::Coauthor));
     }
 
     Ok(None)
@@ -359,7 +376,7 @@ pub async fn shift(author: u64, public_ids: &[String], minutes: i64) -> laravel:
                 return Ok(false);
             };
             let at = at + minutes.minutes();
-            if at <= now() || at > now() + (MAX_DAYS * 24).hours() {
+            if at <= now() || at > now() + (MAX_DAYS * 24).hours() || post.expires_at.is_some_and(|end| end <= at) {
                 return Ok(false);
             }
             if !moved.iter().any(|(known, _): &(Post, Timestamp)| known.id == post.id) {

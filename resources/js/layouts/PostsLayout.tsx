@@ -10,6 +10,7 @@ const screens: { href: string; label: Key; icon: IconName }[] = [
     { href: '/posts/drafts', label: 'posts.drafts', icon: 'edit' },
     { href: '/posts/scheduled', label: 'posts.scheduled', icon: 'calendar' },
     { href: '/posts/mentions', label: 'posts.mentions', icon: 'at' },
+    { href: '/posts/coauthoring', label: 'posts.coauthoring', icon: 'friends' },
     { href: '/posts?stage=archived', label: 'posts.archive', icon: 'saved' },
     { href: '/posts?stage=trashed', label: 'posts.deleted', icon: 'delete' },
 ];

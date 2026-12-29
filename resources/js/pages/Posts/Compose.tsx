@@ -436,6 +436,7 @@ export default function Compose({
         editedAt: null,
         editNote: null,
         historyPublic: false,
+        coauthors: [],
     };
 
     const change = (next: Choice) => {
@@ -893,6 +894,12 @@ export default function Compose({
                         >
                             {t('schedule.open')}
                         </Button>
+                        {stored && (
+                            <Link href={`/posts/${stored.id}`} className={buttonClass('secondary')}>
+                                <AppIcon name="friends" />
+                                {t('posts.signers_and_end')}
+                            </Link>
+                        )}
                         {reason && (
                             <p id={`${id}-reason`} className="muted w-full">
                                 {reason}

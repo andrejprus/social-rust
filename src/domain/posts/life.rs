@@ -10,6 +10,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
 use super::audience::{self, Reach};
+use super::coauthors;
 use super::content::{self, Block, ContentError, PictureFile};
 use super::mentions;
 use super::polls;
@@ -20,7 +21,7 @@ use super::{LANGUAGES, advance, list::excerpt, owned, owned_or_deleted, write};
 use crate::config::posts::PostsConfig;
 use crate::domain::privacy::{self, decide};
 use crate::domain::{accounts, media, onboarding};
-use crate::events::{PostChanged, PostWithdrawn};
+use crate::events::{CoauthoredPostWithdrawn, PostChanged, PostWithdrawn};
 use crate::models::{
     EditKind, MediaAsset, Post, PostAttachment, PostAudienceChange, PostRevision, PostStage, PostTopic, RevisionKind,
     User,
@@ -251,6 +252,7 @@ async fn as_it_stood(post: &Post, revision: &PostRevision) -> laravel::Result<Ve
 pub enum Gone {
     Archived,
     Deleted,
+    Ended,
 }
 
 impl Gone {
@@ -258,6 +260,7 @@ impl Gone {
         match self {
             Self::Archived => "archived",
             Self::Deleted => "deleted",
+            Self::Ended => "ended",
         }
     }
 }
@@ -269,6 +272,7 @@ pub async fn gone(post: &Post, viewer: Option<u64>) -> laravel::Result<Option<Go
     let why = match post.stage {
         PostStage::Archived => Gone::Archived,
         PostStage::Trashed => Gone::Deleted,
+        PostStage::Published if super::expiry::ended(post) => Gone::Ended,
         _ => return Ok(None),
     };
     if post.published_at.is_none() {
@@ -429,6 +433,22 @@ pub async fn move_pin(author: u64, public_id: &str, up: bool) -> laravel::Result
     .await
 }
 
+/// Tells that a post stopped being shown, and its co-authors with it.
+pub(crate) async fn withdrawn(post: u64) -> laravel::Result<()> {
+    PostWithdrawn { post_id: post }.dispatch().await?;
+    let user_ids = coauthors::ids(post).await?;
+    if !user_ids.is_empty() {
+        CoauthoredPostWithdrawn {
+            post_id: post,
+            user_ids,
+        }
+        .dispatch()
+        .await?;
+    }
+
+    Ok(())
+}
+
 /// Who could read the post as it stands, to notice later that this changed.
 async fn readers_mark(post: &Post) -> laravel::Result<String> {
     let choice = audience::stored(post).await?;
@@ -460,7 +480,7 @@ pub async fn archive(author: u64, public_id: &str) -> laravel::Result<bool> {
         })
         .await?;
         audience::revoke_links(post.id).await?;
-        PostWithdrawn { post_id: post.id }.dispatch().await?;
+        withdrawn(post.id).await?;
 
         Ok(true)
     })
@@ -586,7 +606,7 @@ pub async fn trash(author: u64, public_id: &str) -> laravel::Result<Thrown> {
         .await?;
         audience::revoke_links(post.id).await?;
         if from == PostStage::Published {
-            PostWithdrawn { post_id: post.id }.dispatch().await?;
+            withdrawn(post.id).await?;
         }
 
         Ok(Thrown::Trashed)

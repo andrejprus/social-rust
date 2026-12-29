@@ -86,7 +86,7 @@ async fn autosave(user: &User, target: Target, form: Compose) -> laravel::Result
         Saved::UnknownTopic => Err(invalid("topics", lang::get!("follow.unknown_topic"))),
         Saved::Media => Err(invalid("blocks", lang::get!("posts.picture_unusable"))),
         // Asked only of a publication.
-        Saved::Widens(_) | Saved::Changed => laravel::abort!(422),
+        Saved::Widens(_) | Saved::Changed | Saved::AwaitingCoauthors | Saved::Ended => laravel::abort!(422),
     }
 }
 

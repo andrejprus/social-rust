@@ -1,6 +1,7 @@
 //! Writing, listing and reading posts. The composer's submissions are all one shape.
 
 use laravel::auth::Auth;
+use laravel::db::col;
 use laravel::http::{Request, UploadedFile};
 use laravel::inertia::{self, Page, props};
 use laravel::lang;
@@ -18,10 +19,10 @@ use crate::domain::posts::audience::{self, Choice, ChoiceError, Reach};
 use crate::domain::posts::blocks;
 use crate::domain::posts::content::{self, Block, ContentError, PollFault};
 use crate::domain::posts::list::{self, Filters};
-use crate::domain::posts::schedule;
 use crate::domain::posts::share::{self, Opened};
 use crate::domain::posts::write::{self, Saved, Submission, Target, Undone, Uploaded};
 use crate::domain::posts::{self, life, view};
+use crate::domain::posts::{coauthors, expiry, schedule};
 use crate::domain::{circles, media, onboarding};
 use crate::models::{Audience, MediaAsset, Post, PostAttachment, PostStage, User};
 
@@ -437,6 +438,8 @@ async fn submit(user: &User, target: Target, form: Compose) -> laravel::Result<R
         Saved::Media => Err(invalid("blocks", lang::get!("posts.picture_unusable"))),
         Saved::Widens(reach) => Err(widening_error(reach)),
         Saved::Changed => Err(invalid("fingerprint", lang::get!("posts.preview_changed"))),
+        Saved::AwaitingCoauthors => Err(invalid("blocks", lang::get!("schedule.problem_coauthor"))),
+        Saved::Ended => Err(invalid("blocks", lang::get!("schedule.problem_ended"))),
     }
 }
 
@@ -543,11 +546,81 @@ fn planned(post: &Post) -> Option<Value> {
     Some(json!({ "at": at, "zone": zone, "date": date, "time": time, "problem": post.schedule_problem }))
 }
 
+/// What the author is shown about the end of their post, and the posts it can point to.
+async fn ending(post: &Post) -> laravel::Result<Value> {
+    let options = Post::query()
+        .filter(Post::author_id.eq(post.author_id))
+        .filter(col("posts.stage").eq("published"))
+        .filter(col("posts.id").ne(post.id))
+        .order_by(Post::id.desc())
+        .limit(50)
+        .get()
+        .await?;
+    let chosen = match post.replacement_post_id {
+        Some(id) => Post::find(id).await?.map(|next| next.public_id),
+        None => None,
+    };
+
+    Ok(json!({
+        "at": post.expires_at,
+        "soon": expiry::ending_soon(post),
+        "ended": expiry::ended(post),
+        "replacement": chosen,
+        "options": options
+            .iter()
+            .filter(|other| !expiry::ended(other))
+            .map(|other| json!({ "id": other.public_id, "excerpt": list::excerpt(&other.plain_text) }))
+            .collect::<Vec<_>>(),
+    }))
+}
+
+/// Who signs the post, as its author and the people asked see it.
+async fn signing(post: &Post, viewer: Option<u64>) -> laravel::Result<Option<Value>> {
+    let Some(viewer) = viewer else {
+        return Ok(None);
+    };
+    let own = viewer == post.author_id;
+    let people = coauthors::signers(post, viewer).await?;
+    let mine = people
+        .iter()
+        .find(|signer| signer.person.id == viewer)
+        .map(|signer| signer.state);
+    if !own && mine.is_none() {
+        return Ok(None);
+    }
+    let open = matches!(post.stage, PostStage::Draft | PostStage::Shelved | PostStage::Scheduled);
+    let candidates = if own && open {
+        coauthors::candidates(viewer).await?
+    } else {
+        Vec::new()
+    };
+
+    Ok(Some(json!({
+        "people": people,
+        "mine": mine,
+        "me": viewer,
+        "open": open,
+        "candidates": candidates,
+        "version": post.version,
+    })))
+}
+
 async fn reading(post: &Post, viewer: Option<u64>, token: Option<&str>) -> laravel::Result<Page> {
     let Some(view) = view::view(post, viewer, token).await? else {
         laravel::abort!(404);
     };
     let own = viewer == Some(post.author_id);
+    let end = if own && post.stage != PostStage::Archived {
+        Some(ending(post).await?)
+    } else {
+        None
+    };
+    // Not through a temporary link, which opens the post and nothing about it.
+    let signers = if token.is_none() {
+        signing(post, viewer).await?
+    } else {
+        None
+    };
 
     Ok(inertia::render(
         "Posts/Show",
@@ -559,6 +632,8 @@ async fn reading(post: &Post, viewer: Option<u64>, token: Option<&str>) -> larav
             "audience" => own.then(|| post.audience.clone()),
             "schedule" => own.then(|| planned(post)).flatten(),
             "version" => own.then_some(post.version),
+            "expiry" => end,
+            "signing" => signers,
             "pinned" => life::is_pinned(post),
             "pins" => if own { life::pinned(post.author_id).await? } else { Vec::new() },
             "maxPins" => laravel::config().section::<PostsConfig>().max_pins,
@@ -567,12 +642,15 @@ async fn reading(post: &Post, viewer: Option<u64>, token: Option<&str>) -> larav
     ))
 }
 
-fn unavailable(reason: Option<&str>) -> Response {
-    inertia::render("Posts/Unavailable", props! { "reason" => reason })
-        .into_response()
-        .with_status(410)
-        .with_header("cache-control", "private, no-store")
-        .with_header("x-robots-tag", "noindex")
+fn unavailable(reason: Option<&str>, replacement: Option<String>) -> Response {
+    inertia::render(
+        "Posts/Unavailable",
+        props! { "reason" => reason, "replacement" => replacement },
+    )
+    .into_response()
+    .with_status(410)
+    .with_header("cache-control", "private, no-store")
+    .with_header("x-robots-tag", "noindex")
 }
 
 /// The answer for a post that is not to be opened: whoever could read it is told that it was
@@ -582,7 +660,10 @@ pub(super) async fn missing(post: &Post, viewer: Option<u64>) -> laravel::Result
         laravel::abort!(404);
     };
 
-    Ok(unavailable(Some(why.as_str())))
+    Ok(unavailable(
+        Some(why.as_str()),
+        expiry::replacement(post, viewer).await?,
+    ))
 }
 
 /// The permanent address. A post one may not read answers as one that does not exist.
@@ -591,7 +672,8 @@ pub async fn show(auth: Auth<User>, Params(id): Params<String>) -> laravel::Resu
     let Some(post) = posts::find(&id).await? else {
         laravel::abort!(404);
     };
-    if !audience::can_read(&post, viewer).await? {
+    // Somebody asked to sign the post reads it before it is out.
+    if !audience::can_read(&post, viewer).await? && !coauthors::can_preview(&post, viewer).await? {
         return missing(&post, viewer).await;
     }
     let page = reading(&post, viewer, None).await?;
@@ -605,7 +687,7 @@ pub async fn shared(auth: Auth<User>, Params(token): Params<String>) -> laravel:
     let post = match share::open(&token, viewer).await? {
         Opened::Post(post) => post,
         // A link that once worked says only that there is nothing to see any more.
-        Opened::Gone => return Ok(unavailable(None)),
+        Opened::Gone => return Ok(unavailable(None, None)),
         Opened::Unknown => laravel::abort!(404),
     };
     let page = reading(&post, viewer, Some(&token)).await?;
@@ -646,7 +728,7 @@ pub async fn picture(
     };
     let allowed = match query.share.as_deref() {
         Some(token) if share::opens(token, &post, viewer).await? => true,
-        _ => audience::can_read(&post, viewer).await?,
+        _ => audience::can_read(&post, viewer).await? || coauthors::can_preview(&post, viewer).await?,
     };
     if !allowed {
         laravel::abort!(404);

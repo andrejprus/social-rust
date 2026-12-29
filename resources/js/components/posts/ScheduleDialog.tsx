@@ -2,18 +2,17 @@ import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import { useAction } from '../../lib/action';
-import { addDays, parseDate, today } from '../../lib/date';
+import { parseDate } from '../../lib/date';
 import { useT } from '../../lib/i18n';
 import { AppIcon } from '../AppIcon';
 import { RadioGroup } from '../Choice';
-import { DatePicker } from '../DatePicker';
 import { Dialog } from '../Dialog';
 import { Form } from '../Form';
 import { Spinner } from '../Loading';
-import { Select } from '../Select';
 import { When } from '../When';
-import { Button, ErrorText, Field } from '../ui';
-import { maskTime, offsetMinutes, validTime, zones } from './zones';
+import { Button, ErrorText } from '../ui';
+import { deviceZone, MomentFields } from './MomentFields';
+import { offsetMinutes, validTime } from './zones';
 
 /** What a post already on the schedule was planned for. */
 export interface Planned {
@@ -31,11 +30,6 @@ interface Check {
     neighbours?: { id: string; excerpt: string; at: string }[];
     suggestion?: { date: string; time: string } | null;
 }
-
-/** A year and a day ahead at most, as the server keeps it. */
-const MAX_DAYS = 366;
-
-const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 /** Chooses when a post goes out, or moves the time of a scheduled one. */
 export function ScheduleDialog({
@@ -130,33 +124,14 @@ function ScheduleForm({
 
     return (
         <Form title={t('schedule.form')} level={3} onSubmit={send}>
-            <DatePicker
-                label={t('schedule.date')}
-                icon="calendar"
-                value={date}
-                onChange={setDate}
-                min={today()}
-                max={addDays(today(), MAX_DAYS)}
-                error={errors.date}
-            />
-            <Field
-                label={t('schedule.time')}
-                icon="clock"
-                value={time}
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={5}
-                placeholder={t('schedule.time_format')}
-                onChange={(event) => setTime(maskTime(event.target.value))}
-                error={errors.time}
-            />
-            <Select
-                label={t('schedule.zone')}
-                icon="everyone"
-                value={zone}
-                options={zones(zone).map((name) => ({ value: name, label: name, icon: 'everyone' }))}
-                onChange={setZone}
-                error={errors.zone}
+            <MomentFields
+                value={{ date, time, zone }}
+                onChange={(next) => {
+                    setDate(next.date);
+                    setTime(next.time);
+                    setZone(next.zone);
+                }}
+                errors={errors}
             />
 
             <div className="form-stack" aria-live="polite">

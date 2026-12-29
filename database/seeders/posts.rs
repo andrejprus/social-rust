@@ -12,6 +12,7 @@ use laravel::model::{create, update};
 use laravel::time::{Timestamp, ToSpan};
 use sha2::{Digest, Sha256};
 
+use crate::domain::friends;
 use crate::domain::media;
 use crate::domain::onboarding;
 use crate::domain::posts::audience::{self, Choice};
@@ -21,10 +22,10 @@ use crate::domain::posts::content::{
 use crate::domain::posts::drafts;
 use crate::domain::posts::polls::{self, Answer, Cast};
 use crate::models::{
-    Audience, BulkStatus, Circle, EditKind, ExceptionRule, MediaAsset, MediaStatus, MentionStatus, PollOption, Post,
-    PostAttachment, PostAudienceChange, PostAudienceList, PostAudienceMember, PostBlockUsage, PostMention, PostPoll,
-    PostPublishRun, PostQueuePause, PostRevision, PostShareLink, PostStage, PostTopic, PrivacyBulkChange, RevisionKind,
-    RunStatus, User,
+    Audience, BulkStatus, Circle, CoauthorStatus, EditKind, ExceptionRule, MediaAsset, MediaStatus, MentionStatus,
+    PollOption, Post, PostAttachment, PostAudienceChange, PostAudienceList, PostAudienceMember, PostBlockUsage,
+    PostCoauthor, PostMention, PostPoll, PostPublishRun, PostQueuePause, PostRevision, PostShareLink, PostStage,
+    PostTopic, PrivacyBulkChange, RevisionKind, RunStatus, User,
 };
 
 use super::{Demo, ensure_not_production};
@@ -730,6 +731,8 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         mentioning(author, &ids, index, &topics, age).await?;
         polling(author, &ids, index, &topics, age).await?;
         waiting(author, index, &topics).await?;
+        signed(author, &shown).await?;
+        ending(author, number, &shown, &topics, age).await?;
 
         // A temporary link on every other open post; its token is known to nobody.
         if number % 2 == 1 {
@@ -961,6 +964,82 @@ async fn waiting(author: u64, index: usize, topics: &[String]) -> laravel::Resul
             PostQueuePause::user_id.eq(author),
             create!(PostQueuePause { user_id: author }),
         )
+        .await?;
+    }
+
+    Ok(())
+}
+
+/// A friend signs the first post, is asked about the unfinished one and approved an earlier
+/// text of the scheduled one.
+async fn signed(author: u64, shown: &Post) -> laravel::Result<()> {
+    let Some(friend) = User::query()
+        .filter(friends::ids_condition("users.id", author))
+        .order_by(User::id)
+        .first()
+        .await?
+    else {
+        return Ok(());
+    };
+    let number = shown.client_id.trim_end_matches("-1").to_owned();
+    let asked = [
+        (format!("{number}-1"), CoauthorStatus::Approved, Some("first")),
+        (format!("{number}-3"), CoauthorStatus::Invited, None),
+        (format!("{number}-11"), CoauthorStatus::Approved, Some("earlier")),
+    ];
+    for (client_id, status, seen) in asked {
+        let Some(post) = Post::first_where(Post::author_id.eq(author) & Post::client_id.eq(client_id)).await? else {
+            continue;
+        };
+        let mark = seen.map(|seen| audience::hex(&Sha256::digest(seen.as_bytes())));
+        PostCoauthor::first_or_create(
+            PostCoauthor::post_id.eq(post.id) & PostCoauthor::user_id.eq(friend.id),
+            create!(PostCoauthor {
+                post_id: post.id,
+                user_id: friend.id,
+                status: status,
+                approved_mark: mark,
+            }),
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
+/// A post with an end months ahead, and one whose time is over, both pointing to the first.
+async fn ending(author: u64, number: usize, shown: &Post, topics: &[String], age: i64) -> laravel::Result<()> {
+    let choice = Choice {
+        audience: Audience::Members,
+        ..Choice::default()
+    };
+    for (slot, text, days) in [
+        (12, "Sign-ups for the spring walk are open until the list is full.", 90),
+        (13, "The winter swap table stays out this week only.", -2),
+    ] {
+        let mut ends = post(
+            author,
+            &format!("demo-post-{number}-{slot}"),
+            PostStage::Published,
+            &choice,
+            &[paragraph("notice", text)],
+            topics,
+            age + 4,
+        )
+        .await?;
+        let at = match ends.expires_at {
+            // Kept, unless a date meant to be ahead has come close.
+            Some(kept) if days < 0 || kept > days_from_now(30) => kept,
+            _ => days_from_now(days),
+        };
+        let over = days < 0;
+        update!(ends {
+            expires_at: Some(at),
+            expires_with: Some(format!("demo-promotion-{number}")),
+            expiry_warned_at: over.then(|| days_ago(3)),
+            expired_at: over.then_some(at),
+            replacement_post_id: Some(shown.id),
+        })
         .await?;
     }
 

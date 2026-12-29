@@ -7,9 +7,9 @@ use crate::http::middleware::{require_friends_module, require_onboarded};
 
 use crate::http::handlers::{
     account, auth, avatar, blocks, circles, confirmation, follows, friend_requests, friend_settings, friends, handle,
-    introductions, name, navigation_preferences, onboarding, pages, passwords, post_audience, post_drafts, post_life,
-    post_mentions, post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts,
-    privacy_reach, profile, recovery, starter_sets, two_factor, verification,
+    introductions, name, navigation_preferences, onboarding, pages, passwords, post_audience, post_coauthors,
+    post_drafts, post_expiry, post_life, post_mentions, post_polls, post_schedule, posts, privacy, privacy_check,
+    privacy_exceptions, privacy_posts, privacy_reach, profile, recovery, starter_sets, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -272,6 +272,15 @@ fn scheduling_posts(route: &mut Router) {
     route
         .post("/posts/{post}/publication", post_schedule::store_publication)
         .middleware(Throttle::per_minute(20).bucket("schedule-change"));
+    route.get("/posts/coauthoring", post_coauthors::index);
+    route
+        .post("/posts/{post}/coauthors", post_coauthors::store)
+        .middleware(Throttle::per_minute(20).bucket("coauthor-invite"));
+    route.delete("/posts/{post}/coauthors/{user}", post_coauthors::destroy);
+    route.post("/posts/{post}/approval", post_coauthors::approve);
+    route.delete("/posts/{post}/approval", post_coauthors::decline);
+    route.put("/posts/{post}/expiry", post_expiry::update);
+    route.delete("/posts/{post}/expiry", post_expiry::destroy);
 }
 
 /// Unfinished posts: saving as one writes, putting aside, kept points and branches.

@@ -183,4 +183,6 @@ export interface PostView {
     editNote: string | null;
     /** Readers may look at how it was corrected. */
     historyPublic: boolean;
+    /** Those who sign it with the author. */
+    coauthors: PersonSummary[];
 }

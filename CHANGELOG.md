@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 02.80**
+**Current version 02.82**
 
 ## 2026-12-29
 
 ### Posts
 
+- **02.82** · Set when a post stops being shown, get a warning before and point readers to a newer post
+- **02.81** · Ask friends to sign a post with you; it waits for their approval of the text as it is and names them underneath
 - **02.80** · Late, held or failed publications are shown to their author instead of going out silently
 - **02.79** · A queue of scheduled posts: move one or several, publish early, take them back to drafts or hold them all
 - **02.78** · Schedule a finished draft for a date, time and time zone, with a warning when that time comes twice, never or close to another post

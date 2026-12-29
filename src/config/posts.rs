@@ -14,4 +14,8 @@ pub struct PostsConfig {
     pub neighbour_minutes: i64,
     /// A scheduled post this late is not sent out any more.
     pub skip_after_hours: i64,
+    /// The most people who sign one post with its author.
+    pub max_coauthors: u64,
+    /// How long before a post ends its author is told.
+    pub expiry_warning_hours: i64,
 }

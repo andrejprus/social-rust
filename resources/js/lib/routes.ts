@@ -93,6 +93,7 @@ export const routeIcons: Record<string, IconName> = {
     '/posts/drafts': 'edit',
     '/posts/mentions': 'at',
     '/posts/scheduled': 'calendar',
+    '/posts/coauthoring': 'friends',
     '/posts/shared/{token}': 'key',
     '/create/story': 'story',
     '/create/photo': 'photo',

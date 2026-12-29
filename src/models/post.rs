@@ -169,6 +169,39 @@ pub struct Post {
     pub scheduled_zone: Option<String>,
     /// Why a scheduled post did not go out, for its author.
     pub schedule_problem: Option<String>,
+    /// From then on only its author reads it.
+    pub expires_at: Option<Timestamp>,
+    /// An outside thing whose end ends the post, a promotion for instance.
+    pub expires_with: Option<String>,
+    pub expiry_warned_at: Option<Timestamp>,
+    /// When the end was told to whatever keeps the post.
+    pub expired_at: Option<Timestamp>,
+    pub replacement_post_id: Option<u64>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// What a person asked to sign a post with its author answered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum CoauthorStatus {
+    #[default]
+    Invited,
+    Approved,
+    Declined,
+}
+
+#[model]
+pub struct PostCoauthor {
+    pub id: u64,
+    pub post_id: u64,
+    #[belongs_to]
+    pub post: BelongsTo<Post>,
+    pub user_id: u64,
+    #[default]
+    pub status: CoauthorStatus,
+    /// The post as it was approved; an approval of an earlier one no longer counts.
+    pub approved_mark: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

@@ -351,7 +351,7 @@ pub async fn can_read(post: &Post, viewer: Option<u64>) -> laravel::Result<bool>
     if viewer == Some(post.author_id) {
         return Ok(true);
     }
-    if post.stage != PostStage::Published {
+    if post.stage != PostStage::Published || super::expiry::ended(post) {
         return Ok(false);
     }
     let Some(author) = User::find(post.author_id).await? else {
@@ -415,8 +415,10 @@ pub fn readable_by(viewer: Option<u64>) -> Condition {
             ..Memberships::default()
         },
     };
-    let shown =
-        col("posts.stage").eq("published") & scope::audience_condition("posts.author_id", "posts.audience", viewer, is);
+    let open = col("posts.expires_at").is_null() | col("posts.expires_at").gt(laravel::now().timestamp());
+    let shown = col("posts.stage").eq("published")
+        & open
+        & scope::audience_condition("posts.author_id", "posts.audience", viewer, is);
 
     match viewer {
         Some(viewer) => col("posts.author_id").eq(viewer) & col("posts.stage").ne("trashed") | shown,

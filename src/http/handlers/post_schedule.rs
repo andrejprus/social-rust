@@ -150,6 +150,7 @@ pub async fn update(
         Scheduled::Stale => Err(invalid("version", lang::get!("posts.stale"))),
         Scheduled::Past => Err(invalid("time", lang::get!("schedule.past"))),
         Scheduled::TooFar => Err(invalid("date", lang::get!("schedule.too_far"))),
+        Scheduled::AfterEnd => Err(invalid("date", lang::get!("expiry.before_publication"))),
         Scheduled::Content(error) => Err(content_error(error)),
         Scheduled::Audience(error) => Err(choice_error(error)),
         Scheduled::Media => Err(invalid("blocks", lang::get!("posts.picture_unusable"))),
@@ -175,6 +176,8 @@ fn held(hold: Hold) -> String {
         Hold::Content => lang::get!("schedule.problem_content"),
         Hold::Media => lang::get!("schedule.problem_media"),
         Hold::Audience => lang::get!("schedule.problem_audience"),
+        Hold::Coauthor => lang::get!("schedule.problem_coauthor"),
+        Hold::Ended => lang::get!("schedule.problem_ended"),
     }
 }
 

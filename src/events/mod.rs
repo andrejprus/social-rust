@@ -46,6 +46,19 @@ pub struct PostWithdrawn {
     pub post_id: u64,
 }
 
+/// A post signed by several people stopped being shown; its co-authors are to know.
+#[derive(Event)]
+pub struct CoauthoredPostWithdrawn {
+    pub post_id: u64,
+    pub user_ids: Vec<u64>,
+}
+
+/// A post ends soon; its author is to know.
+#[derive(Event)]
+pub struct PostExpiring {
+    pub post_id: u64,
+}
+
 /// A person was mentioned in a post they can read. Never for a draft, and at most once a
 /// day for one post and person.
 #[derive(Event)]

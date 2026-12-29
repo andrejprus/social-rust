@@ -152,7 +152,8 @@ async fn grants(post: &Post, viewer: Option<u64>) -> laravel::Result<bool> {
     if viewer == Some(post.author_id) {
         return Ok(true);
     }
-    if post.stage != PostStage::Published || Audience::parse(&post.audience).is_none_or(|a| a == Audience::OnlyMe) {
+    let published = post.stage == PostStage::Published && !super::expiry::ended(post);
+    if !published || Audience::parse(&post.audience).is_none_or(|a| a == Audience::OnlyMe) {
         return Ok(false);
     }
     let Some(author) = User::find(post.author_id).await? else {

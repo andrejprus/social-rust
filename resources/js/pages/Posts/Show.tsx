@@ -2,6 +2,8 @@ import { Link, usePage } from '@inertiajs/react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { CopyLink } from '../../components/CopyLink';
+import { CoauthorCard, type Signing } from '../../components/posts/CoauthorCard';
+import { ExpiryCard, type Ending } from '../../components/posts/ExpiryCard';
 import { PostArticle } from '../../components/posts/PostArticle';
 import { PostLifeActions, type Pin } from '../../components/posts/PostLifeActions';
 import type { Planned } from '../../components/posts/ScheduleDialog';
@@ -24,7 +26,11 @@ export default function Show({
     maxPins = 3,
     version = null,
     schedule = null,
+    expiry = null,
+    signing = null,
 }: {
+    expiry?: Ending | null;
+    signing?: Signing | null;
     /** Of one's own post, for the changes that name it. */
     version?: number | null;
     schedule?: Planned | null;
@@ -49,6 +55,7 @@ export default function Show({
                 </p>
             )}
             <PostArticle post={post} />
+            {signing && <CoauthorCard post={post.id} own={own} signing={signing} />}
             {!own && post.historyPublic && post.editedAt && (
                 <Link href={`/posts/${post.id}/history`} className={buttonClass('secondary')}>
                     <AppIcon name="history" />
@@ -63,6 +70,7 @@ export default function Show({
                     {schedule && version !== null && (
                         <ScheduledActions post={post.id} version={version} planned={schedule} />
                     )}
+                    {expiry && <ExpiryCard post={post.id} ending={expiry} />}
                     {pinned && (
                         <p className="label-icon">
                             <AppIcon name="pin" />
