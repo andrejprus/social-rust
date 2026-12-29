@@ -4,7 +4,6 @@ import { PasswordField, clearSecrets } from '../../components/PasswordField';
 import { Button, buttonClass, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
-import { carryEmail } from '../../lib/prefill';
 
 export default function Login() {
     const t = useT();
@@ -55,7 +54,15 @@ export default function Login() {
                 </Button>
             </form>
             <p className="text-center">
-                <Link href="/forgot-password" className="link" onClick={() => carryEmail(form.data.email)}>
+                <Link
+                    href="/forgot-password"
+                    className="link"
+                    onClick={() => {
+                        // Carried to the reset form without entering a URL.
+                        if (form.data.email.includes('@'))
+                            sessionStorage.setItem('reset-email', form.data.email.trim());
+                    }}
+                >
                     {t('auth.forgot_password')}
                 </Link>
             </p>

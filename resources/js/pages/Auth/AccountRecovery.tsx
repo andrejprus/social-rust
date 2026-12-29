@@ -1,5 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
 
+import { AppIcon } from '../../components/AppIcon';
 import { Button, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
 import { useT } from '../../lib/i18n';
@@ -10,7 +11,10 @@ export default function AccountRecovery() {
 
     return (
         <GuestLayout title={t('recovery.title')}>
-            <h1 className="text-xl font-bold">{t('recovery.title')}</h1>
+            <h1 className="label-icon text-xl font-bold">
+                <AppIcon name="mail-forward" />
+                {t('recovery.title')}
+            </h1>
             <p className="muted">{t('recovery.text')}</p>
             <form
                 onSubmit={(event) => {
@@ -50,11 +54,13 @@ export default function AccountRecovery() {
                     error={form.errors.details}
                 />
                 <Button disabled={form.processing} className="w-full">
+                    <AppIcon name="send" />
                     {t('recovery.submit')}
                 </Button>
             </form>
             <p className="text-center">
-                <Link href="/login" className="link">
+                <Link href="/login" className="link gap-1.5">
+                    <AppIcon name="arrow-left" />
                     {t('auth.back_to_login')}
                 </Link>
             </p>

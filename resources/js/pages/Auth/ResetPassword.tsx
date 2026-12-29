@@ -1,6 +1,7 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
+import { AppIcon } from '../../components/AppIcon';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
 import { Button, buttonClass, ErrorText, Field } from '../../components/ui';
 import GuestLayout from '../../layouts/GuestLayout';
@@ -29,9 +30,13 @@ export default function ResetPassword({ link, passwordPolicy }: { link: string; 
     if (read && form.data.token === '') {
         return (
             <GuestLayout title={t('password.reset_title')}>
-                <h1 className="text-xl font-bold">{t('password.reset_title')}</h1>
+                <h1 className="label-icon text-xl font-bold">
+                    <AppIcon name="mail-forward" />
+                    {t('password.reset_title')}
+                </h1>
                 <p className="muted">{t('password.incomplete_link')}</p>
                 <Link href="/forgot-password" className={`${buttonClass()} w-full`}>
+                    <AppIcon name="send" />
                     {t('password.send_link')}
                 </Link>
             </GuestLayout>
@@ -42,7 +47,10 @@ export default function ResetPassword({ link, passwordPolicy }: { link: string; 
 
     return (
         <GuestLayout title={t('password.reset_title')}>
-            <h1 className="text-xl font-bold">{t('password.reset_title')}</h1>
+            <h1 className="label-icon text-xl font-bold">
+                <AppIcon name="mail-forward" />
+                {t('password.reset_title')}
+            </h1>
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
@@ -62,6 +70,7 @@ export default function ResetPassword({ link, passwordPolicy }: { link: string; 
                 />
                 {form.errors.email && (
                     <Link href="/forgot-password" className="link">
+                        <AppIcon name="send" />
                         {t('password.send_link')}
                     </Link>
                 )}
@@ -88,6 +97,7 @@ export default function ResetPassword({ link, passwordPolicy }: { link: string; 
                     error={form.errors.password_confirmation}
                 />
                 <Button disabled={form.processing || form.data.token === ''} className="w-full">
+                    <AppIcon name="key" />
                     {t('password.reset_submit')}
                 </Button>
             </form>

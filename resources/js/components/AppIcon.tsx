@@ -1,6 +1,22 @@
-import { IconArrowBigUp, IconCheck, IconCircle, IconEye, IconEyeOff, IconKey, IconX } from '@tabler/icons-react';
+import {
+    IconArrowBigUp,
+    IconCheck,
+    IconChevronLeft,
+    IconCircle,
+    IconEye,
+    IconEyeOff,
+    IconKey,
+    IconMail,
+    IconMailForward,
+    IconSend,
+    IconX,
+} from '@tabler/icons-react';
 
 const registry = {
+    'arrow-left': IconChevronLeft,
+    mail: IconMail,
+    'mail-forward': IconMailForward,
+    send: IconSend,
     'caps-lock': IconArrowBigUp,
     done: IconCheck,
     hide: IconEyeOff,
