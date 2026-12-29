@@ -33,7 +33,7 @@ pub fn configure() -> ApplicationBuilder {
             });
         })
         .with_auth(|auth, _| {
-            auth.session::<model::Users<User>>().remember_for(30.days());
+            auth.session::<model::Users<User>>().remember_for(60.days());
         })
         .with_routing(|routing, _| {
             routing
