@@ -14,7 +14,11 @@ export type IconName =
     | 'moon'
     | 'sun'
     | 'right-from-bracket'
-    | 'people-group';
+    | 'people-group'
+    | 'envelope-circle-check'
+    | 'circle-check'
+    | 'clock'
+    | 'triangle-exclamation';
 
 export function Icon({ name, className = '' }: { name: IconName; className?: string }) {
     return <i aria-hidden="true" className={`fa-solid fa-${name} ${className}`} />;
