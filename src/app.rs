@@ -2,6 +2,7 @@ use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
+use crate::config::handles::HandleConfig;
 use crate::config::ssr::SsrConfig;
 use crate::http::middleware::HandleInertiaRequests;
 use crate::mail::smtp::{SmtpConfig, SmtpTransport};
@@ -20,6 +21,11 @@ pub fn configure() -> ApplicationBuilder {
                 port: env.get("SMTP_PORT").unwrap_or(1025),
             });
             config.mail.add_mailer("smtp", MailerConfig::custom("smtp"));
+            config.set(HandleConfig {
+                cooldown_days: env.get("HANDLE_COOLDOWN_DAYS").unwrap_or(30),
+                reservation_days: env.get("HANDLE_RESERVATION_DAYS").unwrap_or(90),
+                redirect_days: env.get("HANDLE_REDIRECT_DAYS").unwrap_or(30),
+            });
             config.set(SsrConfig {
                 url: env
                     .get("INERTIA_SSR_URL")

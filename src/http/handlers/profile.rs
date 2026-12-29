@@ -7,17 +7,19 @@ use laravel::storage;
 use laravel::time::civil::Date;
 use laravel::validation::InvalidInput;
 
+use crate::domain::handles;
+use crate::domain::names::{self, OneAlphabet};
 use crate::domain::profiles::{self, Audiences, Viewer};
 use crate::domain::registration::{MinimumAge, VisibleText};
-use crate::models::{AVATAR_DISK, Audience, User};
+use crate::models::{AVATAR_DISK, Audience, NameOrder, User};
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdateProfile {
-    #[validate(required, max_length(100), VisibleText, label = "attribute.first_name")]
+    #[validate(required, max_length(100), VisibleText, OneAlphabet, label = "attribute.first_name")]
     first_name: String,
-    #[validate(required, max_length(100), VisibleText, label = "attribute.last_name")]
-    last_name: String,
+    #[validate(max_length(100), VisibleText, OneAlphabet, label = "attribute.last_name")]
+    last_name: Option<String>,
     #[validate(required, before_today, MinimumAge, label = "attribute.birth_date")]
     birth_date: Option<Date>,
     #[validate(one_of(["female", "male", "custom"]), label = "attribute.gender")]
@@ -83,9 +85,14 @@ pub async fn update(
     Authenticated(mut user): Authenticated<User>,
     Valid(form): Valid<UpdateProfile>,
 ) -> laravel::Result<Redirect> {
-    if !profiles::handle_is_well_formed(&form.handle) {
-        return Err(handle_error(lang::get!("validation_rule.handle_format")));
+    if let Err(rejection) = handles::check(&form.handle, user.id).await? {
+        return Err(handle_error(rejection.message()));
     }
+    let order = profiles::find(user.id)
+        .await?
+        .and_then(|profile| profile.name_order)
+        .unwrap_or(NameOrder::GivenFirst);
+    let last_name = form.last_name.clone().unwrap_or_default();
     let audiences = Audiences {
         card: form.card_audience,
         bio: form.bio_audience,
@@ -95,8 +102,8 @@ pub async fn update(
     let changed = profiles::change(user.id, &form.handle, form.bio.clone(), audiences, async || {
         update!(user {
             first_name: &form.first_name,
-            last_name: &form.last_name,
-            name: User::full_name(&form.first_name, &form.last_name),
+            last_name: &last_name,
+            name: names::display_name(&form.first_name, &last_name, order),
             birth_date: form.birth_date,
             gender: form.gender.clone(),
         })

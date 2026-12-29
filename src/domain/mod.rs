@@ -1,4 +1,6 @@
 //! The rules of the portal, one module per subject. Handlers only call into these.
 
+pub mod handles;
+pub mod names;
 pub mod profiles;
 pub mod registration;

@@ -4,43 +4,17 @@ use laravel::db;
 use laravel::model::{create, update};
 use serde::Serialize;
 
-use crate::models::{AVATAR_PATH, AccountStatus, Audience, HandleHistory, Profile, ProfileDraft, User};
+use crate::domain::handles;
+use crate::models::{AVATAR_PATH, AccountStatus, Audience, Profile, ProfileDraft, User};
 
-const RESERVED_HANDLES: [&str; 12] = [
-    "admin",
-    "administrator",
-    "moderator",
-    "support",
-    "system",
-    "settings",
-    "login",
-    "register",
-    "onboarding",
-    "people",
-    "feed",
-    "socialrust",
-];
-
-/// 3 to 30 characters of a-z, 0-9 and underscore, not starting with an underscore.
+/// Whether `handle` is a valid key, already lowercase. The rules live in `domain::handles`.
 pub fn handle_is_well_formed(handle: &str) -> bool {
-    (3..=30).contains(&handle.len())
-        && !handle.starts_with('_')
-        && handle
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
-        && !RESERVED_HANDLES.contains(&handle)
+    handles::parse(handle).is_ok_and(|parsed| parsed.key == handle)
 }
 
-/// Whether `user` may take `handle`: nobody else holds it now or held it before.
+/// Whether `user` may take `handle`: nobody else holds it now or has it reserved.
 pub async fn handle_is_free(handle: &str, user: u64) -> laravel::Result<bool> {
-    let taken = Profile::first_where(Profile::handle.eq(handle))
-        .await?
-        .is_some_and(|profile| profile.user_id != user);
-    let used_before = HandleHistory::first_where(HandleHistory::handle.eq(handle))
-        .await?
-        .is_some_and(|history| history.user_id != user);
-
-    Ok(!taken && !used_before)
+    handles::is_free(handle, user).await
 }
 
 pub async fn find(user: u64) -> laravel::Result<Option<Profile>> {
@@ -115,11 +89,10 @@ pub async fn finish(mut user: User) -> laravel::Result<Finish> {
     let Some(handle) = draft.handle.clone().filter(|handle| handle_is_well_formed(handle)) else {
         return Ok(Finish::NeedsHandle);
     };
-    if !handle_is_free(&handle, user.id).await? {
-        return Ok(Finish::NeedsHandle);
-    }
-
     let created = db::transaction(async |_| {
+        if !handle_is_free(&handle, user.id).await? {
+            return Ok(false);
+        }
         create!(Profile {
             user_id: user.id,
             handle: &handle,
@@ -137,12 +110,15 @@ pub async fn finish(mut user: User) -> laravel::Result<Finish> {
         update!(user {
             status: AccountStatus::Active
         })
-        .await
+        .await?;
+
+        Ok(true)
     })
     .await;
 
     match created {
-        Ok(()) => Ok(Finish::Done),
+        Ok(true) => Ok(Finish::Done),
+        Ok(false) => Ok(Finish::NeedsHandle),
         // A repeated or competing request got there first.
         Err(error) if db::is_unique_violation(&error) => Ok(match find(user.id).await? {
             Some(_) => Finish::Done,
@@ -152,8 +128,8 @@ pub async fn finish(mut user: User) -> laravel::Result<Finish> {
     }
 }
 
-/// Changes the owner's profile, remembering the previous handle so nobody else can take it.
-/// Returns `false`, changing nothing, when the handle is not available.
+/// Changes the owner's profile. A new handle follows `handles::rename`.
+/// Returns `false`, changing nothing, when the handle may not be taken.
 /// `also` runs in the same transaction.
 pub async fn change(
     user: u64,
@@ -163,21 +139,19 @@ pub async fn change(
     also: impl AsyncFnOnce() -> laravel::Result<()>,
 ) -> laravel::Result<bool> {
     let changed = db::transaction(async |_| {
-        if !handle_is_free(handle, user).await? {
-            return Ok(false);
-        }
         let Some(mut profile) = find(user).await? else {
             return Ok(false);
         };
+        // The form sends the key; an unchanged one must not reset the chosen spelling.
         if profile.handle != handle {
-            create!(HandleHistory {
-                user_id: user,
-                handle: &profile.handle,
-            })
-            .await?;
+            let Ok(wanted) = handles::parse(handle) else {
+                return Ok(false);
+            };
+            if handles::rename(&mut profile, &wanted, false).await?.is_err() {
+                return Ok(false);
+            }
         }
         update!(profile {
-            handle: handle,
             bio: bio,
             card_audience: audiences.card,
             bio_audience: audiences.bio,
@@ -212,11 +186,22 @@ fn may_see(viewer: Viewer, audience: Audience) -> bool {
     }
 }
 
+pub fn viewer(visitor: Option<u64>, owner: u64) -> Viewer {
+    match visitor {
+        None => Viewer::Guest,
+        Some(id) if id == owner => Viewer::Owner,
+        Some(_) => Viewer::Member,
+    }
+}
+
 /// What one visitor sees of a profile. Fields they may not see are absent.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PublicCard {
+    pub id: u64,
     pub name: String,
+    pub latin_name: Option<String>,
+    pub pronunciation: Option<String>,
     pub handle: String,
     pub avatar_url: Option<String>,
     pub bio: Option<String>,
@@ -231,8 +216,11 @@ pub fn public_card(user: &User, profile: &Profile, viewer: Viewer) -> Option<Pub
     let visible = |audience| may_see(viewer, audience);
 
     Some(PublicCard {
+        id: user.id,
         name: user.name.clone(),
-        handle: profile.handle.clone(),
+        latin_name: profile.latin_name.clone(),
+        pronunciation: profile.pronunciation.clone(),
+        handle: handles::shown(profile),
         avatar_url: avatar_url(user),
         bio: profile.bio.clone().filter(|_| visible(profile.bio_audience)),
         birth_date: user
@@ -249,11 +237,7 @@ pub async fn card_by_handle(handle: &str, visitor: Option<u64>) -> laravel::Resu
         return Ok(None);
     };
     let user = User::find_or_fail(profile.user_id).await?;
-    let viewer = match visitor {
-        None => Viewer::Guest,
-        Some(id) if id == user.id => Viewer::Owner,
-        Some(_) => Viewer::Member,
-    };
+    let viewer = viewer(visitor, user.id);
 
     Ok(public_card(&user, &profile, viewer).map(|card| (card, viewer)))
 }
