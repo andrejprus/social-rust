@@ -21,8 +21,8 @@ type Props = Pick<InputHTMLAttributes<HTMLInputElement>, 'name' | 'required' | '
     hideLabel?: boolean;
     /** Shows the requirements of a new password. */
     policy?: PasswordPolicy;
-    /** The login a new password must differ from. */
-    login?: string;
+    /** What a new password must differ from: names, the handle, the address. */
+    login?: string | string[];
     /** The password a confirmation must repeat. */
     repeats?: string;
     /** The person moved on from the field. */
@@ -30,6 +30,13 @@ type Props = Pick<InputHTMLAttributes<HTMLInputElement>, 'name' | 'required' | '
 };
 
 const fold = (text: string) => text.trim().toLowerCase();
+
+/** An address also counts by the part before the `@`, as on the server. */
+const sameAsAny = (value: string, logins: string | string[]) =>
+    [logins]
+        .flat()
+        .flatMap((login) => [login, login.includes('@') ? login.slice(0, login.lastIndexOf('@')) : ''])
+        .some((login) => fold(login) !== '' && fold(value) === fold(login));
 
 export function PasswordField({
     label,
@@ -83,7 +90,7 @@ export function PasswordField({
         ? [
               { text: t('password.rule_min', { min: policy.minLength }), met: length >= policy.minLength },
               { text: t('password.rule_max', { max: policy.maxBytes }), met: !tooLong },
-              { text: t('password.rule_login'), met: login === '' || fold(value) !== fold(login) },
+              { text: t('password.rule_login'), met: !sameAsAny(value, login) },
           ]
         : [];
     const message = error ?? (mismatch ? t('password.mismatch') : undefined);

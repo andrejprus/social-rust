@@ -93,7 +93,7 @@ export default function Register({
                     autoComplete="new-password"
                     required
                     policy={passwordPolicy}
-                    login={form.data.email}
+                    login={[form.data.email, form.data.first_name, form.data.last_name, fullName]}
                     value={form.data.password}
                     onChange={(value) => form.setData('password', value)}
                     error={form.errors.password}

@@ -12,6 +12,7 @@ use laravel::validation::invalid;
 use laravel::view::{data, view};
 use laravel::{db, lang, str};
 
+use crate::domain::passwords;
 use crate::models::{PasswordReset, RecoveryRequest, User};
 
 pub const LINK_MINUTES: i64 = 30;
@@ -173,6 +174,9 @@ pub async fn complete(
     // Only for someone who holds a valid token, so this answers no guesses.
     if hash::check(password, &user.password).await {
         invalid!(password => lang::get!("password.same_as_current"));
+    }
+    if passwords::matches_account(password.as_str(), &user).await? {
+        invalid!(password => lang::get!("password.same_as_login"));
     }
 
     db::transaction(async |_| {

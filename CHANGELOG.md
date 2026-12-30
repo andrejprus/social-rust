@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 04.22**
+**Current version 04.23**
 
 ## 2026-12-30
 
 ### Authentication
 
+- **04.23** · A new password can no longer be your name, handle, email address or the part of the address before the @
 - **04.22** · A registration that is interrupted no longer leaves an account that is never cleaned up
 - **04.21** · Registering with a taken address answers the same way as with a new one, and the note to its owner now also offers a new password
 

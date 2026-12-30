@@ -64,7 +64,7 @@ export default function Security({ passwordPolicy }: { passwordPolicy: PasswordP
                     autoComplete="new-password"
                     required
                     policy={passwordPolicy}
-                    login={user.email}
+                    login={[user.email, user.name]}
                     value={password.data.password}
                     onChange={(value) => password.setData('password', value)}
                     error={password.errors.password}

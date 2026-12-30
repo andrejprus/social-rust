@@ -78,7 +78,7 @@ pub async fn update_password(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<UpdatePassword>,
 ) -> laravel::Result<Redirect> {
-    if passwords::matches_login(form.password.as_str(), &user.email) {
+    if passwords::matches_account(form.password.as_str(), &user).await? {
         invalid!(password => lang::get!("password.same_as_login"));
     }
 
