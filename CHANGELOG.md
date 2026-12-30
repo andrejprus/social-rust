@@ -1,8 +1,19 @@
 # Changelog
 
-**Current version 04.97**
+**Current version 04.98**
 
 ## 2026-12-30
+
+### Privacy
+
+- **04.98** · The temporary link screen now says plainly that somebody signed out who holds a link can read the post
+- **04.94** · The list of older posts in the designer of signs no longer names people kept apart by a block
+- **04.93** · Deleting a circle and naming another in its place now counts as a change of readers: earlier versions of those posts are no longer shown to readers
+- **04.91** · Blocking somebody now ends the temporary links to all your posts
+- **04.76** · A command, avatars:clean, writes photos stored earlier anew without that data
+- **04.75** · Profile photos are re-encoded on upload, so no location or camera data is stored with them
+- **04.19** · The list of excluded people shows a placeholder whenever it is being read again
+- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 ### Posts
 
@@ -33,16 +44,6 @@
 - **03.76** · Find replies across discussions on the new Discussions page, with filters by post, branch, writer, questions, links, mentions and more
 - **03.75** · Pin your own reply, link related branches and add editorial notes to the discussion under your post
 - **03.74** · Ask a question under a post, mark its solution and reopen it, and add reasoning to your own answer
-
-### Privacy
-
-- **04.94** · The list of older posts in the designer of signs no longer names people kept apart by a block
-- **04.93** · Deleting a circle and naming another in its place now counts as a change of readers: earlier versions of those posts are no longer shown to readers
-- **04.91** · Blocking somebody now ends the temporary links to all your posts
-- **04.76** · A command, avatars:clean, writes photos stored earlier anew without that data
-- **04.75** · Profile photos are re-encoded on upload, so no location or camera data is stored with them
-- **04.19** · The list of excluded people shows a placeholder whenever it is being read again
-- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 ### Friends
 

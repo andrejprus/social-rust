@@ -1888,7 +1888,7 @@
     "posts.now_title": "Who can read it now",
     "posts.save_audience": "Save audience",
     "posts.link_title": "Temporary link",
-    "posts.link_text": "Anyone with the link can read the post until it expires, except people you exclude or block. Narrowing the audience or blocking somebody ends all links.",
+    "posts.link_text": "Anyone with the link can read the post until it expires. It does not open for somebody signed in whom you exclude or block; signed out, whoever holds it can read. Narrowing the audience or blocking somebody ends all links.",
     "posts.link_lifetime": "The link works for",
     "posts.days": ":count days",
     "posts.link_make": "Make a link",
