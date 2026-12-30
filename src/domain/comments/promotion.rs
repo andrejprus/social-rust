@@ -8,6 +8,7 @@ use laravel::model::{create, update};
 
 use super::{Access, EVERY_READER, access_to};
 use crate::config::posts::PostsConfig;
+use crate::domain::notifications::{self, About, Event, Kind};
 use crate::domain::posts::audience;
 use crate::domain::posts::content::{Block, MAX_BLOCKS};
 use crate::domain::posts::write::{self, Saved, Submission, Target};
@@ -136,6 +137,20 @@ fn fits(blocks: &[Block]) -> bool {
 /// Brings the questions in line with the branch as it now is: the post author agrees by
 /// asking, an answer about other words is asked for again, a new writer is asked and one who
 /// no longer writes in it is not. A refusal stands until the author asks `again`.
+/// Tells a writer that their consent is asked, once for these words.
+async fn asked_of(manager: &Access, row: &PromotionRequest) -> laravel::Result<()> {
+    if row.status != PENDING {
+        return Ok(());
+    }
+    let key = format!("promotion:{}:{}", row.id, row.words);
+    let event = Event::new(row.participant_id, Kind::PromotionAsked, key, About::Promotion(row.id))
+        .by(manager.viewer)
+        .on_post(manager.post.id);
+    notifications::record(event).await?;
+
+    Ok(())
+}
+
 async fn resync(manager: &Access, root: u64, found: &Words, again: bool) -> laravel::Result<()> {
     let held = requests(root).await?;
     let writers = found.writers();
@@ -152,9 +167,10 @@ async fn resync(manager: &Access, root: u64, found: &Words, again: bool) -> lara
                     requested_by: Some(manager.viewer),
                 })
                 .await?;
+                asked_of(manager, &row).await?;
             }
             None => {
-                create!(PromotionRequest {
+                let row = create!(PromotionRequest {
                     root_id: root,
                     participant_id: writer,
                     requested_by: Some(manager.viewer),
@@ -162,6 +178,7 @@ async fn resync(manager: &Access, root: u64, found: &Words, again: bool) -> lara
                     words: found.mark.clone(),
                 })
                 .await?;
+                asked_of(manager, &row).await?;
             }
         }
     }

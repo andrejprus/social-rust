@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Page, PersonSummary, befriend, ids_condition, mutual_count, pair, summaries, told_mutual_count};
 use crate::config::friends::FriendsConfig;
+use crate::domain::notifications::{self, About, Event, Kind, access};
 use crate::domain::privacy::policy;
 use crate::domain::profiles::{self, PublicCard};
 use crate::domain::shared::{self, Source};
@@ -211,7 +212,9 @@ async fn write(sender: u64, recipient: u64, intro: Option<String>) -> laravel::R
     }
     let sent = now();
     let expires = sent + (i64::from(laravel::config().section::<FriendsConfig>().request_expiry_days) * 24).hours();
-    match of_pair(sender, recipient).await? {
+    let existing = of_pair(sender, recipient).await?;
+    let words = intro.clone();
+    match existing {
         Some(mut row) => {
             update!(row {
                 requester_id: sender,
@@ -240,6 +243,14 @@ async fn write(sender: u64, recipient: u64, intro: Option<String>) -> laravel::R
             })
             .await?;
         }
+    }
+    if let Some(row) = of_pair(sender, recipient).await? {
+        let key = access::friend_request_key(&row);
+        let mut event = Event::new(recipient, Kind::FriendRequest, key, About::FriendRequest(row.id))
+            .by(sender)
+            .until(row.expires_at);
+        event.text = words.as_deref();
+        notifications::record(event).await?;
     }
 
     Ok(Sent::Sent)
@@ -302,6 +313,9 @@ pub async fn accept(user: &User, id: u64) -> laravel::Result<Answer> {
                 return Ok(Answer::Gone);
             }
             befriend(row.requester_id, user.id, source).await?;
+            let key = format!("friends:{}:{}", row.id, row.sent_at.as_millisecond());
+            let event = Event::new(row.requester_id, Kind::FriendAccepted, key, About::Person(user.id)).by(user.id);
+            notifications::record(event).await?;
 
             Ok(Answer::Done)
         })
@@ -367,6 +381,7 @@ pub async fn cancel(user: u64, id: u64) -> laravel::Result<Answer> {
             }
         )
         .await?;
+        notifications::source_removed(About::FriendRequest(row.id)).await?;
 
         Ok(Answer::Done)
     })

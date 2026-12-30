@@ -6,7 +6,8 @@ use std::collections::{HashMap, HashSet};
 use laravel::model::{create, update};
 use serde::Serialize;
 
-use super::Access;
+use super::{Access, access_to};
+use crate::domain::notifications::{self, About, Event, Kind};
 use crate::models::{Comment, ThreadFollow};
 
 pub const FOLLOW: &str = "follow";
@@ -37,7 +38,7 @@ impl From<&ThreadFollow> for Choice {
     }
 }
 
-fn place(root: u64) -> i64 {
+pub(super) fn place(root: u64) -> i64 {
     i64::try_from(root).unwrap_or(i64::MAX)
 }
 
@@ -130,9 +131,22 @@ pub async fn set(access: &Access, wanted: Wanted) -> laravel::Result<bool> {
 }
 
 /// The notices of an outcome, one per person: the key is the same however often the branch is
-/// answered by the same reply. The notifications package delivers them; until it lands,
-/// nothing is sent.
-async fn announce(_recipients: Vec<u64>, _event_key: String) -> laravel::Result<()> {
+/// answered by the same reply.
+async fn announce(access: &Access, recipients: Vec<u64>, root: u64, comment: u64) -> laravel::Result<()> {
+    for user in recipients {
+        let Some(theirs) = access_to(user, access.post.clone()).await? else {
+            continue;
+        };
+        if theirs.shown(comment).await?.is_none() {
+            continue;
+        }
+        let key = format!("outcome:{root}:{comment}");
+        let event = Event::new(user, Kind::OutcomeReached, key, About::Comment(comment))
+            .by(access.viewer)
+            .on_post(access.post.id);
+        notifications::record(event).await?;
+    }
+
     Ok(())
 }
 
@@ -154,7 +168,7 @@ pub async fn solved(access: &Access, root: u64, comment: u64) -> laravel::Result
         .collect();
     recipients.sort_unstable();
     recipients.dedup();
-    announce(recipients, format!("outcome:{root}:{comment}")).await?;
+    announce(access, recipients, root, comment).await?;
     for row in held.into_iter().filter(|row| row.until_solved) {
         row.delete().await?;
     }

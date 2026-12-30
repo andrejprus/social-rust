@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 04.54**
+**Current version 04.55**
 
 ## 2026-12-30
 
 ### Notifications
 
+- **04.55** · Notifications for friend requests and introductions, followers, mentions, replies, reactions, co-authoring, consent requests, solved questions and posts that are about to end.
 - **04.54** · Friend requests, introductions and follow requests can be answered from their notification.
 - **04.53** · The bell in the header shows the number of unread events and the latest ones, and stays in step across tabs.
 - **04.52** · A notification page with filters, day groups, read and unread, pinning, hiding until later and deleting.

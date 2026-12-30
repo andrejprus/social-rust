@@ -13,6 +13,7 @@ use serde::Serialize;
 use super::content::{self, Block, Mark, MarkKind, Seen};
 use super::{audience, list::excerpt, revisions};
 use crate::domain::friends::{self, PersonSummary};
+use crate::domain::notifications::{self, About, Event, Kind};
 use crate::domain::privacy::policy::{self, TagStatus};
 use crate::domain::privacy::profile::{may_see_card, may_see_card_as_told};
 use crate::domain::scroll::Scrolled;
@@ -230,6 +231,13 @@ pub(crate) async fn signal(post: &Post, only: Option<&[u64]>) -> laravel::Result
             notified_at: Some(now())
         })
         .await?;
+        let words = words(post, row.user_id).await?;
+        let key = format!("post_mention:{}:{}", post.id, row.user_id);
+        let event = Event::new(row.user_id, Kind::PostMention, key, About::Post(post.id))
+            .by(post.author_id)
+            .on_post(post.id)
+            .reading(&words);
+        notifications::record(event).await?;
         MentionSignalled {
             post_id: post.id,
             user_id: row.user_id,

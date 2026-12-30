@@ -11,7 +11,7 @@ use crate::domain::posts::{audience, coauthors, mentions};
 use crate::domain::{accounts, profiles};
 use crate::models::{
     Follow, FollowStatus, FriendRequest, HandleDispute, Introduction, IntroductionStatus, Notification, Post,
-    PostStage, PromotionRequest, RequestStatus, SecurityNotice, User,
+    PostCoauthor, PostStage, PromotionRequest, RequestStatus, SecurityNotice, User,
 };
 
 /// Where a request stands.
@@ -65,10 +65,21 @@ pub async fn actor(viewer: u64, id: u64) -> laravel::Result<Option<PersonSummary
     friends::summary(viewer, id).await
 }
 
-async fn post(viewer: u64, id: u64) -> laravel::Result<Option<Shown>> {
+async fn post(viewer: u64, kind: &str, id: u64) -> laravel::Result<Option<Shown>> {
     let Some(post) = Post::find(id).await? else {
         return Ok(None);
     };
+    // A co-author is asked, and told of a withdrawal, on the screen of shared posts, which
+    // shows them what they may still read.
+    let shared = kind == Kind::CoauthorInvite.name() || kind == Kind::CoauthorWithdrawn.name();
+    if shared {
+        let signs = PostCoauthor::query()
+            .filter(PostCoauthor::post_id.eq(id) & PostCoauthor::user_id.eq(viewer))
+            .exists()
+            .await?;
+
+        return Ok(Shown::at("/posts/coauthoring").filter(|_| signs));
+    }
     let out = matches!(post.stage, PostStage::Published | PostStage::Archived);
     let readable = post.stage != PostStage::Trashed
         && (post.author_id == viewer
@@ -153,13 +164,10 @@ async fn introduction(viewer: u64, id: u64) -> laravel::Result<Option<Shown>> {
     }))
 }
 
-async fn follow(viewer: u64, kind: &str, id: u64) -> laravel::Result<Option<Shown>> {
+async fn follow(viewer: u64, id: u64) -> laravel::Result<Option<Shown>> {
     let Some(row) = Follow::find(id).await?.filter(|row| row.followed_id == viewer) else {
         return Ok(None);
     };
-    if kind != Kind::FollowRequest.name() {
-        return Ok(Shown::at(format!("/profiles/{}", row.follower_id)));
-    }
     let standing = match row.status {
         FollowStatus::Pending => Standing::Open,
         FollowStatus::Active => Standing::Accepted,
@@ -210,8 +218,8 @@ pub async fn resolve(viewer: u64, row: &Notification) -> laravel::Result<Option<
         },
         "friend_request" => friend_request(viewer, row).await?,
         "introduction" => introduction(viewer, id).await?,
-        "follow" => follow(viewer, &row.kind, id).await?,
-        "post" => post(viewer, id).await?,
+        "follow" => follow(viewer, id).await?,
+        "post" => post(viewer, &row.kind, id).await?,
         "comment" => comment(viewer, id).await?,
         "promotion" => promotion(viewer, id).await?,
         _ => None,

@@ -12,6 +12,7 @@ use super::content::{self, Block};
 use super::{cards, list, owned, revisions};
 use crate::config::posts::PostsConfig;
 use crate::domain::friends::{self, PersonSummary};
+use crate::domain::notifications::{self, About, Event, Kind};
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::{accounts, blocking};
 use crate::events::PostSignersChanged;
@@ -164,12 +165,17 @@ pub async fn invite(author: u64, public_id: &str, person: u64) -> laravel::Resul
         if asked.len() as u64 >= laravel::config().section::<PostsConfig>().max_coauthors {
             return Ok(Invited::TooMany);
         }
-        create!(PostCoauthor {
+        let asked = create!(PostCoauthor {
             post_id: post.id,
             user_id: person,
             status: CoauthorStatus::Invited,
         })
         .await?;
+        let key = format!("coauthor_invite:{}", asked.id);
+        let event = Event::new(person, Kind::CoauthorInvite, key, About::Post(post.id))
+            .by(author)
+            .on_post(post.id);
+        notifications::record(event).await?;
 
         Ok(Invited::Done)
     })

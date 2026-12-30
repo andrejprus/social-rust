@@ -9,6 +9,7 @@ use super::audience;
 use super::{life, owned};
 use crate::config::posts::PostsConfig;
 use crate::domain::accounts;
+use crate::domain::notifications::{self, About, Event, Kind};
 use crate::domain::privacy::{self, decide};
 use crate::events::PostExpiring;
 use crate::models::{Post, PostStage, User};
@@ -132,12 +133,23 @@ pub async fn look_after() -> laravel::Result<()> {
         .limit(BATCH)
         .get()
         .await?;
-    for mut post in near.into_iter() {
-        update!(post {
-            expiry_warned_at: Some(now())
+    for post in near.into_iter() {
+        db::transaction(async |_| {
+            let mut post = post.clone();
+            update!(post {
+                expiry_warned_at: Some(now())
+            })
+            .await?;
+            if let Some(ends) = post.expires_at {
+                let key = format!("post_expiring:{}:{}", post.id, ends.as_millisecond());
+                let event = Event::new(post.author_id, Kind::PostExpiring, key, About::Post(post.id))
+                    .on_post(post.id)
+                    .until(ends);
+                notifications::record(event).await?;
+            }
+            PostExpiring { post_id: post.id }.dispatch().await
         })
         .await?;
-        PostExpiring { post_id: post.id }.dispatch().await?;
     }
 
     let over = Post::query()

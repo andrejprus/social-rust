@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::accounts;
 use crate::domain::comments::{self, blocked_with};
+use crate::domain::notifications::{self, About, Event, Kind};
 use crate::domain::shared::{self, Source};
 use crate::models::{Comment, Post, Reaction, User};
 
@@ -420,6 +421,7 @@ pub async fn apply(viewer: u64, target: &Target, sign: &str, on: bool, multiple:
                 .await?;
             }
         }
+        announce(viewer, target).await?;
 
         Ok(())
     })
@@ -427,6 +429,28 @@ pub async fn apply(viewer: u64, target: &Target, sign: &str, on: bool, multiple:
     shared::changed(Source::Reactions).await?;
 
     Ok(true)
+}
+
+/// Tells the writer of the post or reply, once for each person who reacts to it. Who it was is
+/// said only where that person lets the writer know.
+async fn announce(viewer: u64, target: &Target) -> laravel::Result<()> {
+    let (owner, about) = if target.kind == POST {
+        (Some(target.post.author_id), About::Post(target.post.id))
+    } else {
+        let author = Comment::find(target.id).await?.and_then(|row| row.author_id);
+        (author, About::Comment(target.id))
+    };
+    let Some(owner) = owner else {
+        return Ok(());
+    };
+    let key = format!("reaction:{}:{}:{viewer}", target.kind, target.id);
+    let mut event = Event::new(owner, Kind::Reaction, key, about)
+        .by(viewer)
+        .on_post(target.post.id);
+    event.named = prefs::named_to(owner, &[viewer]).await?.contains(&viewer);
+    notifications::record(event).await?;
+
+    Ok(())
 }
 
 /// Removes the reactions to targets that are going away.

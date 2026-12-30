@@ -19,6 +19,7 @@ use super::share;
 use super::view::{self, View, ViewBlock};
 use super::{LANGUAGES, advance, list::excerpt, owned, owned_or_deleted, write};
 use crate::config::posts::PostsConfig;
+use crate::domain::notifications::{self, About as Told, Event, Kind};
 use crate::domain::privacy::{self, decide};
 use crate::domain::{accounts, comments, media, onboarding, reactions};
 use crate::events::{CoauthoredPostWithdrawn, PostChanged, PostWithdrawn};
@@ -441,8 +442,19 @@ pub async fn move_pin(author: u64, public_id: &str, up: bool) -> laravel::Result
 /// Tells that a post stopped being shown, and its co-authors with it.
 pub(crate) async fn withdrawn(post: u64) -> laravel::Result<()> {
     PostWithdrawn { post_id: post }.dispatch().await?;
+    // Before the co-authors are told, or their new notice would be cancelled with the rest.
+    notifications::source_removed(Told::Post(post)).await?;
     let user_ids = coauthors::ids(post).await?;
     if !user_ids.is_empty() {
+        if let Some(gone) = Post::find(post).await? {
+            for user in &user_ids {
+                let key = format!("coauthor_withdrawn:{post}:{}", gone.version);
+                let event = Event::new(*user, Kind::CoauthorWithdrawn, key, Told::Post(post))
+                    .by(gone.author_id)
+                    .on_post(post);
+                notifications::record(event).await?;
+            }
+        }
         CoauthoredPostWithdrawn {
             post_id: post,
             user_ids,

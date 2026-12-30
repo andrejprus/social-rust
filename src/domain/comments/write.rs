@@ -8,8 +8,10 @@ use laravel::model::{create, update};
 use laravel::storage;
 use laravel::time::Timestamp;
 
+use super::notify;
 use super::{Access, Closed, MAX_BODY, MAX_HANDLES, curation, find, handles_in, hidden_handles, quote, unmasked};
 use crate::domain::feed::sync;
+use crate::domain::notifications::{self, About};
 use crate::domain::posts::{audience, mentions};
 use crate::domain::privacy::policy;
 use crate::domain::{handles, media, reactions};
@@ -242,6 +244,7 @@ pub async fn create(access: &Access, draft: Draft) -> laravel::Result<Result<u64
         for user in &mentioned {
             address(id, *user, MENTION).await?;
         }
+        notify::written(&access.post, &comment, access.viewer, answered, &mentioned).await?;
         sync::record(access.post.id, "counters").await?;
 
         Ok(id)
@@ -326,6 +329,7 @@ pub async fn edit(
             .filter(CommentAddressee::user_id.is_in(gone.clone()))
             .delete()
             .await?;
+        notify::named(&access.post, &comment, access.viewer, &added).await?;
         for user in &added {
             address(comment.id, *user, MENTION).await?;
         }
@@ -387,6 +391,7 @@ pub async fn delete(viewer: u64, id: u64) -> laravel::Result<Option<bool>> {
     let post = row.post_id;
     let picture = db::transaction(async |_| {
         let picture = empty(row.clone()).await?;
+        notifications::source_removed(About::Comment(row.id)).await?;
         sync::record(post, "counters").await?;
 
         Ok(picture)

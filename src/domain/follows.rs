@@ -10,6 +10,7 @@ use serde::Serialize;
 
 use crate::config::friends::FriendsConfig;
 use crate::domain::friends::{self, PersonSummary, requests};
+use crate::domain::notifications::{self, About, Event, Kind};
 use crate::domain::privacy::{self, policy, profile, scope};
 use crate::domain::scroll::Scrolled;
 use crate::domain::shared::{self, Source};
@@ -154,6 +155,7 @@ pub async fn follow_via(viewer: u64, author: u64, via: &str) -> laravel::Result<
                 .await?;
             }
         }
+        announce(viewer, author, status).await?;
 
         Ok(if status == FollowStatus::Active {
             Followed::Followed
@@ -168,6 +170,27 @@ pub async fn follow_via(viewer: u64, author: u64, via: &str) -> laravel::Result<
         Err(error) if db::is_unique_violation(&error) => Ok(Followed::Already),
         other => other,
     }
+}
+
+/// Tells the author of a new follower, once for each, or of a request to answer.
+async fn announce(viewer: u64, author: u64, status: FollowStatus) -> laravel::Result<()> {
+    let Some(row) = find(viewer, author).await? else {
+        return Ok(());
+    };
+    let event = if status == FollowStatus::Active {
+        Event::new(
+            author,
+            Kind::NewFollower,
+            format!("follower:{viewer}"),
+            About::Person(viewer),
+        )
+    } else {
+        let key = format!("follow_request:{}:{}", row.id, row.updated_at.as_millisecond());
+        Event::new(author, Kind::FollowRequest, key, About::Follow(row.id))
+    };
+    notifications::record(event.by(viewer)).await?;
+
+    Ok(())
 }
 
 /// Stops following and withdraws waiting requests. A refusal stays on record, and the

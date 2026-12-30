@@ -157,6 +157,8 @@ Events that concern an account are recorded once per recipient, together with th
 
 The bell in the header counts unread events (past 99 it shows `99+`) and opens the latest ones; `/notifications` holds the history by day in the reader's time zone, with filters by status, type, source and priority. A row can be marked read or unread, pinned, hidden until later or deleted, and friend requests, introductions and follow requests can be answered from it. Everything read up to a moment can be cleared at once, and other tabs of the same browser follow. An event whose source is gone or no longer visible says only that.
 
+People are told of friend requests and their acceptance, introductions, followers and follow requests, mentions, replies and comments, branches they follow and questions solved there, reactions, co-author invitations and withdrawals, requests to reuse their words, and posts about to end. A refusal or a block is never told, and a reply written without a name stays without one.
+
 ## Blocking
 
 A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and the query form of the rule leaves them out. The counts of who sees a part of a profile leave out those the owner blocked, but not those who blocked the owner, so that no number tells of a block. The other person is never told. Whether a block still runs is decided by the clock at read time. When a block ends, a pause of `BLOCK_REQUEST_PAUSE_DAYS` days (7 by default) is recorded; until it is over neither of the two can send the other a friend request. The demo accounts `user9` and `user7` block `user10` and `user8`, and `user6` quiets `user5`. A quiet restriction cuts nothing and tells nobody: the restricted person's friend requests and introductions are simply not shown to whoever set it.
@@ -223,12 +225,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.54**
+**Current version 04.55**
 
 ### 2026-12-30
 
 #### Notifications
 
+- **04.55** · Notifications for friend requests and introductions, followers, mentions, replies, reactions, co-authoring, consent requests, solved questions and posts that are about to end.
 - **04.54** · Friend requests, introductions and follow requests can be answered from their notification.
 - **04.53** · The bell in the header shows the number of unread events and the latest ones, and stays in step across tabs.
 - **04.52** · A notification page with filters, day groups, read and unread, pinning, hiding until later and deleting.

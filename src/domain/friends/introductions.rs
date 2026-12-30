@@ -9,6 +9,7 @@ use serde::Serialize;
 
 use super::{PersonSummary, are_friends, befriend, pair, summary};
 use crate::config::friends::FriendsConfig;
+use crate::domain::notifications::{self, About, Event, Kind};
 use crate::domain::privacy::policy;
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::shared::{self, Source};
@@ -74,6 +75,19 @@ async fn open_to(one: u64, other: u64) -> laravel::Result<bool> {
     Ok(!refused && !switches.requests_paused && switches.who_can_request != WhoCanRequest::Nobody)
 }
 
+/// Tells the two that they are asked, once for this asking.
+async fn asked(row: &Introduction) -> laravel::Result<()> {
+    for user in [row.first_id, row.second_id] {
+        let key = format!("introduction:{}:{}", row.id, row.expires_at.as_millisecond());
+        let event = Event::new(user, Kind::Introduction, key, About::Introduction(row.id))
+            .by(row.introducer_id)
+            .until(row.expires_at);
+        notifications::record(event).await?;
+    }
+
+    Ok(())
+}
+
 pub async fn introduce(introducer: u64, one: u64, other: u64) -> laravel::Result<Introduced> {
     shared::then_changed(Source::Graph, async {
         if one == other || !are_friends(introducer, one).await? || !are_friends(introducer, other).await? {
@@ -126,11 +140,12 @@ pub async fn introduce(introducer: u64, one: u64, other: u64) -> laravel::Result
                         expires_at: expires,
                     })
                     .await?;
+                    asked(&row).await?;
 
                     Ok(Introduced::Done)
                 }
                 None => {
-                    create!(Introduction {
+                    let row = create!(Introduction {
                         introducer_id: introducer,
                         first_id: first,
                         second_id: second,
@@ -138,6 +153,7 @@ pub async fn introduce(introducer: u64, one: u64, other: u64) -> laravel::Result
                         expires_at: expires,
                     })
                     .await?;
+                    asked(&row).await?;
 
                     Ok(Introduced::Done)
                 }
