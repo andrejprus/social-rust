@@ -63,3 +63,4 @@ pub mod thread_follows;
 pub mod thread_settings;
 pub mod two_factor;
 pub mod verification;
+pub mod version;
