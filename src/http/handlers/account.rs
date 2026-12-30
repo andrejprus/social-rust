@@ -1,6 +1,7 @@
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
+use laravel::model::update;
 use laravel::prelude::*;
 use laravel::validation::{InvalidInput, invalid};
 use laravel::{db, lang};
@@ -9,6 +10,7 @@ use crate::domain::accounts;
 use crate::domain::email_verification;
 use crate::domain::login as sign_in;
 use crate::domain::notifications::push;
+use crate::domain::password_reset;
 use crate::domain::passwords::{self, NewPassword, POLICY};
 use crate::domain::registration::normalize_email;
 use crate::domain::security;
@@ -52,7 +54,11 @@ pub async fn security(Authenticated(user): Authenticated<User>) -> laravel::Resu
 
     Ok(inertia::render(
         "Settings/Security",
-        props! { "passwordPolicy" => POLICY, "notices" => notices },
+        props! {
+            "passwordPolicy" => POLICY,
+            "passwordChangedAt" => user.password_changed_at,
+            "notices" => notices,
+        },
     ))
 }
 
@@ -89,7 +95,14 @@ pub async fn update_password(
         invalid!(password => lang::get!("password.same_as_login"));
     }
 
+    password_reset::cancel_open(user.id).await?;
     auth.update_password(&form.password).await?;
+    update!(
+        User::query().filter(User::id.eq(user.id)) {
+            password_changed_at: Some(laravel::now().timestamp()),
+        }
+    )
+    .await?;
     let current = sessions::current_id(request.session()?);
     sessions::end_others(user.id, current.as_deref(), Reason::PasswordChanged).await?;
     push::detach_others(user.id, device.as_deref()).await?;

@@ -46,7 +46,13 @@ function Notices({ notices }: { notices: Notice[] }) {
     );
 }
 
-export default function Security({ passwordPolicy, notices }: { passwordPolicy: PasswordPolicy; notices: Notice[] }) {
+interface Props {
+    passwordPolicy: PasswordPolicy;
+    passwordChangedAt: string | null;
+    notices: Notice[];
+}
+
+export default function Security({ passwordPolicy, passwordChangedAt, notices }: Props) {
     const t = useT();
     const user = usePage().props.user!;
     const email = useForm({ email: user.email });
@@ -88,6 +94,14 @@ export default function Security({ passwordPolicy, notices }: { passwordPolicy: 
                     });
                 }}
             >
+                <p className="muted">
+                    {passwordChangedAt ? (
+                        <When text="settings.password_changed_on" at={passwordChangedAt} />
+                    ) : (
+                        t('settings.password_change_unrecorded')
+                    )}
+                </p>
+                <p className="muted">{t('settings.password_signs_out')}</p>
                 <PasswordField
                     label={t('field.current_password')}
                     name="current_password"

@@ -39,6 +39,8 @@ pub struct User {
     pub status: AccountStatus,
     pub newsletter: bool,
     pub last_login_at: Option<Timestamp>,
+    /// Null until a password is set after this was first recorded.
+    pub password_changed_at: Option<Timestamp>,
     /// A temporary block; deleting an account removes it instead.
     pub frozen_until: Option<Timestamp>,
     pub created_at: Timestamp,

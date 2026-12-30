@@ -178,6 +178,7 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
         status: AccountStatus::Active,
         newsletter: demo.newsletter,
         last_login_at: Some(verified_at),
+        password_changed_at: Some(user.password_changed_at.unwrap_or(verified_at)),
     })
     .await?;
     seed_sign_in_history(user.id).await?;

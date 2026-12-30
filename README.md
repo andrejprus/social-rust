@@ -273,9 +273,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.58**
+**Current version 05.60**
 
 ### 2026-12-30
+
+#### Security
+
+- **05.60** · The security screen shows when your password last changed and says that a new one logs you out elsewhere
+- **05.59** · A password reset link stops working once you change your password in settings
 
 #### Profile
 

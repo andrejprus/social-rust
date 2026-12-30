@@ -117,6 +117,7 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
             gender: account.gender.clone(),
             newsletter: account.newsletter,
             status: AccountStatus::PendingEmail,
+            password_changed_at: Some(laravel::now().timestamp()),
         })
         .await?;
         create!(ProfileDraft {

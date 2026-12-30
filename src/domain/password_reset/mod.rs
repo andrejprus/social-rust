@@ -95,6 +95,22 @@ impl Mailable for ResetLinkMail {
     }
 }
 
+/// Kills the links that were not used yet: whatever changes how an account is entered calls this.
+pub async fn cancel_open(user: u64) -> laravel::Result<()> {
+    update!(
+        PasswordReset::query().filter(
+            PasswordReset::user_id.eq(user)
+                & PasswordReset::used_at.is_null()
+                & PasswordReset::cancelled_at.is_null()
+        ) {
+            cancelled_at: Some(Timestamp::from(laravel::now())),
+        }
+    )
+    .await?;
+
+    Ok(())
+}
+
 /// Mails a link if the address has an account. The outcome looks the same either way.
 pub async fn request_link(passwords: &Passwords<User>, email: &str) -> laravel::Result<()> {
     if let Err(limit) =
@@ -109,16 +125,7 @@ pub async fn request_link(passwords: &Passwords<User>, email: &str) -> laravel::
             let now = Timestamp::from(laravel::now());
             let public_id = str::random(32);
             // A new link replaces every earlier one.
-            update!(
-                PasswordReset::query().filter(
-                    PasswordReset::user_id.eq(user.id)
-                        & PasswordReset::used_at.is_null()
-                        & PasswordReset::cancelled_at.is_null()
-                ) {
-                    cancelled_at: Some(now),
-                }
-            )
-            .await?;
+            cancel_open(user.id).await?;
             let reset = create!(PasswordReset {
                 public_id: public_id.clone(),
                 user_id: user.id,
@@ -211,6 +218,7 @@ pub async fn complete(
             User::query().filter(User::id.eq(user.id) & User::email.eq(user.email.clone())) {
                 password: hash.clone(),
                 remember_token: None,
+                password_changed_at: Some(now),
             }
         )
         .await?;
