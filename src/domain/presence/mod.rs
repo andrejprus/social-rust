@@ -272,6 +272,16 @@ pub async fn statuses(viewer: u64, ids: &[u64]) -> laravel::Result<HashMap<u64, 
     }
 
     let time = now();
+    let away: Vec<u64> = shown.iter().copied().filter(|id| !active.contains_key(id)).collect();
+    let last: HashMap<u64, i64> = if away.is_empty() {
+        HashMap::new()
+    } else {
+        let read: Vec<Option<i64>> = cache::many(away.iter().map(|id| last_key(*id)).collect::<Vec<_>>()).await?;
+        away.into_iter()
+            .zip(read)
+            .filter_map(|(id, last)| Some((id, last?)))
+            .collect()
+    };
     for id in shown {
         let row = rows.get(&id);
         let by_hand = row.and_then(manual);
@@ -292,9 +302,7 @@ pub async fn statuses(viewer: u64, ids: &[u64]) -> laravel::Result<HashMap<u64, 
             (_, None) => State::Offline,
         };
         let seen = match state {
-            State::Offline => cache::get::<i64>(&last_key(id))
-                .await?
-                .and_then(|last| rounded(last, time.as_second())),
+            State::Offline => last.get(&id).and_then(|last| rounded(*last, time.as_second())),
             _ => None,
         };
         let reason = row

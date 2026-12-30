@@ -1,18 +1,20 @@
 # Changelog
 
-**Current version 05.42**
+**Current version 05.44**
 
 ## 2026-12-30
+
+### Online status
+
+- **05.44** · Leave anybody out of your status by handle
+- **05.43** · A status that cannot be read again says so instead of staying online
+- **05.40** · Friends online lists friends by the status they show
+- **05.39** · Choose who sees that you are online, set do not disturb or invisible, keep ready hours and leave out a person or a device
 
 ### Getting started
 
 - **05.42** · A list of first things to try, and the choice to keep your feed empty for now
 - **05.41** · A short tour after sign-up: whom to follow, privacy, a first post and pinned sections, which you can skip, finish where you like or take again
-
-### Online status
-
-- **05.40** · Friends online lists friends by the status they show
-- **05.39** · Choose who sees that you are online, set do not disturb or invisible, keep ready hours and leave out a person or a device
 
 ### Invitations
 

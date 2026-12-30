@@ -328,7 +328,9 @@ fn online(route: &mut Router) {
     route
         .get("/presence/status", presence::status)
         .middleware(Throttle::per_minute(60).bucket("presence-status"));
-    route.get("/friends/presence", presence::index);
+    route
+        .get("/friends/presence", presence::index)
+        .middleware(Throttle::per_minute(30).bucket("presence-friends"));
     route.get("/settings/presence", presence::edit);
     route
         .put("/settings/presence", presence::update)

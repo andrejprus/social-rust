@@ -3924,5 +3924,9 @@
     "welcome.no_tasks": "No such tasks",
     "welcome.no_tasks_text": "Clear the filter to see the whole list.",
     "flash.welcome_skipped": "Tour skipped. Getting started is in the account menu when you want it.",
-    "flash.welcome_finished": "Tour finished."
+    "flash.welcome_finished": "Tour finished.",
+    "settings.presence": "Online status",
+    "presence.exclude_handle": "Or anybody else, by handle",
+    "presence.unknown_handle": "Nobody with that handle can be found.",
+    "presence.first_friends": "Only the first :count friends are listed here."
 }

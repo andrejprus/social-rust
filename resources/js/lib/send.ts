@@ -6,9 +6,9 @@ export interface Answer<T> {
     data: T | null;
 }
 
-/** The answer kept the session going too, unless the request was marked as running by itself. */
-function used(response: Response, headers: Record<string, string> = {}) {
-    if (response.ok && !headers['X-Background']) window.dispatchEvent(new Event(USED));
+/** The answer kept the session going too. */
+function used(response: Response) {
+    if (response.ok) window.dispatchEvent(new Event(USED));
 }
 
 /** The token the server puts in a cookie for requests of this page. */
@@ -35,7 +35,7 @@ export async function sendJson<T>(
         body: JSON.stringify(body),
     });
     const data = (await response.json().catch(() => null)) as T | null;
-    used(response, extra);
+    used(response);
 
     return { status: response.status, data };
 }
@@ -47,7 +47,7 @@ export async function getJson<T>(url: string, headers: Record<string, string> = 
         headers: { Accept: 'application/json', ...headers },
     });
     const data = (await response.json().catch(() => null)) as T | null;
-    used(response, headers);
+    used(response);
 
     return { status: response.status, data };
 }

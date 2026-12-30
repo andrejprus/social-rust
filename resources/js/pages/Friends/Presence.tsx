@@ -16,6 +16,7 @@ const states: PresenceState[] = ['online', 'busy', 'away', 'offline', 'unknown']
 export default function FriendsPresence({
     people,
     total,
+    more,
     counts,
     filters,
     previous,
@@ -23,6 +24,8 @@ export default function FriendsPresence({
 }: {
     people: { person: PersonSummary; status: PresenceStatus | null }[];
     total: number;
+    /** The most friends looked at, where there are more. */
+    more: number | null;
     counts: Record<PresenceState, number>;
     filters: { state: string };
     previous: string | null;
@@ -75,6 +78,7 @@ export default function FriendsPresence({
                     ))}
                 </ul>
             )}
+            {more && <p className="muted">{t('presence.first_friends', { count: more })}</p>}
             <Pager label={t('presence.friends_title')} previous={previous} next={next} />
         </>
     );

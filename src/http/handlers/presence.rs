@@ -11,6 +11,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
 use crate::domain::presence::{self, Choices, State};
+use crate::domain::profiles::{self, Seen};
 use crate::domain::{circles, friends, login, sessions};
 use crate::models::User;
 
@@ -90,6 +91,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(shown): Query
         counts.insert(name.to_owned(), count.into());
     }
     let total = people.len();
+    let more = ids.len() > MAX_FRIENDS;
     let matching: Vec<_> = people
         .into_iter()
         .filter(|person| wanted.is_empty() || key(state_of(person.id)) == wanted)
@@ -114,6 +116,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(shown): Query
         props! {
             "people" => items,
             "total" => total,
+            "more" => more.then_some(MAX_FRIENDS),
             "counts" => counts,
             "filters" => json!({ "state": wanted }),
             "previous" => (page > 1).then(|| address(page - 1)),
@@ -150,7 +153,8 @@ pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) ->
                 "scheduleDays": row.as_ref().map_or(31, |row| row.schedule_days),
                 "scheduleFrom": row.as_ref().map_or(540, |row| row.schedule_from),
                 "scheduleTo": row.as_ref().map_or(1080, |row| row.schedule_to),
-                "timezone": row.as_ref().map(|row| row.timezone.clone()),
+                // Only hours in force have a zone the owner chose; else the browser's is offered.
+                "timezone": row.as_ref().filter(|row| row.schedule_enabled).map(|row| row.timezone.clone()),
             }),
             "manual" => json!({
                 "status": row.as_ref().and_then(presence::manual),
@@ -266,18 +270,30 @@ pub async fn manual(Authenticated(user): Authenticated<User>, Valid(form): Valid
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Exclusion {
-    user: u64,
+    user: Option<u64>,
+    /// Anybody whose card the owner can see, friend or not.
+    #[validate(max_length(64))]
+    handle: Option<String>,
 }
 
 pub async fn store_exclusion(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<Exclusion>,
 ) -> laravel::Result<Redirect> {
-    // Only friends are offered, so that no other account can be probed by its number.
-    if !friends::are_friends(user.id, form.user).await? {
-        return Err(invalid("user", lang::get!("presence.bad_choice")));
-    }
-    presence::exclude(user.id, form.user).await?;
+    let handle = form
+        .handle
+        .map(|handle| handle.trim().trim_start_matches('@').to_lowercase())
+        .filter(|handle| !handle.is_empty());
+    let other = match (handle, form.user) {
+        (Some(handle), _) => match profiles::seen_at(&handle, Some(user.id)).await? {
+            Some((Seen::Card(_), owner)) => owner,
+            _ => return Err(invalid("handle", lang::get!("presence.unknown_handle"))),
+        },
+        // By number only friends, so that no other account can be probed by counting up.
+        (None, Some(other)) if friends::are_friends(user.id, other).await? => other,
+        _ => return Err(invalid("user", lang::get!("presence.bad_choice"))),
+    };
+    presence::exclude(user.id, other).await?;
 
     Ok(saved())
 }

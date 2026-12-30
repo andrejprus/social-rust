@@ -31,7 +31,7 @@ interface Props extends AppFrame {
 export default function AppLayout({ title, children, sidebars = true, endless = false, mainClass = '' }: Props) {
     const t = useT();
     const { user } = usePage().props;
-    useHeartbeat(Boolean(user));
+    useHeartbeat(user?.handle ? user.id : null);
     const main = useRef<HTMLElement>(null);
     usePageFade(main);
 

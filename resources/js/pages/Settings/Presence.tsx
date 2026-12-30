@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import { AppIcon, type IconName } from '../../components/AppIcon';
@@ -9,7 +9,7 @@ import { ListAudienceFields, type ListAudience } from '../../components/ListAudi
 import { presenceIcons } from '../../components/PresenceMark';
 import { PersonRow } from '../../components/PersonRow';
 import { Select } from '../../components/Select';
-import { Button, EmptyState } from '../../components/ui';
+import { Button, EmptyState, Field } from '../../components/ui';
 import { When } from '../../components/When';
 import { inSettings } from '../../layouts/frames';
 import { useAction } from '../../lib/action';
@@ -92,6 +92,8 @@ export default function PresenceSettings({
         timezone: settings.timezone ?? 'UTC',
     });
     const [person, setPerson] = useState('');
+    const [handle, setHandle] = useState('');
+    const { errors } = usePage().props;
     const { setData } = form;
 
     // Until a zone is saved, the browser's own is offered. The server does not know it.
@@ -274,11 +276,17 @@ export default function PresenceSettings({
                     title={t('presence.excluded_title')}
                     icon="hide"
                     onSubmit={() => {
-                        if (!person) return;
+                        if (!person && !handle) return;
                         router.post(
                             '/settings/presence/exclusions',
-                            { user: Number(person) },
-                            action.track('exclude', { preserveScroll: true, onSuccess: () => setPerson('') }),
+                            handle ? { handle } : { user: Number(person) },
+                            action.track('exclude', {
+                                preserveScroll: true,
+                                onSuccess: () => {
+                                    setPerson('');
+                                    setHandle('');
+                                },
+                            }),
                         );
                     }}
                 >
@@ -295,7 +303,14 @@ export default function PresenceSettings({
                         onChange={setPerson}
                         disabled={candidates.length === 0}
                     />
-                    <Button icon="hide" busy={action.running === 'exclude'} disabled={!person}>
+                    <Field
+                        label={t('presence.exclude_handle')}
+                        name="handle"
+                        value={handle}
+                        onChange={(event) => setHandle(event.target.value)}
+                        error={errors.handle}
+                    />
+                    <Button icon="hide" busy={action.running === 'exclude'} disabled={!person && !handle}>
                         {t('presence.exclude')}
                     </Button>
                 </Form>
