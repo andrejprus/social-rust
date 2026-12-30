@@ -29,6 +29,7 @@ pub mod registration;
 pub mod retention;
 pub mod scroll;
 pub mod security;
+pub mod sessions;
 pub mod shared;
 pub mod starter_sets;
 

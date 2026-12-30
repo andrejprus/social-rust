@@ -5,6 +5,7 @@ use laravel::prelude::*;
 
 use crate::domain::login::{self, DEVICE_COOKIE, Unfinished};
 use crate::domain::notifications::push;
+use crate::domain::sessions::{self, Origin};
 use crate::http::handlers::verification;
 use crate::models::User;
 
@@ -51,6 +52,15 @@ pub async fn complete(user: &User, request: &Request) -> laravel::Result<Redirec
     login::record_sign_in(user).await?;
     let device = login::record_device(user, request.cookie(DEVICE_COOKIE), request.header("user-agent")).await?;
     push::claim_device(user.id, &device).await?;
+    let origin = Origin {
+        device: &device,
+        user_agent: request.header("user-agent").unwrap_or_default(),
+        ip: request.ip(),
+        // Known from the next request on, which brings the cookie.
+        remembered: false,
+    };
+    let session = sessions::start(user.id, &origin).await?;
+    request.session()?.put(sessions::KEY, session);
 
     Ok(destination(user, request).await?.with_cookie(device_cookie(device)))
 }

@@ -46,7 +46,9 @@ pub use friendship::{
 };
 pub use insight::{DailyReach, DailyReachFactory, ReadingSession, ReadingSessionFactory, ViewEvent, ViewEventFactory};
 pub use link_card::{LinkCard, LinkCardFactory, LinkStatus, PostLinkCard};
-pub use login::{LoginDevice, LoginDeviceFactory, SecurityNotice, SecurityNoticeFactory};
+pub use login::{
+    DeviceSession, DeviceSessionFactory, LoginDevice, LoginDeviceFactory, SecurityNotice, SecurityNoticeFactory,
+};
 pub use media::{MEDIA_DISK, MediaAsset, MediaAssetFactory, MediaStatus};
 pub use navigation::{NavigationPreference, NavigationPreferenceFactory};
 pub use notification::{

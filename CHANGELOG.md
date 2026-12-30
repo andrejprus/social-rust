@@ -1,8 +1,13 @@
 # Changelog
 
-**Current version 05.20**
+**Current version 05.22**
 
 ## 2026-12-30
+
+### Sessions
+
+- **05.22** · Sessions that were ended or ran out are refused, and signing in again leads back to the page asked for
+- **05.21** · A session ends at the latest 30 days after the password was entered, also in a remembered browser
 
 ### People
 

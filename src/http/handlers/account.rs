@@ -12,6 +12,7 @@ use crate::domain::notifications::push;
 use crate::domain::passwords::{self, NewPassword, POLICY};
 use crate::domain::registration::normalize_email;
 use crate::domain::security;
+use crate::domain::sessions::{self, Reason};
 use crate::models::User;
 
 #[laravel::input]
@@ -88,6 +89,8 @@ pub async fn update_password(
     }
 
     auth.update_password(&form.password).await?;
+    let current = sessions::current_id(request.session()?);
+    sessions::end_others(user.id, current.as_deref(), Reason::PasswordChanged).await?;
     push::detach_others(user.id, device.as_deref()).await?;
 
     Ok(Redirect::back().with("status", lang::get!("flash.password_updated")))
@@ -101,6 +104,8 @@ pub async fn logout_other_sessions(
     let form: CurrentPassword = request.validate().await?;
     let device = request.cookie(sign_in::DEVICE_COOKIE);
     auth.logout_other_devices(&form.password).await?;
+    let current = sessions::current_id(request.session()?);
+    sessions::end_others(user.id, current.as_deref(), Reason::Others).await?;
     push::detach_others(user.id, device.as_deref()).await?;
 
     Ok(Redirect::back().with("status", lang::get!("flash.other_sessions_logged_out")))

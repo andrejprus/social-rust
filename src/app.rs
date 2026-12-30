@@ -16,6 +16,7 @@ use crate::config::notifications::NotificationsConfig;
 use crate::config::onboarding::OnboardingConfig;
 use crate::config::posts::PostsConfig;
 use crate::config::reaction_sets::ReactionSetsConfig;
+use crate::config::security::SecurityConfig;
 use crate::config::ssr::SsrConfig;
 use crate::config::verification::VerificationConfig;
 use crate::http::middleware::{HandleInertiaRequests, guard_sessions, refresh_own_choices};
@@ -105,6 +106,12 @@ pub fn configure() -> ApplicationBuilder {
                 recovery_request_days: env.get("RECOVERY_REQUEST_KEPT_DAYS").unwrap_or(180),
                 login_device_days: env.get("LOGIN_DEVICE_KEPT_DAYS").unwrap_or(365),
                 security_notice_days: env.get("SECURITY_NOTICE_KEPT_DAYS").unwrap_or(365),
+            });
+            config.set(SecurityConfig {
+                session_absolute_hours: env.get("SESSION_ABSOLUTE_HOURS").unwrap_or(720),
+                max_sessions: env.get("MAX_SESSIONS").unwrap_or(10),
+                fresh_auth_minutes: env.get("FRESH_AUTH_MINUTES").unwrap_or(15),
+                session_record_days: env.get("SESSION_RECORD_KEPT_DAYS").unwrap_or(90),
             });
             config.set(SsrConfig {
                 url: env

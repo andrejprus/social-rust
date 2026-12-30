@@ -12,6 +12,7 @@ pub mod onboarding;
 pub mod posts;
 mod queue;
 pub mod reaction_sets;
+pub mod security;
 pub mod services;
 pub mod ssr;
 pub mod verification;

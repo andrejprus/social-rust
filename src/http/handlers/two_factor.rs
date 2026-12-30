@@ -7,7 +7,9 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::domain::login as sign_in;
+use crate::domain::notifications::push;
 use crate::domain::security::{self, SecurityEvent};
+use crate::domain::sessions::{self, Reason};
 use crate::http::handlers::auth;
 use crate::http::handlers::landing;
 use crate::models::User;
@@ -76,8 +78,21 @@ pub async fn enable(two_factor: TwoFactor<User>) -> laravel::Result<Redirect> {
     Ok(Redirect::back())
 }
 
-pub async fn confirm(two_factor: TwoFactor<User>, form: Valid<ConfirmTwoFactor>) -> laravel::Result<Redirect> {
+/// Turning two-factor on or off ends the account's other sessions; this records it.
+async fn end_others(user: &User, request: &Request) -> laravel::Result<()> {
+    let current = sessions::current_id(request.session()?);
+    sessions::end_others(user.id, current.as_deref(), Reason::TwoFactorChanged).await?;
+    push::detach_others(user.id, request.cookie(sign_in::DEVICE_COOKIE).as_deref()).await
+}
+
+pub async fn confirm(
+    Authenticated(user): Authenticated<User>,
+    two_factor: TwoFactor<User>,
+    request: Request,
+) -> laravel::Result<Redirect> {
+    let form: ConfirmTwoFactor = request.validate().await?;
     two_factor.confirm(&form.code).await?;
+    end_others(&user, &request).await?;
 
     Ok(Redirect::back().with("status", lang::get!("flash.two_factor_enabled")))
 }
@@ -96,8 +111,16 @@ pub async fn regenerate_recovery_codes(
     Ok(Redirect::back().with("status", lang::get!("flash.recovery_codes_regenerated")))
 }
 
-pub async fn disable(two_factor: TwoFactor<User>) -> laravel::Result<Redirect> {
+pub async fn disable(
+    Authenticated(user): Authenticated<User>,
+    two_factor: TwoFactor<User>,
+    request: Request,
+) -> laravel::Result<Redirect> {
     two_factor.disable().await?;
+    // Only enabled two-factor was part of what keeps sessions signed in.
+    if user.two_factor.is_some() {
+        end_others(&user, &request).await?;
+    }
 
     Ok(Redirect::back().with("status", lang::get!("flash.two_factor_disabled")))
 }

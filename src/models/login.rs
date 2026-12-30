@@ -1,5 +1,5 @@
 use laravel::model::{Faker, IntoCreate, create, factory, model};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 
 /// A browser an account has signed in from.
 #[model]
@@ -8,6 +8,8 @@ pub struct LoginDevice {
     pub user_id: u64,
     pub device: String,
     pub user_agent: Option<String>,
+    pub signed_in_at: Option<Timestamp>,
+    pub remember_revoked_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -47,6 +49,50 @@ impl SecurityNoticeFactory {
             user_id: 0_u64,
             kind: "new_device",
             user_agent: Some(fake.name()),
+        })
+    }
+}
+
+/// One browser session of an account, open or ended.
+#[model]
+pub struct DeviceSession {
+    pub id: u64,
+    pub public_id: String,
+    pub user_id: u64,
+    #[serde(skip)]
+    pub device: String,
+    pub browser: String,
+    pub os: String,
+    pub region: Option<String>,
+    pub ip_masked: String,
+    pub remembered: bool,
+    pub pending: bool,
+    pub last_active_at: Timestamp,
+    pub expires_at: Timestamp,
+    pub revoked_at: Option<Timestamp>,
+    pub revoked_reason: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(DeviceSession)]
+pub struct DeviceSessionFactory;
+
+impl DeviceSessionFactory {
+    /// An open session. Set `user_id` to the account's.
+    fn definition(_: &mut Faker) -> impl IntoCreate<DeviceSession> {
+        let now = laravel::now().timestamp();
+        create!(DeviceSession {
+            public_id: laravel::str::random(32),
+            user_id: 0_u64,
+            device: laravel::str::random(40),
+            browser: "firefox",
+            os: "linux",
+            ip_masked: "203.0.*.*",
+            remembered: false,
+            pending: false,
+            last_active_at: now,
+            expires_at: now + (24 * 30).hours(),
         })
     }
 }

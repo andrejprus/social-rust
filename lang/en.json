@@ -824,6 +824,7 @@
     "section.unavailable_title": "Not available yet",
     "section.videos": "You cannot watch or share videos yet.",
     "settings.avatar_hint": "JPEG, PNG or WebP, up to 2 MB.",
+    "session.ended": "Your session has ended. Log in again to continue.",
     "security.notices": "Recent security events",
     "security.none": "Nothing has happened that you need to know about.",
     "security.on": ":date",

@@ -3,7 +3,9 @@
 use laravel::time::{Timestamp, ToSpan};
 
 use crate::config::accounts::AccountsConfig;
-use crate::models::{LoginDevice, PasswordReset, RecoveryRequest, SecurityNotice};
+use crate::config::security::SecurityConfig;
+use crate::domain::sessions;
+use crate::models::{DeviceSession, LoginDevice, PasswordReset, RecoveryRequest, SecurityNotice};
 
 /// The longest a browser stays remembered. Forgetting it sooner would report it as new again and
 /// take away its own allowance of attempts.
@@ -29,6 +31,12 @@ pub async fn prune_sign_in_records() -> laravel::Result<u64> {
         .await?;
     pruned += LoginDevice::query()
         .filter(LoginDevice::updated_at.lt(before(kept.login_device_days.max(REMEMBERED_DAYS + 1))))
+        .delete()
+        .await?;
+    sessions::sweep(None).await?;
+    let ended = before(config.section::<SecurityConfig>().session_record_days);
+    pruned += DeviceSession::query()
+        .filter(DeviceSession::revoked_at.lt(Some(ended)))
         .delete()
         .await?;
     pruned += SecurityNotice::query()

@@ -20,6 +20,7 @@ mod posts;
 mod privacy;
 mod reaction_sets;
 mod reactions;
+mod sessions;
 mod states;
 
 pub use blocking::blocking_states;
@@ -174,6 +175,7 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
     })
     .await?;
     seed_sign_in_history(user.id).await?;
+    sessions::demo(user.id, number).await?;
     seed_confirmed_address(user.id, email).await?;
     onboarding::completed(&user, demo.handle, demo.bio, demo.audiences, number).await?;
     navigation::demo(&user, number).await?;

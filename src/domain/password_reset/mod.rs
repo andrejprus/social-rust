@@ -16,6 +16,7 @@ use laravel::{db, lang, str};
 use crate::config::accounts::AccountsConfig;
 use crate::domain::passwords;
 use crate::domain::security::{self, SecurityEvent};
+use crate::domain::sessions::{self, Reason};
 use crate::models::{PasswordReset, RecoveryRequest, User};
 
 pub const LINK_MINUTES: i64 = 30;
@@ -218,6 +219,7 @@ pub async fn complete(
         }
         let user = User::find_or_fail(user.id).await?;
 
+        sessions::end_others(user.id, None, Reason::PasswordReset).await?;
         // The mail below says it; this keeps it with the other things the owner was told.
         security::note(&user, SecurityEvent::PasswordReset).await?;
         let login_url = format!("{}/login", laravel::config().app.url);
