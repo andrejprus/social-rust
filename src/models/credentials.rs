@@ -13,6 +13,8 @@ pub enum ChangeStage {
     Cancelled,
     /// The new address could not be taken.
     Failed,
+    /// Taken back from the address it left.
+    Disputed,
 }
 
 impl ChangeStage {
@@ -23,6 +25,7 @@ impl ChangeStage {
             Self::Completed => "completed",
             Self::Cancelled => "cancelled",
             Self::Failed => "failed",
+            Self::Disputed => "disputed",
         }
     }
 
@@ -47,6 +50,9 @@ pub struct AccountChange {
     pub old_confirmed_at: Option<Timestamp>,
     pub completed_at: Option<Timestamp>,
     pub cancelled_at: Option<Timestamp>,
+    /// Until when the left address can take the change back, and is kept for the account.
+    pub revert_until: Option<Timestamp>,
+    pub disputed_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -77,6 +83,7 @@ impl AccountChangeFactory {
                 .stage(ChangeStage::Completed.as_str())
                 .old_confirmed_at(laravel::now())
                 .completed_at(laravel::now())
+                .revert_until(Some(laravel::now() + (7 * 24).hours()))
         })
     }
 

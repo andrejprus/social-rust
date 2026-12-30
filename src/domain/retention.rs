@@ -44,8 +44,13 @@ pub async fn prune_sign_in_records() -> laravel::Result<u64> {
         .delete()
         .await?;
 
+    // One that can still be disputed stays, whatever its age.
+    let old = before(kept.security_notice_days);
     pruned += AccountChange::query()
-        .filter(AccountChange::created_at.lt(before(kept.security_notice_days)))
+        .filter(
+            (AccountChange::revert_until.is_null() & AccountChange::created_at.lt(old))
+                | AccountChange::revert_until.lt(Some(old)),
+        )
         .delete()
         .await?;
 

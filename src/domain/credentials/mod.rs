@@ -3,9 +3,9 @@
 
 mod codes;
 mod delivery;
+mod disputes;
 
 use laravel::auth::events::EmailVerified;
-use laravel::mail;
 use laravel::model::{create, update};
 use laravel::time::{Timestamp, ToSpan};
 use laravel::{db, str};
@@ -18,7 +18,8 @@ use crate::domain::security::{self, SecurityEvent};
 use crate::domain::sessions::{self, Reason};
 use crate::models::{AccountChange, ChangeStage, LoginDevice, User};
 
-pub use delivery::{EmailChangeCodeMail, EmailReplacedMail, SendChangeCode};
+pub use delivery::{EmailChangeCodeMail, EmailReplacedMail, SendChangeCode, SendReplacedNotice};
+pub use disputes::{disputable, dispute, frozen_until, is_reserved};
 
 fn now() -> Timestamp {
     laravel::now().timestamp()
@@ -45,10 +46,12 @@ pub fn code_of(change: &AccountChange, side: &str) -> laravel::Result<String> {
 }
 
 async fn is_taken(address: &str, except: u64) -> laravel::Result<bool> {
-    User::query()
+    let held = User::query()
         .filter(User::email.eq(address) & User::id.ne(except))
         .exists()
-        .await
+        .await?;
+
+    Ok(held || is_reserved(address, Some(except)).await?)
 }
 
 pub fn is_open(change: &AccountChange) -> bool {
@@ -249,6 +252,16 @@ async fn complete(change: &AccountChange, keep: Keep<'_>) -> laravel::Result<Out
         }
 
         email_verification::replace_address(&mut user, &change.new_value).await?;
+        // An address that was never proved may be a stranger's, who gets no way back in.
+        if was_verified {
+            let days = laravel::config().section::<SecurityConfig>().email_revert_days.max(1);
+            update!(
+                AccountChange::query().filter(AccountChange::id.eq(change.id)) {
+                    revert_until: Some(now() + (days * 24).hours()),
+                }
+            )
+            .await?;
+        }
         sessions::end_others(user.id, keep.session, Reason::EmailChanged).await?;
         // A remembered browser would otherwise walk back in without the new address.
         update!(
@@ -264,9 +277,13 @@ async fn complete(change: &AccountChange, keep: Keep<'_>) -> laravel::Result<Out
 
         if was_verified {
             security::tell(&user, SecurityEvent::EmailReplaced).await?;
-            mail::to(change.old_value.as_str())
-                .queue(EmailReplacedMail { at: now() })
-                .await?;
+            let id = change.id;
+            db::after_commit(async move || {
+                SendReplacedNotice { change_id: id }.dispatch().await?;
+
+                Ok(())
+            })
+            .await?;
         } else {
             security::note(&user, SecurityEvent::EmailReplaced).await?;
         }

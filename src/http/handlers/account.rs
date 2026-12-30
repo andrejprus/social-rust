@@ -62,6 +62,7 @@ pub async fn security(Authenticated(user): Authenticated<User>) -> laravel::Resu
             "passwordChangedAt" => user.password_changed_at,
             "notices" => notices,
             "change" => change,
+            "frozenUntil" => credentials::frozen_until(&user),
         },
     ))
 }

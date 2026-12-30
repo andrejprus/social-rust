@@ -33,6 +33,7 @@ pub enum Reason {
     PasswordReset,
     TwoFactorChanged,
     EmailChanged,
+    Disputed,
     Frozen,
     /// Given up for a newer sign-in.
     Replaced,
@@ -51,6 +52,7 @@ impl Reason {
             Self::PasswordReset => "password_reset",
             Self::TwoFactorChanged => "two_factor_changed",
             Self::EmailChanged => "email_changed",
+            Self::Disputed => "disputed",
             Self::Frozen => "frozen",
             Self::Replaced => "replaced",
             Self::ExpiredIdle => "expired_idle",

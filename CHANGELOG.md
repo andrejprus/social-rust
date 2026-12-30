@@ -1,6 +1,14 @@
 # Changelog
 
-**Current version 05.64**
+**Current version 05.67**
+
+## 2026-12-31
+
+### Security
+
+- **05.67** · An address you left is kept for your account while you can still take it back
+- **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
+- **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
 
 ## 2026-12-30
 

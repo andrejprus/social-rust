@@ -43,6 +43,8 @@ pub struct User {
     pub password_changed_at: Option<Timestamp>,
     /// A temporary block; deleting an account removes it instead.
     pub frozen_until: Option<Timestamp>,
+    /// Sign-in works; only what the account is entered with cannot be changed.
+    pub credentials_frozen_until: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

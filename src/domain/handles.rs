@@ -20,6 +20,7 @@ pub const MAX_LENGTH: usize = 30;
 /// Compared without `_` and `-`, so `log_in` is as reserved as `login`.
 const RESERVED: &[&str] = &[
     "about",
+    "account",
     "account-recovery",
     "admin",
     "administrator",

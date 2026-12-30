@@ -21,6 +21,8 @@ pub enum SecurityEvent {
     RecoveryCodeUsed,
     /// The login address was changed; the new one is told.
     EmailReplaced,
+    /// The change was taken back from the address it left.
+    EmailDisputed,
 }
 
 impl SecurityEvent {
@@ -34,6 +36,7 @@ impl SecurityEvent {
             Self::RecoveryCodesRegenerated => "recovery_codes_regenerated",
             Self::RecoveryCodeUsed => "recovery_code_used",
             Self::EmailReplaced => "email_replaced",
+            Self::EmailDisputed => "email_disputed",
         }
     }
 
@@ -47,6 +50,10 @@ impl SecurityEvent {
             Self::EmailReplaced => (
                 lang::get!("mail.security.email_replaced_subject"),
                 lang::get!("mail.security.email_replaced_text", time = time),
+            ),
+            Self::EmailDisputed => (
+                lang::get!("mail.security.email_disputed_subject"),
+                lang::get!("mail.security.email_disputed_text", time = time),
             ),
             Self::TwoFactorEnabled => (
                 lang::get!("mail.security.two_factor_enabled_subject"),
@@ -132,7 +139,7 @@ pub async fn note(user: &User, event: SecurityEvent) -> laravel::Result<()> {
         SecurityEvent::TwoFactorDisabled => Kind::TwoFactorDisabled,
         SecurityEvent::RecoveryCodesRegenerated => Kind::RecoveryCodesRegenerated,
         SecurityEvent::RecoveryCodeUsed => Kind::RecoveryCodeUsed,
-        SecurityEvent::EmailReplaced => Kind::EmailChanged,
+        SecurityEvent::EmailReplaced | SecurityEvent::EmailDisputed => Kind::EmailChanged,
     };
     let key = format!("notice:{}", notice.id);
     notifications::security(user.id, kind, key, About::Notice(notice.id)).await?;

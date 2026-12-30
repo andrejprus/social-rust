@@ -27,6 +27,7 @@ pub async fn demo(user: &User, number: usize) -> laravel::Result<()> {
         expires_at: then + 24.hours(),
         old_confirmed_at: Some(then),
         completed_at: Some(then),
+        revert_until: Some(then + (7 * 24).hours()),
     })
     .await?;
 

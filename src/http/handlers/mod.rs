@@ -4,6 +4,7 @@ pub mod auth;
 pub mod avatar;
 pub mod blocks;
 pub mod change_confirmations;
+pub mod change_disputes;
 pub mod circles;
 pub mod comment_marks;
 pub mod comments;

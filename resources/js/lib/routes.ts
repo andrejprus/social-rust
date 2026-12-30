@@ -10,6 +10,7 @@ export const routeIcons: Record<string, IconName> = {
     '/register': 'user-plus',
     '/register/check-email': 'mail-check',
     '/forgot-password': 'key',
+    '/account/changes/{id}/dispute': 'shield',
     '/reset-password/{token}': 'key',
     '/account-recovery': 'mail-forward',
     '/two-factor-challenge': 'shield',

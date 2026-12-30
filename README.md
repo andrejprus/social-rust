@@ -55,7 +55,7 @@ Five minutes before a deadline the page warns and offers to stay logged in, whic
 
 The security, two-factor and account deletion screens, their changes and ending another session ask for the password again after `FRESH_AUTH_MINUTES` (15), with a code where two-factor authentication is on; a change that was held back for this has to be repeated. Logging out all other sessions takes the password in its own form. An account has at most `MAX_SESSIONS` (10, `0` for no limit) open sessions; a further sign-in first chooses which one it replaces.
 
-A new email address is first agreed to from the present mailbox with a mailed code (not asked of an account whose address was never confirmed) and then proved with a code from the new one; only then does it become the login. A change has to be finished within `EMAIL_CHANGE_HOURS` (24) and a code works for `CODE_MINUTES` (30). The answers are the same whether or not the new address belongs to another account.
+A new email address is first agreed to from the present mailbox with a mailed code (not asked of an account whose address was never confirmed) and then proved with a code from the new one; only then does it become the login. A change has to be finished within `EMAIL_CHANGE_HOURS` (24) and a code works for `CODE_MINUTES` (30). The answers are the same whether or not the new address belongs to another account. The left address is mailed a signed link that stays valid for `EMAIL_REVERT_DAYS` (7): sending its form restores the address, signs everybody out, switches the password off, mails a reset link and freezes credential changes for 24 hours. Until then no other account and no new sign-up can take the left address. An address that was never confirmed gets no such link.
 
 ## Password reset
 
@@ -275,7 +275,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.64**
+**Current version 05.67**
+
+### 2026-12-31
+
+#### Security
+
+- **05.67** · An address you left is kept for your account while you can still take it back
+- **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
+- **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
 
 ### 2026-12-30
 

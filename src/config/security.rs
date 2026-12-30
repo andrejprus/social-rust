@@ -12,4 +12,6 @@ pub struct SecurityConfig {
     pub email_change_hours: i64,
     /// Minutes a mailed code can be used.
     pub code_minutes: i64,
+    /// Days a finished change of address can be taken back from the one it left.
+    pub email_revert_days: i64,
 }

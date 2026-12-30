@@ -120,6 +120,19 @@ pub async fn request_link(passwords: &Passwords<User>, email: &str) -> laravel::
         invalid!(email => lang::get!("password.too_many_requests", minutes = minutes));
     }
 
+    mail_link(passwords, email).await
+}
+
+/// The link of a dispute, which the public allowance of the address must not hold back.
+pub async fn send_now(passwords: &Passwords<User>, user: &User) -> laravel::Result<()> {
+    // The framework sends nothing within a minute of the last token, which may be the other
+    // party's doing. The key is the framework's own; a test fails if it changes.
+    laravel::cache::forget(&format!("password_reset:web:{}", user.id)).await?;
+
+    mail_link(passwords, &user.email).await
+}
+
+async fn mail_link(passwords: &Passwords<User>, email: &str) -> laravel::Result<()> {
     passwords
         .send_reset_link_with(email, async |user: User, token| {
             let now = Timestamp::from(laravel::now());

@@ -7,7 +7,8 @@ use laravel::queue::{Queueable, job};
 use laravel::time::Timestamp;
 
 use super::{code_of, is_open, is_taken, minutes_a_code_lasts, side};
-use crate::models::AccountChange;
+use crate::http::handlers::change_disputes;
+use crate::models::{AccountChange, ChangeStage};
 
 pub struct EmailChangeCodeMail {
     pub code: String,
@@ -34,19 +35,22 @@ impl Mailable for EmailChangeCodeMail {
     }
 }
 
-/// Tells the address that was left.
+/// Tells the address that was left, and gives it a way to take the change back.
 pub struct EmailReplacedMail {
     pub at: Timestamp,
+    pub url: String,
 }
 
 impl Mailable for EmailReplacedMail {
     fn build(&self) -> laravel::Result<Message> {
         let time = self.at.strftime("%Y-%m-%d %H:%M UTC").to_string();
-        let url = format!("{}/account-recovery", laravel::config().app.url);
-
         Ok(Message::new()
             .subject(lang::get!("mail.email_replaced_subject"))
-            .text(lang::get!("mail.email_replaced_text", time = time, url = url)))
+            .text(lang::get!(
+                "mail.email_replaced_text",
+                time = time,
+                url = self.url.clone()
+            )))
     }
 }
 
@@ -88,6 +92,33 @@ impl SendChangeCode {
             }
         )
         .await?;
+
+        Ok(())
+    }
+}
+
+/// Holds no link: it is signed when the mail is sent, so none sits in the queue.
+#[derive(Queueable)]
+pub struct SendReplacedNotice {
+    pub change_id: u64,
+}
+
+#[job(tries = 3, backoff = [10.seconds(), 1.minutes()])]
+impl SendReplacedNotice {
+    async fn handle(self) -> laravel::Result<()> {
+        let Some(change) = AccountChange::find(self.change_id).await? else {
+            return Ok(());
+        };
+        let (Some(at), Some(until)) = (change.completed_at, change.revert_until) else {
+            return Ok(());
+        };
+        if change.stage != ChangeStage::Completed.as_str() {
+            return Ok(());
+        }
+        let url = laravel::url::temporary_signed_route(change_disputes::show, until, change.public_id.clone())?;
+        mail::to(change.old_value.as_str())
+            .send(EmailReplacedMail { at, url })
+            .await?;
 
         Ok(())
     }

@@ -4,18 +4,18 @@ use laravel::prelude::*;
 
 use crate::http::middleware::{
     changes_relations, one_at_a_time, require_current_terms, require_fresh_password, require_friends_module,
-    require_onboarded, throttle_live_checks, throttle_registration,
+    require_onboarded, require_open_credentials, throttle_live_checks, throttle_registration,
 };
 
 use crate::http::handlers::{
-    account, alert_rules, auth, avatar, blocks, change_confirmations, circles, comment_marks, comments, confirmation,
-    consent, discussions, email_changes, feed, feed_choices, feed_reads, feed_rules, feed_set_covers, feed_set_parts,
-    feed_set_sharing, feed_sets, feed_settings, feed_sources, follows, friend_requests, friend_settings, friends,
-    handle, insights, introductions, invitation_landing, invitations, name, navigation_preferences,
-    notification_decision, notification_deliveries, notification_pin, notification_read, notification_settings,
-    notification_snooze, notifications, onboarding, pages, passwords, people, placeholders, post_audience,
-    post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls, post_schedule,
-    posts, presence, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
+    account, alert_rules, auth, avatar, blocks, change_confirmations, change_disputes, circles, comment_marks,
+    comments, confirmation, consent, discussions, email_changes, feed, feed_choices, feed_reads, feed_rules,
+    feed_set_covers, feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources, follows,
+    friend_requests, friend_settings, friends, handle, insights, introductions, invitation_landing, invitations, name,
+    navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read,
+    notification_settings, notification_snooze, notifications, onboarding, pages, passwords, people, placeholders,
+    post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
+    post_schedule, posts, presence, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
     profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
     session_extension, session_limit, sessions, starter_sets, thread_follows, thread_settings, two_factor,
     verification, welcome,
@@ -41,6 +41,9 @@ pub fn routes(route: &mut Router) {
     // Open to the signed in too: a link that silently led elsewhere would look broken.
     route.get("/reset-password/{token}", passwords::show_reset_password);
     route.group(invited);
+    // For whoever holds the signed link, signed in or not.
+    route.get("/account/changes/{id}/dispute", change_disputes::show);
+    route.post("/account/changes/{id}/dispute", change_disputes::store);
 
     route.middleware(RedirectIfAuthenticated).group(guest);
     route.middleware(Authenticate).group(signed_in);
@@ -153,6 +156,18 @@ fn invited(route: &mut Router) {
 /// must have been confirmed lately. The pages ask too, before anything is typed into them.
 fn sensitive(route: &mut Router) {
     route.get("/settings/security", account::security);
+    // Giving up a change is never refused.
+    route.delete("/settings/changes/{id}", email_changes::destroy);
+    route
+        .delete("/settings/sessions/{id}", sessions::destroy)
+        .middleware(Throttle::per_minute(30).bucket("session-end"));
+    route.get("/settings/two-factor", two_factor::show);
+    route.get("/settings/delete-account", account::confirm_deletion);
+    route.middleware(require_open_credentials).group(credential_changes);
+}
+
+/// How the account is entered, or whether it exists: refused while a dispute freezes it.
+fn credential_changes(route: &mut Router) {
     // Starting a change and everything that mails or checks a code share one allowance.
     let email = || Throttle::per_minute(6).bucket("email-change");
     route.put("/settings/email", account::update_email).middleware(email());
@@ -162,13 +177,7 @@ fn sensitive(route: &mut Router) {
     route
         .post("/settings/changes/{id}/code", email_changes::resend)
         .middleware(email());
-    route.delete("/settings/changes/{id}", email_changes::destroy);
     route.put("/settings/password", account::update_password);
-    route
-        .delete("/settings/sessions/{id}", sessions::destroy)
-        .middleware(Throttle::per_minute(30).bucket("session-end"));
-
-    route.get("/settings/two-factor", two_factor::show);
     route.post("/settings/two-factor", two_factor::enable);
     route.post("/settings/two-factor/confirm", two_factor::confirm);
     route.post(
@@ -176,8 +185,6 @@ fn sensitive(route: &mut Router) {
         two_factor::regenerate_recovery_codes,
     );
     route.delete("/settings/two-factor", two_factor::disable);
-
-    route.get("/settings/delete-account", account::confirm_deletion);
     route.delete("/settings/account", account::destroy);
 }
 

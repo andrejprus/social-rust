@@ -10,6 +10,7 @@ use laravel::time::civil::Date;
 use laravel::validation::{Field, RuleError, ValidationRule};
 use laravel::{db, lang};
 
+use crate::domain::credentials;
 use crate::domain::email_verification;
 use crate::models::{AccountStatus, Audience, ConsentRecord, ProfileDraft, User};
 
@@ -150,6 +151,12 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
 /// returned for what follows it, never shown to the visitor.
 pub async fn sign_up(account: NewAccount<'_>) -> laravel::Result<Option<User>> {
     let email = account.email;
+    // An address somebody can still take back ends like a taken one, and costs the same.
+    if credentials::is_reserved(email, None).await? {
+        hash::make(account.password).await?;
+        tell_owner(email).await?;
+        return Ok(None);
+    }
     match register(account).await {
         Ok(user) => {
             laravel::event::dispatch(Registered { user: user.clone() }).await?;

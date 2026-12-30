@@ -52,15 +52,23 @@ interface Props {
     passwordChangedAt: string | null;
     notices: Notice[];
     change: PendingChange | null;
+    frozenUntil: string | null;
 }
 
-export default function Security({ passwordPolicy, passwordChangedAt, notices, change }: Props) {
+export default function Security({ passwordPolicy, passwordChangedAt, notices, change, frozenUntil }: Props) {
     const t = useT();
     const user = usePage().props.user!;
     const password = useForm({ current_password: '', password: '', password_confirmation: '' });
 
     return (
         <>
+            {frozenUntil && (
+                <p className="card-body label-icon" role="status">
+                    <AppIcon name="lock" />
+                    <When text="credentials.frozen_notice" at={frozenUntil} time />
+                </p>
+            )}
+
             <EmailCard change={change} />
 
             <FormCard
