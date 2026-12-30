@@ -213,10 +213,12 @@ pub async fn tell_owner(email: &str) -> laravel::Result<()> {
         return Ok(());
     }
 
+    // The configured origin, never the request's `Host`, which a stranger chooses.
+    let origin = laravel::config().app.url.clone();
     mail::to(email)
         .queue(AccountExistsMail {
-            login_url: laravel::url::to("/login"),
-            reset_url: laravel::url::to("/forgot-password"),
+            login_url: format!("{origin}/login"),
+            reset_url: format!("{origin}/forgot-password"),
         })
         .await?;
 

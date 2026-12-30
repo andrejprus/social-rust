@@ -1,4 +1,4 @@
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
 use crate::domain::login as sign_in;
@@ -13,8 +13,12 @@ pub struct Consent {
     terms: bool,
 }
 
-pub async fn show() -> Page {
-    inertia::render("Auth/Consent", props! {})
+pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
+    if !registration::terms_are_due(user.id).await? {
+        return Ok(Redirect::to("/").into_response());
+    }
+
+    Ok(inertia::render("Auth/Consent", props! {}).into_response())
 }
 
 pub async fn store(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Redirect> {

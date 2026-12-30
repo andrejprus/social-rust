@@ -157,7 +157,7 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                 {user.twoFactor && (
                     <>
                         {showCodes &&
-                            (loading ? (
+                            (loading || action.running === 'codes' ? (
                                 <Skeleton shape="codes" />
                             ) : recoveryCodes ? (
                                 <RecoveryCodes codes={recoveryCodes} />

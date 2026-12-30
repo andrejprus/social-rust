@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 04.43**
+**Current version 04.45**
 
 ## 2026-12-30
 
 ### Authentication
 
+- **04.45** · After agreeing to changed terms you return to the page you were opening
+- **04.44** · Links in the mail about a registration with your address always point to the site itself
 - **04.43** · Sign-up suggests a correction when the email provider looks mistyped
 - **04.42** · Security settings list recent security events on your account
 - **04.39** · When the terms of use change, you are asked to agree again before going on

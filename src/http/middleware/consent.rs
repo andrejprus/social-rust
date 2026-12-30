@@ -20,8 +20,9 @@ pub async fn require_current_terms(
     let seen = format!("{}:{TERMS_VERSION}", user.id);
     if session.get::<String>(AGREED).as_deref() != Some(seen.as_str()) {
         if registration::terms_are_due(user.id).await? {
-            if request.method() == "GET" {
-                session.put("url.intended", request.path());
+            // Where they were going, unless it was a read in the background.
+            if request.method() == "GET" && !request.expects_json() {
+                session.put("url.intended", request.full_url());
             }
             return Ok(redirect!(consent::show).into_response());
         }
