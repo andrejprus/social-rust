@@ -24,8 +24,8 @@ use crate::models::{AlertContact, Notification, NotificationDelivery};
 
 /// The channel of the delivery rows written here.
 pub const MAIL: &str = "mail";
-/// Deliveries in these states have not left yet.
-const WAITING: [&str; 2] = ["pending", "deferred"];
+/// Deliveries in these states have not left yet: `failed` ones wait to be tried again.
+const WAITING: [&str; 3] = ["pending", "deferred", "failed"];
 
 /// What an event points at; its words and its address are read from there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -239,16 +239,10 @@ pub async fn security(user: u64, kind: Kind, key: String, about: About) -> larav
     Ok(())
 }
 
-/// Ends what has not left yet about a source that is gone. The event stays in the list and
-/// says that its source is no longer there.
-pub async fn source_removed(about: About) -> laravel::Result<()> {
-    let (source, id) = about.parts();
-    let told = db::table("notifications")
-        .select(["id"])
-        .filter(col("notifications.source_type").eq(source) & col("notifications.source_id").eq(id));
+async fn cancel_waiting(of: db::Builder) -> laravel::Result<()> {
     update!(
         NotificationDelivery::query()
-            .filter(col("notification_deliveries.notification_id").is_in(told))
+            .filter(col("notification_deliveries.notification_id").is_in(of))
             .filter(col("notification_deliveries.state").is_in(WAITING)) {
             state: "cancelled",
             cancelled_at: Some(laravel::now().timestamp()),
@@ -257,4 +251,25 @@ pub async fn source_removed(about: About) -> laravel::Result<()> {
     .await?;
 
     Ok(())
+}
+
+/// Ends what has not left yet about a source that is gone. The event stays in the list and
+/// says that its source is no longer there.
+pub async fn source_removed(about: About) -> laravel::Result<()> {
+    let (source, id) = about.parts();
+    let told = db::table("notifications")
+        .select(["id"])
+        .filter(col("notifications.source_type").eq(source) & col("notifications.source_id").eq(id));
+
+    cancel_waiting(told).await
+}
+
+/// Ends what has not left yet between two people, when one blocks the other.
+pub async fn cancel_between(one: u64, other: u64) -> laravel::Result<()> {
+    let from = |to: u64, by: u64| col("notifications.user_id").eq(to) & col("notifications.actor_id").eq(by);
+    let told = db::table("notifications")
+        .select(["id"])
+        .filter(from(one, other) | from(other, one));
+
+    cancel_waiting(told).await
 }

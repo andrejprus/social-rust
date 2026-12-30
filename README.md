@@ -235,9 +235,24 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.78**
+**Current version 04.80**
 
 ### 2026-12-30
+
+#### Notifications
+
+- **04.80** · An alert that reaches you only outside the list can still be opened from its link
+- **04.79** · Waiting alerts are withdrawn when a request lapses, an introduction ends or two people block each other
+- **04.60** · A reply or reaction without a name is no longer raised in priority because of who sent it.
+- **04.59** · Settings for work contacts and word rules stay usable while the list of friends loads or fails to load.
+- **04.58** · Muting a person now replaces an earlier rule about them, presets that ask for less also stop news by email, and a friendship made by introduction is announced.
+- **04.57** · A person can be muted straight from a notification, and a noisy type can be switched off when offered.
+- **04.56** · Notification settings: channels for each type, presets, rules for words and people, work contacts, quiet times, holiday and hourly limit.
+- **04.55** · Notifications for friend requests and introductions, followers, mentions, replies, reactions, co-authoring, consent requests, solved questions and posts that are about to end.
+- **04.54** · Friend requests, introductions and follow requests can be answered from their notification.
+- **04.53** · The bell in the header shows the number of unread events and the latest ones, and stays in step across tabs.
+- **04.52** · A notification page with filters, day groups, read and unread, pinning, hiding until later and deleting.
+- **04.51** · Changes to the safety of an account are recorded as notifications for its owner.
 
 #### Localization
 
@@ -325,19 +340,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 #### Replies
 
 - **04.62** · Pictures on replies are prepared by the same steps as other pictures, without holding up other requests while they are processed
-
-#### Notifications
-
-- **04.60** · A reply or reaction without a name is no longer raised in priority because of who sent it.
-- **04.59** · Settings for work contacts and word rules stay usable while the list of friends loads or fails to load.
-- **04.58** · Muting a person now replaces an earlier rule about them, presets that ask for less also stop news by email, and a friendship made by introduction is announced.
-- **04.57** · A person can be muted straight from a notification, and a noisy type can be switched off when offered.
-- **04.56** · Notification settings: channels for each type, presets, rules for words and people, work contacts, quiet times, holiday and hourly limit.
-- **04.55** · Notifications for friend requests and introductions, followers, mentions, replies, reactions, co-authoring, consent requests, solved questions and posts that are about to end.
-- **04.54** · Friend requests, introductions and follow requests can be answered from their notification.
-- **04.53** · The bell in the header shows the number of unread events and the latest ones, and stays in step across tabs.
-- **04.52** · A notification page with filters, day groups, read and unread, pinning, hiding until later and deleting.
-- **04.51** · Changes to the safety of an account are recorded as notifications for its owner.
 
 #### Reactions
 

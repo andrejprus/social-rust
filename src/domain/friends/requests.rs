@@ -686,15 +686,26 @@ pub async fn relationship(viewer: u64, owner: u64) -> laravel::Result<Relationsh
 /// Marks what has lapsed. Lists and answers already ignore it, so this is only tidying.
 pub async fn expire() -> laravel::Result<u64> {
     shared::then_changed(Source::Graph, async {
-        update!(
+        let due = now();
+        let lapsed = FriendRequest::query()
+            .filter(col("friend_requests.status").eq("pending"))
+            .filter(col("friend_requests.expires_at").le(due))
+            .get()
+            .await?;
+        let ended = update!(
             FriendRequest::query()
                 .filter(col("friend_requests.status").eq("pending"))
-                .filter(col("friend_requests.expires_at").le(now())) {
+                .filter(col("friend_requests.expires_at").le(due)) {
                 status: RequestStatus::Expired,
                 snoozed_until: None::<Date>,
             }
         )
-        .await
+        .await?;
+        for request in lapsed.into_iter() {
+            notifications::source_removed(About::FriendRequest(request.id)).await?;
+        }
+
+        Ok(ended)
     })
     .await
 }

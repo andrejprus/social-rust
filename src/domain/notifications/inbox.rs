@@ -30,12 +30,16 @@ fn now() -> Timestamp {
 /// Every row that is the reader's to know of: their own, not deleted, and from nobody blocked
 /// either way or quieted.
 fn theirs(user: u64) -> Condition {
+    owned(user) & col("notifications.listed").eq(true)
+}
+
+/// `theirs` with what reaches them only by mail or push, which its link still opens.
+fn owned(user: u64) -> Condition {
     let (mine, others) = blocking::hidden_from(user);
     let actor = || col("notifications.actor_id");
 
     col("notifications.user_id").eq(user)
         & col("notifications.deleted_at").is_null()
-        & col("notifications.listed").eq(true)
         & (actor().is_null()
             | (!actor().is_in(mine) & !actor().is_in(others) & !actor().is_in(blocking::quieted_ids(user))))
 }
@@ -247,7 +251,7 @@ pub async fn latest(user: u64) -> laravel::Result<Vec<Row>> {
 /// One row of the reader's own, postponed ones included.
 pub async fn find(user: u64, id: u64) -> laravel::Result<Option<Notification>> {
     Notification::query()
-        .filter(theirs(user) & col("notifications.id").eq(id))
+        .filter(owned(user) & col("notifications.id").eq(id))
         .first()
         .await
 }

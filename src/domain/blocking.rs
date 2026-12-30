@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::blocking::BlockingConfig;
 use crate::domain::shared::{self, Source};
-use crate::domain::{accounts, day_start, friends, profiles};
+use crate::domain::{accounts, day_start, friends, notifications, profiles};
 use crate::models::{BlockMode, Profile, User, UserBlock};
 
 /// A quiet restriction keeps somebody's friend requests out of the list of its owner; later
@@ -348,6 +348,7 @@ async fn save(actor: u64, person: Candidate, new: NewBlock) -> laravel::Result<O
     }
     if new.mode == BlockMode::Block {
         sever_ties(actor, person.id).await?;
+        notifications::cancel_between(actor, person.id).await?;
     }
 
     Ok(Outcome::Done)

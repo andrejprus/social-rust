@@ -217,6 +217,7 @@ pub async fn answer(user: u64, id: u64, yes: bool) -> laravel::Result<Answered> 
                     status: IntroductionStatus::Declined
                 })
                 .await?;
+                notifications::source_removed(About::Introduction(row.id)).await?;
                 return Ok(Answered::Done);
             }
             if theirs != Some(true) {
@@ -227,6 +228,7 @@ pub async fn answer(user: u64, id: u64, yes: bool) -> laravel::Result<Answered> 
                     status: IntroductionStatus::Cancelled
                 })
                 .await?;
+                notifications::source_removed(About::Introduction(row.id)).await?;
                 return Ok(Answered::Gone);
             }
             update!(row {
@@ -250,6 +252,14 @@ pub async fn answer(user: u64, id: u64, yes: bool) -> laravel::Result<Answered> 
 /// A request still waiting between two who just became friends is answered by that.
 async fn settle_request(one: u64, other: u64) -> laravel::Result<()> {
     let (min, max) = pair(one, other);
+    let waiting = FriendRequest::query()
+        .filter(FriendRequest::min_user_id.eq(min) & FriendRequest::max_user_id.eq(max))
+        .filter(col("friend_requests.status").eq("pending"))
+        .get()
+        .await?;
+    for request in waiting.into_iter() {
+        notifications::source_removed(About::FriendRequest(request.id)).await?;
+    }
     update!(
         FriendRequest::query()
             .filter(FriendRequest::min_user_id.eq(min) & FriendRequest::max_user_id.eq(max))
@@ -267,32 +277,38 @@ async fn settle_request(one: u64, other: u64) -> laravel::Result<()> {
 /// on is gone.
 pub(super) async fn cancel_of(one: u64, other: u64) -> laravel::Result<()> {
     let involves = |who: u64| col("introductions.first_id").eq(who) | col("introductions.second_id").eq(who);
-    update!(
-        Introduction::query()
-            .filter(col("introductions.status").eq("open"))
-            .filter(
-                (col("introductions.introducer_id").eq(one) & involves(other))
-                    | (col("introductions.introducer_id").eq(other) & involves(one))
-            ) {
-            status: IntroductionStatus::Cancelled,
-        }
-    )
-    .await?;
+    let rows = Introduction::query()
+        .filter(col("introductions.status").eq("open"))
+        .filter(
+            (col("introductions.introducer_id").eq(one) & involves(other))
+                | (col("introductions.introducer_id").eq(other) & involves(one)),
+        )
+        .get()
+        .await?;
 
-    Ok(())
+    cancel(rows.into_iter()).await
 }
 
 /// Ends an introduction of the two to each other.
 pub(super) async fn cancel_between(one: u64, other: u64) -> laravel::Result<()> {
     let (first, second) = pair(one, other);
-    update!(
-        Introduction::query()
-            .filter(Introduction::first_id.eq(first) & Introduction::second_id.eq(second))
-            .filter(col("introductions.status").eq("open")) {
-            status: IntroductionStatus::Cancelled,
-        }
-    )
-    .await?;
+    let rows = Introduction::query()
+        .filter(Introduction::first_id.eq(first) & Introduction::second_id.eq(second))
+        .filter(col("introductions.status").eq("open"))
+        .get()
+        .await?;
+
+    cancel(rows.into_iter()).await
+}
+
+async fn cancel(rows: impl Iterator<Item = Introduction>) -> laravel::Result<()> {
+    for mut row in rows {
+        update!(row {
+            status: IntroductionStatus::Cancelled
+        })
+        .await?;
+        notifications::source_removed(About::Introduction(row.id)).await?;
+    }
 
     Ok(())
 }

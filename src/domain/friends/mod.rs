@@ -15,6 +15,7 @@ use crate::domain::posts::coauthors;
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::privacy::{policy, scope};
 use crate::domain::shared::{self, Source};
+use crate::domain::notifications::{self, About};
 use crate::domain::{circles, follows, starter_sets};
 use crate::events::{FriendshipEnded, FriendshipEstablished};
 use crate::models::{
@@ -208,6 +209,7 @@ pub async fn sever(one: u64, other: u64) -> laravel::Result<()> {
             decided_at: Some(laravel::now().timestamp()),
         })
         .await?;
+        notifications::source_removed(About::FriendRequest(request.id)).await?;
     }
 
     shared::changed(Source::Graph).await?;
