@@ -123,6 +123,8 @@ pub fn configure() -> ApplicationBuilder {
                 max_sessions: env.get("MAX_SESSIONS").unwrap_or(10),
                 fresh_auth_minutes: env.get("FRESH_AUTH_MINUTES").unwrap_or(15),
                 session_record_days: env.get("SESSION_RECORD_KEPT_DAYS").unwrap_or(90),
+                email_change_hours: env.get("EMAIL_CHANGE_HOURS").unwrap_or(24),
+                code_minutes: env.get("CODE_MINUTES").unwrap_or(30),
             });
             config.set(SsrConfig {
                 url: env

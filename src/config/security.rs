@@ -8,4 +8,8 @@ pub struct SecurityConfig {
     pub fresh_auth_minutes: u64,
     /// Days an ended session stays in the list.
     pub session_record_days: i64,
+    /// Hours a change of address may take before it has to be started again.
+    pub email_change_hours: i64,
+    /// Minutes a mailed code can be used.
+    pub code_minutes: i64,
 }

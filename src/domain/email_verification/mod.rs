@@ -10,7 +10,6 @@ use laravel::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 
 use crate::domain::lost_jobs::LOST_AFTER_MINUTES;
-use crate::domain::notifications::{self, About, Kind};
 use crate::models::User;
 
 pub use delivery::{SendVerificationEmail, VerifyEmailAddress};
@@ -165,38 +164,29 @@ pub fn is_current(record: &EmailVerification, user: &User, nonce: &str) -> bool 
     record.nonce == nonce && record.email == user.email
 }
 
-/// Gives the account a new address, which voids earlier links and needs confirming.
-pub async fn change_address(user: &mut User, email: &str) -> laravel::Result<()> {
+/// Makes an address the account has just proved its login, which voids earlier links. Belongs
+/// in the transaction that completes the change.
+pub async fn replace_address(user: &mut User, email: &str) -> laravel::Result<()> {
     let record = find_or_start(user).await?;
+    let now = laravel::now().timestamp();
 
-    laravel::db::transaction(async |_| {
-        if let Some(verified_at) = user.email_verified_at {
-            remember_first_verification(record.id, verified_at).await?;
-        }
-        update!(user {
-            email: email,
-            email_verified_at: None::<Timestamp>
-        })
-        .await?;
-        update!(
-            EmailVerification::query().filter(EmailVerification::id.eq(record.id)) {
-                email: email,
-                nonce: laravel::str::random(40),
-                sent_at: None::<Timestamp>,
-                queued_at: None::<Timestamp>,
-                expires_at: None::<Timestamp>,
-            }
-        )
-        .await?;
-
-        let key = format!("email_changed:{}", laravel::str::random(16));
-        notifications::security(user.id, Kind::EmailChanged, key, About::Account(user.id)).await?;
-
-        Ok::<_, laravel::Error>(())
+    // Without it the purge of abandoned sign-ups would take the account.
+    remember_first_verification(record.id, user.email_verified_at.unwrap_or(now)).await?;
+    update!(user {
+        email: email,
+        email_verified_at: Some(now)
     })
     .await?;
-
-    send_link(user).await?;
+    update!(
+        EmailVerification::query().filter(EmailVerification::id.eq(record.id)) {
+            email: email,
+            nonce: laravel::str::random(40),
+            sent_at: None::<Timestamp>,
+            queued_at: None::<Timestamp>,
+            expires_at: None::<Timestamp>,
+        }
+    )
+    .await?;
 
     Ok(())
 }

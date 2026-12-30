@@ -8,16 +8,17 @@ use crate::http::middleware::{
 };
 
 use crate::http::handlers::{
-    account, alert_rules, auth, avatar, blocks, circles, comment_marks, comments, confirmation, consent, discussions,
-    feed, feed_choices, feed_reads, feed_rules, feed_set_covers, feed_set_parts, feed_set_sharing, feed_sets,
-    feed_settings, feed_sources, follows, friend_requests, friend_settings, friends, handle, insights, introductions,
-    invitation_landing, invitations, name, navigation_preferences, notification_decision, notification_deliveries,
-    notification_pin, notification_read, notification_settings, notification_snooze, notifications, onboarding, pages,
-    passwords, people, placeholders, post_audience, post_coauthors, post_drafts, post_expiry, post_life,
-    post_link_cards, post_mentions, post_polls, post_schedule, posts, presence, privacy, privacy_check,
-    privacy_exceptions, privacy_posts, privacy_reach, profile, profile_background, promotions, push, reaction_items,
-    reaction_sets, reaction_settings, reactions, recovery, session_extension, session_limit, sessions, starter_sets,
-    thread_follows, thread_settings, two_factor, verification, welcome,
+    account, alert_rules, auth, avatar, blocks, change_confirmations, circles, comment_marks, comments, confirmation,
+    consent, discussions, email_changes, feed, feed_choices, feed_reads, feed_rules, feed_set_covers, feed_set_parts,
+    feed_set_sharing, feed_sets, feed_settings, feed_sources, follows, friend_requests, friend_settings, friends,
+    handle, insights, introductions, invitation_landing, invitations, name, navigation_preferences,
+    notification_decision, notification_deliveries, notification_pin, notification_read, notification_settings,
+    notification_snooze, notifications, onboarding, pages, passwords, people, placeholders, post_audience,
+    post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls, post_schedule,
+    posts, presence, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
+    profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
+    session_extension, session_limit, sessions, starter_sets, thread_follows, thread_settings, two_factor,
+    verification, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -152,9 +153,16 @@ fn invited(route: &mut Router) {
 /// must have been confirmed lately. The pages ask too, before anything is typed into them.
 fn sensitive(route: &mut Router) {
     route.get("/settings/security", account::security);
+    // Starting a change and everything that mails or checks a code share one allowance.
+    let email = || Throttle::per_minute(6).bucket("email-change");
+    route.put("/settings/email", account::update_email).middleware(email());
     route
-        .put("/settings/email", account::update_email)
-        .middleware(Throttle::per_minute(6).bucket("email-change"));
+        .post("/settings/changes/{id}/confirmation", change_confirmations::store)
+        .middleware(email());
+    route
+        .post("/settings/changes/{id}/code", email_changes::resend)
+        .middleware(email());
+    route.delete("/settings/changes/{id}", email_changes::destroy);
     route.put("/settings/password", account::update_password);
     route
         .delete("/settings/sessions/{id}", sessions::destroy)

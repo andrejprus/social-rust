@@ -1,13 +1,15 @@
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
+use laravel::lang;
 use laravel::model::update;
 use laravel::prelude::*;
-use laravel::validation::{InvalidInput, invalid};
-use laravel::{db, lang};
+use laravel::time::Timestamp;
+use laravel::validation::invalid;
+use serde::Serialize;
 
 use crate::domain::accounts;
-use crate::domain::email_verification;
+use crate::domain::credentials;
 use crate::domain::login as sign_in;
 use crate::domain::notifications::push;
 use crate::domain::password_reset;
@@ -16,18 +18,13 @@ use crate::domain::registration::normalize_email;
 use crate::domain::security;
 use crate::domain::sessions::{self, Reason};
 use crate::http::middleware::leaving;
-use crate::models::User;
+use crate::models::{ChangeStage, User};
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdateEmail {
-    #[validate(
-        required,
-        email,
-        max_length(255),
-        unique(User::email, ignore = user),
-        label = "attribute.email"
-    )]
+    // Whether it is free is not asked: the answer would tell who has an account.
+    #[validate(required, email, max_length(255), label = "attribute.email")]
     email: String,
 }
 
@@ -51,6 +48,12 @@ pub struct CurrentPassword {
 
 pub async fn security(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let notices = security::recent(user.id).await?;
+    let change = credentials::pending(user.id).await?.map(|change| PendingChange {
+        id: change.public_id,
+        stage: change.stage,
+        new_email: change.new_value,
+        expires_at: change.expires_at,
+    });
 
     Ok(inertia::render(
         "Settings/Security",
@@ -58,30 +61,37 @@ pub async fn security(Authenticated(user): Authenticated<User>) -> laravel::Resu
             "passwordPolicy" => POLICY,
             "passwordChangedAt" => user.password_changed_at,
             "notices" => notices,
+            "change" => change,
         },
     ))
 }
 
 pub async fn update_email(
-    Authenticated(mut user): Authenticated<User>,
+    Authenticated(user): Authenticated<User>,
     Valid(form): Valid<UpdateEmail>,
 ) -> laravel::Result<Redirect> {
     let email = normalize_email(&form.email);
     if email == user.email {
-        return Ok(Redirect::back());
+        invalid!(email => lang::get!("credentials.same_address"));
     }
+    let change = credentials::start(&user, &email).await?;
+    let status = if change.stage == ChangeStage::AwaitOld.as_str() {
+        lang::get!("credentials.started_old")
+    } else {
+        lang::get!("credentials.started_new")
+    };
 
-    // The address is taken under another spelling of its domain.
-    match email_verification::change_address(&mut user, &email).await {
-        Err(error) if db::is_unique_violation(&error) => {
-            let mut errors = InvalidInput::new();
-            errors.add("email", lang::get!("validation_rule.email_taken"));
-            return Err(errors.into());
-        }
-        other => other?,
-    }
+    Ok(Redirect::back().with("status", status))
+}
 
-    Ok(Redirect::back().with("status", lang::get!("flash.email_changed")))
+/// The change in progress as its owner reads it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PendingChange {
+    id: String,
+    stage: String,
+    new_email: String,
+    expires_at: Timestamp,
 }
 
 pub async fn update_password(

@@ -8,6 +8,7 @@ mod background;
 mod blocking;
 mod circles;
 mod comments;
+mod credentials;
 mod feed;
 mod follows;
 mod friends;
@@ -183,6 +184,7 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
     .await?;
     seed_sign_in_history(user.id).await?;
     sessions::demo(user.id, number).await?;
+    credentials::demo(&user, number).await?;
     seed_confirmed_address(user.id, email).await?;
     onboarding::completed(&user, demo.handle, demo.bio, demo.audiences, number).await?;
     navigation::demo(&user, number).await?;

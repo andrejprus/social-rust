@@ -2,6 +2,7 @@ mod background;
 mod block;
 mod circle;
 mod comment;
+mod credentials;
 mod feed;
 mod follow;
 mod friendship;
@@ -36,6 +37,7 @@ pub use comment::{
     CommentSettingFactory, EVERY_READER, MENTION, MarkKind, POST_AUTHOR_ONLY, PromotionRequest, REPLY_TO, ThreadFollow,
     ThreadState,
 };
+pub use credentials::{AccountChange, AccountChangeFactory, ChangeStage};
 pub use feed::{
     FeedChange, FeedChangeFactory, FeedChoice, FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedRuleFactory,
     FeedSet, FeedSetCriterion, FeedSetCriterionFactory, FeedSetFactory, FeedSetSource, FeedSetSourceFactory,

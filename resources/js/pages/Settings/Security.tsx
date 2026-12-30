@@ -1,9 +1,10 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
 
 import { AppIcon } from '../../components/AppIcon';
+import { EmailCard, type PendingChange } from '../../components/EmailCard';
 import { FormCard } from '../../components/Form';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
-import { Button, Field } from '../../components/ui';
+import { Button } from '../../components/ui';
 import { When } from '../../components/When';
 import { useT, type Key } from '../../lib/i18n';
 import { inSettings } from '../../layouts/frames';
@@ -50,38 +51,17 @@ interface Props {
     passwordPolicy: PasswordPolicy;
     passwordChangedAt: string | null;
     notices: Notice[];
+    change: PendingChange | null;
 }
 
-export default function Security({ passwordPolicy, passwordChangedAt, notices }: Props) {
+export default function Security({ passwordPolicy, passwordChangedAt, notices, change }: Props) {
     const t = useT();
     const user = usePage().props.user!;
-    const email = useForm({ email: user.email });
     const password = useForm({ current_password: '', password: '', password_confirmation: '' });
 
     return (
         <>
-            <FormCard
-                title={t('settings.change_email')}
-                onSubmit={() => {
-                    email.put('/settings/email', { preserveScroll: true });
-                }}
-            >
-                <Field
-                    label={t('field.email')}
-                    name="email"
-                    icon="mail"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    value={email.data.email}
-                    onChange={(event) => email.setData('email', event.target.value)}
-                    error={email.errors.email}
-                />
-                <p className="muted">{t('settings.change_email_hint')}</p>
-                <Button icon="save" busy={email.processing}>
-                    {t('common.save')}
-                </Button>
-            </FormCard>
+            <EmailCard change={change} />
 
             <FormCard
                 title={t('settings.change_password')}

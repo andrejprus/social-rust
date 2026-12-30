@@ -1,11 +1,15 @@
 # Changelog
 
-**Current version 05.60**
+**Current version 05.64**
 
 ## 2026-12-30
 
 ### Security
 
+- **05.64** · A change of address can be cancelled, and a password reset ends one
+- **05.63** · The form no longer says whether an address already has an account
+- **05.62** · The old address is told when the change is done, and other devices are logged out
+- **05.61** · Changing your email address now takes a code from your current mailbox and one from the new one, and the old address keeps working until then
 - **05.60** · The security screen shows when your password last changed and says that a new one logs you out elsewhere
 - **05.59** · A password reset link stops working once you change your password in settings
 

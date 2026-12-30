@@ -1,0 +1,94 @@
+use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::str;
+use laravel::time::{Timestamp, ToSpan};
+
+/// What a change replaces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChangeStage {
+    /// The present address has to agree first.
+    AwaitOld,
+    /// The new address has to prove it is the owner's.
+    AwaitNew,
+    Completed,
+    Cancelled,
+    /// The new address could not be taken.
+    Failed,
+}
+
+impl ChangeStage {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::AwaitOld => "await_old",
+            Self::AwaitNew => "await_new",
+            Self::Completed => "completed",
+            Self::Cancelled => "cancelled",
+            Self::Failed => "failed",
+        }
+    }
+
+    /// The stages a change can still move from.
+    pub const OPEN: [&'static str; 2] = ["await_old", "await_new"];
+}
+
+#[model]
+pub struct AccountChange {
+    pub id: u64,
+    /// Names the change in its URL.
+    pub public_id: String,
+    pub user_id: u64,
+    pub kind: String,
+    pub stage: String,
+    pub old_value: String,
+    pub new_value: String,
+    pub code_version: i64,
+    pub code_sent_at: Timestamp,
+    pub sent_version: Option<i64>,
+    pub expires_at: Timestamp,
+    pub old_confirmed_at: Option<Timestamp>,
+    pub completed_at: Option<Timestamp>,
+    pub cancelled_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(AccountChange)]
+pub struct AccountChangeFactory;
+
+/// A change waiting for the present address. Set `user_id` and the addresses.
+impl AccountChangeFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<AccountChange> {
+        create!(AccountChange {
+            public_id: str::random(32),
+            user_id: 0_u64,
+            kind: "email",
+            stage: ChangeStage::AwaitOld.as_str(),
+            old_value: fake.unique().email(),
+            new_value: fake.unique().email(),
+            code_version: 1_i64,
+            code_sent_at: laravel::now(),
+            sent_version: Some(1_i64),
+            expires_at: laravel::now() + 24.hours(),
+        })
+    }
+
+    pub fn completed(self) -> Self {
+        self.state(|change, _| {
+            change
+                .stage(ChangeStage::Completed.as_str())
+                .old_confirmed_at(laravel::now())
+                .completed_at(laravel::now())
+        })
+    }
+
+    pub fn cancelled(self) -> Self {
+        self.state(|change, _| {
+            change
+                .stage(ChangeStage::Cancelled.as_str())
+                .cancelled_at(laravel::now())
+        })
+    }
+
+    pub fn expired(self) -> Self {
+        self.state(|change, _| change.expires_at(laravel::now() - 1.minutes()))
+    }
+}

@@ -55,6 +55,8 @@ Five minutes before a deadline the page warns and offers to stay logged in, whic
 
 The security, two-factor and account deletion screens, their changes and ending another session ask for the password again after `FRESH_AUTH_MINUTES` (15), with a code where two-factor authentication is on; a change that was held back for this has to be repeated. Logging out all other sessions takes the password in its own form. An account has at most `MAX_SESSIONS` (10, `0` for no limit) open sessions; a further sign-in first chooses which one it replaces.
 
+A new email address is first agreed to from the present mailbox with a mailed code (not asked of an account whose address was never confirmed) and then proved with a code from the new one; only then does it become the login. A change has to be finished within `EMAIL_CHANGE_HOURS` (24) and a code works for `CODE_MINUTES` (30). The answers are the same whether or not the new address belongs to another account.
+
 ## Password reset
 
 Reset links have the form `/reset-password/{public id}#token=...&email=...`, so the token stays out of request logs. A link works once: its row is claimed in the same SQLite transaction that stores the new password hash. The token's keyed hash lives in the cache, so keep `CACHE_STORE` a shared store (`redis`). Emptying the cache only invalidates open links.
@@ -273,12 +275,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.60**
+**Current version 05.64**
 
 ### 2026-12-30
 
 #### Security
 
+- **05.64** · A change of address can be cancelled, and a password reset ends one
+- **05.63** · The form no longer says whether an address already has an account
+- **05.62** · The old address is told when the change is done, and other devices are logged out
+- **05.61** · Changing your email address now takes a code from your current mailbox and one from the new one, and the old address keeps working until then
 - **05.60** · The security screen shows when your password last changed and says that a new one logs you out elsewhere
 - **05.59** · A password reset link stops working once you change your password in settings
 

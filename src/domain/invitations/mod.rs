@@ -4,7 +4,6 @@
 
 pub mod delivery;
 
-use hmac::{Hmac, KeyInit, Mac};
 use laravel::db::{self, Condition, col};
 use laravel::lang;
 use laravel::model::{create, update};
@@ -14,6 +13,7 @@ use sha2::{Digest, Sha256};
 
 use crate::config::invitations::InvitationsConfig;
 use crate::domain::friends::{self, requests};
+use crate::domain::keyed;
 use crate::domain::posts::{self, audience, view};
 use crate::domain::registration::normalize_email;
 use crate::domain::{accounts, blocking, navigation, profiles};
@@ -52,21 +52,8 @@ pub fn config() -> InvitationsConfig {
 }
 
 /// A value nobody can guess or recompute without the application key.
-fn keyed(text: &str) -> laravel::Result<String> {
-    let key = laravel::config().app.key.clone();
-    let Some(key) = key.filter(|key| !key.is_empty()) else {
-        laravel::abort!(500);
-    };
-    let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(key.as_bytes()) else {
-        laravel::abort!(500);
-    };
-    mac.update(text.as_bytes());
-
-    Ok(audience::hex(&mac.finalize().into_bytes()))
-}
-
 pub fn code_of(id: u64, version: i64) -> laravel::Result<String> {
-    let mut code = keyed(&format!("invitation:{id}:{version}"))?;
+    let mut code = keyed::hex(&format!("invitation:{id}:{version}"))?;
     code.truncate(CODE_LENGTH);
 
     Ok(code)
@@ -80,7 +67,7 @@ pub fn hash_of(code: &str) -> String {
 fn address_hash(email: &str, sender: Option<u64>) -> laravel::Result<String> {
     let email = email.trim().to_lowercase();
 
-    keyed(&match sender {
+    keyed::hex(&match sender {
         Some(sender) => format!("invitation-opt-out:{sender}:{email}"),
         None => format!("invitation-opt-out:{email}"),
     })
@@ -89,7 +76,7 @@ fn address_hash(email: &str, sender: Option<u64>) -> laravel::Result<String> {
 /// What only the mail carries: whoever holds it reads the mailbox, so may stop all mail to it.
 /// The sender holds the link and never this.
 pub fn mailbox_proof(id: u64, version: i64) -> laravel::Result<String> {
-    let mut proof = keyed(&format!("invitation-mailbox:{id}:{version}"))?;
+    let mut proof = keyed::hex(&format!("invitation-mailbox:{id}:{version}"))?;
     proof.truncate(CODE_LENGTH);
 
     Ok(proof)
