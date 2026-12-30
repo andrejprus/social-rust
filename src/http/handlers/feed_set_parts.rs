@@ -6,7 +6,8 @@ use laravel::prelude::*;
 use laravel::session::Session;
 use serde_json::{Value, json};
 
-use super::feed_sets::{applies, found, invalid, refused};
+use super::feed::rules_apply;
+use super::feed_sets::{found, invalid, refused};
 use crate::domain::feed::sets;
 use crate::models::User;
 
@@ -120,7 +121,7 @@ pub async fn test(
     let address = address.split(['?', '#']).next().unwrap_or_default();
     let public_id = address.rsplit('/').next().unwrap_or_default();
     // A post the reader may not read and one that never was read the same.
-    let Some(tested) = sets::test(user.id, id, public_id, applies(&session)).await? else {
+    let Some(tested) = sets::test(user.id, id, public_id, rules_apply(&session)).await? else {
         return Err(invalid("post", lang::get!("feedsets.post_unknown")));
     };
 

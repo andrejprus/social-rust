@@ -111,9 +111,7 @@ pub async fn permalink(auth: Auth<User>, Params(id): Params<u64>) -> laravel::Re
     let Some(profile) = profiles::find(id).await? else {
         laravel::abort!(404);
     };
-    let owner = User::find_or_fail(profile.user_id).await?;
-
-    Ok(match profiles::seen_by(&owner, &profile, visitor).await? {
+    Ok(match profiles::seen(&profile, visitor).await? {
         Seen::Card(_) => Redirect::to(format!("/u/{}", profile.handle)).into_response(),
         Seen::Blocked { block_id, name } => blocks::stub(block_id, name).into_response(),
         Seen::Nothing => laravel::abort!(404),
@@ -131,9 +129,7 @@ pub async fn former_address(handle: &str, visitor: Option<u64>) -> laravel::Resu
     let Some(profile) = handles::redirect_target(handle).await? else {
         laravel::abort!(404);
     };
-    let owner = User::find_or_fail(profile.user_id).await?;
-
-    match profiles::seen_by(&owner, &profile, visitor).await? {
+    match profiles::seen(&profile, visitor).await? {
         Seen::Card(_) => Ok(Redirect::to(format!("/u/{}", profile.handle))),
         Seen::Blocked { .. } | Seen::Nothing => laravel::abort!(404),
     }

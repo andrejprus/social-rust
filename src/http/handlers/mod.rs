@@ -37,6 +37,7 @@ pub mod notifications;
 pub mod onboarding;
 pub mod pages;
 pub mod passwords;
+pub mod placeholders;
 pub mod post_audience;
 pub mod post_coauthors;
 pub mod post_drafts;

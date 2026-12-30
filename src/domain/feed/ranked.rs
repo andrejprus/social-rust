@@ -12,7 +12,7 @@ use serde::Serialize;
 use super::rank::{self, Candidate, Placed, Setup};
 use super::scope::Scope;
 use super::window::{self, Arrangement, Filters, Item, PER_PAGE};
-use super::{Tab, rules};
+use super::{Tab, prefs, rules};
 use crate::domain::comments::counts;
 use crate::domain::friends;
 use crate::models::{FeedRead, FeedWindow, Post, PostTopic, User};
@@ -503,8 +503,21 @@ pub struct Sample {
     pub by_time: usize,
 }
 
+/// The first places of `user`'s feed under `ranking`, saved or not.
+pub async fn trial(user: u64, ranking: rank::Ranking, count: usize) -> laravel::Result<Vec<Sample>> {
+    let settings = prefs::settings(user).await?;
+    let setup = Setup {
+        ranking,
+        replies: rank::Replies::of(&settings.order_by),
+        faves_first: settings.order_by == "faves",
+        share: settings.fave_share,
+    };
+
+    samples(&Scope::of(user).await?, setup, count).await
+}
+
 /// The first places the newest posts would take under these priorities. Nothing is kept.
-pub async fn samples(scope: &Scope, setup: Setup, count: usize) -> laravel::Result<Vec<Sample>> {
+async fn samples(scope: &Scope, setup: Setup, count: usize) -> laravel::Result<Vec<Sample>> {
     let slice = now();
     let (posts, _) = stretch(scope, Tab::All, &Filters::default(), slice, None).await?;
     let candidates = describe(scope, &posts, setup.replies, slice).await?;

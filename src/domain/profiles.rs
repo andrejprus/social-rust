@@ -258,12 +258,15 @@ pub async fn seen_at(handle: &str, visitor: Option<u64>) -> laravel::Result<Opti
     let Some(profile) = Profile::first_where(Profile::handle.eq(handle)).await? else {
         return Ok(None);
     };
-    let user = User::find_or_fail(profile.user_id).await?;
-
-    Ok(match seen_by(&user, &profile, visitor).await? {
+    Ok(match seen(&profile, visitor).await? {
         Seen::Nothing => None,
-        seen => Some((seen, user.id)),
+        seen => Some((seen, profile.user_id)),
     })
+}
+
+/// [`seen_by`] for a profile whose owner is not at hand.
+pub async fn seen(profile: &Profile, visitor: Option<u64>) -> laravel::Result<Seen> {
+    seen_by(&User::find_or_fail(profile.user_id).await?, profile, visitor).await
 }
 
 /// The parts of their own card that the owner keeps to themselves, by the key of the part.

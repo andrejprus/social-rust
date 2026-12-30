@@ -1,5 +1,4 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequirePassword, RequireVerifiedEmail};
-use laravel::http::Redirect;
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
@@ -13,10 +12,11 @@ use crate::http::handlers::{
     feed, feed_choices, feed_reads, feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings,
     feed_sources, follows, friend_requests, friend_settings, friends, handle, introductions, name,
     navigation_preferences, notification_decision, notification_pin, notification_read, notification_settings,
-    notification_snooze, notifications, onboarding, pages, passwords, post_audience, post_coauthors, post_drafts,
-    post_expiry, post_life, post_link_cards, post_mentions, post_polls, post_schedule, posts, privacy, privacy_check,
-    privacy_exceptions, privacy_posts, privacy_reach, profile, promotions, reaction_items, reaction_sets,
-    reaction_settings, reactions, recovery, starter_sets, thread_follows, thread_settings, two_factor, verification,
+    notification_snooze, notifications, onboarding, pages, passwords, placeholders, post_audience, post_coauthors,
+    post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls, post_schedule, posts, privacy,
+    privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, promotions, reaction_items,
+    reaction_sets, reaction_settings, reactions, recovery, starter_sets, thread_follows, thread_settings, two_factor,
+    verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -57,8 +57,8 @@ pub fn routes(route: &mut Router) {
 
 /// Addresses that moved. Each leads to its present form, whose own guard decides who gets in.
 fn former_addresses(route: &mut Router) {
-    route.get("/home", async || Redirect::to("/feed"));
-    route.get("/settings", async || Redirect::to("/settings/profile"));
+    route.get("/home", placeholders::former_home);
+    route.get("/settings", placeholders::former_settings);
 }
 
 fn guest(route: &mut Router) {
@@ -464,36 +464,34 @@ fn alert_pages(route: &mut Router) {
 
 /// The modules that are not built yet, one honest screen each.
 fn sections(route: &mut Router) {
-    route.get("/people", async || pages::section("people", "people").await);
-    route.get("/messages", async || pages::section("messages", "messages").await);
-    route.get("/groups", async || pages::section("groups", "groups").await);
-    route.get("/videos", async || pages::section("videos", "videos").await);
-    route.get("/marketplace", async || {
-        pages::section("marketplace", "marketplace").await
-    });
-    route.get("/saved", async || pages::section("saved", "saved").await);
-    route.get("/events", async || pages::section("events", "events").await);
-    route.get("/pages", async || pages::section("pages", "pages").await);
-    route.get("/forum", async || pages::section("forum", "forum").await);
-    route.get("/wiki", async || pages::section("wiki", "wiki").await);
-    route.get("/places", async || pages::section("places", "places").await);
-    route.get("/trips", async || pages::section("trips", "trips").await);
-    route.get("/learning", async || pages::section("learning", "learning").await);
-    route.get("/jobs", async || pages::section("jobs", "jobs").await);
-    route.get("/services", async || pages::section("services", "services").await);
-    route.get("/shops", async || pages::section("shops", "shops").await);
-    route.get("/photos", async || pages::section("photos", "photos").await);
-    route.get("/stories", async || pages::section("stories", "stories").await);
-    route.get("/articles", async || pages::section("articles", "articles").await);
-    route.get("/polls", async || pages::section("polls", "polls").await);
-    route.get("/plans", async || pages::section("plans", "plans").await);
-    route.get("/games", async || pages::section("games", "games").await);
-    route.get("/memories", async || pages::section("memories", "memories").await);
-    route.get("/wishlists", async || pages::section("wishlists", "wishlists").await);
-    route.get("/goals", async || pages::section("goals", "goals").await);
-    route.get("/reminders", async || pages::section("reminders", "reminders").await);
-    route.get("/journal", async || pages::section("journal", "journal").await);
-    route.get("/dating", async || pages::section("dating", "dating").await);
+    route.get("/people", placeholders::people);
+    route.get("/messages", placeholders::messages);
+    route.get("/groups", placeholders::groups);
+    route.get("/videos", placeholders::videos);
+    route.get("/marketplace", placeholders::marketplace);
+    route.get("/saved", placeholders::saved);
+    route.get("/events", placeholders::events);
+    route.get("/pages", placeholders::pages);
+    route.get("/forum", placeholders::forum);
+    route.get("/wiki", placeholders::wiki);
+    route.get("/places", placeholders::places);
+    route.get("/trips", placeholders::trips);
+    route.get("/learning", placeholders::learning);
+    route.get("/jobs", placeholders::jobs);
+    route.get("/services", placeholders::services);
+    route.get("/shops", placeholders::shops);
+    route.get("/photos", placeholders::photos);
+    route.get("/stories", placeholders::stories);
+    route.get("/articles", placeholders::articles);
+    route.get("/polls", placeholders::polls);
+    route.get("/plans", placeholders::plans);
+    route.get("/games", placeholders::games);
+    route.get("/memories", placeholders::memories);
+    route.get("/wishlists", placeholders::wishlists);
+    route.get("/goals", placeholders::goals);
+    route.get("/reminders", placeholders::reminders);
+    route.get("/journal", placeholders::journal);
+    route.get("/dating", placeholders::dating);
 }
 
 /// Posts as anybody may read them; each handler asks the post's own audience.
@@ -811,16 +809,12 @@ fn published_posts(route: &mut Router) {
 
 /// Where the Create menu leads until publishing is built.
 fn create_screens(route: &mut Router) {
-    route.get("/create/post", async || Redirect::to("/posts/create"));
-    route.get("/create/story", async || {
-        pages::section("stories", "create_story").await
-    });
-    route.get("/create/photo", async || pages::section("photos", "create_photo").await);
-    route.get("/create/group", async || pages::section("groups", "create_group").await);
-    route.get("/create/event", async || pages::section("events", "create_event").await);
-    route.get("/create/listing", async || {
-        pages::section("marketplace", "create_listing").await
-    });
+    route.get("/create/post", placeholders::create_post);
+    route.get("/create/story", placeholders::create_story);
+    route.get("/create/photo", placeholders::create_photo);
+    route.get("/create/group", placeholders::create_group);
+    route.get("/create/event", placeholders::create_event);
+    route.get("/create/listing", placeholders::create_listing);
 }
 
 /// Who may see what: the owner's own screen only, so no address names an account.

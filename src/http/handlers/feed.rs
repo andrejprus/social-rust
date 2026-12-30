@@ -29,7 +29,7 @@ const PINNED: &str = "feed_pinned";
 /// Set while the reader looks at everything, their own rules aside, for this visit.
 pub const RULES_OFF: &str = "feed_rules_off";
 
-fn rules_apply(session: &Session) -> bool {
+pub(super) fn rules_apply(session: &Session) -> bool {
     !session.get::<bool>(RULES_OFF).unwrap_or(false)
 }
 

@@ -7,7 +7,7 @@ use laravel::session::Session;
 use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
-use super::feed::RULES_OFF;
+use super::feed::rules_apply;
 use crate::domain::feed::sets::{self, Draft, Reach, Refused};
 use crate::domain::feed::{prefs, rules};
 use crate::domain::onboarding;
@@ -40,10 +40,6 @@ pub(super) fn refused(why: Refused) -> laravel::Error {
     };
 
     invalid(field, message)
-}
-
-pub(super) fn applies(session: &Session) -> bool {
-    !session.get::<bool>(RULES_OFF).unwrap_or(false)
 }
 
 /// The reader's set with this number, or the answer for one that is not there.
@@ -92,7 +88,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, session: Session) -
     let owner = user.id;
     let sources = [Source::Own(owner), Source::Graph];
     let cards = shared::remember(owner, "set-cards", &sources, shared::NUMBERS_MINUTES, || cards(owner)).await?;
-    let apply = applies(&session);
+    let apply = rules_apply(&session);
 
     Ok(inertia::render(
         "Feed/Sets",
@@ -285,7 +281,7 @@ pub async fn compare(
         .unwrap_or_else(|| "UTC".to_owned());
     let comparison = match (asked.a, asked.b) {
         (Some(a), Some(b)) => {
-            let Some(found) = sets::compare(user.id, a, b, applies(&session), &zone).await? else {
+            let Some(found) = sets::compare(user.id, a, b, rules_apply(&session), &zone).await? else {
                 laravel::abort!(404);
             };
 
