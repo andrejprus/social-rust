@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 04.96**
+**Current version 04.97**
 
 ## 2026-12-30
 
 ### Posts
 
+- **04.97** · Somebody removed from a post and mentioned in it again after a day is told again
 - **04.96** · A picture still uploading when its post goes out is no longer added to the published post, and two first pictures at once make one draft
 - **04.92** · The date filter of your posts now finds scheduled posts by the day they go out
 - **04.67** · A publication that is asked to be announced twice is logged for feeds only once

@@ -227,12 +227,17 @@ pub(crate) async fn signal(post: &Post, only: Option<&[u64]>) -> laravel::Result
         {
             continue;
         }
+        // Somebody told before and named anew in a correction is told again. The gap above keeps
+        // that to once a day, and the date keeps the event apart from the earlier one.
+        let mut key = format!("post_mention:{}:{}", post.id, row.user_id);
+        if only.is_some() && row.notified_at.is_some() {
+            key = format!("{key}:{}", &now().to_string()[..10]);
+        }
         update!(row {
             notified_at: Some(now())
         })
         .await?;
         let words = words(post, row.user_id).await?;
-        let key = format!("post_mention:{}:{}", post.id, row.user_id);
         let event = Event::new(row.user_id, Kind::PostMention, key, About::Post(post.id))
             .by(post.author_id)
             .on_post(post.id)
