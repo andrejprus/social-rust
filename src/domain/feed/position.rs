@@ -83,7 +83,7 @@ pub async fn find(
     let asked_place = asked.cursor.filter(|_| ordered).and_then(ranked::decode);
     let placed = asked_place.is_some();
     // A list that is gone is read again from the top.
-    let (mut kept, place) = match asked_place {
+    let (mut kept, mut place) = match asked_place {
         Some((ref token, from, to)) => match ranked::find(user, token).await? {
             Some(window) => (Some(window), Some((from, to))),
             None => (None, None),
@@ -108,6 +108,19 @@ pub async fn find(
     let mut resumed = false;
     let mut scope = Scope::reading(user, asked.rules, set.clone()).await?;
     scope.read_at(cursor.slice).await?;
+    // A list made under other rules, mutes or sources holds back what is wanted now, and a
+    // place in it says nothing about the list made next: that one is read from its start.
+    let mut rebuilt = false;
+    if kept
+        .as_ref()
+        .is_some_and(|window| !ranked::current(window, &scope.stamp()))
+    {
+        kept = None;
+        place = None;
+        rebuilt = true;
+    }
+    // The day or post the reading started at still holds for a list made again.
+    let starting = paging.is_none() || rebuilt;
     // What is new in a set is counted from when it was last opened.
     if let Some(set) = &set
         && paging.is_none()
@@ -121,7 +134,7 @@ pub async fn find(
         .unwrap_or_else(|| "UTC".to_owned());
     // A day is asked for once; the pages after it carry a cursor.
     let mut day = None;
-    if paging.is_none()
+    if starting
         && let Some(date) = asked.date
     {
         let Some(end) = day_start(date, 1, &zone) else {
@@ -138,7 +151,7 @@ pub async fn find(
             shown,
         });
     }
-    if paging.is_none()
+    if starting
         && let Some(id) = asked.at
         && let Some(post) = posts::find(id).await?
         && window::linked(user, id).await?.is_some()
@@ -146,6 +159,7 @@ pub async fn find(
         cursor = Cursor::from(visit.slice, &post);
     }
     let resume = paging.is_none()
+        && !placed
         && day.is_none()
         && asked.at.is_none()
         && settings.open_at == "resume"
@@ -166,13 +180,6 @@ pub async fn find(
     let mut pinned = None;
     if ordered {
         pinned = asked.pinned;
-        // A list made under other rules, mutes or sources holds back what is wanted now.
-        if kept
-            .as_ref()
-            .is_some_and(|window| !ranked::current(window, &scope.stamp()))
-        {
-            kept = None;
-        }
         if kept.is_none() {
             let key = ranked::list_key(tab, filters, &setup, cursor.after, &scope.stamp());
             // The pinned list, or the one the reading stopped in, while it still exists.

@@ -243,9 +243,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.01**
+**Current version 05.02**
 
 ### 2026-12-30
+
+#### Feed
+
+- **05.02** · Show more no longer skips or repeats posts after your rules, mutes, favourites or close friends change, and jumping to a day stays within the posts you are reading
+- **04.68** · Finding the reader's place in the feed is kept apart from drawing the page; the feed behaves as before
 
 #### Statistics
 
@@ -384,10 +389,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **04.23** · A new password can no longer be your name, handle, email address or the part of the address before the @
 - **04.22** · A registration that is interrupted no longer leaves an account that is never cleaned up
 - **04.21** · Registering with a taken address answers the same way as with a new one, and the note to its owner now also offers a new password
-
-#### Feed
-
-- **04.68** · Finding the reader's place in the feed is kept apart from drawing the page; the feed behaves as before
 
 #### Replies
 

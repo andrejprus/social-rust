@@ -504,7 +504,8 @@ pub async fn nearest_day(
     let (Some(start), Some(end)) = (day_start(date, 0, zone), day_start(date, 1, zone)) else {
         return Ok(None);
     };
-    let slice = || held(scope, tab, filters, now()) & narrowed(scope, tab, filters);
+    // Only a day of the slice being read: what came out since is not on the page.
+    let slice = || held(scope, tab, filters, scope.as_of) & narrowed(scope, tab, filters);
     let older = Post::query()
         .filter(slice() & col("posts.published_at").lt(end))
         .order_by(Post::published_at.desc())

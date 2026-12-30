@@ -214,15 +214,24 @@ impl Scope {
             .iter()
             .map(|mute| (mute.kind.as_str(), mute.key.as_str(), mute.tab.as_str()))
             .collect();
-        let follows: Vec<(u64, bool, &str)> = self
+        let follows: Vec<(u64, bool, i64, &str)> = self
             .follows
             .iter()
-            .map(|row| (row.followed_id, follows::is_paused(row), row.topics.as_str()))
+            .map(|row| {
+                (
+                    row.followed_id,
+                    follows::is_paused(row),
+                    row.fave_rank,
+                    row.topics.as_str(),
+                )
+            })
             .collect();
+        let mut close = self.close.clone();
+        close.sort_unstable();
         let mut hidden: Vec<u64> = self.choices.hidden.iter().copied().collect();
         hidden.sort_unstable();
         let held = format!(
-            "{:?}|{mutes:?}|{follows:?}|{:?}|{:?}|{hidden:?}",
+            "{:?}|{mutes:?}|{follows:?}|{close:?}|{:?}|{:?}|{hidden:?}",
             self.rules, self.quiet_friends, self.topics
         );
 
