@@ -17,7 +17,6 @@ const feed: Action = { href: '/feed', label: 'action.feed', icon: 'home' };
 const privacy: Action = { href: '/settings/privacy', label: 'action.privacy', icon: 'lock' };
 const photo: Action = { href: '/settings/profile', label: 'home.add_photo', icon: 'photo' };
 const profile: Action = { href: '/settings/profile', label: 'action.profile', icon: 'user' };
-const security: Action = { href: '/settings/security', label: 'action.security', icon: 'key' };
 
 /** Something that does work today, for each screen that has nothing yet. */
 const actions: Record<string, Action> = {
@@ -29,7 +28,6 @@ const actions: Record<string, Action> = {
     groups: profile,
     jobs: profile,
     pages: profile,
-    notifications: security,
 };
 
 /** A part of the portal that is not built yet: what cannot be done there, and what can. */

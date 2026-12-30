@@ -1,8 +1,10 @@
 use ::inertia::ssr::HttpGateway;
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
+use serde_json::json;
 
 use crate::config::ssr::SsrConfig;
+use crate::domain::notifications::inbox;
 use crate::domain::{media, navigation, profiles, reactions};
 use crate::models::User;
 use crate::translations;
@@ -35,7 +37,14 @@ impl inertia::Middleware for HandleInertiaRequests {
         let drawn = media::content_hash(serde_json::to_string(&signs)?.as_bytes());
         let signs = inertia::once(async move || signs).once_as(format!("reaction-signs:{locale}:{drawn}"));
 
+        // The number on the bell, for those who have one.
+        let bell = match (&account, navigation::Access::of(account.as_ref())) {
+            (Some(account), navigation::Access::Member) => Some(json!({ "unread": inbox::unread(account.id).await? })),
+            _ => None,
+        };
+
         Ok(props! {
+            notifications => bell,
             "reactionSigns" => signs,
             name => config.app.name.clone(),
             translations => strings,

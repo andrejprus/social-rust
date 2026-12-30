@@ -927,6 +927,31 @@
         }
     }
 
+    /* One notification: its sign, its words and its menu. */
+    .notice {
+        @apply flex items-start gap-3;
+    }
+
+    .notice-unread {
+        @apply border-l-4 border-l-accent;
+    }
+
+    .notice-title {
+        @apply flex items-center gap-2 font-semibold;
+    }
+
+    .notice-facts {
+        @apply flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted;
+
+        li {
+            @apply inline-flex items-center gap-1;
+        }
+    }
+
+    .notice-row {
+        @apply items-start py-2;
+    }
+
     .feed-item-unread > .card-body {
         @apply border-l-4 border-l-accent;
     }

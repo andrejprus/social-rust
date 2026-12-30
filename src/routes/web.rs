@@ -12,10 +12,11 @@ use crate::http::handlers::{
     account, auth, avatar, blocks, circles, comment_marks, comments, confirmation, consent, discussions, feed,
     feed_choices, feed_reads, feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources,
     follows, friend_requests, friend_settings, friends, handle, introductions, name, navigation_preferences,
-    onboarding, pages, passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards,
-    post_mentions, post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts,
-    privacy_reach, profile, promotions, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
-    starter_sets, thread_follows, thread_settings, two_factor, verification,
+    notification_decision, notification_pin, notification_read, notification_snooze, notifications, onboarding, pages,
+    passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions,
+    post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach,
+    profile, promotions, reaction_items, reaction_sets, reaction_settings, reactions, recovery, starter_sets,
+    thread_follows, thread_settings, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -152,6 +153,7 @@ fn verified(route: &mut Router) {
 /// Pages for accounts that finished the questionnaire.
 fn members(route: &mut Router) {
     route.group(feeds);
+    route.group(notification_pages);
     route.get("/search", pages::search);
     route.get("/sections", pages::sections);
     route
@@ -384,9 +386,54 @@ fn feeds(route: &mut Router) {
         .middleware(Throttle::per_minute(30).bucket("feed-weights"));
 }
 
+fn notification_pages(route: &mut Router) {
+    route.get("/notifications", notifications::index);
+    route
+        .get("/notifications/count", notifications::count)
+        .middleware(Throttle::per_minute(60).bucket("notification-count"));
+    route
+        .get("/notifications/summary", notifications::summary)
+        .middleware(Throttle::per_minute(60).bucket("notification-summary"));
+    route
+        .get("/notifications/panel", notifications::panel)
+        .middleware(Throttle::per_minute(60).bucket("notification-panel"));
+    route.get("/notifications/{id}/open", notifications::open);
+    let changes = || Throttle::per_minute(120).bucket("notification-change");
+    route
+        .delete("/notifications/{id}", notifications::destroy)
+        .middleware(changes());
+    route
+        .put("/notifications/{id}/read", notification_read::store)
+        .middleware(changes());
+    route
+        .delete("/notifications/{id}/read", notification_read::destroy)
+        .middleware(changes());
+    route
+        .post("/notifications/read-all", notification_read::store_all)
+        .middleware(changes());
+    route
+        .post("/notifications/seen", notification_read::seen)
+        .middleware(changes());
+    route
+        .put("/notifications/{id}/snooze", notification_snooze::store)
+        .middleware(changes());
+    route
+        .delete("/notifications/{id}/snooze", notification_snooze::destroy)
+        .middleware(changes());
+    route
+        .put("/notifications/{id}/pin", notification_pin::store)
+        .middleware(changes());
+    route
+        .delete("/notifications/{id}/pin", notification_pin::destroy)
+        .middleware(changes());
+    route
+        .post("/notifications/{id}/decision", notification_decision::store)
+        .middleware(changes_relations)
+        .middleware(changes());
+}
+
 /// The modules that are not built yet, one honest screen each.
 fn sections(route: &mut Router) {
-    route.get("/notifications", async || pages::section("home", "notifications").await);
     route.get("/people", async || pages::section("people", "people").await);
     route.get("/messages", async || pages::section("messages", "messages").await);
     route.get("/groups", async || pages::section("groups", "groups").await);

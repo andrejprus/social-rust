@@ -120,6 +120,8 @@ declare module '@inertiajs/core' {
             navigation: Navigation;
             year: number;
             status: string | null;
+            /** The unread events behind the bell; only members have one. */
+            notifications: { unread: number } | null;
         };
     }
 }

@@ -2,6 +2,9 @@
 //! own transaction, once per recipient. No words of the source are stored: the list reads them
 //! again with the reader's rights.
 
+pub mod access;
+pub mod decide;
+pub mod inbox;
 pub mod kinds;
 pub mod preferences;
 pub mod schedule;

@@ -13,6 +13,7 @@ import { Disclosure } from './Disclosure';
 import { Logo } from './icons';
 import { Menu, type MenuItem } from './Menu';
 import { NetworkIndicator, OfflineBar } from './NetworkStatus';
+import { NotificationBell } from './NotificationBell';
 import { SearchForm } from './SearchForm';
 import { Tooltip } from './Tooltip';
 import { Avatar } from './ui';
@@ -147,17 +148,7 @@ export function AppHeader({ endless = false }: { endless?: boolean }) {
                             />
                         </Disclosure>
                     )}
-                    {member && (
-                        <Disclosure label={t('nav.notifications')} icon="notifications">
-                            <Panel
-                                icon="notifications"
-                                title={t('nav.notifications')}
-                                text={t('panel.notifications_empty')}
-                                href="/notifications"
-                                open={t('panel.notifications_open')}
-                            />
-                        </Disclosure>
-                    )}
+                    {member && <NotificationBell />}
                     {tasks.length > 0 && (
                         <Disclosure
                             label={t('task.title_count', { count: tasks.length })}
