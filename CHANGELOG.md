@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 04.19**
+**Current version 04.20**
 
 ## 2026-12-30
+
+### Email
+
+- **04.20** · Mail that has no formatted version is sent as plain text, so it no longer arrives blank in programs that prefer formatted mail
 
 ### Privacy
 

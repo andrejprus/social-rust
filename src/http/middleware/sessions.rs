@@ -33,7 +33,5 @@ pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> 
 /// A request from a page of a signed-in account that says so: every change, and the reads that
 /// add to the page on screen. Logging out again is left to run.
 fn lost_session(request: &Request) -> bool {
-    request.header("x-inertia").is_some()
-        && request.header("x-signed-in").is_some()
-        && request.path() != "/logout"
+    request.header("x-inertia").is_some() && request.header("x-signed-in").is_some() && request.path() != "/logout"
 }
