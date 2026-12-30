@@ -18,6 +18,7 @@ mod posts;
 mod privacy;
 mod reaction_sets;
 mod reactions;
+mod states;
 
 pub use blocking::blocking_states;
 pub use friends::friend_states;
@@ -25,6 +26,7 @@ pub use onboarding::questionnaire_states;
 pub use password_reset::password_reset_states;
 pub use posts::post_states;
 pub use privacy::privacy_states;
+pub use states::module_states;
 
 use laravel::config::app::Environment;
 use laravel::db;

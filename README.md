@@ -231,12 +231,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.72**
+**Current version 04.74**
 
 ### 2026-12-30
 
 #### Setup
 
+- **04.74** · Demo data can add a frozen account, kept and freed handles and an unreachable link
+- **04.73** · Deleting posts, replies and accounts, and the recurring background sweeps, find their rows through indexes
 - **04.72** · Screens of coming modules and moved addresses have handlers of their own, so each shows by name in the list of routes
 - **04.66** · Handle history, poll answers and reaction sets are looked up faster
 - **04.61** · The external API is available under /api/v1; the earlier /api/version and /api/health addresses keep working
