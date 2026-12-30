@@ -5,6 +5,7 @@ import { AppHeader } from '../components/AppHeader';
 import { AppIcon } from '../components/AppIcon';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { PageBody } from '../components/Loading';
+import { SessionWatch } from '../components/SessionWatch';
 import { Sidebar } from '../components/Sidebar';
 import { CompactFooter, SiteFooter } from '../components/SiteFooter';
 import { Toaster } from '../components/Toaster';
@@ -61,6 +62,7 @@ export default function AppLayout({ title, children, sidebars = true, endless = 
             {/* An endless list is never scrolled past; the rail and the account menu carry its links. */}
             {!endless && <SiteFooter />}
             <Toaster />
+            <SessionWatch />
         </Fragment>
     );
 }

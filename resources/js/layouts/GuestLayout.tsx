@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { GuestHeader } from '../components/GuestHeader';
+import { SessionWatch } from '../components/SessionWatch';
 import { PageBody } from '../components/Loading';
 import { CompactFooter, SiteFooter } from '../components/SiteFooter';
 import { Toaster } from '../components/Toaster';
@@ -51,6 +52,7 @@ export default function GuestLayout({ title, variant = 'entry', children }: Prop
         <div className="guest-shell">
             <Head title={title} />
             <GuestHeader />
+            <SessionWatch />
 
             {variant === 'entry' ? (
                 <main className="guest">

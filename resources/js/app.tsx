@@ -4,6 +4,7 @@ import { expired, SIGNED_IN } from './lib/expired';
 import { lastVisit, pageLoading } from './lib/loading';
 import { throttle } from './lib/throttle';
 import { toast } from './lib/toast';
+import { createTabSync } from './lib/session';
 import { createProgress, createWatchdog, slowVisit, visitKind } from './lib/visits';
 
 // The same value on the server and in the browser, so rendering matches.
@@ -28,6 +29,14 @@ if (typeof document !== 'undefined') {
         router.cancelAll({ async: false, prefetch: false });
         toast('error.timeout', 'error', target ? () => router.visit(target) : undefined);
     });
+    const tabs = createTabSync(
+        () => window.location.replace('/login'),
+        () => router.cancelAll(),
+    );
+    // A page taken back out of the browser's memory is asked for again, signed in or not.
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) window.location.reload();
+    });
     const progress = createProgress((on) => document.documentElement.classList.toggle('is-loading', on));
     const kindOf = (visit: Parameters<typeof visitKind>[0]) => visitKind(visit, window.location.pathname);
 
@@ -39,6 +48,7 @@ if (typeof document !== 'undefined') {
         const { visit } = event.detail;
         const kind = kindOf(visit);
         if (kind === 'silent') return;
+        tabs.sent(visit.method);
         progress.start();
         // A block filling itself in is none of the screen's business beyond the progress line.
         if (kind === 'async') return;
@@ -94,6 +104,8 @@ if (typeof document !== 'undefined') {
         if (account !== undefined && account !== next) router.flushAll();
         account = next;
         signedIn = next !== 0;
+        // An error page may come without the shared props, which says nothing about the account.
+        if ('user' in event.detail.page.props) tabs.shown(next, event.detail.page.props.signedOut === true);
         document.documentElement.lang = String(event.detail.page.props.locale).replace('_', '-');
         document.documentElement.dir = event.detail.page.props.direction;
     });

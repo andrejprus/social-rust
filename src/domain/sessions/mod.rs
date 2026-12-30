@@ -10,6 +10,7 @@ use laravel::db::{self, Condition};
 use laravel::model::{create, update};
 use laravel::session::Session;
 use laravel::time::{Timestamp, ToSpan};
+use serde::Serialize;
 
 use crate::config::security::SecurityConfig;
 use crate::models::{DeviceSession, LoginDevice};
@@ -192,13 +193,25 @@ pub async fn resume(user: u64, origin: &Origin<'_>, by_cookie: bool) -> laravel:
     .await
 }
 
-/// The row behind a signed-in session, with its use noted, or `None` when the session is over.
-pub async fn enter(user: u64, public_id: &str, remembered: bool) -> laravel::Result<Option<DeviceSession>> {
+/// What the row behind a signed-in session says.
+pub enum Entry {
+    Open(Box<DeviceSession>),
+    /// Somebody ended it.
+    Ended,
+    /// It ran out.
+    Lapsed,
+}
+
+/// Looks the session up and notes its use.
+pub async fn enter(user: u64, public_id: &str, remembered: bool) -> laravel::Result<Entry> {
     let Some(mut row) = find(user, public_id).await? else {
-        return Ok(None);
+        return Ok(Entry::Ended);
     };
-    if row.revoked_at.is_some() {
-        return Ok(None);
+    if let Some(reason) = row.revoked_reason.as_deref() {
+        let ran_out = [Reason::ExpiredIdle, Reason::ExpiredAbsolute]
+            .iter()
+            .any(|expired| expired.as_str() == reason);
+        return Ok(if ran_out { Entry::Lapsed } else { Entry::Ended });
     }
     let lapsed = if row.expires_at <= now() {
         Some(Reason::ExpiredAbsolute)
@@ -209,7 +222,7 @@ pub async fn enter(user: u64, public_id: &str, remembered: bool) -> laravel::Res
     };
     if let Some(reason) = lapsed {
         end(row.id, reason).await?;
-        return Ok(None);
+        return Ok(Entry::Lapsed);
     }
     if row.remembered != remembered || row.last_active_at <= now() - TOUCH_SECONDS.seconds() {
         update!(row {
@@ -218,6 +231,32 @@ pub async fn enter(user: u64, public_id: &str, remembered: bool) -> laravel::Res
         })
         .await?;
     }
+
+    Ok(Entry::Open(Box::new(row)))
+}
+
+/// Seconds an unused session of this row lasts, unless its browser stays signed in, and seconds
+/// until it ends however busy it is. Lengths rather than times, so that a wrong clock in the
+/// browser changes nothing.
+pub fn deadlines(row: &DeviceSession) -> Deadlines {
+    Deadlines {
+        idle: (!row.remembered).then(|| laravel::config().session.lifetime.as_secs()),
+        ends: u64::try_from(row.expires_at.as_second() - now().as_second()).unwrap_or(0),
+    }
+}
+
+#[derive(Serialize)]
+pub struct Deadlines {
+    pub idle: Option<u64>,
+    pub ends: u64,
+}
+
+/// The owner asked for more time: the idle deadline starts again, the absolute one stays.
+pub async fn extend(user: u64, public_id: &str) -> laravel::Result<Option<DeviceSession>> {
+    let Some(mut row) = find(user, public_id).await?.filter(|row| row.revoked_at.is_none()) else {
+        return Ok(None);
+    };
+    update!(row { last_active_at: now() }).await?;
 
     Ok(Some(row))
 }

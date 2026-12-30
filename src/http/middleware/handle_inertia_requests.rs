@@ -54,6 +54,8 @@ impl inertia::Middleware for HandleInertiaRequests {
             user => account,
             year => laravel::now().year(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
+            // Set on the page that follows a session somebody else ended.
+            "signedOut" => request.session().ok().and_then(|session| session.get::<bool>("signed_out")),
         })
     }
 

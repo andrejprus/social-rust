@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 05.25**
+**Current version 05.27**
 
 ## 2026-12-30
 
 ### Sessions
 
+- **05.27** · Logging out in one tab takes the other tabs to the sign-in screen, and Back shows nothing private
+- **05.26** · A warning appears before you are logged out, with a button to stay logged in
 - **05.25** · Filter sessions by activity, browser and staying signed in, and read why a session ended
 - **05.24** · End one session from another device, or all the others
 - **05.23** · A Sessions screen in Settings shows where your account is signed in, with browser, system, masked address, issue date and deadlines

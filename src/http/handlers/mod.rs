@@ -66,6 +66,7 @@ pub mod reaction_sets;
 pub mod reaction_settings;
 pub mod reactions;
 pub mod recovery;
+pub mod session_extension;
 pub mod sessions;
 pub mod starter_sets;
 pub mod thread_follows;

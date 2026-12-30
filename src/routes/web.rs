@@ -16,7 +16,7 @@ use crate::http::handlers::{
     post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
     post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
     profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
-    sessions, starter_sets, thread_follows, thread_settings, two_factor, verification,
+    session_extension, sessions, starter_sets, thread_follows, thread_settings, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -111,6 +111,9 @@ fn signed_in(route: &mut Router) {
 
     // Reading the list and ending the session in use need no password.
     route.get("/settings/sessions", sessions::index);
+    route
+        .post("/settings/sessions/current/extension", session_extension::store)
+        .middleware(Throttle::per_minute(30).bucket("session-extend"));
 
     route.middleware(RequirePassword::default()).group(sensitive);
 }

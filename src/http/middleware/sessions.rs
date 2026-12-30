@@ -6,7 +6,7 @@ use laravel::prelude::*;
 
 use crate::domain::login;
 use crate::domain::notifications::push;
-use crate::domain::sessions::{self, Origin, Reason};
+use crate::domain::sessions::{self, Entry, Origin, Reason};
 use crate::http::handlers::auth;
 use crate::models::User;
 
@@ -42,19 +42,35 @@ pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> 
             let device = request.cookie(login::DEVICE_COOKIE);
             login::seen_again(&user, device, request.header("user-agent")).await?;
         }
-        if !registered(&user, &request, by_cookie).await? {
-            return sign_out(&guard, &user, &request).await;
+        match registered(&user, &request, by_cookie).await? {
+            Some(Entry::Open(row)) => inertia::share("session", sessions::deadlines(&row))?,
+            Some(Entry::Ended) => return sign_out(&guard, &user, &request, true).await,
+            Some(Entry::Lapsed) => return sign_out(&guard, &user, &request, false).await,
+            None => {}
         }
+        let wants_private = request.header("x-inertia").is_some() || asks_for_page(&request);
+        let mut response = next.run(request).await;
+        // Kept by no browser or proxy, so that Back after signing out asks again.
+        let kept_already = response
+            .headers()
+            .get("cache-control")
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.contains("no-store"));
+        if wants_private && !kept_already {
+            response = response.with_header("Cache-Control", "no-store, private");
+        }
+
+        return Ok(response);
     }
 
     Ok(next.run(request).await)
 }
 
-/// Whether the session behind a signed-in request is still open.
-async fn registered(user: &User, request: &Request, by_cookie: bool) -> laravel::Result<bool> {
+/// What the row of a signed-in request's session says. `None` for a user that no session holds.
+async fn registered(user: &User, request: &Request, by_cookie: bool) -> laravel::Result<Option<Entry>> {
     let session = request.session()?;
     if session.get::<serde_json::Value>(SIGNED_IN_KEY).is_none() {
-        return Ok(true);
+        return Ok(None);
     }
     let remembered = by_cookie || request.cookie(REMEMBER_COOKIE).is_some();
     let id = match sessions::current_id(session) {
@@ -68,23 +84,27 @@ async fn registered(user: &User, request: &Request, by_cookie: bool) -> laravel:
                 remembered,
             };
             let Some(id) = sessions::resume(user.id, &origin, by_cookie).await? else {
-                return Ok(false);
+                return Ok(Some(Entry::Ended));
             };
             session.put(sessions::KEY, &id);
             id
         }
     };
 
-    Ok(sessions::enter(user.id, &id, remembered).await?.is_some())
+    sessions::enter(user.id, &id, remembered).await.map(Some)
 }
 
-async fn sign_out(guard: &Auth<User>, user: &User, request: &Request) -> laravel::Result<Response> {
+/// `ended` where somebody ended the session, which the other tabs of the browser are told.
+async fn sign_out(guard: &Auth<User>, user: &User, request: &Request, ended: bool) -> laravel::Result<Response> {
     if let Some(device) = request.cookie(login::DEVICE_COOKIE) {
         push::detach_device(user.id, &device).await?;
     }
     guard.logout_current_device().await?;
     // What this session showed is not read back with the Back button.
     inertia::clear_history()?;
+    if ended {
+        request.session()?.flash("signed_out", true);
+    }
     // Signing in again leads back to the page asked for, if it was one.
     if asks_for_page(request) {
         request.session()?.put("url.intended", request.full_url());

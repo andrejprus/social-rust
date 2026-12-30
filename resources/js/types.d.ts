@@ -132,6 +132,10 @@ declare module '@inertiajs/core' {
             navigation: Navigation;
             year: number;
             status: string | null;
+            /** Seconds left of the session: unused (none while the browser stays signed in) and at most. */
+            session?: import('./lib/session').Deadlines;
+            /** True on the page that follows a session somebody else ended. */
+            signedOut?: boolean | null;
             /** The unread events behind the bell; only members have one. */
             notifications: { unread: number } | null;
         };
