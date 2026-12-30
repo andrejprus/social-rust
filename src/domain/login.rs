@@ -153,7 +153,7 @@ pub async fn check(
     };
     rate_limit::clear(&key).await?;
 
-    Ok(match user.frozen_until.filter(|_| user.is_frozen()) {
+    Ok(match user.frozen() {
         Some(until) => Err(Refusal::Frozen { until }),
         None => Ok(user),
     })

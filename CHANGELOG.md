@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 04.69**
+**Current version 04.70**
 
 ## 2026-12-30
 
 ### Authentication
 
+- **04.70** · Signing in reads the freeze of an account the same way as the rest of the site
 - **04.69** · The frozen-account and editor-list rules are each written once
 - **04.65** · Registration and the steps after signing in are organised as one operation each; what people see is unchanged
 - **04.45** · After agreeing to changed terms you return to the page you were opening
