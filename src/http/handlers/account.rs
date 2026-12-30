@@ -12,6 +12,7 @@ use crate::domain::media;
 use crate::domain::passwords::{self, NewPassword, POLICY};
 use crate::domain::posts::cards;
 use crate::domain::registration::normalize_email;
+use crate::domain::security;
 use crate::domain::shared::{self, Source};
 use crate::http::handlers::profile::delete_avatar_file;
 use crate::models::User;
@@ -47,8 +48,13 @@ pub struct CurrentPassword {
     password: Password,
 }
 
-pub async fn security() -> Page {
-    inertia::render("Settings/Security", props! { "passwordPolicy" => POLICY })
+pub async fn security(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+    let notices = security::recent(user.id).await?;
+
+    Ok(inertia::render(
+        "Settings/Security",
+        props! { "passwordPolicy" => POLICY, "notices" => notices },
+    ))
 }
 
 pub async fn update_email(

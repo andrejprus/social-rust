@@ -5,6 +5,7 @@ use laravel::mail::{self, Mailable, Message};
 use laravel::model::create;
 use laravel::time::Timestamp;
 use laravel::{db, lang};
+use serde::Serialize;
 
 use crate::models::{SecurityNotice, User};
 
@@ -74,6 +75,38 @@ impl Mailable for SecurityMail {
 
         Ok(Message::new().subject(subject).text(format!("{what}\n\n{advice}")))
     }
+}
+
+/// How many of the latest notices the settings show.
+const SHOWN: u64 = 20;
+
+/// A notice as its owner reads it.
+#[derive(Serialize)]
+pub struct Notice {
+    pub id: u64,
+    pub kind: String,
+    /// The browser it came from, where one was noted.
+    pub device: Option<String>,
+    pub at: Timestamp,
+}
+
+pub async fn recent(user_id: u64) -> laravel::Result<Vec<Notice>> {
+    let notices = SecurityNotice::query()
+        .filter(SecurityNotice::user_id.eq(user_id))
+        .latest(SecurityNotice::id)
+        .limit(SHOWN)
+        .get()
+        .await?;
+
+    Ok(notices
+        .into_iter()
+        .map(|notice| Notice {
+            id: notice.id,
+            kind: notice.kind,
+            device: notice.user_agent,
+            at: notice.created_at,
+        })
+        .collect())
 }
 
 /// Keeps a notice of it for the owner.

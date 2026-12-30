@@ -1,22 +1,13 @@
 # Changelog
 
-**Current version 04.41**
+**Current version 04.43**
 
 ## 2026-12-30
 
-### Profile
-
-- **04.41** · Invisible direction marks and control characters are removed from names, and accented letters are stored the same way however they are typed
-- **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
-- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
-
-### Email
-
-- **04.40** · Mail can be sent through an external server over TLS with a login
-- **04.20** · Mail that has no formatted version is sent as plain text, so it no longer arrives blank in programs that prefer formatted mail
-
 ### Authentication
 
+- **04.43** · Sign-up suggests a correction when the email provider looks mistyped
+- **04.42** · Security settings list recent security events on your account
 - **04.39** · When the terms of use change, you are asked to agree again before going on
 - **04.38** · Sign-up now records which privacy policy you agreed to and when you chose the newsletter
 - **04.36** · Account recovery requests are marked open or handled, and an operator can be mailed about new ones
@@ -35,6 +26,17 @@
 - **04.23** · A new password can no longer be your name, handle, email address or the part of the address before the @
 - **04.22** · A registration that is interrupted no longer leaves an account that is never cleaned up
 - **04.21** · Registering with a taken address answers the same way as with a new one, and the note to its owner now also offers a new password
+
+### Profile
+
+- **04.41** · Invisible direction marks and control characters are removed from names, and accented letters are stored the same way however they are typed
+- **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
+- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
+
+### Email
+
+- **04.40** · Mail can be sent through an external server over TLS with a login
+- **04.20** · Mail that has no formatted version is sent as plain text, so it no longer arrives blank in programs that prefer formatted mail
 
 ### Setup
 

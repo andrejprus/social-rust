@@ -1,12 +1,52 @@
 import { useForm, usePage } from '@inertiajs/react';
 
+import { AppIcon } from '../../components/AppIcon';
 import { FormCard } from '../../components/Form';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
 import { Button, Field } from '../../components/ui';
-import { useT } from '../../lib/i18n';
+import { When } from '../../components/When';
+import { useT, type Key } from '../../lib/i18n';
 import { inSettings } from '../../layouts/frames';
 
-export default function Security({ passwordPolicy }: { passwordPolicy: PasswordPolicy }) {
+export interface Notice {
+    id: number;
+    kind: string;
+    device: string | null;
+    at: string;
+}
+
+/** What the owner was told about, newest first. */
+function Notices({ notices }: { notices: Notice[] }) {
+    const t = useT();
+
+    return (
+        <section className="card-body space-y-3" aria-labelledby="security-notices">
+            <h2 id="security-notices" className="title-card">
+                {t('security.notices')}
+            </h2>
+            {notices.length === 0 ? (
+                <p className="muted">{t('security.none')}</p>
+            ) : (
+                <ul className="space-y-3">
+                    {notices.map((notice) => (
+                        <li key={notice.id}>
+                            <p className="label-icon">
+                                <AppIcon name="shield" />
+                                {t(`security.notice.${notice.kind}` as Key)}
+                            </p>
+                            <p className="muted break-words">
+                                <When text="security.on" at={notice.at} time />
+                                {notice.device && ` · ${notice.device}`}
+                            </p>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
+
+export default function Security({ passwordPolicy, notices }: { passwordPolicy: PasswordPolicy; notices: Notice[] }) {
     const t = useT();
     const user = usePage().props.user!;
     const email = useForm({ email: user.email });
@@ -107,6 +147,8 @@ export default function Security({ passwordPolicy }: { passwordPolicy: PasswordP
                     {t('settings.log_out_others')}
                 </Button>
             </FormCard>
+
+            <Notices notices={notices} />
         </>
     );
 }

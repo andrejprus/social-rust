@@ -1,4 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 import { Form } from '../../components/Form';
 import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
@@ -7,6 +8,7 @@ import { LiveCheck } from '../../components/LiveCheck';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
 import { Button, Field } from '../../components/ui';
 import { AppIcon } from '../../components/AppIcon';
+import { suggestEmail } from '../../lib/emailTypo';
 import { useT } from '../../lib/i18n';
 import { inGuest } from '../../layouts/frames';
 
@@ -30,6 +32,9 @@ export default function Register({
         terms: false,
         newsletter: false,
     });
+    const [leftEmail, setLeftEmail] = useState('');
+    // Offered for the address as it was left, and gone as soon as it is edited.
+    const meant = leftEmail === form.data.email ? suggestEmail(leftEmail) : null;
     const fullName = `${form.data.first_name.trim()} ${form.data.last_name.trim()}`.trim();
 
     return (
@@ -82,7 +87,10 @@ export default function Register({
                 <Field
                     label={t('field.email')}
                     name="email"
-                    onBlur={() => form.validate('email')}
+                    onBlur={() => {
+                        setLeftEmail(form.data.email);
+                        form.validate('email');
+                    }}
                     icon="mail"
                     type="email"
                     autoComplete="username"
@@ -91,6 +99,14 @@ export default function Register({
                     onChange={(event) => form.setData('email', event.target.value)}
                     error={form.errors.email}
                 />
+                {meant && (
+                    <p role="status">
+                        <button type="button" className="link" onClick={() => form.setData('email', meant)}>
+                            <AppIcon name="mail" />
+                            {t('auth.email_did_you_mean', { email: meant })}
+                        </button>
+                    </p>
+                )}
                 <PasswordField
                     label={t('field.password')}
                     name="password"
