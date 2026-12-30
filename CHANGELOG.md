@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 05.67**
+**Current version 05.68**
 
 ## 2026-12-31
+
+### Setup
+
+- **05.68** · The example settings list how long a changed email address can be disputed
 
 ### Security
 
