@@ -1,4 +1,4 @@
-import { Link, router, useRemember } from '@inertiajs/react';
+import { Link, router, usePage, useRemember } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
@@ -27,7 +27,7 @@ export interface DraftRow {
 }
 
 /** What a change on this screen can alter; the rest of the page stays as it is. */
-const CHANGED = ['drafts', 'total', 'unused', 'status', 'navigation'];
+const CHANGED = ['drafts', 'filters', 'total', 'unused', 'status', 'navigation'];
 
 export default function Drafts({
     drafts,
@@ -45,6 +45,7 @@ export default function Drafts({
 }) {
     const t = useT();
     const action = useAction<'list' | 'search' | 'shelf' | 'free' | 'delete'>();
+    const { url } = usePage();
     const refreshing = useLatched(action.running === 'list' || action.running === 'search');
     const [words, setWords] = useRemember(filters.q, 'drafts-words');
     const [asking, setAsking] = useState<{ kind: 'free' } | { kind: 'delete'; id: string } | null>(null);
@@ -84,7 +85,7 @@ export default function Drafts({
         router.get(
             '/posts/drafts',
             filled(values),
-            action.track(name, { only: ['drafts', 'filters'], preserveScroll: true, preserveState: true }),
+            action.track(name, { only: ['drafts', 'filters', 'status'], preserveScroll: true, preserveState: true }),
         );
     const editorial = filters.scope === 'editorial';
 
@@ -223,7 +224,7 @@ export default function Drafts({
                         `/posts/${asking.id}`,
                         action.track('delete', {
                             only: CHANGED,
-                            data: { from: '/posts/drafts' },
+                            data: { from: url },
                             onSuccess: () => setAsking(null),
                         }),
                     );

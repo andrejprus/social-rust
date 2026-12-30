@@ -199,9 +199,17 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.09**
+**Current version 04.12**
 
 ### 2026-12-30
+
+#### Posts
+
+- **04.12** · A message about an earlier action no longer stays on screen through later filter changes
+- **04.11** · Deleting a draft or freeing unused pictures keeps the filters of the list
+- **04.10** · Sending a picture again after a lost answer no longer adds it twice or blocks saving the draft
+- **03.99** · The post editor opens again: writing and correcting a post failed on loading
+- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 #### Setup
 
@@ -223,11 +231,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 - **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
 - **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
-
-#### Posts
-
-- **03.99** · The post editor opens again: writing and correcting a post failed on loading
-- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 #### Design
 

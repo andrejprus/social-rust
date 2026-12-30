@@ -104,7 +104,7 @@ export default function FriendRequests({
             '/friends/requests',
             { ...(to === 'incoming' ? {} : { tab: to }), ...filled(values) },
             action.track('list', {
-                only: ['tab', 'requests', 'filters', 'counts'],
+                only: ['tab', 'requests', 'filters', 'counts', 'status'],
                 preserveScroll: true,
                 preserveState: true,
             }),

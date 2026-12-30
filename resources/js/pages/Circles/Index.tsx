@@ -74,7 +74,11 @@ export default function CirclesIndex({
         router.get(
             '/circles',
             filled(next),
-            action.track('list', { only: ['friends', 'filters', 'total'], preserveScroll: true, preserveState: true }),
+            action.track('list', {
+                only: ['friends', 'filters', 'total', 'status'],
+                preserveScroll: true,
+                preserveState: true,
+            }),
         );
 
     return (

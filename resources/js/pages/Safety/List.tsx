@@ -92,7 +92,11 @@ export default function SafetyList({
         router.get(
             '/settings/blocks',
             filled(values),
-            action.track('list', { only: ['blocks', 'filters', 'total'], preserveScroll: true, preserveState: true }),
+            action.track('list', {
+                only: ['blocks', 'filters', 'total', 'status'],
+                preserveScroll: true,
+                preserveState: true,
+            }),
         );
     const lift = (row: BlockRow) =>
         router.delete(

@@ -481,6 +481,9 @@ pub enum Uploaded {
     Unreadable,
 }
 
+/// How the name of a picture uploaded for an answer of a poll begins.
+const ANSWER_KEY: &str = "opt_";
+
 /// Adds a picture to a draft, making the draft first if the composer has none yet. The blocks
 /// name it with the next save.
 pub async fn add_picture(
@@ -490,6 +493,9 @@ pub async fn add_picture(
     block_key: &str,
     bytes: Vec<u8>,
 ) -> laravel::Result<Uploaded> {
+    // An answer holds one picture, so a new one takes its place. Every other picture is a block
+    // of its own, named after the one upload it came with.
+    let replaces = block_key.starts_with(ANSWER_KEY);
     let existing = match public_id {
         Some(public_id) => match owned(author, public_id).await? {
             Some(post) => Some(post),
@@ -504,10 +510,15 @@ pub async fn add_picture(
         if !matches!(post.stage, PostStage::Draft | PostStage::Shelved) {
             return Ok(Uploaded::Published);
         }
-        let attached = PostAttachment::query()
-            .filter(PostAttachment::post_id.eq(post.id))
-            .count()
-            .await?;
+        // Sent again because the answer was lost: the picture is here already.
+        if !replaces && under(post.id, block_key).await? {
+            return Ok(Uploaded::Done(post.public_id.clone()));
+        }
+        let mut attached = PostAttachment::query().filter(PostAttachment::post_id.eq(post.id));
+        if replaces {
+            attached = attached.filter(PostAttachment::block_key.ne(block_key));
+        }
+        let attached = attached.count().await?;
         if attached >= laravel::config().section::<PostsConfig>().max_images as u64 {
             return Ok(Uploaded::TooMany);
         }
@@ -527,29 +538,51 @@ pub async fn add_picture(
                 post
             }
         };
-        let position = PostAttachment::query()
+        let rows = PostAttachment::query()
             .filter(PostAttachment::post_id.eq(post.id))
-            .count()
+            .get()
             .await?;
+        let mut position = 0_i64;
+        let mut replaced = Vec::new();
+        for row in rows.into_iter() {
+            if row.block_key != block_key {
+                position += 1;
+            } else if replaces {
+                replaced.push(row.media_asset_id);
+                row.delete().await?;
+            } else {
+                // The same upload arrived twice at once: the first one stays.
+                return Ok((post.public_id.clone(), false));
+            }
+        }
+        media::mark_loose(&replaced, Some(now())).await?;
         create!(PostAttachment {
             post_id: post.id,
             media_asset_id: asset_id,
             block_key: block_key,
-            position: i64::try_from(position).unwrap_or_default(),
+            position: position,
             alt: "",
         })
         .await?;
 
-        Ok(post.public_id.clone())
+        Ok((post.public_id.clone(), true))
     })
     .await;
     match written {
-        Ok(public_id) => Ok(Uploaded::Done(public_id)),
-        Err(error) => {
+        Ok((public_id, true)) => Ok(Uploaded::Done(public_id)),
+        unused => {
             let path = asset.path.clone();
             asset.delete().await?;
             media::delete_files([path]).await?;
-            Err(error)
+            unused.map(|(public_id, _)| Uploaded::Done(public_id))
         }
     }
+}
+
+/// Whether a picture of the post was uploaded under this block's name.
+async fn under(post: u64, block_key: &str) -> laravel::Result<bool> {
+    PostAttachment::query()
+        .filter(PostAttachment::post_id.eq(post) & PostAttachment::block_key.eq(block_key))
+        .exists()
+        .await
 }

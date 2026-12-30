@@ -112,7 +112,7 @@ export default function PrivacyCenter({
             '/settings/privacy',
             Object.fromEntries(Object.entries(values).filter(([, value]) => value)),
             action.track('list', {
-                only: ['rules', 'exceptions', 'filters'],
+                only: ['rules', 'exceptions', 'filters', 'status'],
                 preserveScroll: true,
                 preserveState: true,
             }),

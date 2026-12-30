@@ -40,7 +40,7 @@ const stageIcons: Record<PostStage, IconName> = {
 const editable = (stage: PostStage) => stage === 'draft' || stage === 'shelved';
 
 /** What a change on this screen can alter; the rest of the page stays as it is. */
-const CHANGED = ['posts', 'total', 'pins', 'status', 'navigation'];
+const CHANGED = ['posts', 'filters', 'total', 'pins', 'status', 'navigation'];
 
 export default function PostsIndex({
     posts,
@@ -108,7 +108,7 @@ export default function PostsIndex({
         router.get(
             '/posts',
             filled(values),
-            action.track('list', { only: ['posts', 'filters'], preserveScroll: true, preserveState: true }),
+            action.track('list', { only: ['posts', 'filters', 'status'], preserveScroll: true, preserveState: true }),
         );
 
     const restore = (id: string, confirmed: boolean) => {

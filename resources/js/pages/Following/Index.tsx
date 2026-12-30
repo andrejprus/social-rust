@@ -105,7 +105,11 @@ export default function Following({
         router.get(
             '/following',
             filled(values),
-            action.track('list', { only: ['follows', 'filters', 'total'], preserveScroll: true, preserveState: true }),
+            action.track('list', {
+                only: ['follows', 'filters', 'total', 'status'],
+                preserveScroll: true,
+                preserveState: true,
+            }),
         );
     const visit = (name: string) => action.track(name, { only: CHANGED, preserveScroll: true, preserveState: true });
     const unfollow = () => {

@@ -136,7 +136,7 @@ pub async fn free_unused(Authenticated(user): Authenticated<User>) -> laravel::R
     ensure_can_publish(&user)?;
     let freed = drafts::free_unused(user.id).await?;
 
-    Ok(Redirect::to("/posts/drafts").with("status", lang::get!("flash.pictures_freed", count = freed)))
+    Ok(Redirect::back().with("status", lang::get!("flash.pictures_freed", count = freed)))
 }
 
 async fn set_aside(user: User, id: String, aside: bool) -> laravel::Result<Redirect> {
