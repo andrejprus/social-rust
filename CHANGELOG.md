@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 04.26**
+**Current version 04.27**
 
 ## 2026-12-30
 
 ### Authentication
 
+- **04.27** · Opening a password reset link while signed in now says who you are signed in as and lets you log out and carry on, instead of silently moving you away
 - **04.26** · Strangers trying your password can no longer lock you out of a browser you have signed in from
 - **04.25** · Signing in with Remember me no longer signs your other devices out, and a password alone changes nothing on an account with two-factor authentication
 - **04.24** · Logging out no longer ends Remember me on your other devices

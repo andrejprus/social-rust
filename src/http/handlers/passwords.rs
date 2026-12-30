@@ -1,4 +1,4 @@
-use laravel::auth::Passwords;
+use laravel::auth::{Auth, Passwords};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::lang;
@@ -48,7 +48,14 @@ pub async fn send_reset_link(
 }
 
 /// Only reads, so a mail scanner or a preview that opens the link spends nothing.
-pub async fn show_reset_password(Params(token): Params<String>) -> laravel::Result<Response> {
+pub async fn show_reset_password(auth: Auth<User>, Params(token): Params<String>) -> laravel::Result<Response> {
+    // The form is for guests. Someone signed in is told so, and keeps the link.
+    if let Some(user) = auth.user().await? {
+        let page = inertia::render("Auth/ResetSignedIn", props! { "name" => user.name });
+
+        return Ok(page.into_response().with_header("referrer-policy", "no-referrer"));
+    }
+
     let link = password_reset::find_link(&token).await?;
     let page = match &link {
         Some(link) if link.is_open() => inertia::render(

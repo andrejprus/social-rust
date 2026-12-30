@@ -34,6 +34,8 @@ pub fn routes(route: &mut Router) {
     route.get("/profiles/{id}", handle::permalink);
     route.get("/avatars/users/{file}", avatar::show);
     route.group(reading_posts);
+    // Open to the signed in too: a link that silently led elsewhere would look broken.
+    route.get("/reset-password/{token}", passwords::show_reset_password);
 
     route.middleware(RedirectIfAuthenticated).group(guest);
     route.middleware(Authenticate).group(signed_in);
@@ -68,7 +70,6 @@ fn guest(route: &mut Router) {
     route
         .post("/forgot-password", passwords::send_reset_link)
         .middleware(Throttle::per_minute(5).bucket("forgot-password"));
-    route.get("/reset-password/{token}", passwords::show_reset_password);
     route
         .post("/reset-password", passwords::reset_password)
         .middleware(Throttle::per_minute(5).bucket("reset-password"));
