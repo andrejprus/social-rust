@@ -2,30 +2,27 @@ import { Link } from '@inertiajs/react';
 import { useId } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
-import { Skeleton } from '../../components/Loading';
-import { Pager } from '../../components/Pager';
+import { GrowingList } from '../../components/GrowingList';
 import { PersonRow } from '../../components/PersonRow';
 import { buttonClass, EmptyState } from '../../components/ui';
-import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
-import { useLatched } from '../../lib/loading';
 import type { PersonSummary } from '../../types';
 import { inApp } from '../../layouts/frames';
 
 export default function FriendsOfProfile({
     owner,
     friends,
+    count,
     mutual,
 }: {
     owner: { name: string; handle: string };
-    /** Absent when the list is not shared with the reader. */
-    friends: { items: PersonSummary[]; total: number; previous: string | null; next: string | null } | null;
+    /** Nothing when the list is not shared with the reader, absent where reading it failed. */
+    friends?: { data: PersonSummary[] } | null;
+    count: number;
     mutual: number;
 }) {
     const t = useT();
     const id = useId();
-    const action = useAction();
-    const refreshing = useLatched(action.running === 'list');
     const title = t('friends.of', { name: owner.name });
 
     return (
@@ -38,24 +35,31 @@ export default function FriendsOfProfile({
             <section className="card-body form-stack" aria-labelledby={id}>
                 <h2 id={id} className="title-card label-icon">
                     <AppIcon name="friends" />
-                    {friends ? t('friends.list_title', { count: friends.total }) : t('nav.friends')}
+                    {friends === null ? t('nav.friends') : t('friends.list_title', { count })}
                 </h2>
-                {friends && mutual > 0 && <p className="muted">{t('friends.mutual', { count: mutual })}</p>}
-                {!friends ? (
+                {friends !== null && mutual > 0 && <p className="muted">{t('friends.mutual', { count: mutual })}</p>}
+                {friends === null ? (
                     <EmptyState icon="lock" title={t('friends.private_list')} text={t('friends.private_list_text')} />
-                ) : refreshing ? (
-                    <Skeleton shape="list" />
-                ) : friends.items.length === 0 ? (
-                    <EmptyState icon="friends" title={t('friends.none_shown')} text={t('friends.none_shown_text')} />
                 ) : (
-                    <ul className="rows">
-                        {friends.items.map((person) => (
-                            <PersonRow key={person.id} person={person} />
-                        ))}
-                    </ul>
-                )}
-                {friends && (
-                    <Pager label={title} previous={friends.previous} next={friends.next} visit={action.track('list')} />
+                    <GrowingList
+                        name="friends"
+                        items={friends?.data}
+                        empty={
+                            <EmptyState
+                                icon="friends"
+                                title={t('friends.none_shown')}
+                                text={t('friends.none_shown_text')}
+                            />
+                        }
+                    >
+                        {(rows) => (
+                            <ul className="rows">
+                                {rows.map((person) => (
+                                    <PersonRow key={person.id} person={person} />
+                                ))}
+                            </ul>
+                        )}
+                    </GrowingList>
                 )}
             </section>
         </>

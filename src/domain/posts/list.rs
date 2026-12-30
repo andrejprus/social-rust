@@ -1,12 +1,11 @@
 //! The author's own posts, narrowed by filters before they are counted or paginated.
 
 use laravel::db::{self, Condition, col};
-use laravel::pagination::Paginator;
 use laravel::time::Timestamp;
 use serde::Serialize;
 
 use crate::domain::day_start;
-use crate::domain::friends::Page;
+use crate::domain::scroll::Scrolled;
 use crate::models::{Audience, Post, PostFormat, PostStage};
 
 const PER_PAGE: u64 = 20;
@@ -131,14 +130,14 @@ pub fn excerpt(text: &str) -> String {
     }
 }
 
-pub async fn list(author: u64, filters: &Filters) -> laravel::Result<Page<Row>> {
-    let rows: Paginator<Post> = Post::query()
+pub async fn list(author: u64, filters: &Filters, cursor: Option<String>) -> laravel::Result<Scrolled<Row>> {
+    let rows = Post::query()
         .filter(matching(author, filters))
         .order_by(Post::id.desc())
-        .paginate(PER_PAGE)
-        .await?
-        .with_query_string();
-    let (total, previous, next) = (rows.total(), rows.previous_page_url(), rows.next_page_url());
+        .cursor_paginate(PER_PAGE)
+        .cursor(cursor.as_deref())
+        .await?;
+    let next = rows.next_cursor();
     let items = rows
         .into_items()
         .into_iter()
@@ -155,10 +154,9 @@ pub async fn list(author: u64, filters: &Filters) -> laravel::Result<Page<Row>> 
         })
         .collect();
 
-    Ok(Page {
-        items,
-        total,
-        previous,
+    Ok(Scrolled {
+        data: items,
+        current: cursor,
         next,
     })
 }

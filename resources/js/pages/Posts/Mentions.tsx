@@ -1,8 +1,8 @@
 import { Link, router } from '@inertiajs/react';
 
 import { AppIcon, type IconName } from '../../components/AppIcon';
+import { GrowingList } from '../../components/GrowingList';
 import { Skeleton } from '../../components/Loading';
-import { Pager } from '../../components/Pager';
 import { Button, buttonClass, EmptyState } from '../../components/ui';
 import { When } from '../../components/When';
 import { useAction } from '../../lib/action';
@@ -14,6 +14,7 @@ import { inPosts } from '../../layouts/frames';
 export type MentionView = 'waiting' | 'mentioned' | 'sent';
 
 export interface MentionEntry {
+    id: number;
     post: string;
     key: string;
     excerpt: string;
@@ -34,17 +35,23 @@ export default function Mentions({
     waiting,
 }: {
     view: MentionView;
-    entries: { items: MentionEntry[]; total: number; previous: string | null; next: string | null };
+    /** Absent where reading it failed. */
+    entries?: { data: MentionEntry[] };
     waiting: number;
 }) {
     const t = useT();
     const action = useAction<string>();
     const refreshing = useLatched(action.running === 'list');
     const address = (entry: MentionEntry) => `/posts/${entry.post}/mentions/${entry.key}/consent`;
-    const accept = (entry: MentionEntry) =>
-        router.post(address(entry), {}, action.track(`accept-${entry.key}`, { preserveScroll: true }));
-    const remove = (entry: MentionEntry) =>
-        router.delete(address(entry), action.track(`remove-${entry.key}`, { preserveScroll: true }));
+    // An answered row leaves the list, which is read from its start again.
+    const options = (name: string) =>
+        action.track(name, {
+            only: ['entries', 'waiting', 'status', 'navigation'],
+            reset: ['entries'],
+            preserveScroll: true,
+        });
+    const accept = (entry: MentionEntry) => router.post(address(entry), {}, options(`accept-${entry.id}`));
+    const remove = (entry: MentionEntry) => router.delete(address(entry), options(`remove-${entry.id}`));
 
     return (
         <>
@@ -67,63 +74,70 @@ export default function Mentions({
 
             {refreshing ? (
                 <Skeleton shape="list" />
-            ) : entries.items.length === 0 ? (
-                <EmptyState
-                    icon="at"
-                    title={t('posts.mentions_empty_title')}
-                    text={t(`posts.mentions_empty_${view}`)}
-                />
             ) : (
-                <ul className="form-stack">
-                    {entries.items.map((entry) => (
-                        <li key={entry.key} className="card-body form-stack">
-                            <h2 className="font-semibold break-words">
-                                {t(view === 'sent' ? 'posts.mention_asked' : 'posts.mention_by', {
-                                    name: entry.person.name,
-                                })}
-                            </h2>
-                            <p className="break-words">{entry.excerpt || t('posts.no_words')}</p>
-                            {entry.publishedAt && (
-                                <p className="muted">
-                                    <When text="posts.published_on" at={entry.publishedAt} time />
-                                </p>
-                            )}
-                            <div className="flex flex-wrap gap-2">
-                                <Link href={`/posts/${entry.post}`} className={buttonClass('secondary')}>
-                                    <AppIcon name="reveal" />
-                                    {t('posts.mention_view_post')}
-                                </Link>
-                                {view === 'waiting' && (
-                                    <Button
-                                        type="button"
-                                        icon="check"
-                                        busy={action.running === `accept-${entry.key}`}
-                                        onClick={() => accept(entry)}
-                                    >
-                                        {t('posts.mention_accept')}
-                                    </Button>
-                                )}
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    icon="clear"
-                                    busy={action.running === `remove-${entry.key}`}
-                                    onClick={() => remove(entry)}
-                                >
-                                    {t(
-                                        view === 'waiting'
-                                            ? 'posts.mention_decline'
-                                            : view === 'mentioned'
-                                              ? 'posts.mention_remove'
-                                              : 'posts.mention_cancel',
+                <GrowingList
+                    name="entries"
+                    items={entries?.data}
+                    empty={
+                        <EmptyState
+                            icon="at"
+                            title={t('posts.mentions_empty_title')}
+                            text={t(`posts.mentions_empty_${view}`)}
+                        />
+                    }
+                >
+                    {(rows) => (
+                        <ul className="form-stack">
+                            {rows.map((entry) => (
+                                <li key={entry.id} className="card-body form-stack">
+                                    <h2 className="font-semibold break-words">
+                                        {t(view === 'sent' ? 'posts.mention_asked' : 'posts.mention_by', {
+                                            name: entry.person.name,
+                                        })}
+                                    </h2>
+                                    <p className="break-words">{entry.excerpt || t('posts.no_words')}</p>
+                                    {entry.publishedAt && (
+                                        <p className="muted">
+                                            <When text="posts.published_on" at={entry.publishedAt} time />
+                                        </p>
                                     )}
-                                </Button>
-                            </div>
-                        </li>
-                    ))}
-                </ul>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Link href={`/posts/${entry.post}`} className={buttonClass('secondary')}>
+                                            <AppIcon name="reveal" />
+                                            {t('posts.mention_view_post')}
+                                        </Link>
+                                        {view === 'waiting' && (
+                                            <Button
+                                                type="button"
+                                                icon="check"
+                                                busy={action.running === `accept-${entry.id}`}
+                                                onClick={() => accept(entry)}
+                                            >
+                                                {t('posts.mention_accept')}
+                                            </Button>
+                                        )}
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            icon="clear"
+                                            busy={action.running === `remove-${entry.id}`}
+                                            onClick={() => remove(entry)}
+                                        >
+                                            {t(
+                                                view === 'waiting'
+                                                    ? 'posts.mention_decline'
+                                                    : view === 'mentioned'
+                                                      ? 'posts.mention_remove'
+                                                      : 'posts.mention_cancel',
+                                            )}
+                                        </Button>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </GrowingList>
             )}
-            <Pager label={t('posts.mentions')} previous={entries.previous} next={entries.next} />
         </>
     );
 }

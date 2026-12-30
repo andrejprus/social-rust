@@ -2,13 +2,10 @@ import { Link } from '@inertiajs/react';
 import { useId } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
-import { Skeleton } from '../../components/Loading';
-import { Pager } from '../../components/Pager';
+import { GrowingList } from '../../components/GrowingList';
 import { PersonRow } from '../../components/PersonRow';
 import { buttonClass, EmptyState } from '../../components/ui';
-import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
-import { useLatched } from '../../lib/loading';
 import type { PersonSummary } from '../../types';
 import { inApp } from '../../layouts/frames';
 
@@ -16,21 +13,16 @@ export default function FollowsOfProfile({
     owner,
     tab,
     people,
+    count,
 }: {
     owner: { name: string; handle: string };
     tab: 'followers' | 'following';
-    /** Absent when the lists are not shared with the reader. */
-    people: {
-        items: { person: PersonSummary; mutual: boolean }[];
-        total: number;
-        previous: string | null;
-        next: string | null;
-    } | null;
+    /** Nothing when the lists are not shared with the reader, absent where reading them failed. */
+    people?: { data: { id: number; person: PersonSummary; mutual: boolean }[] } | null;
+    count: number;
 }) {
     const t = useT();
     const id = useId();
-    const action = useAction();
-    const refreshing = useLatched(action.running === 'list');
     const title = t(`follow.of_${tab}`, { name: owner.name });
 
     return (
@@ -57,30 +49,33 @@ export default function FollowsOfProfile({
                 <h2 id={id} className="title-card label-icon">
                     <AppIcon name="rss" />
                     {t(`follow.kind_${tab}`)}
-                    {people && ` (${people.total})`}
+                    {people !== null && ` (${count})`}
                 </h2>
-                {!people ? (
+                {people === null ? (
                     <EmptyState icon="lock" title={t('follow.private_list')} text={t('follow.private_list_text')} />
-                ) : refreshing ? (
-                    <Skeleton shape="list" />
-                ) : people.items.length === 0 ? (
-                    <EmptyState icon="rss" title={t('follow.none_shown')} text={t('follow.none_shown_text')} />
                 ) : (
-                    <ul className="rows">
-                        {people.items.map(({ person, mutual }) => (
-                            <PersonRow key={person.id} person={person}>
-                                {mutual && (
-                                    <p className="muted label-icon">
-                                        <AppIcon name="compare" />
-                                        {t('follow.mutual')}
-                                    </p>
-                                )}
-                            </PersonRow>
-                        ))}
-                    </ul>
-                )}
-                {people && (
-                    <Pager label={title} previous={people.previous} next={people.next} visit={action.track('list')} />
+                    <GrowingList
+                        name="people"
+                        items={people?.data}
+                        empty={
+                            <EmptyState icon="rss" title={t('follow.none_shown')} text={t('follow.none_shown_text')} />
+                        }
+                    >
+                        {(rows) => (
+                            <ul className="rows">
+                                {rows.map(({ id: key, person, mutual }) => (
+                                    <PersonRow key={key} person={person}>
+                                        {mutual && (
+                                            <p className="muted label-icon">
+                                                <AppIcon name="compare" />
+                                                {t('follow.mutual')}
+                                            </p>
+                                        )}
+                                    </PersonRow>
+                                ))}
+                            </ul>
+                        )}
+                    </GrowingList>
                 )}
             </section>
         </>

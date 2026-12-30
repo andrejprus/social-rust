@@ -7,15 +7,15 @@ use std::collections::{BTreeMap, HashMap};
 use laravel::db::{self, Condition, col};
 use laravel::lang;
 use laravel::model::{create, update};
-use laravel::pagination::Paginator;
 use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
 use super::content::{self, Block, Mark, MarkKind, Seen};
 use super::{audience, list::excerpt, revisions};
-use crate::domain::friends::{self, Page, PersonSummary};
+use crate::domain::friends::{self, PersonSummary};
 use crate::domain::privacy::policy::{self, TagStatus};
 use crate::domain::privacy::profile::{may_see_card, may_see_card_as_told};
+use crate::domain::scroll::Scrolled;
 use crate::domain::{accounts, blocking, follows, profiles};
 use crate::events::MentionSignalled;
 use crate::models::{AVATAR_PATH, Audience, MentionStatus, Post, PostMention, User};
@@ -555,6 +555,7 @@ impl Inbox {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
+    pub id: u64,
     pub post: String,
     pub key: String,
     pub excerpt: String,
@@ -595,14 +596,14 @@ pub async fn waiting(user: u64) -> laravel::Result<u64> {
     PostMention::query().filter(listed(user, Inbox::Waiting)).count().await
 }
 
-pub async fn inbox(user: u64, inbox: Inbox) -> laravel::Result<Page<Entry>> {
-    let found: Paginator<PostMention> = PostMention::query()
+pub async fn inbox(user: u64, inbox: Inbox, cursor: Option<String>) -> laravel::Result<Scrolled<Entry>> {
+    let found = PostMention::query()
         .filter(listed(user, inbox))
         .order_by(PostMention::id.desc())
-        .paginate(PER_PAGE)
-        .await?
-        .with_query_string();
-    let (total, previous, next) = (found.total(), found.previous_page_url(), found.next_page_url());
+        .cursor_paginate(PER_PAGE)
+        .cursor(cursor.as_deref())
+        .await?;
+    let next = found.next_cursor();
     let mut items = Vec::new();
     for row in found.into_items() {
         let Some(post) = Post::find(row.post_id).await? else {
@@ -618,6 +619,7 @@ pub async fn inbox(user: u64, inbox: Inbox) -> laravel::Result<Page<Entry>> {
         };
         let blocks = project(&post, Some(user), false, revisions::blocks_of(&post).await?).await?;
         items.push(Entry {
+            id: row.id,
             excerpt: excerpt(&content::plain_text(&blocks)),
             post: post.public_id,
             key: row.mention_key,
@@ -631,10 +633,9 @@ pub async fn inbox(user: u64, inbox: Inbox) -> laravel::Result<Page<Entry>> {
         });
     }
 
-    Ok(Page {
-        items,
-        total,
-        previous,
+    Ok(Scrolled {
+        data: items,
+        current: cursor,
         next,
     })
 }

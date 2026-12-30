@@ -2,14 +2,14 @@
 
 use laravel::db::{self, Condition, col};
 use laravel::model::update;
-use laravel::pagination::Paginator;
-use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
-use super::{Page, PersonSummary, ids_condition, pref, pref_row, requests, shown_to, summaries};
+use super::{PersonSummary, ids_condition, pref, pref_row, requests, shown_to, summaries};
 use crate::domain::privacy::profile::{ProfilePart, ProfileRules};
 use crate::domain::privacy::{self, Relation, policy};
+use crate::domain::scroll::Scrolled;
 use crate::domain::shared::{self, Source};
 use crate::domain::{accounts, blocking, circles, day_start, follows, friends, profiles};
 use crate::models::{Audience, FollowPolicy, FollowStatus, FriendshipSource, RelationshipPref, User};
@@ -99,6 +99,8 @@ pub async fn cached_count(owner: u64, filters: &Filters) -> laravel::Result<u64>
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FriendRow {
+    /// The friend's, for the list to tell its rows apart.
+    pub id: u64,
     pub person: PersonSummary,
     pub alias: Option<String>,
     pub pinned: bool,
@@ -132,15 +134,92 @@ async fn friend_row(owner: u64, person: PersonSummary) -> laravel::Result<Option
         since: friendship.created_at,
         source: friendship.source,
         anniversary: years_today(started, requests::today()).filter(|_| !hidden),
+        id: person.id,
         person,
     }))
 }
 
-/// A page of the owner's friends, pinned first.
-pub async fn list(owner: u64, filters: &Filters) -> laravel::Result<Page<FriendRow>> {
+/// Where the next stretch of one's friends begins: after this friend, in the order of the
+/// list. The name is not written into the address; it is read from the account.
+struct After {
+    pinned: bool,
+    since: Timestamp,
+    id: u64,
+}
+
+impl After {
+    fn write(&self) -> String {
+        format!("{}.{}.{}", u8::from(self.pinned), self.since.as_microsecond(), self.id)
+    }
+
+    fn read(text: &str) -> Option<Self> {
+        let mut parts = text.split('.');
+        let pinned = parts.next()? == "1";
+        let since = Timestamp::from_microsecond(parts.next()?.parse().ok()?).ok()?;
+
+        Some(Self {
+            pinned,
+            since,
+            id: parts.next()?.parse().ok()?,
+        })
+    }
+}
+
+/// Where the stretch after this friend begins.
+async fn after(owner: u64, friend: u64) -> laravel::Result<Option<String>> {
+    let Some(friendship) = friends::find(owner, friend).await? else {
+        return Ok(None);
+    };
+    let pinned = pref(owner, friend).await?.is_some_and(|row| row.pinned);
+
+    Ok(Some(
+        After {
+            pinned,
+            since: friendship.created_at,
+            id: friend,
+        }
+        .write(),
+    ))
+}
+
+/// The friends that follow `after` in the list of `owner`, sorted by `sort`.
+async fn following_on(owner: u64, sort: &str, after: After) -> laravel::Result<Option<Condition>> {
+    // An account that is gone meanwhile leaves no name to go on from: the list starts over.
+    let Some(user) = User::find(after.id).await? else {
+        return Ok(None);
+    };
+    let by_name =
+        col("users.name").gt(user.name.clone()) | (col("users.name").eq(user.name) & col("users.id").gt(after.id));
+    let next = after.since.saturating_add(1.microsecond())?;
+    let at_once = since(owner, Some(after.since), Some(next));
+    let later = match sort {
+        "newest" => since(owner, None, Some(after.since)) | (at_once & by_name),
+        "oldest" => since(owner, Some(next), None) | (at_once & by_name),
+        _ => by_name,
+    };
+    let pinned = || {
+        col("users.id").is_in(
+            db::table("relationship_prefs")
+                .select(["other_id"])
+                .filter(col("relationship_prefs.owner_id").eq(owner))
+                .filter(col("relationship_prefs.pinned").eq(true)),
+        )
+    };
+
+    Ok(Some(if after.pinned {
+        (pinned() & later) | !pinned()
+    } else {
+        !pinned() & later
+    }))
+}
+
+/// A stretch of the owner's friends, pinned first.
+pub async fn list(owner: u64, filters: &Filters, cursor: Option<String>) -> laravel::Result<Scrolled<FriendRow>> {
     let pinned = db::table("relationship_prefs")
         .select(["pinned"])
         .filter(col("relationship_prefs.owner_id").eq(owner))
+        // Never pinned and unpinned again must sort alike: one row or none.
+        .filter(col("relationship_prefs.pinned").eq(true))
         .filter(col("relationship_prefs.other_id").eq(col("users.id")))
         // Without this, a kept but unpinned friend would sort above one with nothing kept.
         .filter(col("relationship_prefs.pinned").eq(true));
@@ -148,29 +227,41 @@ pub async fn list(owner: u64, filters: &Filters) -> laravel::Result<Page<FriendR
         (col("friendships.min_user_id").eq(owner) & col("friendships.max_user_id").eq(col("users.id")))
             | (col("friendships.max_user_id").eq(owner) & col("friendships.min_user_id").eq(col("users.id"))),
     );
-    let mut query = User::query().filter(matching(owner, filters)).order_by(pinned.desc());
+    let mut wanted = matching(owner, filters);
+    if let Some(after) = cursor.as_deref().and_then(After::read)
+        && let Some(rest) = following_on(owner, &filters.sort, after).await?
+    {
+        wanted &= rest;
+    }
+    let mut query = User::query().filter(wanted).order_by(pinned.desc());
     query = match filters.sort.as_str() {
         "newest" => query.order_by(started.desc()),
         "oldest" => query.order_by(started.asc()),
         _ => query,
     };
-    let rows: Paginator<User> = query
+    let found = query
         .order_by(User::name)
         .order_by(User::id)
-        .paginate(PER_PAGE)
-        .await?
-        .with_query_string();
-    let (total, previous, next) = (rows.total(), rows.previous_page_url(), rows.next_page_url());
-    let ids: Vec<u64> = rows.into_items().iter().map(|user| user.id).collect();
-    let mut items = Vec::new();
+        // One more than a stretch holds tells whether there is another.
+        .limit(PER_PAGE + 1)
+        .get()
+        .await?;
+    let mut ids: Vec<u64> = found.iter().map(|user| user.id).collect();
+    let more = ids.len() as u64 > PER_PAGE;
+    ids.truncate(PER_PAGE as usize);
+    let mut data = Vec::new();
     for person in summaries(owner, &ids).await? {
-        items.extend(friend_row(owner, person).await?);
+        data.extend(friend_row(owner, person).await?);
     }
+    // From the last friend asked for, not the last shown: a row may have gone meanwhile.
+    let next = match ids.last() {
+        Some(&last) if more => after(owner, last).await?,
+        _ => None,
+    };
 
-    Ok(Page {
-        items,
-        total,
-        previous,
+    Ok(Scrolled {
+        data,
+        current: cursor,
         next,
     })
 }
@@ -456,9 +547,9 @@ pub async fn unfriend(owner: u64, other: u64, keep_follow: bool) -> laravel::Res
     .await
 }
 
-/// The friend list of somebody as `viewer` may see it: `None` when it is not shared with them.
-/// Narrowed to shared friends where the owner asked, before anything is counted.
-pub async fn visitor_list(owner: u64, viewer: u64) -> laravel::Result<Option<Page<PersonSummary>>> {
+/// Which friends of `owner` the `viewer` is shown: `None` when the list is not shared with
+/// them. Narrowed to shared friends where the owner asked, before anything is counted.
+pub async fn shown_to_visitor(owner: u64, viewer: u64) -> laravel::Result<Option<Condition>> {
     if !policy::may_see_friend_list(owner, Some(viewer)).await? {
         return Ok(None);
     }
@@ -471,20 +562,33 @@ pub async fn visitor_list(owner: u64, viewer: u64) -> laravel::Result<Option<Pag
     if policy::friend_list_mutual_only(owner).await? {
         wanted &= ids_condition("users.id", viewer);
     }
-    let rows: Paginator<User> = User::query()
+
+    Ok(Some(wanted))
+}
+
+pub async fn visitor_count(wanted: Condition) -> laravel::Result<u64> {
+    User::query().filter(wanted).count().await
+}
+
+/// A stretch of somebody's friend list, narrowed by [`shown_to_visitor`].
+pub async fn visitor_page(
+    viewer: u64,
+    wanted: Condition,
+    cursor: Option<String>,
+) -> laravel::Result<Scrolled<PersonSummary>> {
+    let rows = User::query()
         .filter(wanted)
         .order_by(User::name)
         .order_by(User::id)
-        .paginate(PER_PAGE)
-        .await?
-        .with_query_string();
-    let (total, previous, next) = (rows.total(), rows.previous_page_url(), rows.next_page_url());
+        .cursor_paginate(PER_PAGE)
+        .cursor(cursor.as_deref())
+        .await?;
+    let next = rows.next_cursor();
     let ids: Vec<u64> = rows.into_items().iter().map(|user| user.id).collect();
 
-    Ok(Some(Page {
-        items: summaries(viewer, &ids).await?,
-        total,
-        previous,
+    Ok(Scrolled {
+        data: summaries(viewer, &ids).await?,
+        current: cursor,
         next,
-    }))
+    })
 }

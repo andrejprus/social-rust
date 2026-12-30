@@ -4,7 +4,6 @@
 
 use laravel::db::{self, Condition, col};
 use laravel::model::{create, update};
-use laravel::pagination::Paginator;
 use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
@@ -12,6 +11,7 @@ use serde::Serialize;
 use crate::config::friends::FriendsConfig;
 use crate::domain::friends::{self, PersonSummary, requests};
 use crate::domain::privacy::{self, policy, profile, scope};
+use crate::domain::scroll::Scrolled;
 use crate::domain::shared::{self, Source};
 use crate::domain::{accounts, blocking, day_start, onboarding};
 use crate::models::{Follow, FollowPolicy, FollowStatus, User};
@@ -509,20 +509,16 @@ pub struct Row {
     pub offered: Vec<String>,
 }
 
-pub async fn list(owner: u64, filters: &Filters) -> laravel::Result<friends::Page<Row>> {
-    let newest = match filters.kind.as_str() {
-        "followers" => Follow::started_at.desc(),
-        "requests" => Follow::created_at.desc(),
-        _ => Follow::updated_at.desc(),
-    };
-    let rows: Paginator<Follow> = Follow::query()
+pub async fn list(owner: u64, filters: &Filters, cursor: Option<String>) -> laravel::Result<Scrolled<Row>> {
+    let rows = Follow::query()
         .filter(matching(owner, filters))
-        .order_by(newest)
+        // By name, not the typed column: a cursor refuses one that is optional in the model.
+        .order_by(col(moment(filters)).desc())
         .order_by(Follow::id.desc())
-        .paginate(PER_PAGE)
-        .await?
-        .with_query_string();
-    let (total, previous, next) = (rows.total(), rows.previous_page_url(), rows.next_page_url());
+        .cursor_paginate(PER_PAGE)
+        .cursor(cursor.as_deref())
+        .await?;
+    let next = rows.next_cursor();
     let incoming = filters.incoming();
     let mut items = Vec::new();
     for row in rows.into_items() {
@@ -568,10 +564,9 @@ pub async fn list(owner: u64, filters: &Filters) -> laravel::Result<friends::Pag
         });
     }
 
-    Ok(friends::Page {
-        items,
-        total,
-        previous,
+    Ok(Scrolled {
+        data: items,
+        current: cursor,
         next,
     })
 }
@@ -579,6 +574,8 @@ pub async fn list(owner: u64, filters: &Filters) -> laravel::Result<friends::Pag
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Listed {
+    /// The person's, for the list to tell its rows apart.
+    pub id: u64,
     pub person: PersonSummary,
     /// The reader and this person follow each other.
     pub mutual: bool,
@@ -591,26 +588,49 @@ pub enum Side {
     Following,
 }
 
-/// Somebody's followers or followed authors as `viewer` may see them; `None` when the owner
-/// does not share them.
-pub async fn shared_list(owner: u64, viewer: u64, side: Side) -> laravel::Result<Option<friends::Page<Listed>>> {
+/// The column of the people of one side, and the column that names the owner.
+fn columns(side: Side) -> (&'static str, &'static str) {
+    match side {
+        Side::Followers => ("follows.follower_id", "follows.followed_id"),
+        Side::Following => ("follows.followed_id", "follows.follower_id"),
+    }
+}
+
+/// Which follows of `owner` the `viewer` is shown on one side; `None` when the owner does not
+/// share them.
+pub async fn shared_with(owner: u64, viewer: u64, side: Side) -> laravel::Result<Option<Condition>> {
     if !policy::may_see_follow_list(owner, Some(viewer)).await? {
         return Ok(None);
     }
-    let (mine, theirs) = match side {
-        Side::Followers => ("follows.follower_id", "follows.followed_id"),
-        Side::Following => ("follows.followed_id", "follows.follower_id"),
-    };
-    let rows: Paginator<Follow> = Follow::query()
-        .filter(col(theirs).eq(owner) & col("follows.status").eq("active"))
-        .filter(around(mine, viewer))
-        .filter(col(mine).eq(viewer) | friends::shown_to(mine, viewer))
-        .order_by(Follow::started_at.desc())
+    let (mine, theirs) = columns(side);
+
+    Ok(Some(
+        col(theirs).eq(owner)
+            & col("follows.status").eq("active")
+            & around(mine, viewer)
+            & (col(mine).eq(viewer) | friends::shown_to(mine, viewer)),
+    ))
+}
+
+pub async fn shared_count(wanted: Condition) -> laravel::Result<u64> {
+    Follow::query().filter(wanted).count().await
+}
+
+/// A stretch of somebody's followers or followed authors, narrowed by [`shared_with`].
+pub async fn shared_page(
+    viewer: u64,
+    side: Side,
+    wanted: Condition,
+    cursor: Option<String>,
+) -> laravel::Result<Scrolled<Listed>> {
+    let rows = Follow::query()
+        .filter(wanted)
+        .order_by(col("follows.started_at").desc())
         .order_by(Follow::id.desc())
-        .paginate(PER_PAGE)
-        .await?
-        .with_query_string();
-    let (total, previous, next) = (rows.total(), rows.previous_page_url(), rows.next_page_url());
+        .cursor_paginate(PER_PAGE)
+        .cursor(cursor.as_deref())
+        .await?;
+    let next = rows.next_cursor();
     let ids: Vec<u64> = rows
         .into_items()
         .iter()
@@ -622,15 +642,18 @@ pub async fn shared_list(owner: u64, viewer: u64, side: Side) -> laravel::Result
     let mut items = Vec::new();
     for person in friends::summaries(viewer, &ids).await? {
         let mutual = active(viewer, person.id).await?.is_some() && active(person.id, viewer).await?.is_some();
-        items.push(Listed { person, mutual });
+        items.push(Listed {
+            id: person.id,
+            person,
+            mutual,
+        });
     }
 
-    Ok(Some(friends::Page {
-        items,
-        total,
-        previous,
+    Ok(Scrolled {
+        data: items,
+        current: cursor,
         next,
-    }))
+    })
 }
 
 /// Ends what began only because of a friendship: all of an author's, or one friend's. An

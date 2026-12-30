@@ -5,8 +5,8 @@ import { AppIcon, type IconName } from '../../components/AppIcon';
 import { ConfirmDialog } from '../../components/Dialog';
 import { FilterPanel, type FilterField, type FilterValues } from '../../components/FilterPanel';
 import { filled, LiveCount } from '../../components/LiveCount';
+import { GrowingList } from '../../components/GrowingList';
 import { Skeleton } from '../../components/Loading';
-import { Pager } from '../../components/Pager';
 import type { Pin } from '../../components/posts/PostLifeActions';
 import { postAudienceIcons, postAudiences, type PostAudience, type PostStage } from '../../components/posts/types';
 import { Button, buttonClass, EmptyState } from '../../components/ui';
@@ -41,6 +41,8 @@ const editable = (stage: PostStage) => stage === 'draft' || stage === 'shelved';
 
 /** What a change on this screen can alter; the rest of the page stays as it is. */
 const CHANGED = ['posts', 'filters', 'total', 'pins', 'status', 'navigation'];
+/** The list is read from its start again: the stretches it has grown by would keep what is gone. */
+const AFRESH = { only: CHANGED, reset: ['posts'] };
 
 export default function PostsIndex({
     posts,
@@ -49,7 +51,8 @@ export default function PostsIndex({
     pins = [],
 }: {
     pins?: Pin[];
-    posts: { items: PostRow[]; total: number; previous: string | null; next: string | null };
+    /** Absent where reading it failed. */
+    posts?: { data: PostRow[] };
     total: number;
     filters: { audience: string; format: string; stage: string; from: string; to: string };
 }) {
@@ -108,7 +111,12 @@ export default function PostsIndex({
         router.get(
             '/posts',
             filled(values),
-            action.track('list', { only: ['posts', 'filters', 'status'], preserveScroll: true, preserveState: true }),
+            action.track('list', {
+                only: ['posts', 'filters', 'status'],
+                reset: ['posts'],
+                preserveScroll: true,
+                preserveState: true,
+            }),
         );
 
     const restore = (id: string, confirmed: boolean) => {
@@ -116,7 +124,7 @@ export default function PostsIndex({
         router.post(
             `/posts/${id}/restore`,
             { confirm_widening: confirmed },
-            action.track('restore', { only: CHANGED, preserveScroll: true, preserveState: true }),
+            action.track('restore', { ...AFRESH, preserveScroll: true, preserveState: true }),
         );
     };
 
@@ -154,7 +162,7 @@ export default function PostsIndex({
                                             router.put(
                                                 `/posts/${pin.id}/pin/position`,
                                                 { up: way === 'up' },
-                                                action.track('pin', { only: CHANGED, preserveScroll: true }),
+                                                action.track('pin', { ...AFRESH, preserveScroll: true }),
                                             )
                                         }
                                     >
@@ -168,7 +176,7 @@ export default function PostsIndex({
                                     onClick={() =>
                                         router.delete(
                                             `/posts/${pin.id}/pin`,
-                                            action.track('pin', { only: CHANGED, preserveScroll: true }),
+                                            action.track('pin', { ...AFRESH, preserveScroll: true }),
                                         )
                                     }
                                 >
@@ -192,84 +200,97 @@ export default function PostsIndex({
                 <Skeleton shape="post" />
             ) : total === 0 ? (
                 <EmptyState icon="posts" title={t('posts.none_title')} text={t('posts.none_text')} />
-            ) : posts.items.length === 0 ? (
-                <p className="muted">{t('filter.none')}</p>
             ) : (
-                <ul className="form-stack">
-                    {posts.items.map((post) => (
-                        <li key={post.id} className="card-body form-stack">
-                            <h2 className="font-semibold break-words">{post.excerpt || t('posts.no_words')}</h2>
-                            <ul className="chips">
-                                <li className="status status-quiet">
-                                    <AppIcon name={stageIcons[post.stage]} />
-                                    {t(`posts.stage_${post.stage}`)}
+                <GrowingList
+                    name="posts"
+                    items={posts?.data}
+                    shape="post"
+                    empty={<p className="muted">{t('filter.none')}</p>}
+                >
+                    {(rows) => (
+                        <ul className="form-stack">
+                            {rows.map((post) => (
+                                <li key={post.id} className="card-body form-stack">
+                                    <h2 className="font-semibold break-words">{post.excerpt || t('posts.no_words')}</h2>
+                                    <ul className="chips">
+                                        <li className="status status-quiet">
+                                            <AppIcon name={stageIcons[post.stage]} />
+                                            {t(`posts.stage_${post.stage}`)}
+                                        </li>
+                                        {post.pinned && (
+                                            <li className="status status-quiet">
+                                                <AppIcon name="pin" />
+                                                {t('posts.pinned')}
+                                            </li>
+                                        )}
+                                        <li className="status status-quiet">
+                                            <AppIcon name={postAudienceIcons[post.audience] ?? 'unknown'} />
+                                            {t(`post_audience.${post.audience}`)}
+                                        </li>
+                                        <li className="status status-quiet">
+                                            <AppIcon name={post.format === 'text' ? 'posts' : 'photo'} />
+                                            {t(`posts.format_${post.format}`)}
+                                        </li>
+                                    </ul>
+                                    <p className="muted">
+                                        {post.publishedAt ? (
+                                            <When text="posts.published_on" at={post.publishedAt} time />
+                                        ) : (
+                                            <When text="posts.saved_on" at={post.updatedAt} time />
+                                        )}
+                                    </p>
+                                    {post.purgeAfter && (
+                                        <p className="muted">
+                                            <When text="posts.purged_on" at={post.purgeAfter} />
+                                        </p>
+                                    )}
+                                    {post.stage === 'trashed' ? (
+                                        <div className="flex flex-wrap gap-2">
+                                            <Button
+                                                type="button"
+                                                icon="undo"
+                                                disabled={action.running !== null}
+                                                onClick={() => restore(post.id, false)}
+                                            >
+                                                {t('posts.restore_post')}
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                icon="delete"
+                                                onClick={() => setPurging(post.id)}
+                                            >
+                                                {t('posts.purge')}
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-wrap gap-2">
+                                            <Link
+                                                href={
+                                                    editable(post.stage)
+                                                        ? `/posts/${post.id}/edit`
+                                                        : `/posts/${post.id}`
+                                                }
+                                                className={buttonClass('secondary')}
+                                            >
+                                                <AppIcon name={editable(post.stage) ? 'edit' : 'reveal'} />
+                                                {t(editable(post.stage) ? 'posts.resume' : 'posts.open')}
+                                            </Link>
+                                            <Link
+                                                href={`/posts/${post.id}/audience`}
+                                                className={buttonClass('secondary')}
+                                            >
+                                                <AppIcon name="lock" />
+                                                {t('posts.audience')}
+                                            </Link>
+                                        </div>
+                                    )}
                                 </li>
-                                {post.pinned && (
-                                    <li className="status status-quiet">
-                                        <AppIcon name="pin" />
-                                        {t('posts.pinned')}
-                                    </li>
-                                )}
-                                <li className="status status-quiet">
-                                    <AppIcon name={postAudienceIcons[post.audience] ?? 'unknown'} />
-                                    {t(`post_audience.${post.audience}`)}
-                                </li>
-                                <li className="status status-quiet">
-                                    <AppIcon name={post.format === 'text' ? 'posts' : 'photo'} />
-                                    {t(`posts.format_${post.format}`)}
-                                </li>
-                            </ul>
-                            <p className="muted">
-                                {post.publishedAt ? (
-                                    <When text="posts.published_on" at={post.publishedAt} time />
-                                ) : (
-                                    <When text="posts.saved_on" at={post.updatedAt} time />
-                                )}
-                            </p>
-                            {post.purgeAfter && (
-                                <p className="muted">
-                                    <When text="posts.purged_on" at={post.purgeAfter} />
-                                </p>
-                            )}
-                            {post.stage === 'trashed' ? (
-                                <div className="flex flex-wrap gap-2">
-                                    <Button
-                                        type="button"
-                                        icon="undo"
-                                        disabled={action.running !== null}
-                                        onClick={() => restore(post.id, false)}
-                                    >
-                                        {t('posts.restore_post')}
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="secondary"
-                                        icon="delete"
-                                        onClick={() => setPurging(post.id)}
-                                    >
-                                        {t('posts.purge')}
-                                    </Button>
-                                </div>
-                            ) : (
-                                <div className="flex flex-wrap gap-2">
-                                    <Link
-                                        href={editable(post.stage) ? `/posts/${post.id}/edit` : `/posts/${post.id}`}
-                                        className={buttonClass('secondary')}
-                                    >
-                                        <AppIcon name={editable(post.stage) ? 'edit' : 'reveal'} />
-                                        {t(editable(post.stage) ? 'posts.resume' : 'posts.open')}
-                                    </Link>
-                                    <Link href={`/posts/${post.id}/audience`} className={buttonClass('secondary')}>
-                                        <AppIcon name="lock" />
-                                        {t('posts.audience')}
-                                    </Link>
-                                </div>
-                            )}
-                        </li>
-                    ))}
-                </ul>
+                            ))}
+                        </ul>
+                    )}
+                </GrowingList>
             )}
-            <Pager label={t('posts.pages')} previous={posts.previous} next={posts.next} />
             <ConfirmDialog
                 open={restoring !== null && !!errors.confirm_widening}
                 title={t('posts.widen_title')}
@@ -292,7 +313,7 @@ export default function PostsIndex({
                     router.delete(
                         `/posts/${purging}/purge`,
                         action.track('purge', {
-                            only: CHANGED,
+                            ...AFRESH,
                             preserveScroll: true,
                             onSuccess: () => setPurging(null),
                         }),

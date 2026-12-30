@@ -165,6 +165,8 @@ pub struct ListQuery {
     from: Option<String>,
     to: Option<String>,
     zone: Option<String>,
+    /// Where the next stretch of the list begins.
+    cursor: Option<String>,
 }
 
 impl ListQuery {
@@ -503,12 +505,16 @@ pub async fn store_picture(
 }
 
 pub async fn index(Authenticated(user): Authenticated<User>, Query(query): Query<ListQuery>) -> laravel::Result<Page> {
+    let cursor = query.cursor.clone();
     let filters = query.filters();
+    let (author, narrowed) = (user.id, filters.clone());
 
     Ok(inertia::render(
         "Posts/Index",
         props! {
-            "posts" => list::list(user.id, &filters).await?,
+            posts => inertia::scroll_with(async move || list::list(author, &narrowed, cursor).await)
+                .match_on("data.id")
+                .rescue(),
             "total" => list::total(user.id).await?,
             "filters" => filters,
             "pins" => life::pinned(user.id).await?,

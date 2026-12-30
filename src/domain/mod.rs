@@ -22,6 +22,7 @@ pub mod privacy;
 pub mod profiles;
 pub mod reactions;
 pub mod registration;
+pub mod scroll;
 pub mod shared;
 pub mod starter_sets;
 

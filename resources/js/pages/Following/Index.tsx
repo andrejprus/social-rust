@@ -8,8 +8,8 @@ import { Dialog } from '../../components/Dialog';
 import { FilterPanel, type FilterField, type FilterValues } from '../../components/FilterPanel';
 import { Form } from '../../components/Form';
 import { filled, LiveCount } from '../../components/LiveCount';
+import { GrowingList } from '../../components/GrowingList';
 import { Skeleton } from '../../components/Loading';
-import { Pager } from '../../components/Pager';
 import { Avatar, Button, EmptyState, ErrorText } from '../../components/ui';
 import { When } from '../../components/When';
 import { useAction } from '../../lib/action';
@@ -35,13 +35,6 @@ export interface FollowRow {
     offered: string[];
 }
 
-interface Rows {
-    items: FollowRow[];
-    total: number;
-    previous: string | null;
-    next: string | null;
-}
-
 interface Chosen {
     kind: string;
     status: string;
@@ -51,6 +44,10 @@ interface Chosen {
 
 /** What a change on this screen can alter; the rest of the page stays as it is. */
 const CHANGED = ['follows', 'total', 'status', 'navigation'];
+/** The list is read from its start again: the stretches it has grown by would keep what is gone. */
+const AFRESH = { only: CHANGED, reset: ['follows'] };
+/** The most the server takes at once. */
+const MAX_BATCH = 500;
 
 export default function Following({
     follows,
@@ -58,7 +55,8 @@ export default function Following({
     filters,
     tomorrow,
 }: {
-    follows: Rows;
+    /** Absent where reading it failed. */
+    follows?: { data: FollowRow[] };
     total: number;
     filters: Chosen;
     tomorrow: string;
@@ -72,7 +70,8 @@ export default function Following({
     const [editing, setEditing] = useState<FollowRow | null>(null);
     const former = useFormer();
     const incoming = filters.kind === 'followers' || filters.kind === 'requests';
-    const chosen = selected.filter((author) => follows.items.some((row) => row.userId === author));
+    const loaded = follows?.data ?? [];
+    const chosen = selected.filter((author) => loaded.some((row) => row.userId === author)).slice(0, MAX_BATCH);
     const filtered = Object.values({ ...filters, zone: '' }).some(Boolean);
 
     const fields: FilterField[] = [
@@ -107,14 +106,15 @@ export default function Following({
             filled(values),
             action.track('list', {
                 only: ['follows', 'filters', 'total', 'status'],
+                reset: ['follows'],
                 preserveScroll: true,
                 preserveState: true,
             }),
         );
-    const visit = (name: string) => action.track(name, { only: CHANGED, preserveScroll: true, preserveState: true });
+    const visit = (name: string) => action.track(name, { ...AFRESH, preserveScroll: true, preserveState: true });
     const unfollow = () => {
         if (keep) {
-            const gone = follows.items.flatMap((row) =>
+            const gone = loaded.flatMap((row) =>
                 chosen.includes(row.userId) && row.person
                     ? [{ id: row.userId, name: row.person.name, handle: row.person.handle }]
                     : [],
@@ -125,7 +125,7 @@ export default function Following({
             '/following',
             action.track('batch', {
                 data: { authors: chosen },
-                only: CHANGED,
+                ...AFRESH,
                 preserveScroll: true,
                 preserveState: true,
                 onSuccess: () => setSelected([]),
@@ -149,131 +149,148 @@ export default function Following({
                 />
                 {refreshing ? (
                     <Skeleton shape="list" />
-                ) : follows.items.length === 0 ? (
-                    filtered ? (
-                        <p className="muted">{t('filter.none')}</p>
-                    ) : (
-                        <EmptyState icon="rss" title={t('follow.empty_title')} text={t('follow.empty_text')} />
-                    )
                 ) : (
-                    <ul className="rows">
-                        {follows.items.map((row) => (
-                            <li key={row.id} className="row flex-wrap">
-                                <Avatar
-                                    user={{ name: row.person?.name ?? '?', avatarUrl: row.person?.avatarUrl ?? null }}
-                                />
-                                <div className="min-w-0 flex-1 basis-40">
-                                    {row.person ? (
-                                        <Link href={`/u/${row.person.handle}`} className="font-semibold break-words">
-                                            {row.person.name}
-                                        </Link>
-                                    ) : (
-                                        <p className="font-semibold">{t('follow.profile_closed')}</p>
-                                    )}
-                                    {row.person && <p className="muted break-all">@{row.person.handle}</p>}
-                                    {row.since && (
-                                        <p className="muted">
-                                            <When text="follow.since" at={row.since} />
-                                        </p>
-                                    )}
-                                    {row.status === 'pending' && <p className="muted">{t('follow.status_pending')}</p>}
-                                    {row.paused && (
-                                        <p className="muted label-icon">
-                                            <AppIcon name="pause" />
-                                            {row.pausedUntil ? (
-                                                <When text="follow.paused_until" at={row.pausedUntil} day />
-                                            ) : (
-                                                t('follow.status_paused')
-                                            )}
-                                        </p>
-                                    )}
-                                    {row.mutual && (
-                                        <p className="muted label-icon">
-                                            <AppIcon name="compare" />
-                                            {t('follow.mutual')}
-                                        </p>
-                                    )}
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                    {!incoming && (
-                                        <Checkbox
-                                            label={t('follow.select')}
-                                            aria-label={t('follow.select_label', {
-                                                name: row.person?.name ?? t('follow.profile_closed'),
-                                            })}
-                                            checked={chosen.includes(row.userId)}
-                                            onChange={(event) =>
-                                                setSelected(
-                                                    event.target.checked
-                                                        ? [...chosen, row.userId]
-                                                        : chosen.filter((author) => author !== row.userId),
-                                                )
-                                            }
+                    <GrowingList
+                        name="follows"
+                        items={follows?.data}
+                        empty={
+                            filtered ? (
+                                <p className="muted">{t('filter.none')}</p>
+                            ) : (
+                                <EmptyState icon="rss" title={t('follow.empty_title')} text={t('follow.empty_text')} />
+                            )
+                        }
+                    >
+                        {(rows) => (
+                            <ul className="rows">
+                                {rows.map((row) => (
+                                    <li key={row.id} className="row flex-wrap">
+                                        <Avatar
+                                            user={{
+                                                name: row.person?.name ?? '?',
+                                                avatarUrl: row.person?.avatarUrl ?? null,
+                                            }}
                                         />
-                                    )}
-                                    {!incoming && row.status === 'active' && (
-                                        <Button
-                                            type="button"
-                                            variant="secondary"
-                                            icon="settings"
-                                            onClick={() => setEditing(row)}
-                                        >
-                                            {t('follow.manage')}
-                                        </Button>
-                                    )}
-                                    {!incoming && (
-                                        <Button
-                                            type="button"
-                                            variant="secondary"
-                                            icon={row.status === 'pending' ? 'clear' : 'forbidden'}
-                                            busy={action.running === `stop-${row.id}`}
-                                            onClick={() =>
-                                                router.delete(`/following/${row.userId}`, visit(`stop-${row.id}`))
-                                            }
-                                        >
-                                            {t(row.status === 'pending' ? 'follow.withdraw' : 'follow.unfollow')}
-                                        </Button>
-                                    )}
-                                    {filters.kind === 'requests' && (
-                                        <Button
-                                            type="button"
-                                            icon="check"
-                                            busy={action.running === `approve-${row.id}`}
-                                            onClick={() =>
-                                                router.post(
-                                                    `/followers/${row.id}/approval`,
-                                                    {},
-                                                    visit(`approve-${row.id}`),
-                                                )
-                                            }
-                                        >
-                                            {t('follow.approve')}
-                                        </Button>
-                                    )}
-                                    {incoming && (
-                                        <Button
-                                            type="button"
-                                            variant="secondary"
-                                            icon="delete"
-                                            busy={action.running === `remove-${row.id}`}
-                                            onClick={() =>
-                                                router.delete(`/followers/${row.id}`, visit(`remove-${row.id}`))
-                                            }
-                                        >
-                                            {t(filters.kind === 'requests' ? 'follow.refuse' : 'follow.remove')}
-                                        </Button>
-                                    )}
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
+                                        <div className="min-w-0 flex-1 basis-40">
+                                            {row.person ? (
+                                                <Link
+                                                    href={`/u/${row.person.handle}`}
+                                                    className="font-semibold break-words"
+                                                >
+                                                    {row.person.name}
+                                                </Link>
+                                            ) : (
+                                                <p className="font-semibold">{t('follow.profile_closed')}</p>
+                                            )}
+                                            {row.person && <p className="muted break-all">@{row.person.handle}</p>}
+                                            {row.since && (
+                                                <p className="muted">
+                                                    <When text="follow.since" at={row.since} />
+                                                </p>
+                                            )}
+                                            {row.status === 'pending' && (
+                                                <p className="muted">{t('follow.status_pending')}</p>
+                                            )}
+                                            {row.paused && (
+                                                <p className="muted label-icon">
+                                                    <AppIcon name="pause" />
+                                                    {row.pausedUntil ? (
+                                                        <When text="follow.paused_until" at={row.pausedUntil} day />
+                                                    ) : (
+                                                        t('follow.status_paused')
+                                                    )}
+                                                </p>
+                                            )}
+                                            {row.mutual && (
+                                                <p className="muted label-icon">
+                                                    <AppIcon name="compare" />
+                                                    {t('follow.mutual')}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {!incoming && (
+                                                <Checkbox
+                                                    label={t('follow.select')}
+                                                    aria-label={t('follow.select_label', {
+                                                        name: row.person?.name ?? t('follow.profile_closed'),
+                                                    })}
+                                                    checked={chosen.includes(row.userId)}
+                                                    onChange={(event) =>
+                                                        setSelected(
+                                                            event.target.checked
+                                                                ? [...chosen, row.userId]
+                                                                : chosen.filter((author) => author !== row.userId),
+                                                        )
+                                                    }
+                                                />
+                                            )}
+                                            {!incoming && row.status === 'active' && (
+                                                <Button
+                                                    type="button"
+                                                    variant="secondary"
+                                                    icon="settings"
+                                                    onClick={() => setEditing(row)}
+                                                >
+                                                    {t('follow.manage')}
+                                                </Button>
+                                            )}
+                                            {!incoming && (
+                                                <Button
+                                                    type="button"
+                                                    variant="secondary"
+                                                    icon={row.status === 'pending' ? 'clear' : 'forbidden'}
+                                                    busy={action.running === `stop-${row.id}`}
+                                                    onClick={() =>
+                                                        router.delete(
+                                                            `/following/${row.userId}`,
+                                                            visit(`stop-${row.id}`),
+                                                        )
+                                                    }
+                                                >
+                                                    {t(
+                                                        row.status === 'pending'
+                                                            ? 'follow.withdraw'
+                                                            : 'follow.unfollow',
+                                                    )}
+                                                </Button>
+                                            )}
+                                            {filters.kind === 'requests' && (
+                                                <Button
+                                                    type="button"
+                                                    icon="check"
+                                                    busy={action.running === `approve-${row.id}`}
+                                                    onClick={() =>
+                                                        router.post(
+                                                            `/followers/${row.id}/approval`,
+                                                            {},
+                                                            visit(`approve-${row.id}`),
+                                                        )
+                                                    }
+                                                >
+                                                    {t('follow.approve')}
+                                                </Button>
+                                            )}
+                                            {incoming && (
+                                                <Button
+                                                    type="button"
+                                                    variant="secondary"
+                                                    icon="delete"
+                                                    busy={action.running === `remove-${row.id}`}
+                                                    onClick={() =>
+                                                        router.delete(`/followers/${row.id}`, visit(`remove-${row.id}`))
+                                                    }
+                                                >
+                                                    {t(filters.kind === 'requests' ? 'follow.refuse' : 'follow.remove')}
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </GrowingList>
                 )}
-                <Pager
-                    label={t('nav.following')}
-                    previous={follows.previous}
-                    next={follows.next}
-                    visit={action.track('list')}
-                />
                 {chosen.length > 0 && (
                     <Form title={t('follow.batch_title')} level={3} onSubmit={unfollow}>
                         <Switch
@@ -302,7 +319,7 @@ export default function Following({
                 {editing && (
                     <Manage
                         key={editing.id}
-                        row={follows.items.find((row) => row.id === editing.id) ?? editing}
+                        row={loaded.find((row) => row.id === editing.id) ?? editing}
                         tomorrow={tomorrow}
                         onDone={() => setEditing(null)}
                     />
@@ -322,7 +339,9 @@ function Manage({ row, tomorrow, onDone }: { row: FollowRow; tomorrow: string; o
         hide_reposts: row.hideReposts,
         originals_only: row.originalsOnly,
     });
-    const options = (name: string) => action.track(name, { only: CHANGED, preserveScroll: true, preserveState: true });
+    // The row may sit beyond the first stretch, so the dialog closes rather than show it as it was.
+    const options = (name: string) =>
+        action.track(name, { ...AFRESH, preserveScroll: true, preserveState: true, onSuccess: onDone });
 
     return (
         <div className="form-stack">
@@ -332,7 +351,7 @@ function Manage({ row, tomorrow, onDone }: { row: FollowRow; tomorrow: string; o
                 intro={<p className="muted">{t('follow.preferences_hint')}</p>}
                 onSubmit={() =>
                     form.put(`/following/${row.userId}`, {
-                        only: CHANGED,
+                        ...AFRESH,
                         preserveScroll: true,
                         preserveState: true,
                         onSuccess: onDone,
@@ -474,7 +493,7 @@ function Former({ former }: { former: ReturnType<typeof useFormer> }) {
                                     '/following',
                                     { author: person.id },
                                     action.track(person.id, {
-                                        only: CHANGED,
+                                        ...AFRESH,
                                         preserveScroll: true,
                                         preserveState: true,
                                         onSuccess: () => forget(person.id),

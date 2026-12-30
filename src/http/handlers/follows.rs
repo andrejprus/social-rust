@@ -23,6 +23,8 @@ pub struct Chosen {
     from: Option<String>,
     to: Option<String>,
     zone: Option<String>,
+    /// Where the next stretch of the list begins.
+    cursor: Option<String>,
 }
 
 impl Chosen {
@@ -73,6 +75,8 @@ pub struct Pause {
 #[laravel::query]
 pub struct Tab {
     tab: Option<String>,
+    /// Where the next stretch of the list begins.
+    cursor: Option<String>,
 }
 
 fn invalid(field: &str, message: String) -> laravel::Error {
@@ -94,12 +98,16 @@ fn answer(followed: Followed) -> laravel::Result<Redirect> {
 }
 
 pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Query<Chosen>) -> laravel::Result<Page> {
+    let cursor = chosen.cursor.clone();
     let filters = chosen.filters();
+    let (owner, narrowed) = (user.id, filters.clone());
 
     Ok(inertia::render(
         "Following/Index",
         props! {
-            "follows" => follows::list(user.id, &filters).await?,
+            follows => inertia::scroll_with(async move || follows::list(owner, &narrowed, cursor).await)
+                .match_on("data.id")
+                .rescue(),
             "total" => follows::cached_count(user.id, &filters).await?,
             "filters" => filters,
             "tomorrow" => requests::today().tomorrow()?,
@@ -219,12 +227,26 @@ pub async fn of_profile(
         Side::Followers
     };
 
+    let shown = follows::shared_with(owner, user.id, side).await?;
+    let count = match &shown {
+        Some(wanted) => follows::shared_count(wanted.clone()).await?,
+        None => 0,
+    };
+    let (viewer, cursor) = (user.id, tab.cursor);
+    let people = match shown {
+        Some(wanted) => inertia::scroll_with(async move || follows::shared_page(viewer, side, wanted, cursor).await)
+            .match_on("data.id")
+            .rescue(),
+        None => inertia::null(),
+    };
+
     Ok(inertia::render(
         "Following/OfProfile",
         props! {
             "owner" => json!({ "name": card.name, "handle": card.handle }),
             "tab" => if side == Side::Following { "following" } else { "followers" },
-            "people" => follows::shared_list(owner, user.id, side).await?,
+            "people" => people,
+            "count" => count,
         },
     )
     .into_response())

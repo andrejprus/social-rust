@@ -22,6 +22,8 @@ pub struct Chosen {
     sort: Option<String>,
     circle: Option<String>,
     zone: Option<String>,
+    /// Where the next stretch of the list begins.
+    cursor: Option<String>,
 }
 
 impl Chosen {
@@ -59,12 +61,16 @@ fn invalid(field: &str, message: String) -> laravel::Error {
 }
 
 pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Query<Chosen>) -> laravel::Result<Page> {
+    let cursor = chosen.cursor.clone();
     let filters = chosen.filters();
+    let (owner, narrowed) = (user.id, filters.clone());
 
     Ok(inertia::render(
         "Friends/Index",
         props! {
-            "friends" => list::list(user.id, &filters).await?,
+            friends => inertia::scroll_with(async move || list::list(owner, &narrowed, cursor).await)
+                .match_on("data.id")
+                .rescue(),
             "total" => list::cached_count(user.id, &Filters::default()).await?,
             "filters" => filters,
             "reminders" => list::reminders(user.id).await?,
@@ -156,10 +162,17 @@ pub async fn destroy_reminder(
     Ok(Redirect::back().with("status", lang::get!("flash.reminder_dismissed")))
 }
 
+#[laravel::query]
+pub struct At {
+    /// Where the next stretch of the list begins.
+    cursor: Option<String>,
+}
+
 /// The friends of somebody whose profile the reader may see, as far as they share the list.
 pub async fn of_profile(
     Authenticated(user): Authenticated<User>,
     Params(address): Params<String>,
+    Query(at): Query<At>,
 ) -> laravel::Result<Response> {
     let Some((Seen::Card(card), owner)) = profiles::seen_at(&address.to_lowercase(), Some(user.id)).await? else {
         laravel::abort!(404);
@@ -168,18 +181,29 @@ pub async fn of_profile(
         return Ok(Redirect::to("/friends").into_response());
     }
 
-    let shown = list::visitor_list(owner, user.id).await?;
+    let shown = list::shown_to_visitor(owner, user.id).await?;
     // Nothing about a list that is not shared, not even how much of it the reader would know.
-    let mutual = match &shown {
-        Some(_) => friends::mutual_count(user.id, owner).await?,
-        None => 0,
+    let (count, mutual) = match &shown {
+        Some(wanted) => (
+            list::visitor_count(wanted.clone()).await?,
+            friends::mutual_count(user.id, owner).await?,
+        ),
+        None => (0, 0),
+    };
+    let (viewer, cursor) = (user.id, at.cursor);
+    let listed = match shown {
+        Some(wanted) => inertia::scroll_with(async move || list::visitor_page(viewer, wanted, cursor).await)
+            .match_on("data.id")
+            .rescue(),
+        None => inertia::null(),
     };
 
     Ok(inertia::render(
         "Friends/OfProfile",
         props! {
             "owner" => json!({ "name": card.name, "handle": card.handle }),
-            "friends" => shown,
+            "friends" => listed,
+            "count" => count,
             "mutual" => mutual,
         },
     )

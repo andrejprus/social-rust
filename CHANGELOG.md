@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 04.15**
+**Current version 04.16**
 
 ## 2026-12-30
+
+### Lists
+
+- **04.16** · Your posts, mentions, friends and follow lists now grow with a Show more button and keep your place, with a way to try again if a part fails to load
 
 ### Setup
 

@@ -6,8 +6,8 @@ import { Dialog } from '../../components/Dialog';
 import { FilterPanel, type FilterField, type FilterValues } from '../../components/FilterPanel';
 import { Form } from '../../components/Form';
 import { filled, LiveCount } from '../../components/LiveCount';
+import { GrowingList } from '../../components/GrowingList';
 import { Skeleton } from '../../components/Loading';
-import { Pager } from '../../components/Pager';
 import { PersonRow } from '../../components/PersonRow';
 import { Select } from '../../components/Select';
 import { Button, buttonClass, EmptyState, ErrorText } from '../../components/ui';
@@ -21,6 +21,7 @@ import { inFriends } from '../../layouts/frames';
 export type FriendshipSource = 'profile' | 'mutual_friends' | 'introduction';
 
 export interface FriendRow {
+    id: number;
     person: PersonSummary;
     alias: string | null;
     pinned: boolean;
@@ -28,13 +29,6 @@ export interface FriendRow {
     since: string;
     source: FriendshipSource;
     anniversary: number | null;
-}
-
-export interface Friends {
-    items: FriendRow[];
-    total: number;
-    previous: string | null;
-    next: string | null;
 }
 
 interface Reminder {
@@ -60,7 +54,8 @@ export default function FriendsIndex({
     choices,
     circles,
 }: {
-    friends: Friends;
+    /** Absent where reading it failed. */
+    friends?: { data: FriendRow[] };
     total: number;
     filters: { from: string; to: string; sort: string; circle: string };
     reminders: Reminder[];
@@ -110,11 +105,22 @@ export default function FriendsIndex({
         router.get(
             '/friends',
             filled(values),
-            action.track('list', { only: ['friends', 'filters', 'status'], preserveScroll: true, preserveState: true }),
+            action.track('list', {
+                only: ['friends', 'filters', 'status'],
+                reset: ['friends'],
+                preserveScroll: true,
+                preserveState: true,
+            }),
         );
-    const options = (name: string) => action.track(name, { preserveScroll: true, preserveState: true });
+    // Only what was answered: the friends already shown stay as far as they were read.
+    const options = (name: string, prop: 'introductions' | 'reminders') =>
+        action.track(name, { only: [prop, 'status', 'navigation'], preserveScroll: true, preserveState: true });
     const answer = (waiting: Waiting, agree: boolean) =>
-        router.put(`/friends/introductions/${waiting.id}`, { agree }, options(`answer-${waiting.id}-${agree}`));
+        router.put(
+            `/friends/introductions/${waiting.id}`,
+            { agree },
+            options(`answer-${waiting.id}-${agree}`, 'introductions'),
+        );
 
     return (
         <>
@@ -189,7 +195,7 @@ export default function FriendsIndex({
                                         onClick={() =>
                                             router.delete(
                                                 `/friends/${reminder.person.id}/reminder`,
-                                                options(`reminder-${reminder.person.id}`),
+                                                options(`reminder-${reminder.person.id}`, 'reminders'),
                                             )
                                         }
                                     >
@@ -232,58 +238,58 @@ export default function FriendsIndex({
                             {t('friends.requests')}
                         </Link>
                     </EmptyState>
-                ) : friends.items.length === 0 ? (
-                    <p className="muted">{t('filter.none')}</p>
                 ) : (
-                    <ul className="rows">
-                        {friends.items.map((row) => (
-                            <PersonRow
-                                key={row.person.id}
-                                person={row.person}
-                                name={row.alias ?? row.person.name}
-                                actions={
-                                    <Link
-                                        href={`/friends/${row.person.id}`}
-                                        className={buttonClass('secondary')}
-                                        aria-label={t('friends.manage_label', { name: row.person.name })}
+                    <GrowingList
+                        name="friends"
+                        items={friends?.data}
+                        empty={<p className="muted">{t('filter.none')}</p>}
+                    >
+                        {(rows) => (
+                            <ul className="rows">
+                                {rows.map((row) => (
+                                    <PersonRow
+                                        key={row.id}
+                                        person={row.person}
+                                        name={row.alias ?? row.person.name}
+                                        actions={
+                                            <Link
+                                                href={`/friends/${row.person.id}`}
+                                                className={buttonClass('secondary')}
+                                                aria-label={t('friends.manage_label', { name: row.person.name })}
+                                            >
+                                                <AppIcon name="settings" />
+                                                {t('friends.details')}
+                                            </Link>
+                                        }
                                     >
-                                        <AppIcon name="settings" />
-                                        {t('friends.details')}
-                                    </Link>
-                                }
-                            >
-                                {row.alias && <p className="muted break-words">{row.person.name}</p>}
-                                <p className="muted">
-                                    <When text="friends.since" at={row.since} />
-                                </p>
-                                {row.pinned && (
-                                    <p className="muted label-icon">
-                                        <AppIcon name="pin" />
-                                        {t('friends.pinned')}
-                                    </p>
-                                )}
-                                {row.muted && (
-                                    <p className="muted label-icon">
-                                        <AppIcon name="hide" />
-                                        {t('friends.muted')}
-                                    </p>
-                                )}
-                                {row.anniversary !== null && (
-                                    <p className="label-icon">
-                                        <AppIcon name="birthday" />
-                                        {t('friends.anniversary', { years: row.anniversary })}
-                                    </p>
-                                )}
-                            </PersonRow>
-                        ))}
-                    </ul>
+                                        {row.alias && <p className="muted break-words">{row.person.name}</p>}
+                                        <p className="muted">
+                                            <When text="friends.since" at={row.since} />
+                                        </p>
+                                        {row.pinned && (
+                                            <p className="muted label-icon">
+                                                <AppIcon name="pin" />
+                                                {t('friends.pinned')}
+                                            </p>
+                                        )}
+                                        {row.muted && (
+                                            <p className="muted label-icon">
+                                                <AppIcon name="hide" />
+                                                {t('friends.muted')}
+                                            </p>
+                                        )}
+                                        {row.anniversary !== null && (
+                                            <p className="label-icon">
+                                                <AppIcon name="birthday" />
+                                                {t('friends.anniversary', { years: row.anniversary })}
+                                            </p>
+                                        )}
+                                    </PersonRow>
+                                ))}
+                            </ul>
+                        )}
+                    </GrowingList>
                 )}
-                <Pager
-                    label={t('nav.friends')}
-                    previous={friends.previous}
-                    next={friends.next}
-                    visit={action.track('list')}
-                />
             </section>
 
             <Dialog
@@ -317,7 +323,12 @@ function Introduce({ choices, onDone }: { choices: PersonSummary[]; onDone: () =
             level={3}
             intro={<p className="muted">{t('friends.introduce_text')}</p>}
             onSubmit={() =>
-                form.post('/friends/introductions', { preserveScroll: true, preserveState: true, onSuccess: onDone })
+                form.post('/friends/introductions', {
+                    only: ['introductions', 'status', 'navigation'],
+                    preserveScroll: true,
+                    preserveState: true,
+                    onSuccess: onDone,
+                })
             }
         >
             <Select
