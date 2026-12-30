@@ -328,7 +328,8 @@ function Excluded({
         <Card title={t('privacy.excluded_title')}>
             <DeferredBlock name="exceptions">
                 {() => {
-                    const { items, previous, next } = exceptions!;
+                    if (!exceptions) return <Skeleton shape="list" />;
+                    const { items, previous, next } = exceptions;
 
                     return (
                         <>

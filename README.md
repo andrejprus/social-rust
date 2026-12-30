@@ -199,17 +199,18 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.18**
+**Current version 04.19**
 
 ### 2026-12-30
+
+#### Privacy
+
+- **04.19** · The list of excluded people shows a placeholder whenever it is being read again
+- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 #### Following
 
 - **04.18** · Follow and unfollow buttons now answer at once, and go back with a notice if the change is refused
-
-#### Privacy
-
-- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 #### Lists
 
