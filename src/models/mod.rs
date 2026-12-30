@@ -14,6 +14,7 @@ mod poll;
 mod post;
 mod privacy;
 mod profile;
+mod push;
 mod reaction;
 mod user;
 
@@ -65,4 +66,5 @@ pub use reaction::{
     PostReactionSet, Reaction, ReactionFactory, ReactionItem, ReactionItemFactory, ReactionPrefs, ReactionPrefsFactory,
     ReactionSet, ReactionSetAssignment, ReactionSetFactory,
 };
+pub use push::{PushSubscription, PushSubscriptionFactory};
 pub use user::{AVATAR_DISK, AVATAR_PATH, AccountStatus, User, UserFactory};

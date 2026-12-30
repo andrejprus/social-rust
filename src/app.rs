@@ -82,9 +82,17 @@ pub fn configure() -> ApplicationBuilder {
             });
             config.set(OnboardingConfig::new(env.get("ONBOARDING_INTERESTS")));
             config.set(NavigationConfig::new(env.get::<String>("DISABLED_MODULES").as_deref()));
+            let quiet = NotificationsConfig::default();
             config.set(NotificationsConfig {
                 mail: env.get("NOTIFY_MAIL_ENABLED").unwrap_or(false),
                 push: env.get("NOTIFY_PUSH_ENABLED").unwrap_or(false),
+                push_transport: env.get("PUSH_TRANSPORT").unwrap_or(quiet.push_transport),
+                push_public_key: env.get("PUSH_VAPID_PUBLIC_KEY").unwrap_or_default(),
+                mail_batch: env.get("NOTIFY_BATCH_MAIL").unwrap_or(quiet.mail_batch),
+                push_batch: env.get("NOTIFY_BATCH_PUSH").unwrap_or(quiet.push_batch),
+                mail_per_minute: env.get("NOTIFY_MAIL_PER_MINUTE").unwrap_or(quiet.mail_per_minute),
+                push_per_minute: env.get("NOTIFY_PUSH_PER_MINUTE").unwrap_or(quiet.push_per_minute),
+                delivery_days: env.get("NOTIFY_DELIVERY_DAYS").unwrap_or(quiet.delivery_days),
             });
             config.set(VerificationConfig {
                 purge_after_days: env.get("UNVERIFIED_ACCOUNT_DAYS").unwrap_or(7),

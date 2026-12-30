@@ -1,0 +1,12 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ line }}</h1>
+
+    {{ mail.button(__("mail.notification_button"), url) }}
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}{{ __("mail.notification_settings") }} <a href="{{ settings }}">{{ settings }}</a>{% endcall %}
+{% endblock %}

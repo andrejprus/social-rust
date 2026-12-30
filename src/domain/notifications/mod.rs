@@ -4,28 +4,27 @@
 
 pub mod access;
 pub mod decide;
+pub mod delivery;
 pub mod inbox;
 pub mod kinds;
 pub mod manage;
 pub mod preferences;
+pub mod push;
 pub mod schedule;
 pub mod settings;
+pub mod transport;
 
 use laravel::db::{self, col};
 use laravel::model::{create, update};
-use laravel::time::{Timestamp, ToSpan};
+use laravel::time::Timestamp;
 
 pub use kinds::{Kind, Topic};
 
-use crate::config::notifications::NotificationsConfig;
 use crate::domain::shared::{self, Source};
 use crate::domain::{blocking, friends};
 use crate::models::{AlertContact, Notification, NotificationDelivery};
 
-/// The channel of the delivery rows written here.
-pub const MAIL: &str = "mail";
-/// Deliveries in these states have not left yet: `failed` ones wait to be tried again.
-const WAITING: [&str; 3] = ["pending", "deferred", "failed"];
+pub use delivery::{MAIL, PUSH, WAITING};
 
 /// What an event points at; its words and its address are read from there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,7 +158,7 @@ pub async fn record(event: Event<'_>) -> laravel::Result<bool> {
     } else {
         event.kind.priority()
     };
-    let now = laravel::now().timestamp();
+    let now: Timestamp = laravel::now().timestamp();
     let (source, source_id) = event.about.parts();
     let stored = create!(Notification {
         user_id: event.to,
@@ -183,45 +182,10 @@ pub async fn record(event: Event<'_>) -> laravel::Result<bool> {
         Err(error) if db::is_unique_violation(&error) => return Ok(false),
         other => other?,
     };
-    let mail = laravel::config().section::<NotificationsConfig>().mail;
-    if mail && decision.channels.email && event.kind.mailed() {
-        queue_mail(&row, &settings, who, now).await?;
-    }
+    delivery::plan(&row, event.kind, decision.channels, &settings, who).await?;
     shared::changed(Source::Inbox(row.user_id)).await?;
 
     Ok(true)
-}
-
-/// The row the sender of mail works from: when it may leave, and nothing of what it says.
-async fn queue_mail(
-    row: &Notification,
-    settings: &settings::Settings,
-    who: schedule::Who,
-    now: Timestamp,
-) -> laravel::Result<()> {
-    let mut available = schedule::next_allowed(settings, now, who);
-    let lately = NotificationDelivery::query()
-        .filter(NotificationDelivery::user_id.eq(row.user_id))
-        .filter(NotificationDelivery::available_at.gt(now - 1.hour()))
-        .count()
-        .await?;
-    if i64::try_from(lately).is_ok_and(|lately| lately >= settings.hourly_limit) {
-        available = available.max(now + 1.hour());
-    }
-    create!(NotificationDelivery {
-        notification_id: row.id,
-        user_id: row.user_id,
-        channel: MAIL,
-        target: MAIL,
-        state: if available > now { "deferred" } else { "pending" },
-        priority: row.priority,
-        available_at: available,
-        attempts: 0_i64,
-        receipt: laravel::str::random(40),
-    })
-    .await?;
-
-    Ok(())
 }
 
 pub async fn is_work(user: u64, contact: u64) -> laravel::Result<bool> {

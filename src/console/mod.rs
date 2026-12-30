@@ -3,6 +3,7 @@ mod dispatch_posts;
 mod expire_friend_requests;
 mod inspire;
 mod maintain_posts;
+mod notifications;
 mod prune_auth;
 mod purge_feed;
 mod purge_unverified;
@@ -30,6 +31,12 @@ fn schedule(schedule: &mut Schedule) {
         .command("posts:dispatch-due")
         .every_minute()
         .without_overlapping();
+    // Also picks up sendings whose job was lost.
+    schedule
+        .command("notifications:deliver")
+        .every_minute()
+        .without_overlapping();
+    schedule.command("notifications:prune").daily().without_overlapping();
     schedule
         .command("jobs:recover")
         .every_five_minutes()

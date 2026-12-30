@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::kinds::Topic;
+use crate::models::Notification;
 use super::settings::Settings;
 use crate::models::{AlertRule, NotificationPreference};
 
@@ -148,4 +149,30 @@ pub async fn decide(
     };
 
     decided(of_topic(settings, &chosen, topic), false, reason)
+}
+
+/// The channels an event already stored may still take, asked when it is about to leave. `text`
+/// is what the reader may read of its source now, which is only its first words: an event a
+/// watched word let through stays wanted while a watched word is left.
+pub async fn still_wanted(
+    user: u64,
+    settings: &Settings,
+    row: &Notification,
+    text: Option<&str>,
+) -> laravel::Result<Channels> {
+    let Some(topic) = Topic::parse(&row.topic) else {
+        return Ok(Channels::default());
+    };
+    let decision = decide(user, settings, topic, row.actor_id, text).await?;
+    if row.reason == "keyword_rule" && decision.reason != "muted" {
+        let watched = AlertRule::query()
+            .filter(AlertRule::user_id.eq(user) & AlertRule::scope.eq(KEYWORD) & AlertRule::effect.ne(MUTE))
+            .exists()
+            .await?;
+        if watched {
+            return Ok(Channels::ALL);
+        }
+    }
+
+    Ok(decision.channels)
 }

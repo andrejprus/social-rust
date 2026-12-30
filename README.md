@@ -157,7 +157,9 @@ The designers are the accounts whose addresses are listed in `REACTION_SET_EDITO
 
 ## Notifications
 
-Events that concern an account are recorded once per recipient, together with the change they tell of. No words of their source are stored: they are read again, with the reader's rights, whenever the list is shown. Nothing is recorded for one's own actions, across a block or from somebody one asked to be shown less of. Email and push alerts are not sent yet.
+Events that concern an account are recorded once per recipient, together with the change they tell of. No words of their source are stored: they are read again, with the reader's rights, whenever the list is shown. Nothing is recorded for one's own actions, across a block or from somebody one asked to be shown less of. 
+
+Alerts leave the portal only where `NOTIFY_MAIL_ENABLED` or `NOTIFY_PUSH_ENABLED` is turned on; both are off by default. Each sending is one row in an outbox written with the change it tells of, and is checked again when it leaves: whether the event was read, its source is still readable, the reader still wants that channel, and quiet hours, the hourly limit and the minute's quota allow it. What was held back together leaves as one summary. A temporary failure is tried again after 1, 5, 30, 120 and 720 minutes; a mail whose outcome is unknown is never sent again. Mails and pushes name nobody and quote nothing. The queue worker sends them and the scheduler runs `notifications:deliver` every minute and `notifications:prune` daily (finished rows older than `NOTIFY_DELIVERY_DAYS`). `notifications:failed` lists what gave up, `notifications:report` counts sendings and their delay, and `notifications:test <email>` sends one test mail (in production only to `RECOVERY_ALERT_EMAIL`). Push has no transport to the browser vendors: `PUSH_TRANSPORT` is `off`, `log` or `fake`.
 
 The bell in the header counts unread events (past 99 it shows `99+`) and opens the latest ones; `/notifications` holds the history by day in the reader's time zone, with filters by status, type, source and priority. A row can be marked read or unread, pinned, hidden until later or deleted, and friend requests, introductions and follow requests can be answered from it. Everything read up to a moment can be cleared at once, and other tabs of the same browser follow. An event whose source is gone or no longer visible says only that.
 
@@ -235,12 +237,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.80**
+**Current version 04.82**
 
 ### 2026-12-30
 
 #### Notifications
 
+- **04.82** · Alerts that no longer matter are dropped before they are sent
+- **04.81** · Alerts can be sent by email once mail sending is turned on, with retries, limits and one summary for what quiet hours held back
 - **04.80** · An alert that reaches you only outside the list can still be opened from its link
 - **04.79** · Waiting alerts are withdrawn when a request lapses, an introduction ends or two people block each other
 - **04.60** · A reply or reaction without a name is no longer raised in priority because of who sent it.

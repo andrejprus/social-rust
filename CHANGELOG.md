@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 04.80**
+**Current version 04.82**
 
 ## 2026-12-30
 
 ### Notifications
 
+- **04.82** · Alerts that no longer matter are dropped before they are sent
+- **04.81** · Alerts can be sent by email once mail sending is turned on, with retries, limits and one summary for what quiet hours held back
 - **04.80** · An alert that reaches you only outside the list can still be opened from its link
 - **04.79** · Waiting alerts are withdrawn when a request lapses, an introduction ends or two people block each other
 - **04.60** · A reply or reaction without a name is no longer raised in priority because of who sent it.

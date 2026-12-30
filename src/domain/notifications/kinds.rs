@@ -61,6 +61,13 @@ macro_rules! kinds {
         }
 
         impl Kind {
+            pub fn parse(text: &str) -> Option<Self> {
+                match text {
+                    $($name => Some(Self::$kind),)*
+                    _ => None,
+                }
+            }
+
             /// How it is stored; its words are `notification.kind_<name>`.
             pub fn name(self) -> &'static str {
                 match self {
@@ -133,6 +140,11 @@ impl Kind {
 
     /// Whether it may leave the portal by mail. Security events have mails of their own.
     pub fn mailed(self) -> bool {
+        self.topic() != Topic::Security
+    }
+
+    /// Whether a browser may be told of it.
+    pub fn pushed(self) -> bool {
         self.topic() != Topic::Security
     }
 }

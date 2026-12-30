@@ -3,14 +3,15 @@
 //! domain, so nothing is queued or mailed.
 
 use laravel::db;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan};
 
 use super::Demo;
+use crate::domain::notifications::push;
 use crate::models::{
     AlertContact, AlertRule, Comment, Notification, NotificationDelivery, NotificationPreference, NotificationSetting,
-    Post, SecurityNotice, User,
+    Post, PushSubscription, SecurityNotice, User,
 };
 
 struct Seeded {
@@ -148,6 +149,7 @@ async fn one(user: u64, other: u64, third: u64) -> laravel::Result<()> {
         .await?;
         delivery(user, row.id, event.key, at).await?;
     }
+    browsers(user, now).await?;
     settings(user, other, third, now).await
 }
 
@@ -155,13 +157,23 @@ async fn one(user: u64, other: u64, third: u64) -> laravel::Result<()> {
 async fn delivery(user: u64, notification: u64, key: &str, at: Timestamp) -> laravel::Result<()> {
     let state = match key {
         "reply" => "delivered",
-        "reaction" => "failed",
+        "reaction" => "dead",
         "follower" => "cancelled",
         "friends" => "sent",
         _ => return Ok(()),
     };
     let left = matches!(state, "delivered" | "sent");
     let receipt = format!("seed-{notification}");
+    // Seeded as waiting for another try by an earlier version, which a sender would take up.
+    update!(
+        NotificationDelivery::query()
+            .filter(NotificationDelivery::receipt.eq(receipt.as_str()) & NotificationDelivery::state.eq("failed")) {
+            state: "dead",
+            error_kind: Some("permanent".to_owned()),
+            last_error: Some("smtp 550".to_owned()),
+        }
+    )
+    .await?;
     NotificationDelivery::first_or_create(
         NotificationDelivery::receipt.eq(receipt.as_str()),
         create!(NotificationDelivery {
@@ -173,14 +185,76 @@ async fn delivery(user: u64, notification: u64, key: &str, at: Timestamp) -> lar
             priority: 1_i64,
             available_at: at,
             attempts: 1_i64,
-            error_kind: (state == "failed").then(|| "permanent".to_owned()),
-            last_error: (state == "failed").then(|| "The address refused the message.".to_owned()),
+            error_kind: (state == "dead").then(|| "permanent".to_owned()),
+            last_error: (state == "dead").then(|| "smtp 550".to_owned()),
             provider_id: left.then(|| format!("<{receipt}@example.invalid>")),
             receipt: receipt.clone(),
             queued_at: Some(at),
             sent_at: left.then_some(at),
             confirmed_at: (state == "delivered").then_some(at),
             cancelled_at: (state == "cancelled").then_some(at),
+        }),
+    )
+    .await?;
+
+    Ok(())
+}
+
+/// A browser in use and one its push service gave up, at an address that is never called, with
+/// random keys. What was pushed to the first is finished.
+async fn browsers(user: u64, now: Timestamp) -> laravel::Result<()> {
+    for (class, browser, vibration, expired) in [
+        ("desktop", "firefox", "none", false),
+        ("mobile", "chrome", "double", true),
+    ] {
+        let endpoint = format!("https://push.example.invalid/demo/{user}/{class}");
+        let endpoint_hash = push::hash(&endpoint);
+        PushSubscription::first_or_create(
+            PushSubscription::endpoint_hash.eq(endpoint_hash.as_str()),
+            create!(PushSubscription {
+                user_id: user,
+                endpoint_hash: endpoint_hash.clone(),
+                endpoint: endpoint.clone(),
+                p256dh: laravel::str::random(87),
+                auth: laravel::str::random(22),
+                device: format!("demodevice{class}{user}"),
+                device_class: class,
+                browser: browser,
+                vibration: vibration,
+                last_active_at: now - 3.hours(),
+                last_success_at: Some(now - 5.hours()),
+                expired_at: expired.then(|| now - 1.hour()),
+            }),
+        )
+        .await?;
+    }
+    let endpoint_hash = push::hash(&format!("https://push.example.invalid/demo/{user}/desktop"));
+    let subscription = PushSubscription::first_where(PushSubscription::endpoint_hash.eq(endpoint_hash.as_str())).await?;
+    let notification = Notification::first_where(
+        Notification::user_id.eq(user) & Notification::event_key.eq("seed:reply"),
+    )
+    .await?;
+    let (Some(subscription), Some(notification)) = (subscription, notification) else {
+        return Ok(());
+    };
+    let receipt = format!("seed-push-{}", notification.id);
+    let at = notification.occurred_at;
+    NotificationDelivery::first_or_create(
+        NotificationDelivery::receipt.eq(receipt.as_str()),
+        create!(NotificationDelivery {
+            notification_id: notification.id,
+            user_id: user,
+            channel: "push",
+            target: subscription.id.to_string(),
+            state: "delivered",
+            priority: 1_i64,
+            available_at: at,
+            attempts: 1_i64,
+            provider_id: Some(format!("demo-{receipt}")),
+            receipt: receipt.clone(),
+            queued_at: Some(at),
+            sent_at: Some(at),
+            confirmed_at: Some(at),
         }),
     )
     .await?;

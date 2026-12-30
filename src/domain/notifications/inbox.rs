@@ -8,7 +8,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
 use super::access::{self, Standing};
-use super::{Kind, Topic, settings};
+use super::{Kind, Topic, delivery, settings};
 use crate::domain::blocking;
 use crate::domain::friends::PersonSummary;
 use crate::domain::scroll::Scrolled;
@@ -297,6 +297,19 @@ pub async fn read_all(user: u64, until: Timestamp) -> laravel::Result<()> {
     changed(user).await
 }
 
+/// What was read lately, so that a browser can close the alerts it still shows of it.
+pub async fn read_lately(user: u64) -> laravel::Result<Vec<u64>> {
+    let rows = Notification::query()
+        .filter(Notification::user_id.eq(user))
+        .filter(col("notifications.read_at").gt(now() - 24.hours()))
+        .order_by(col("notifications.read_at").desc())
+        .limit(50)
+        .get()
+        .await?;
+
+    Ok(rows.into_iter().map(|row| row.id).collect())
+}
+
 /// Takes the dot off what has been on screen. Ids that are not theirs are passed over.
 pub async fn seen(user: u64, ids: Vec<u64>) -> laravel::Result<()> {
     update!(
@@ -317,6 +330,7 @@ pub async fn snooze(user: u64, id: u64, until: Option<Timestamp>) -> laravel::Re
         return Ok(false);
     };
     update!(row { snoozed_until: until }).await?;
+    delivery::remind(row.id, until).await?;
     changed(user).await?;
 
     Ok(true)
