@@ -1,6 +1,6 @@
 //! A post as a page shows it. Pages never get the stored rows.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use laravel::time::Timestamp;
 use serde::Serialize;
@@ -193,13 +193,7 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
     let out = matches!(post.stage, PostStage::Published | PostStage::Archived);
     let reactions = match viewer {
         Some(viewer) if may_act && out => {
-            let multiple = reactions::multiple(post.id).await?;
-            let held = if multiple {
-                HashSet::from([post.id])
-            } else {
-                HashSet::new()
-            };
-            reactions::summaries(viewer, reactions::POST, &[post.id], &held)
+            reactions::summaries(viewer, reactions::POST, &[post.id], post)
                 .await?
                 .remove(&post.id)
         }

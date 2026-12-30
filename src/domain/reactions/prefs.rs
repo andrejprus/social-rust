@@ -6,6 +6,7 @@ use laravel::model::{create, update};
 
 use super::builtin;
 use crate::domain::friends;
+use crate::domain::shared::{self, Source};
 use crate::models::{Reaction, ReactionPrefs};
 
 /// Who may see that a reaction is one's own.
@@ -90,6 +91,8 @@ pub async fn save(user: u64, prefs: &Prefs) -> laravel::Result<bool> {
             .await?;
         }
     }
+    // Whether a post author's sign is told apart follows from this choice.
+    shared::changed(Source::Reactions).await?;
 
     Ok(true)
 }

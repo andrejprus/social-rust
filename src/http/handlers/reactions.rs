@@ -40,13 +40,13 @@ pub async fn update(
 ) -> laravel::Result<Json<Summary>> {
     ensure_can_publish(&user)?;
     let target = found(user.id, &kind, &id).await?;
-    let multiple = reactions::multiple(target.post).await?;
+    let multiple = reactions::multiple(target.post.id).await?;
     if !reactions::apply(user.id, &target, &form.key, form.on, multiple).await? {
         return Err(invalid("key", lang::get!("reactions.unknown")));
     }
     // Open feeds recount the post.
     if target.kind == reactions::POST {
-        sync::record(target.post, "counters").await?;
+        sync::record(target.post.id, "counters").await?;
     }
 
     Ok(Json(reactions::summary_of(user.id, &target, multiple).await?))

@@ -468,11 +468,7 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
             })
             .collect()
     };
-    let several = match reactions::multiple(access.post.id).await? {
-        true => numbers.iter().copied().collect(),
-        false => HashSet::new(),
-    };
-    let mut reacted = reactions::summaries(viewer, reactions::COMMENT, &numbers, &several).await?;
+    let mut reacted = reactions::summaries(viewer, reactions::COMMENT, &numbers, &access.post).await?;
 
     Ok(ids
         .iter()

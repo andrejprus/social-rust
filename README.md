@@ -143,6 +143,8 @@ Signed-in members reply to a post and to each other. A reply follows the post: i
 
 Posts and replies take reactions: like, love, funny, surprising, sad and insightful.
 
+Designers can make sets of their own signs and give them to posts by kind and topic. A post keeps the set it was published with; a set given between two days only changes what the picker offers meanwhile. What the post author gave is told apart from the others where the author lets the reader see it.
+
 - A tap gives the reaction you prefer; holding the button, or the button beside it, opens them all. The arrow keys move between them.
 - Only who is allowed is named in the list of people: by default nobody but yourself. Numbers can be hidden altogether, or until you have reacted.
 - `/settings/reactions` holds the preferred reaction, who sees yours, animation, vibration and whether they appear in your public activity (off by default).
@@ -213,9 +215,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.45**
+**Current version 04.47**
 
 ### 2026-12-30
+
+#### Reactions
+
+- **04.47** · The post author's reaction is shown apart from the others where the author lets you see it
+- **04.46** · A post keeps the reaction set it was published with, and a holiday set can be offered between two dates
+- **03.87** · Fixed: the reaction you gave before several were allowed stays when you add another
 
 #### Authentication
 
@@ -310,10 +318,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 - **03.91** · Blocks that load or refresh by themselves no longer cancel the placeholder or the time limit of the page you are opening
 - **03.90** · A form sent from a page left open too long, or after being signed out elsewhere, keeps what you typed and says how to send it again
-
-#### Reactions
-
-- **03.87** · Fixed: the reaction you gave before several were allowed stays when you add another
 
 #### Comments
 

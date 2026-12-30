@@ -33,6 +33,8 @@ pub enum Source {
     /// Who is tied to whom, and who is kept apart from whom.
     Graph,
     Reactions,
+    /// The sets of signs and the posts they are given to.
+    ReactionSets,
     Polls,
     /// What was read from linked pages and said about them.
     Cards,
@@ -44,6 +46,7 @@ impl Source {
             Self::Own(user) => format!("stamp:own:{user}"),
             Self::Graph => "stamp:graph".to_owned(),
             Self::Reactions => "stamp:reactions".to_owned(),
+            Self::ReactionSets => "stamp:reaction-sets".to_owned(),
             Self::Polls => "stamp:polls".to_owned(),
             Self::Cards => "stamp:cards".to_owned(),
         }

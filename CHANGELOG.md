@@ -1,8 +1,14 @@
 # Changelog
 
-**Current version 04.45**
+**Current version 04.47**
 
 ## 2026-12-30
+
+### Reactions
+
+- **04.47** · The post author's reaction is shown apart from the others where the author lets you see it
+- **04.46** · A post keeps the reaction set it was published with, and a holiday set can be offered between two dates
+- **03.87** · Fixed: the reaction you gave before several were allowed stays when you add another
 
 ### Authentication
 
@@ -97,10 +103,6 @@
 
 - **03.91** · Blocks that load or refresh by themselves no longer cancel the placeholder or the time limit of the page you are opening
 - **03.90** · A form sent from a page left open too long, or after being signed out elsewhere, keeps what you typed and says how to send it again
-
-### Reactions
-
-- **03.87** · Fixed: the reaction you gave before several were allowed stays when you add another
 
 ### Comments
 

@@ -381,6 +381,7 @@ pub(crate) async fn go_live(post: &mut Post, blocks: &[Block], undo: i64) -> lar
     drafts::shelve_others(post).await?;
     mentions::recheck(post).await?;
     polls::sync(post, blocks).await?;
+    crate::domain::reactions::offer::pin(post).await?;
     super::cards::sync(post, blocks).await?;
     AnnouncePost {
         post_id: post.id,

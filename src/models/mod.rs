@@ -56,5 +56,8 @@ pub use profile::{
     ProfileDraft, Step, UserInterest,
 };
 
-pub use reaction::{Reaction, ReactionFactory, ReactionPrefs, ReactionPrefsFactory};
+pub use reaction::{
+    PostReactionSet, Reaction, ReactionFactory, ReactionItem, ReactionItemFactory, ReactionPrefs, ReactionPrefsFactory,
+    ReactionSet, ReactionSetAssignment, ReactionSetFactory,
+};
 pub use user::{AVATAR_DISK, AVATAR_PATH, AccountStatus, User, UserFactory};

@@ -15,6 +15,7 @@ mod onboarding;
 mod password_reset;
 mod posts;
 mod privacy;
+mod reaction_sets;
 mod reactions;
 
 pub use blocking::blocking_states;
@@ -123,6 +124,7 @@ pub async fn database() -> laravel::Result<()> {
     posts::demo(&DEMOS).await?;
     comments::demo(&DEMOS).await?;
     reactions::demo(&DEMOS).await?;
+    reaction_sets::demo(&DEMOS).await?;
     // Last: what was read and where each one stopped point at posts.
     db::transaction(async |_| feed::demo(&DEMOS).await).await?;
 

@@ -55,7 +55,9 @@ pub async fn page(
     let rows = counted(viewer, target.kind, &[target.id]).await?;
     let mut keys: HashMap<u64, Vec<String>> = HashMap::new();
     for row in &rows {
-        keys.entry(row.user_id).or_default().push(row.item_key.clone());
+        keys.entry(row.user_id)
+            .or_default()
+            .push(super::token(row.set_id, &row.item_key));
     }
     keys.retain(|_, given| key.is_none_or(|key| given.iter().any(|held| held == key)));
     let ids: Vec<u64> = keys.keys().copied().collect();

@@ -14,6 +14,7 @@ use crate::config::handles::HandleConfig;
 use crate::config::navigation::NavigationConfig;
 use crate::config::onboarding::OnboardingConfig;
 use crate::config::posts::PostsConfig;
+use crate::config::reaction_sets::ReactionSetsConfig;
 use crate::config::ssr::SsrConfig;
 use crate::config::verification::VerificationConfig;
 use crate::http::middleware::{HandleInertiaRequests, guard_sessions, refresh_own_choices};
@@ -66,6 +67,9 @@ pub fn configure() -> ApplicationBuilder {
             });
             config.set(DiscussionsConfig::new(
                 env.get::<String>("DISCUSSION_EDITORS").as_deref(),
+            ));
+            config.set(ReactionSetsConfig::new(
+                env.get::<String>("REACTION_SET_EDITORS").as_deref(),
             ));
             config.set(HandleConfig {
                 cooldown_days: env.get("HANDLE_COOLDOWN_DAYS").unwrap_or(30),
