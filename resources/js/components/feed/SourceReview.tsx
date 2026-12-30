@@ -22,6 +22,7 @@ function unfollow(authors: number[], options: Parameters<typeof router.delete>[1
 export function Review({ audit }: { audit?: SourceAudit }) {
     const t = useT();
     const action = useAction<number>();
+    const retry = useAction<'retry'>();
     const stop = (id: number, name: string) => (
         <Button
             type="button"
@@ -47,7 +48,11 @@ export function Review({ audit }: { audit?: SourceAudit }) {
                 data="audit"
                 fallback={<Skeleton shape="list" />}
                 rescue={
-                    <ErrorState text={t('feed.review_failed')} onRetry={() => router.reload({ only: ['audit'] })} />
+                    <ErrorState
+                        text={t('feed.review_failed')}
+                        busy={retry.running === 'retry'}
+                        onRetry={() => router.reload(retry.track('retry', { only: ['audit'] }))}
+                    />
                 }
             >
                 {audit && (

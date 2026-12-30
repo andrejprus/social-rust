@@ -418,7 +418,13 @@ export default function Feed({
                         <AppIcon name="history" />
                         {t('feed.resumed')}
                     </span>
-                    <Button type="button" variant="secondary" icon="move-up" onClick={newest}>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        icon="move-up"
+                        busy={action.running === 'refresh'}
+                        onClick={newest}
+                    >
                         {t('feed.show_newest')}
                     </Button>
                 </p>
@@ -527,6 +533,7 @@ export default function Feed({
                     silent={historyPrivate}
                     sessionLimit={sessionLimit}
                     onNewest={newest}
+                    refreshing={action.running === 'refresh'}
                     onTabs={setGained}
                     empty={
                         <EmptyState

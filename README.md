@@ -243,12 +243,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.09**
+**Current version 05.11**
 
 ### 2026-12-30
 
 #### Feed
 
+- **05.11** · A post opened by a link is shown once, compact and grid cards name co-authors and edits, and a post's language is named in its own words
+- **05.10** · Retry, refresh and stack buttons show that they are working, and set counts load in place
 - **05.09** · Repeats now stack in every tab even when one copy is muted only in another
 - **05.08** · Trying a hiding rule no longer counts posts that your keeping rules hold on to
 - **05.07** · Return dates of muted sources use your time zone, a source can be found as @name or by an address with #, and Never seen looks at all of an author's posts

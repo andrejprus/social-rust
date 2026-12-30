@@ -1414,6 +1414,10 @@
         @apply h-11;
     }
 
+    .skeleton-chip {
+        @apply h-7 w-28;
+    }
+
     .skeleton-row {
         @apply h-20 rounded-card;
     }

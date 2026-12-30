@@ -22,6 +22,7 @@ export function FeedWelcome({
     sample?: PostView[];
 }) {
     const t = useT();
+    const action = useAction<'retry'>();
     // Open on the first visit; afterwards it waits to be asked. Coming back keeps it as left.
     const [open, setOpen] = useRemember(first, 'feed-welcome');
 
@@ -40,7 +41,8 @@ export function FeedWelcome({
                     rescue={
                         <ErrorState
                             text={t('feed.welcome_failed')}
-                            onRetry={() => router.reload({ only: ['suggestions', 'sample'] })}
+                            busy={action.running === 'retry'}
+                            onRetry={() => router.reload(action.track('retry', { only: ['suggestions', 'sample'] }))}
                         />
                     }
                 >

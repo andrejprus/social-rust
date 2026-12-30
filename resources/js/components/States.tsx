@@ -43,13 +43,24 @@ export function ForbiddenState({ text, children }: { text: string; children?: Re
     );
 }
 
-export function ErrorState({ text, onRetry, children }: { text: string; onRetry?: () => void; children?: ReactNode }) {
+export function ErrorState({
+    text,
+    onRetry,
+    busy = false,
+    children,
+}: {
+    text: string;
+    onRetry?: () => void;
+    /** The retry is running. */
+    busy?: boolean;
+    children?: ReactNode;
+}) {
     const t = useT();
 
     return (
         <State icon="error" title={t('state.error_title')} text={text} role="alert">
             {onRetry && (
-                <Button type="button" icon="refresh" onClick={onRetry}>
+                <Button type="button" icon="refresh" busy={busy} onClick={onRetry}>
                     {t('state.retry')}
                 </Button>
             )}

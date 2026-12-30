@@ -5,6 +5,7 @@ import { useT } from '../../lib/i18n';
 import { sendJson } from '../../lib/send';
 import { toast } from '../../lib/toast';
 import { AppIcon } from '../AppIcon';
+import { Skeleton } from '../Loading';
 import { Menu, type MenuItem } from '../Menu';
 import { Avatar, Button, buttonClass } from '../ui';
 import { When } from '../When';
@@ -36,7 +37,13 @@ export function FeedStack({ id: post, stack }: { id: string; stack: Stacked }) {
     const decide = (kind: ChoiceKind, version: Version) => {
         setBusy(version.id);
         choose(kind, version.id)
-            .then(() => router.reload({ only: ['posts'], reset: ['posts'] }))
+            // Busy until the list shows what was decided.
+            .then(
+                () =>
+                    new Promise<void>((done) =>
+                        router.reload({ only: ['posts'], reset: ['posts'], onFinish: () => done() }),
+                    ),
+            )
             .catch(failed)
             .finally(() => setBusy(null));
     };
@@ -71,6 +78,7 @@ export function FeedStack({ id: post, stack }: { id: string; stack: Stacked }) {
             >
                 {t('feed.stack_count', { count: stack.versions.length, people: stack.people })}
             </Button>
+            {busy !== null && <Skeleton shape="post" />}
             <ul id={list} className="rows" hidden={!open}>
                 {open &&
                     stack.versions.map((version) => (

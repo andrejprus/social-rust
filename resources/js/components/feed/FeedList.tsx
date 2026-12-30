@@ -1,6 +1,7 @@
 import { InfiniteScroll, router, usePage, useRemember } from '@inertiajs/react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 
+import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useSeen } from '../../lib/seen';
 import { sendJson } from '../../lib/send';
@@ -105,6 +106,7 @@ export function FeedList({
     above,
     oldest,
     onNewest,
+    refreshing = false,
     explainQuery,
     display = usualDisplay,
     folding = false,
@@ -127,6 +129,8 @@ export function FeedList({
     above?: number;
     oldest?: string | null;
     onNewest?: () => void;
+    /** The newest posts are being read. */
+    refreshing?: boolean;
     /** The list an explanation is asked about; none offers no explanation. */
     explainQuery?: string;
     display?: FeedDisplay;
@@ -334,7 +338,13 @@ export function FeedList({
                                     </p>
                                 )}
                                 {onNewest && (
-                                    <Button type="button" variant="secondary" icon="refresh" onClick={onNewest}>
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        icon="refresh"
+                                        busy={refreshing}
+                                        onClick={onNewest}
+                                    >
                                         {t('feed.show_newest')}
                                     </Button>
                                 )}
@@ -414,11 +424,15 @@ export function FeedList({
 /** The list could not be read at all: not the same as a feed with nothing in it. */
 export function FeedFailed({ onRead }: { onRead?: () => void }) {
     const t = useT();
+    const action = useAction<'retry'>();
 
     return (
         <ErrorState
             text={t('feed.failed')}
-            onRetry={() => router.reload({ only: ['posts'], reset: ['posts'], onSuccess: onRead })}
+            busy={action.running === 'retry'}
+            onRetry={() =>
+                router.reload(action.track('retry', { only: ['posts'], reset: ['posts'], onSuccess: onRead }))
+            }
         />
     );
 }

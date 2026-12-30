@@ -19,6 +19,7 @@ export function Spinner({ label }: { label?: string }) {
 const blocks: Record<Shape, string[]> = {
     form: ['skeleton-title', 'skeleton-label', 'skeleton-field', 'skeleton-label', 'skeleton-field', 'skeleton-button'],
     codes: ['skeleton-label', 'skeleton-label', 'skeleton-label', 'skeleton-label'],
+    chip: ['skeleton-chip'],
     list: ['skeleton-row', 'skeleton-card', 'skeleton-card'],
     profile: ['skeleton-cover', 'skeleton-row', 'skeleton-card'],
     post: ['skeleton-row', 'skeleton-card', 'skeleton-label'],

@@ -2,6 +2,7 @@ import { Link, useRemember } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useT } from '../../lib/i18n';
+import { sendJson } from '../../lib/send';
 import { AppIcon } from '../AppIcon';
 import { filled } from '../LiveCount';
 import { ForbiddenState } from '../States';
@@ -10,6 +11,7 @@ import type { PostView } from '../posts/types';
 import type { FeedDisplay } from './display';
 import { Card, GoneCard } from './FeedCard';
 import { FeedList } from './FeedList';
+import { FeedStack } from './FeedStack';
 import { goTo } from './scroll';
 import { useFeedSync } from './sync';
 import type { FeedFilters, FeedPosts, FeedTab, FeedWindow, Reading } from './types';
@@ -30,6 +32,7 @@ export function FeedBody({
     silent,
     sessionLimit,
     onNewest,
+    refreshing = false,
     onTabs,
     empty,
     ordered,
@@ -46,6 +49,8 @@ export function FeedBody({
     silent: boolean;
     sessionLimit: number;
     onNewest: () => void;
+    /** The newest posts are being read. */
+    refreshing?: boolean;
     onTabs: (tabs: FeedTab[]) => void;
     /** What to show where there is no post. */
     empty: ReactNode;
@@ -84,6 +89,14 @@ export function FeedBody({
             })
             .finally(() => setAsking(null));
     };
+    // A post opened by link stands on top, and is not listed a second time below.
+    const linkedId = linked?.post?.id;
+    const doubled = posts.data.find((item) => item.id === linkedId);
+    const listed = linkedId === undefined ? posts.data : posts.data.filter((item) => item.id !== linkedId);
+    const added = sync.revealed.filter((item) => item.id !== linkedId);
+    useEffect(() => {
+        if (doubled && !silent) void sendJson('PUT', '/feed/reads', { read: [doubled.id] }, true).catch(() => {});
+    }, [doubled?.id, silent]);
     const retry = () => {
         setAsking('retry');
         void sync.check().finally(() => setAsking(null));
@@ -94,7 +107,7 @@ export function FeedBody({
             {/* Said to a screen reader without moving the focus. */}
             <div role="status" className="feed-new">
                 {count > 0 && (
-                    <Button type="button" icon="move-up" busy={asking === 'reveal'} onClick={reveal}>
+                    <Button type="button" icon="move-up" busy={asking === 'reveal' || refreshing} onClick={reveal}>
                         {t('feed.new_posts', { count })}
                         <span className="flex" aria-hidden="true">
                             {authors.map((author) => (
@@ -113,7 +126,7 @@ export function FeedBody({
                         <AppIcon name="refresh" />
                         {t('feed.stale')}
                     </span>
-                    <Button type="button" variant="secondary" icon="refresh" onClick={onNewest}>
+                    <Button type="button" variant="secondary" icon="refresh" busy={refreshing} onClick={onNewest}>
                         {t('feed.refresh')}
                     </Button>
                 </p>
@@ -142,6 +155,7 @@ export function FeedBody({
                     ) : (
                         <div data-post={linked.post.id} tabIndex={-1}>
                             <Card post={sync.patched[linked.post.id] ?? linked.post} />
+                            {doubled?.stack && <FeedStack id={doubled.id} stack={doubled.stack} />}
                         </div>
                     )}
                 </section>
@@ -150,8 +164,8 @@ export function FeedBody({
                 empty
             ) : (
                 <FeedList
-                    items={posts.data}
-                    revealed={sync.revealed}
+                    items={listed}
+                    revealed={added}
                     changes={sync}
                     tab={tab}
                     zone={zone}
@@ -165,6 +179,7 @@ export function FeedBody({
                     above={posts.above}
                     oldest={posts.oldest}
                     onNewest={onNewest}
+                    refreshing={refreshing}
                     display={display}
                     folding={days && !filters.source && !filters.format && !filters.period && !filters.language}
                     explainQuery={new URLSearchParams({

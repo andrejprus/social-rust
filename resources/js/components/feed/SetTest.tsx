@@ -87,9 +87,24 @@ export function SetTest({ set }: { set: number }) {
                     <ul className="form-stack">
                         {result.found.sources.map(([item, met]) => line(item, met, `source-${item.id}`))}
                         {result.found.criteria.map(([item, met]) => line(item, met, `condition-${item.id}`))}
-                        {!result.found.window && <li className="label-icon">{t('feedsets.test_window_out')}</li>}
-                        {result.found.muted && <li className="label-icon">{t('feedsets.test_muted')}</li>}
-                        {result.found.ruledOut && <li className="label-icon">{t('feedsets.test_ruled')}</li>}
+                        {!result.found.window && (
+                            <li className="label-icon">
+                                <AppIcon name="clock" />
+                                {t('feedsets.test_window_out')}
+                            </li>
+                        )}
+                        {result.found.muted && (
+                            <li className="label-icon">
+                                <AppIcon name="hide" />
+                                {t('feedsets.test_muted')}
+                            </li>
+                        )}
+                        {result.found.ruledOut && (
+                            <li className="label-icon">
+                                <AppIcon name="filter" />
+                                {t('feedsets.test_ruled')}
+                            </li>
+                        )}
                     </ul>
                 </div>
             )}

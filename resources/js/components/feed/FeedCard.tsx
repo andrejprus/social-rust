@@ -1,6 +1,7 @@
 import { Link, useRemember } from '@inertiajs/react';
 import { useId, useRef, type PointerEvent } from 'react';
 
+import { ownName } from '../../lib/languages';
 import { useT, type Key } from '../../lib/i18n';
 import { sendJson } from '../../lib/send';
 import { useViewed } from '../../lib/viewed';
@@ -14,6 +15,7 @@ import type { PostView } from '../posts/types';
 import { Avatar, Button, buttonClass } from '../ui';
 import { flatBlocks, headline, readingMinutes, swiped, teaser, usualDisplay, type FeedDisplay } from './display';
 import { FeedDate } from './FeedDate';
+import { When } from '../When';
 import { FeedStack } from './FeedStack';
 import type { FeedItem } from './types';
 
@@ -95,9 +97,9 @@ function Details({ item, post, display }: { item: FeedItem; post: PostView; disp
                 </span>
             )}
             {display.language && post.language && (
-                <span className="status status-quiet">
+                <span className="status status-quiet" lang={post.language}>
                     <AppIcon name="about" />
-                    {t(`language.${post.language}` as Key)}
+                    {ownName(post.language)}
                 </span>
             )}
             {display.sourcePath && item.from && (
@@ -293,6 +295,25 @@ export function FeedCard({
                         </h2>
                         <span className="muted ml-auto text-sm">{date}</span>
                     </header>
+                    {post.coauthors.length > 0 && (
+                        <p className="muted break-words">
+                            {t('coauthors.with')}{' '}
+                            {post.coauthors.map((person, index) => (
+                                <span key={person.id}>
+                                    {index > 0 && ', '}
+                                    <Link href={`/u/${person.handle}`} className="link">
+                                        {person.name}
+                                    </Link>
+                                </span>
+                            ))}
+                        </p>
+                    )}
+                    {post.editedAt && (
+                        <p className="muted label-icon text-sm">
+                            <AppIcon name="edit" />
+                            <When text="posts.edited_on" at={post.editedAt} time />
+                        </p>
+                    )}
                     <p className="line-clamp-3 break-words" lang={post.language}>
                         {headline(post.blocks)}
                     </p>

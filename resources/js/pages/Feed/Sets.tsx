@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../../components/Dialog';
 import { newSet, SetFields } from '../../components/feed/SetFields';
 import { SetReach } from '../../components/feed/SetReach';
 import { SetCover, type Cover, type SetCard } from '../../components/feed/sets';
-import { Pending } from '../../components/Loading';
+import { Skeleton } from '../../components/Loading';
 import { Menu } from '../../components/Menu';
 import { SortableList } from '../../components/SortableList';
 import { ErrorState } from '../../components/States';
@@ -131,12 +131,9 @@ export default function FeedSets({ sets, covers, windows, limit, today, counts }
                                         ]}
                                     />
                                 </div>
-                                <p className="chips">
+                                <div className="chips">
                                     {!failed && !set.hidden && (
-                                        <Deferred
-                                            data="counts"
-                                            fallback={<Pending busy label={t('feedsets.counting')} />}
-                                        >
+                                        <Deferred data="counts" fallback={<Skeleton shape="chip" />}>
                                             <span className="status status-quiet">
                                                 <AppIcon name="pending" />
                                                 {t('feedsets.new_count', { count: counts?.[set.id] ?? 0 })}
@@ -167,7 +164,7 @@ export default function FeedSets({ sets, covers, windows, limit, today, counts }
                                             {t('feedsets.badge_hidden')}
                                         </span>
                                     )}
-                                </p>
+                                </div>
                                 {set.hidden && set.hiddenUntil ? (
                                     <p className="muted">
                                         <When text="feedsets.hidden_until" at={`${set.hiddenUntil}T12:00:00Z`} />
