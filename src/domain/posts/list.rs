@@ -49,6 +49,13 @@ pub async fn total(author: u64) -> laravel::Result<u64> {
     Post::query().filter(holding(author)).count().await
 }
 
+/// The day of a post is the day it goes out: the chosen one while it waits for it.
+fn dated(within: impl Fn(&'static str) -> Condition) -> Condition {
+    let scheduled = col("posts.stage").eq("scheduled") & within("posts.scheduled_at");
+
+    scheduled | (col("posts.stage").ne("scheduled") & within("posts.published_at"))
+}
+
 fn matching(author: u64, filters: &Filters) -> Condition {
     let nothing = || db::any(std::iter::empty::<Condition>());
     let mut wanted = holding(author);
@@ -88,12 +95,11 @@ fn matching(author: u64, filters: &Filters) -> Condition {
         }
     }
     if !filters.from.is_empty() {
-        wanted &= day_start(&filters.from, 0, &filters.zone)
-            .map_or_else(nothing, |start| col("posts.published_at").ge(start));
+        wanted &=
+            day_start(&filters.from, 0, &filters.zone).map_or_else(nothing, |start| dated(|at| col(at).ge(start)));
     }
     if !filters.to.is_empty() {
-        wanted &=
-            day_start(&filters.to, 1, &filters.zone).map_or_else(nothing, |end| col("posts.published_at").lt(end));
+        wanted &= day_start(&filters.to, 1, &filters.zone).map_or_else(nothing, |end| dated(|at| col(at).lt(end)));
     }
 
     wanted
