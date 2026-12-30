@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 05.34**
+**Current version 05.36**
 
 ## 2026-12-30
 
 ### Invitations
 
+- **05.36** · People search offers to invite somebody who cannot be found
+- **05.35** · Turning invitations off now stops invitation mail to your address
 - **05.34** · Those who open an invitation can register, log in or decline without a name, and keep the invitation through sign-up
 - **05.33** · Invite somebody by email, by a link or with a company code, with your own greeting, a term and a printable QR postcard
 

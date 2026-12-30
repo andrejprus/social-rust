@@ -223,6 +223,10 @@ export default function PeopleIndex({
                 {searched && !found.few && found.count === 0 && handle && (
                     <>
                         <p className="muted">{t('people.invite')}</p>
+                        <Link href="/invitations" className={buttonClass('secondary')}>
+                            <AppIcon name="send" />
+                            {t('invite.new')}
+                        </Link>
                         <CopyLink path={`/u/${handle}`} />
                     </>
                 )}
