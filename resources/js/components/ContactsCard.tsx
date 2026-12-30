@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { useAction } from '../lib/action';
@@ -6,7 +6,7 @@ import { useT } from '../lib/i18n';
 import { AppIcon } from './AppIcon';
 import { ConfirmDialog } from './Dialog';
 import { Form } from './Form';
-import { LiveCheck } from './LiveCheck';
+import { LiveCheck, quietly } from './LiveCheck';
 import { Button, Field } from './ui';
 
 export interface Contact {
@@ -113,6 +113,8 @@ function Add({ field, title }: { field: 'email' | 'phone'; title: string }) {
     const t = useT();
     const form = useForm('post', '/settings/contacts', { [field]: '' });
     const phone = field === 'phone';
+    const email = usePage().props.user!.email;
+    const same = !phone && String(form.data[field]).trim().toLowerCase() === email.toLowerCase();
 
     return (
         <Form
@@ -132,8 +134,8 @@ function Add({ field, title }: { field: 'email' | 'phone'; title: string }) {
                 required
                 value={form.data[field]}
                 onChange={(event) => form.setData(field, event.target.value)}
-                onBlur={() => form.data[field] && form.validate(field)}
-                error={form.errors[field]}
+                onBlur={() => form.data[field] && !same && form.validate(field, quietly)}
+                error={same ? t('credentials.same_address') : form.errors[field]}
             />
             <LiveCheck busy={form.validating} />
             <Button icon="create" busy={form.processing}>

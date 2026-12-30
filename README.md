@@ -275,12 +275,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.73**
+**Current version 05.74**
 
 ### 2026-12-31
 
 #### Security
 
+- **05.74** · Typing your present address as a backup is pointed out at once, and checking contacts while typing stays quiet when the password has to be entered again
 - **05.73** · New addresses, passwords and phone numbers are checked as you type them
 - **05.72** · The security page lists every change of your address, filtered by type, stage and dates
 - **05.71** · You can keep a private phone number, shown only by its last digits
