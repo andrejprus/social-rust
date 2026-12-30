@@ -13,7 +13,7 @@ import { Select } from '../../components/Select';
 import { Button, buttonClass, EmptyState, ErrorText, Field, TextArea } from '../../components/ui';
 import { When } from '../../components/When';
 import { useAction } from '../../lib/action';
-import { useT, type Key } from '../../lib/i18n';
+import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import { inApp } from '../../layouts/frames';
 
