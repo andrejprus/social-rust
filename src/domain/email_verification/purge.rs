@@ -3,11 +3,7 @@ use laravel::prelude::*;
 use laravel::time::ToSpan;
 
 use super::EmailVerification;
-use crate::domain::comments;
-use crate::domain::handles;
-use crate::domain::media;
-use crate::domain::posts::cards;
-use crate::http::handlers::profile::delete_avatar_file;
+use crate::domain::accounts;
 use crate::models::User;
 
 /// Removes accounts that registered more than `days` ago and never confirmed any address.
@@ -26,8 +22,7 @@ pub async fn purge_unverified(days: i64) -> laravel::Result<u64> {
         let Some(user) = User::find(record.user_id).await? else {
             continue;
         };
-        let mut pictures = media::files_of(user.id).await?;
-        pictures.extend(cards::covers_of(user.id).await?);
+        let mut files = accounts::files_of(&user).await?;
         let removed = db::transaction(async |_| {
             // Checked again here in case the address was confirmed meanwhile. An address
             // changed since the selection means it was confirmed once.
@@ -40,15 +35,13 @@ pub async fn purge_unverified(days: i64) -> laravel::Result<u64> {
             if account().first().await?.is_none() {
                 return Ok(false);
             }
-            handles::retire(user.id).await?;
-            comments::write::retire_author(user.id).await?;
+            accounts::release(user.id, &mut files).await?;
 
             Ok(account().delete().await? == 1)
         })
         .await?;
         if removed {
-            delete_avatar_file(user.avatar.clone()).await?;
-            media::delete_files(pictures).await?;
+            accounts::delete_files(files).await?;
             purged += 1;
         }
     }

@@ -1,9 +1,7 @@
 use laravel::http::UploadedFile;
 use laravel::inertia::{self, Page, props};
 use laravel::lang;
-use laravel::model::update;
 use laravel::prelude::*;
-use laravel::storage;
 use laravel::time::civil::Date;
 use laravel::validation::InvalidInput;
 
@@ -12,9 +10,9 @@ use crate::domain::handles;
 use crate::domain::names::{self, OneAlphabet};
 use crate::domain::privacy::profile::ProfileRules;
 use crate::domain::privacy::{Relation, center};
-use crate::domain::profiles::{self, Audiences, Change};
+use crate::domain::profiles::{self, Audiences, Change, Identity};
 use crate::domain::registration::{MinimumAge, VisibleText};
-use crate::models::{AVATAR_DISK, NameOrder, OfferedAudience, User};
+use crate::models::{OfferedAudience, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -104,7 +102,6 @@ pub async fn update(
     {
         return Err(invalid("handle", rejection.message()));
     }
-    let order = profile.name_order.unwrap_or(NameOrder::GivenFirst);
     let (first_name, last_name) = match form.first_name.clone() {
         Some(first) => (
             names::clean(&first),
@@ -119,17 +116,13 @@ pub async fn update(
         gender: form.gender_audience.into(),
     };
     let confirmed = form.confirm_widening;
-    let changed = profiles::change(user.id, &handle, form.bio.clone(), audiences, confirmed, async || {
-        update!(user {
-            first_name: &first_name,
-            last_name: &last_name,
-            name: names::display_name(&first_name, &last_name, order),
-            birth_date: form.birth_date,
-            gender: form.gender.clone(),
-        })
-        .await
-    })
-    .await?;
+    let identity = Identity {
+        first_name,
+        last_name,
+        birth_date: form.birth_date,
+        gender: form.gender.clone(),
+    };
+    let changed = profiles::change(&mut user, &handle, form.bio.clone(), audiences, confirmed, identity).await?;
 
     match changed {
         Change::Done => Ok(Redirect::back().with("status", lang::get!("flash.profile_saved"))),
@@ -143,28 +136,13 @@ pub async fn update_avatar(
     Valid(form): Valid<UpdateAvatar>,
 ) -> laravel::Result<Redirect> {
     ensure_can_publish(&user)?;
-    let previous = user.avatar.clone();
-    let path = form.avatar.store("users").disk(AVATAR_DISK).await?;
-
-    update!(user { avatar: path }).await?;
-    delete_avatar_file(previous).await?;
+    profiles::set_avatar(&mut user, &form.avatar).await?;
 
     Ok(Redirect::back().with("status", lang::get!("flash.avatar_saved")))
 }
 
 pub async fn destroy_avatar(Authenticated(mut user): Authenticated<User>) -> laravel::Result<Redirect> {
-    let previous = user.avatar.clone();
-
-    update!(user { avatar: None }).await?;
-    delete_avatar_file(previous).await?;
+    profiles::remove_avatar(&mut user).await?;
 
     Ok(Redirect::back().with("status", lang::get!("flash.avatar_removed")))
-}
-
-pub async fn delete_avatar_file(path: Option<String>) -> laravel::Result<()> {
-    if let Some(path) = path {
-        storage::disk(AVATAR_DISK)?.delete(&path).await?;
-    }
-
-    Ok(())
 }

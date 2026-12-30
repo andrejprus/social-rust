@@ -1,14 +1,17 @@
 //! Profiles: handles and who may see what.
 
 use laravel::db;
+use laravel::http::UploadedFile;
 use laravel::model::update;
+use laravel::storage;
+use laravel::time::civil::Date;
 use serde::Serialize;
 
 use crate::domain::privacy::profile::{Exceptions, ProfilePart, ProfileRules, stored};
 use crate::domain::privacy::reach::{self, Widening};
 use crate::domain::privacy::{self, Relation};
-use crate::domain::{accounts, blocking, handles};
-use crate::models::{AVATAR_PATH, Audience, Profile, User};
+use crate::domain::{accounts, blocking, handles, names};
+use crate::models::{AVATAR_DISK, AVATAR_PATH, Audience, NameOrder, Profile, User};
 
 /// Whether `handle` is a valid key, already lowercase. The rules live in `domain::handles`.
 pub fn handle_is_well_formed(handle: &str) -> bool {
@@ -47,16 +50,25 @@ pub enum Change {
     Widens(Widening),
 }
 
+/// The facts about the owner that are kept on the account.
+pub struct Identity {
+    pub first_name: String,
+    pub last_name: String,
+    pub birth_date: Option<Date>,
+    pub gender: Option<String>,
+}
+
 /// Changes the owner's profile. A new handle follows `handles::rename`. Showing anything to
-/// somebody new needs `confirmed`. `also` runs in the same transaction.
+/// somebody new needs `confirmed`.
 pub async fn change(
-    user: u64,
+    owner: &mut User,
     handle: &str,
     bio: Option<String>,
     audiences: Audiences,
     confirmed: bool,
-    also: impl AsyncFnOnce() -> laravel::Result<()>,
+    identity: Identity,
 ) -> laravel::Result<Change> {
+    let user = owner.id;
     let changed = db::transaction(async |_| {
         let Some(mut profile) = find(user).await? else {
             return Ok(Change::HandleTaken);
@@ -88,7 +100,15 @@ pub async fn change(
             gender_audience: gender,
         })
         .await?;
-        also().await?;
+        let order = profile.name_order.unwrap_or(NameOrder::GivenFirst);
+        update!(owner {
+            first_name: &identity.first_name,
+            last_name: &identity.last_name,
+            name: names::display_name(&identity.first_name, &identity.last_name, order),
+            birth_date: identity.birth_date,
+            gender: identity.gender.clone(),
+        })
+        .await?;
 
         Ok(Change::Done)
     })
@@ -98,6 +118,30 @@ pub async fn change(
         Err(error) if db::is_unique_violation(&error) => Ok(Change::HandleTaken),
         other => other,
     }
+}
+
+/// Stores the new photo and removes the one it replaces.
+pub async fn set_avatar(user: &mut User, photo: &UploadedFile) -> laravel::Result<()> {
+    let previous = user.avatar.clone();
+    let path = photo.store("users").disk(AVATAR_DISK).await?;
+    update!(user { avatar: path }).await?;
+
+    delete_avatar_file(previous).await
+}
+
+pub async fn remove_avatar(user: &mut User) -> laravel::Result<()> {
+    let previous = user.avatar.clone();
+    update!(user { avatar: None }).await?;
+
+    delete_avatar_file(previous).await
+}
+
+pub(crate) async fn delete_avatar_file(path: Option<String>) -> laravel::Result<()> {
+    if let Some(path) = path {
+        storage::disk(AVATAR_DISK)?.delete(&path).await?;
+    }
+
+    Ok(())
 }
 
 /// What one visitor sees of a profile. Fields they may not see are absent.

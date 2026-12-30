@@ -231,9 +231,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.62**
+**Current version 04.63**
 
 ### 2026-12-30
+
+#### Profile
+
+- **04.63** · Closing an account, removing unconfirmed accounts, profile changes and photos now run through the same rules wherever they start
+- **04.41** · Invisible direction marks and control characters are removed from names, and accented letters are stored the same way however they are typed
+- **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
+- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
 
 #### Replies
 
@@ -302,12 +309,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **04.23** · A new password can no longer be your name, handle, email address or the part of the address before the @
 - **04.22** · A registration that is interrupted no longer leaves an account that is never cleaned up
 - **04.21** · Registering with a taken address answers the same way as with a new one, and the note to its owner now also offers a new password
-
-#### Profile
-
-- **04.41** · Invisible direction marks and control characters are removed from names, and accented letters are stored the same way however they are typed
-- **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
-- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
 
 #### Email
 

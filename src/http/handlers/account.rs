@@ -5,16 +5,11 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, invalid};
 use laravel::{db, lang};
 
-use crate::domain::comments;
+use crate::domain::accounts;
 use crate::domain::email_verification;
-use crate::domain::handles;
-use crate::domain::media;
 use crate::domain::passwords::{self, NewPassword, POLICY};
-use crate::domain::posts::cards;
 use crate::domain::registration::normalize_email;
 use crate::domain::security;
-use crate::domain::shared::{self, Source};
-use crate::http::handlers::profile::delete_avatar_file;
 use crate::models::User;
 
 #[laravel::input]
@@ -109,31 +104,8 @@ pub async fn destroy(
     inertia: Inertia,
     _form: Valid<CurrentPassword>,
 ) -> laravel::Result<Redirect> {
-    let id = user.id;
-    let avatar = user.avatar.clone();
-    // Read before the rows go with the account.
-    let mut pictures = media::files_of(id).await?;
-    pictures.extend(cards::covers_of(id).await?);
-
     auth.logout().await?;
-    // The handle stays reserved after the account is gone.
-    let replies = laravel::db::transaction(async |_| {
-        handles::retire(id).await?;
-        // Their replies keep their places and lose their words.
-        let files = comments::write::retire_author(id).await?;
-        user.clone().delete().await?;
-
-        Ok(files)
-    })
-    .await?;
-    pictures.extend(replies);
-    // Sessions elsewhere find no account and are refused. Lists and numbers that held it are
-    // read again.
-    for source in [Source::Graph, Source::Reactions, Source::Polls] {
-        shared::changed(source).await?;
-    }
-    delete_avatar_file(avatar).await?;
-    media::delete_files(pictures).await?;
+    accounts::delete(user).await?;
     inertia.clear_history();
 
     Ok(Redirect::to("/").with("status", lang::get!("flash.account_deleted")))
