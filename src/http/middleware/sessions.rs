@@ -3,6 +3,7 @@ use laravel::http::{Next, Request, Response, StatusCode, middleware};
 use laravel::prelude::*;
 
 use crate::domain::login;
+use crate::domain::notifications::push;
 use crate::http::handlers::auth;
 use crate::models::User;
 
@@ -16,6 +17,9 @@ pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> 
     }
     if let Some(user) = user {
         if let Some(until) = user.frozen() {
+            if let Some(device) = request.cookie(login::DEVICE_COOKIE) {
+                push::detach_device(user.id, &device).await?;
+            }
             guard.logout_current_device().await?;
 
             return Ok(redirect!(auth::show_login)

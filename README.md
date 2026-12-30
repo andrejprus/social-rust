@@ -161,6 +161,8 @@ Events that concern an account are recorded once per recipient, together with th
 
 Alerts leave the portal only where `NOTIFY_MAIL_ENABLED` or `NOTIFY_PUSH_ENABLED` is turned on; both are off by default. Each sending is one row in an outbox written with the change it tells of, and is checked again when it leaves: whether the event was read, its source is still readable, the reader still wants that channel, and quiet hours, the hourly limit and the minute's quota allow it. What was held back together leaves as one summary. A temporary failure is tried again after 1, 5, 30, 120 and 720 minutes; a mail whose outcome is unknown is never sent again. Mails and pushes name nobody and quote nothing. The queue worker sends them and the scheduler runs `notifications:deliver` every minute and `notifications:prune` daily (finished rows older than `NOTIFY_DELIVERY_DAYS`). `notifications:failed` lists what gave up, `notifications:report` counts sendings and their delay, and `notifications:test <email>` sends one test mail (in production only to `RECOVERY_ALERT_EMAIL`). Settings, Sent alerts, lists one's own sendings by channel, state and error with the delay of each stage. Push has no transport to the browser vendors: `PUSH_TRANSPORT` is `off`, `log` or `fake`.
 
+A browser is registered for push from Settings, Notifications, and only after its reader asks there. The service worker `public/sw.js` handles push and nothing else: it takes no request of a page and keeps nothing. A push carries a generic line, never a name or the text; it opens the event, and can mark it read or postpone it by an hour. Signing out, changing or resetting the password and signing out other sessions detach browsers.
+
 The bell in the header counts unread events (past 99 it shows `99+`) and opens the latest ones; `/notifications` holds the history by day in the reader's time zone, with filters by status, type, source and priority. A row can be marked read or unread, pinned, hidden until later or deleted, and friend requests, introductions and follow requests can be answered from it. Everything read up to a moment can be cleared at once, and other tabs of the same browser follow. An event whose source is gone or no longer visible says only that.
 
 People are told of friend requests and their acceptance, introductions, followers and follow requests, mentions, replies and comments, branches they follow and questions solved there, reactions, co-author invitations and withdrawals, requests to reuse their words, and posts about to end. A refusal or a block is never told, and a reply written without a name stays without one.
@@ -237,12 +239,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.83**
+**Current version 04.86**
 
 ### 2026-12-30
 
 #### Notifications
 
+- **04.86** · Signing out or changing the password detaches the browsers concerned
+- **04.85** · A pushed notification opens the event, marks it read or postpones it, and closes once it is read in the portal
+- **04.84** · Browsers can be registered for push notifications, tested, set to vibrate and removed, once push is turned on
 - **04.83** · A new settings screen shows what was sent about your events, its state and the delay of each step
 - **04.82** · Alerts that no longer matter are dropped before they are sent
 - **04.81** · Alerts can be sent by email once mail sending is turned on, with retries, limits and one summary for what quiet hours held back

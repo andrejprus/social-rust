@@ -5,10 +5,14 @@ use laravel::lang;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::InvalidInput;
+use serde_json::json;
 
+use crate::config::notifications::NotificationsConfig;
 use crate::domain::friends::list;
+use crate::domain::login as sign_in;
 use crate::domain::notifications::manage;
 use crate::domain::notifications::preferences::Channels;
+use crate::domain::notifications::push;
 use crate::domain::notifications::schedule::{self, Who};
 use crate::domain::notifications::settings::{self, Settings};
 use crate::models::User;
@@ -82,7 +86,9 @@ fn invalid(field: &str, message: String) -> laravel::Error {
     errors.into()
 }
 
-pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+pub async fn edit(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
+    let config = laravel::config().section::<NotificationsConfig>().clone();
+    let device = request.cookie(sign_in::DEVICE_COOKIE);
     let held = settings::of(user.id).await?;
     let now = laravel::now().timestamp();
     let next = schedule::next_allowed(&held, now, Who::default());
@@ -99,6 +105,12 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
             "contacts" => manage::contacts(user.id).await?,
             choices => inertia::defer(async move || list::choices(owner).await).rescue(),
             "noisy" => manage::noisy(user.id).await?,
+            "outbound" => json!({ "email": config.mail, "push": config.push_active() }),
+            "push" => json!({
+                "offered": config.push_offered(),
+                "publicKey": config.push_public_key,
+                "registrations": push::list(user.id, device.as_deref()).await?,
+            }),
         },
     ))
 }

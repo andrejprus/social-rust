@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { announceInbox } from '../lib/inbox';
 import { useT } from '../lib/i18n';
+import { closeShown } from '../lib/push';
 import { useLookup } from '../lib/lookup';
 import { AppIcon } from './AppIcon';
 import { Skeleton } from './Loading';
@@ -71,7 +72,10 @@ export function NotificationPanel() {
                                         preserveScroll: true,
                                         preserveState: true,
                                         onStart: () => setMarking(true),
-                                        onSuccess: announceInbox,
+                                        onSuccess: () => {
+                                            announceInbox();
+                                            closeShown('all');
+                                        },
                                         onFinish: () => setMarking(false),
                                     },
                                 )

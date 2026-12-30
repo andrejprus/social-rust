@@ -88,6 +88,34 @@ impl DeliverNotification {
     }
 }
 
+/// A push asked for to see that one arrives.
+#[derive(Queueable)]
+pub struct SendTestPush {
+    pub subscription_id: u64,
+}
+
+#[job(tries = 1)]
+impl SendTestPush {
+    async fn handle(self) -> laravel::Result<()> {
+        let Some(mut subscription) = PushSubscription::find(self.subscription_id).await? else {
+            return Ok(());
+        };
+        let active = config().push_active() && subscription.expired_at.is_none();
+        if !active || !push::allowed_endpoint(&subscription.endpoint) {
+            return Ok(());
+        }
+        match transport::send(&subscription, &push::trial(&subscription.vibration)).await? {
+            Response::Accepted(_) => update!(subscription { last_success_at: Some(now()) }).await?,
+            Response::Gone => update!(subscription { expired_at: Some(now()) }).await?,
+            Response::Temporary(status) | Response::Refused(status) => {
+                tracing::warn!(subscription = subscription.id, status, "test push not taken");
+            }
+        }
+
+        Ok(())
+    }
+}
+
 /// Writes the row of one channel and target once. `false` where there is one already.
 async fn queue(row: &Notification, channel: &str, target: &str, available: Timestamp) -> laravel::Result<bool> {
     let held = NotificationDelivery::query()

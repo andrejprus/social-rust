@@ -7,6 +7,8 @@ use laravel::{db, lang};
 
 use crate::domain::accounts;
 use crate::domain::email_verification;
+use crate::domain::login as sign_in;
+use crate::domain::notifications::push;
 use crate::domain::passwords::{self, NewPassword, POLICY};
 use crate::domain::registration::normalize_email;
 use crate::domain::security;
@@ -77,19 +79,29 @@ pub async fn update_email(
 pub async fn update_password(
     auth: Auth<User>,
     Authenticated(user): Authenticated<User>,
-    Valid(form): Valid<UpdatePassword>,
+    request: Request,
 ) -> laravel::Result<Redirect> {
+    let form: UpdatePassword = request.validate().await?;
+    let device = request.cookie(sign_in::DEVICE_COOKIE);
     if passwords::matches_account(form.password.as_str(), &user).await? {
         invalid!(password => lang::get!("password.same_as_login"));
     }
 
     auth.update_password(&form.password).await?;
+    push::detach_others(user.id, device.as_deref()).await?;
 
     Ok(Redirect::back().with("status", lang::get!("flash.password_updated")))
 }
 
-pub async fn logout_other_sessions(auth: Auth<User>, Valid(form): Valid<CurrentPassword>) -> laravel::Result<Redirect> {
+pub async fn logout_other_sessions(
+    auth: Auth<User>,
+    Authenticated(user): Authenticated<User>,
+    request: Request,
+) -> laravel::Result<Redirect> {
+    let form: CurrentPassword = request.validate().await?;
+    let device = request.cookie(sign_in::DEVICE_COOKIE);
     auth.logout_other_devices(&form.password).await?;
+    push::detach_others(user.id, device.as_deref()).await?;
 
     Ok(Redirect::back().with("status", lang::get!("flash.other_sessions_logged_out")))
 }

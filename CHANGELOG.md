@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 04.83**
+**Current version 04.86**
 
 ## 2026-12-30
 
 ### Notifications
 
+- **04.86** · Signing out or changing the password detaches the browsers concerned
+- **04.85** · A pushed notification opens the event, marks it read or postpones it, and closes once it is read in the portal
+- **04.84** · Browsers can be registered for push notifications, tested, set to vibrate and removed, once push is turned on
 - **04.83** · A new settings screen shows what was sent about your events, its state and the delay of each step
 - **04.82** · Alerts that no longer matter are dropped before they are sent
 - **04.81** · Alerts can be sent by email once mail sending is turned on, with retries, limits and one summary for what quiet hours held back

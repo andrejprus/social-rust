@@ -21,6 +21,7 @@ import { announceInbox, useInboxSignal } from '../../lib/inbox';
 import { useT, type Key } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import { BACKGROUND } from '../../lib/poll';
+import { closeShown } from '../../lib/push';
 
 interface Lists {
     items?: { data: NotificationRow[] };
@@ -99,7 +100,13 @@ export default function Notifications({
             const visit = shown((lists) =>
                 changed(lists, row.id, (held) => ({ ...held, unread: !read, fresh: false })),
             );
-            const options = { ...quiet, onSuccess: announceInbox };
+            const options = {
+                ...quiet,
+                onSuccess: () => {
+                    announceInbox();
+                    if (read) closeShown([row.id]);
+                },
+            };
             if (read) visit.put(`/notifications/${row.id}/read`, {}, options);
             else visit.delete(`/notifications/${row.id}/read`, options);
         },
@@ -223,7 +230,13 @@ export default function Notifications({
                         router.post(
                             '/notifications/read-all',
                             { until: asOf },
-                            action.track('all', { preserveScroll: true, onSuccess: announceInbox }),
+                            action.track('all', {
+                                preserveScroll: true,
+                                onSuccess: () => {
+                                    announceInbox();
+                                    closeShown('all');
+                                },
+                            }),
                         )
                     }
                 >

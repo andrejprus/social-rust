@@ -6,7 +6,9 @@ use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::domain::notifications::{Topic, access, inbox, manage};
+use crate::config::notifications::NotificationsConfig;
+use crate::domain::login as sign_in;
+use crate::domain::notifications::{Topic, access, inbox, manage, push};
 use crate::models::User;
 
 /// What to show of the list, taken from the address as it is.
@@ -65,9 +67,18 @@ pub async fn count(
     ))
 }
 
-/// The number on the bell.
-pub async fn summary(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<Value>> {
-    Ok(Json(json!({ "unread": inbox::unread(user.id).await? })))
+/// The number on the bell. While push is on it also notes this browser as in use and names
+/// what was read, so that alerts still shown for it can be closed.
+pub async fn summary(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Json<Value>> {
+    let mut answer = json!({ "unread": inbox::unread(user.id).await? });
+    if laravel::config().section::<NotificationsConfig>().push_active() {
+        if let Some(device) = request.cookie(sign_in::DEVICE_COOKIE) {
+            push::heartbeat(user.id, &device).await?;
+        }
+        answer["read"] = json!(inbox::read_lately(user.id).await?);
+    }
+
+    Ok(Json(answer))
 }
 
 pub async fn panel(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<Value>> {

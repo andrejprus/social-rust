@@ -8,6 +8,7 @@ import { DeferredBlock } from '../../components/DeferredBlock';
 import { ConfirmDialog } from '../../components/Dialog';
 import { Form, FormCard } from '../../components/Form';
 import { NoiseOffer } from '../../components/notifications/NoiseOffer';
+import { PushPanel, type Push } from '../../components/PushPanel';
 import { Select, type Option } from '../../components/Select';
 import { Button, ErrorText, Field, Status } from '../../components/ui';
 import { When } from '../../components/When';
@@ -485,6 +486,8 @@ export default function NotificationSettings({
     contacts,
     choices,
     noisy,
+    outbound,
+    push,
 }: {
     matrix: TopicRow[];
     heldUntil: string | null;
@@ -493,6 +496,8 @@ export default function NotificationSettings({
     contacts: Contact[];
     choices?: PersonSummary[];
     noisy: string | null;
+    outbound: { email: boolean; push: boolean };
+    push: Push;
 }) {
     const t = useT();
     const action = useAction<string>();
@@ -504,6 +509,15 @@ export default function NotificationSettings({
             // The form below starts again from what the preset stored.
             action.track(preset, { preserveScroll: true, onSuccess: () => setRestoring(false) }),
         );
+    const notSent =
+        outbound.email && outbound.push
+            ? null
+            : outbound.email
+              ? 'notification.outbound_no_push'
+              : outbound.push
+                ? 'notification.outbound_no_email'
+                : 'notification.outbound_off';
+
     return (
         <>
             <Status />
@@ -512,7 +526,7 @@ export default function NotificationSettings({
                 <h2 id="channels" className="title-card">
                     {t('notification.channels_title')}
                 </h2>
-                <p className="muted">{t('notification.outbound_off')}</p>
+                {notSent && <p className="muted">{t(notSent)}</p>}
                 <div className="flex flex-wrap gap-2">
                     {PRESETS.map((entry) => (
                         <Button
@@ -536,6 +550,7 @@ export default function NotificationSettings({
                     )}
                 </p>
             </section>
+            <PushPanel push={push} />
             <Timing key={JSON.stringify(settings)} settings={settings} />
             <Rules rules={rules} choices={choices} />
             <Work contacts={contacts} choices={choices} />

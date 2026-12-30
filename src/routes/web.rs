@@ -14,7 +14,7 @@ use crate::http::handlers::{
     navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read, notification_settings,
     notification_snooze, notifications, onboarding, pages, passwords, placeholders, post_audience, post_coauthors,
     post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls, post_schedule, posts, privacy,
-    privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, promotions, reaction_items,
+    privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, promotions, push, reaction_items,
     reaction_sets, reaction_settings, reactions, recovery, starter_sets, thread_follows, thread_settings, two_factor,
     verification,
 };
@@ -399,6 +399,7 @@ fn notification_pages(route: &mut Router) {
         .get("/notifications/panel", notifications::panel)
         .middleware(Throttle::per_minute(60).bucket("notification-panel"));
     route.get("/notifications/{id}/open", notifications::open);
+    route.group(push_registrations);
     let changes = || Throttle::per_minute(120).bucket("notification-change");
     route
         .delete("/notifications/{id}", notifications::destroy)
@@ -431,6 +432,27 @@ fn notification_pages(route: &mut Router) {
         .post("/notifications/{id}/decision", notification_decision::store)
         .middleware(changes_relations)
         .middleware(changes());
+}
+
+/// The browsers that are pushed to, and what the service worker tells back.
+fn push_registrations(route: &mut Router) {
+    let changes = || Throttle::per_minute(30).bucket("push-registration");
+    route.post("/notifications/push", push::store).middleware(changes());
+    route
+        .post("/notifications/push/rotate", push::rotate)
+        .middleware(changes());
+    route
+        .put("/notifications/push/{id}", push::update)
+        .middleware(changes());
+    route
+        .delete("/notifications/push/{id}", push::destroy)
+        .middleware(changes());
+    route
+        .post("/notifications/push/test", push::test)
+        .middleware(Throttle::per_minute(3).bucket("push-test"));
+    route
+        .post("/notifications/push/receipts", push::receipt)
+        .middleware(Throttle::per_minute(120).bucket("push-receipt"));
 }
 
 fn alert_pages(route: &mut Router) {

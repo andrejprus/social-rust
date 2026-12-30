@@ -7,6 +7,7 @@ use laravel::validation::invalid;
 
 use crate::domain::login as sign_in;
 use crate::domain::names;
+use crate::domain::notifications::push;
 use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::{self, MinimumAge, NewAccount, VisibleText, mask_email, normalize_email};
 use crate::http::handlers::feed;
@@ -118,7 +119,12 @@ pub async fn check_email(session: Session) -> Page {
     inertia::render("Auth/CheckEmail", props! { "email" => session.get::<String>(SENT_TO) })
 }
 
-pub async fn logout(auth: Auth<User>, inertia: Inertia) -> laravel::Result<Redirect> {
+pub async fn logout(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {
+    if let Some(user) = auth.user().await?
+        && let Some(device) = request.cookie(sign_in::DEVICE_COOKIE)
+    {
+        push::detach_device(user.id, &device).await?;
+    }
     // Other browsers stay remembered; "log out other devices" and a new password end them.
     auth.logout_current_device().await?;
     inertia.clear_history();

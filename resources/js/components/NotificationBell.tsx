@@ -5,6 +5,7 @@ import { useInboxSignal } from '../lib/inbox';
 import { useT } from '../lib/i18n';
 import { useLookup } from '../lib/lookup';
 import { useEvery } from '../lib/poll';
+import { closeShown, usePushSignal } from '../lib/push';
 import { Disclosure } from './Disclosure';
 import { NotificationPanel } from './NotificationPanel';
 import { shownCount } from './notifications/types';
@@ -20,11 +21,14 @@ function useUnread() {
     const lookup = useLookup();
     const [fresh, setFresh] = useState<{ from: typeof shared; unread: number }>();
     const ask = async () => {
-        const { unread } = await lookup.get<{ unread: number }>('/notifications/summary');
+        const { unread, read } = await lookup.get<{ unread: number; read?: number[] }>('/notifications/summary');
+        closeShown(read ?? []);
         setFresh({ from: shared, unread });
     };
     useEvery(BELL_MS, ask);
-    useInboxSignal(() => void ask().catch(() => {}));
+    const now = () => void ask().catch(() => {});
+    useInboxSignal(now);
+    usePushSignal(now);
 
     return fresh && fresh.from === shared ? fresh.unread : (shared?.unread ?? 0);
 }

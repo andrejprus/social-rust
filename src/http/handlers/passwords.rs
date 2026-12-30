@@ -5,6 +5,7 @@ use laravel::lang;
 use laravel::prelude::*;
 
 use crate::domain::login as sign_in;
+use crate::domain::notifications::push;
 use crate::domain::password_reset;
 use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::normalize_email;
@@ -82,6 +83,7 @@ pub async fn reset_password(passwords: Passwords<User>, request: Request) -> lar
         &form.password,
     )
     .await?;
+    push::detach_others(user.id, None).await?;
     // The mail about the new password covers this browser, so its next sign-in sends no other.
     let device = sign_in::trust_device(
         &user,
