@@ -37,6 +37,7 @@ use laravel::model::{create, update};
 use laravel::time::ToSpan;
 use laravel::time::civil::Date;
 
+use crate::domain::discovery::index;
 use crate::domain::email_verification::EmailVerification;
 use crate::domain::registration;
 use crate::models::{
@@ -226,6 +227,8 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
             .await?;
         }
     }
+
+    index::refresh(user.id).await?;
 
     let history = HandleHistory::query()
         .filter(HandleHistory::user_id.eq(user.id))

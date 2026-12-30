@@ -6,6 +6,7 @@ use laravel::str::Str;
 use laravel::validation::{Field, RuleError, ValidationRule};
 use unicode_normalization::UnicodeNormalization;
 
+use crate::domain::discovery::index;
 use crate::domain::{handles, profiles};
 use crate::models::{NameOrder, User};
 
@@ -78,6 +79,7 @@ pub async fn save(user: &mut User, name: Name) -> laravel::Result<bool> {
             name_order: Some(name.order),
         })
         .await?;
+        index::refresh(id).await?;
 
         Ok(true)
     })

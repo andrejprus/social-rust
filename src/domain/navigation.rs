@@ -64,7 +64,7 @@ const MODULES: &[Link] = &[
     Link {
         key: "people",
         path: "/people",
-        icon: "friends",
+        icon: "user-search",
     },
     Link {
         key: "friends",

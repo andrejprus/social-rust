@@ -1,0 +1,241 @@
+import { Link, router, useForm } from '@inertiajs/react';
+import { useId } from 'react';
+
+import { AppIcon } from '../../components/AppIcon';
+import { CopyLink } from '../../components/CopyLink';
+import { FilterPanel, type FilterField, type FilterValues } from '../../components/FilterPanel';
+import { FormCard } from '../../components/Form';
+import { GrowingList } from '../../components/GrowingList';
+import { filled, LiveCount } from '../../components/LiveCount';
+import { Skeleton } from '../../components/Loading';
+import { PersonRow } from '../../components/PersonRow';
+import { Button, buttonClass, EmptyState, Field } from '../../components/ui';
+import { inApp } from '../../layouts/frames';
+import { useAction } from '../../lib/action';
+import { useT, type Key } from '../../lib/i18n';
+import { useLatched } from '../../lib/loading';
+import type { CircleSummary, PersonSummary } from '../../types';
+
+interface Filters {
+    q: string;
+    city: string;
+    region: string;
+    institution: string;
+    faculty: string;
+    year_from: string;
+    year_to: string;
+    language: string;
+    circle: string;
+    reach: string;
+    friends: string;
+}
+
+export default function PeopleIndex({
+    results,
+    found,
+    searched,
+    latin,
+    filters,
+    circles,
+    languages,
+    handle,
+}: {
+    /** Absent where reading it failed. */
+    results?: { data: PersonSummary[] };
+    found: { count: number; few: boolean };
+    searched: boolean;
+    latin: string | null;
+    filters: Filters;
+    circles: CircleSummary[];
+    languages: string[];
+    handle: string | null;
+}) {
+    const t = useT();
+    const id = useId();
+    const action = useAction<string>();
+    const refreshing = useLatched(action.running === 'list');
+    // Kept under a name, so that what was typed is there on the way back.
+    const search = useForm('people-search', { q: filters.q });
+    const address = useForm('people-link', { address: '' });
+
+    const visit = (values: FilterValues) =>
+        router.get(
+            '/people',
+            filled(values),
+            action.track('list', {
+                only: ['results', 'found', 'searched', 'latin', 'filters'],
+                reset: ['results'],
+                preserveScroll: true,
+                preserveState: true,
+            }),
+        );
+    const any = { value: '', label: t('privacy.filter_any'), icon: 'list-check' as const };
+    const fields: FilterField[] = [
+        { name: 'city', label: t('people.filter_city'), icon: 'map-pin', text: true },
+        { name: 'region', label: t('people.filter_region'), icon: 'map-pin', text: true },
+        { name: 'institution', label: t('people.filter_institution'), icon: 'school', text: true },
+        { name: 'faculty', label: t('people.filter_faculty'), icon: 'learning', text: true },
+        { name: 'year_from', label: t('people.filter_year_from'), icon: 'calendar', text: true },
+        { name: 'year_to', label: t('people.filter_year_to'), icon: 'calendar', text: true },
+        {
+            name: 'language',
+            label: t('people.filter_language'),
+            icon: 'language',
+            options: [
+                any,
+                ...languages.map((code) => ({
+                    value: code,
+                    label: t(`language.${code}` as Key),
+                    icon: 'language' as const,
+                })),
+            ],
+        },
+        ...(circles.length > 0
+            ? [
+                  {
+                      name: 'circle',
+                      label: t('people.filter_circle'),
+                      icon: 'circles' as const,
+                      options: [
+                          any,
+                          ...circles.map((circle) => ({
+                              value: String(circle.id),
+                              label: circle.name,
+                              icon: 'circles' as const,
+                          })),
+                      ],
+                  },
+              ]
+            : []),
+        {
+            name: 'reach',
+            label: t('people.filter_reach'),
+            icon: 'friends',
+            options: [any, { value: 'second', label: t('people.reach_second'), icon: 'friends' }],
+        },
+        {
+            name: 'friends',
+            label: t('people.filter_friends'),
+            icon: 'hide',
+            options: [any, { value: 'hide', label: t('people.friends_hide'), icon: 'hide' }],
+        },
+    ];
+    const values = { ...filters } as unknown as FilterValues;
+
+    return (
+        <>
+            <h1 className="title-page">{t('people.title')}</h1>
+            <FormCard
+                title={t('people.search_title')}
+                icon="user-search"
+                role="search"
+                intro={<p className="muted">{t('people.name_hint')}</p>}
+                onSubmit={() => visit({ ...values, q: search.data.q })}
+            >
+                <Field
+                    label={t('people.name')}
+                    name="q"
+                    icon="search"
+                    type="search"
+                    autoComplete="off"
+                    maxLength={100}
+                    value={search.data.q}
+                    onChange={(event) => search.setData('q', event.target.value)}
+                />
+                <Button icon="search" busy={action.running === 'list'}>
+                    {t('people.search')}
+                </Button>
+            </FormCard>
+
+            <section className="card-body form-stack" aria-labelledby={id}>
+                <h2 id={id} className="title-card label-icon">
+                    <AppIcon name="friends" />
+                    {t('people.results_title')}
+                </h2>
+                <FilterPanel
+                    fields={fields}
+                    value={values}
+                    busy={action.running === 'list'}
+                    status={(chosen) => (
+                        <LiveCount url="/people/count" values={{ ...chosen, q: filters.q }} few={t('people.few')} />
+                    )}
+                    onApply={(chosen) => visit({ ...chosen, q: filters.q })}
+                />
+                {latin && <p className="muted">{t('people.latin', { text: latin })}</p>}
+                {refreshing ? (
+                    <Skeleton shape="list" />
+                ) : (
+                    searched && (
+                        <>
+                            {(found.few || found.count > 0) && (
+                                <p role="status" className="muted">
+                                    {found.few ? t('people.few') : t('people.found', { count: found.count })}
+                                </p>
+                            )}
+                            <GrowingList
+                                name="results"
+                                items={results?.data}
+                                empty={
+                                    <EmptyState
+                                        icon="user-search"
+                                        title={t('people.empty_title')}
+                                        text={t('people.empty_text')}
+                                    />
+                                }
+                            >
+                                {(people) => (
+                                    <ul className="rows">
+                                        {people.map((person) => (
+                                            <PersonRow
+                                                key={person.id}
+                                                person={person}
+                                                actions={
+                                                    <Link
+                                                        href={`/u/${person.handle}`}
+                                                        className={buttonClass('secondary')}
+                                                        aria-label={t('people.view_label', { name: person.name })}
+                                                    >
+                                                        <AppIcon name="user" />
+                                                        {t('people.view')}
+                                                    </Link>
+                                                }
+                                            />
+                                        ))}
+                                    </ul>
+                                )}
+                            </GrowingList>
+                        </>
+                    )
+                )}
+                {searched && !found.few && found.count === 0 && handle && (
+                    <>
+                        <p className="muted">{t('people.invite')}</p>
+                        <CopyLink path={`/u/${handle}`} />
+                    </>
+                )}
+            </section>
+
+            <FormCard
+                title={t('people.open_title')}
+                intro={<p className="muted">{t('people.open_text')}</p>}
+                onSubmit={() => address.post('/people/link', { preserveScroll: true })}
+            >
+                <Field
+                    label={t('people.address')}
+                    name="address"
+                    icon="link"
+                    autoComplete="off"
+                    maxLength={300}
+                    value={address.data.address}
+                    onChange={(event) => address.setData('address', event.target.value)}
+                    error={address.errors.address}
+                />
+                <Button variant="secondary" icon="expand" busy={address.processing}>
+                    {t('people.open')}
+                </Button>
+            </FormCard>
+        </>
+    );
+}
+
+PeopleIndex.layout = inApp((_, t) => ({ title: t('people.title') }));

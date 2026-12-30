@@ -39,7 +39,7 @@ export const routeIcons: Record<string, IconName> = {
     '/reaction-sets/{id}': 'react',
     '/reaction-items/{id}/image': 'photo',
     '/feed/sets/{id}/cover': 'photo',
-    '/people': 'friends',
+    '/people': 'user-search',
     '/friends': 'friends',
     '/following': 'rss',
     '/u/{handle}/followers': 'rss',

@@ -189,6 +189,17 @@ pub fn living_in(column: &str, viewer: u64, text: &str) -> Condition {
     named(column, text, rows)
 }
 
+/// The same by the region they live in.
+pub fn living_in_region(column: &str, viewer: u64, text: &str) -> Condition {
+    let rows = db::table("residences")
+        .select(["user_id"])
+        .filter(col("residences.region_key").starts_with(fold(text)))
+        .filter(col("residences.to_year").is_null())
+        .filter(shared_with("residences.user_id", ProfilePart::City, viewer));
+
+    named(column, text, rows)
+}
+
 /// Who worked before, as `viewer` may see it, at an organization beginning with `text`.
 pub fn once_at(column: &str, viewer: u64, text: &str) -> Condition {
     let rows = db::table("employments")

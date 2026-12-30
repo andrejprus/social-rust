@@ -12,7 +12,7 @@ use crate::http::handlers::{
     feed, feed_choices, feed_reads, feed_rules, feed_set_covers, feed_set_parts, feed_set_sharing, feed_sets,
     feed_settings, feed_sources, follows, friend_requests, friend_settings, friends, handle, insights, introductions,
     name, navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read,
-    notification_settings, notification_snooze, notifications, onboarding, pages, passwords, placeholders,
+    notification_settings, notification_snooze, notifications, onboarding, pages, passwords, people, placeholders,
     post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
     post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
     profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
@@ -157,6 +157,7 @@ fn members(route: &mut Router) {
     route.group(notification_pages);
     route.group(alert_pages);
     route.get("/search", pages::search);
+    route.group(finding_people);
     route.get("/sections", pages::sections);
     route
         .put("/settings/navigation", navigation_preferences::update)
@@ -230,6 +231,20 @@ fn members(route: &mut Router) {
         .middleware(require_friends_module)
         .middleware(changes_relations)
         .group(starter_set_pages);
+}
+
+/// People search. One limit covers the list, its count and opening an address, so that
+/// guessing cannot be spread across them.
+fn finding_people(route: &mut Router) {
+    route
+        .get("/people", people::index)
+        .middleware(Throttle::per_minute(60).bucket("people-search"));
+    route
+        .get("/people/count", people::count)
+        .middleware(Throttle::per_minute(60).bucket("people-search"));
+    route
+        .post("/people/link", people::open)
+        .middleware(Throttle::per_minute(60).bucket("people-search"));
 }
 
 /// The reader's own sets. The fixed addresses come before the ones with a number.
@@ -541,7 +556,6 @@ fn statistics(route: &mut Router) {
 
 /// The modules that are not built yet, one honest screen each.
 fn sections(route: &mut Router) {
-    route.get("/people", placeholders::people);
     route.get("/messages", placeholders::messages);
     route.get("/groups", placeholders::groups);
     route.get("/videos", placeholders::videos);

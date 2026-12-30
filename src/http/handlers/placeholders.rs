@@ -14,7 +14,6 @@ macro_rules! coming {
 }
 
 coming! {
-    people => "people", "people";
     messages => "messages", "messages";
     groups => "groups", "groups";
     videos => "videos", "videos";

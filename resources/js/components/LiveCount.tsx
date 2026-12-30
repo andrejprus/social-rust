@@ -16,18 +16,29 @@ export function filled(values: FilterValues): FilterValues {
 }
 
 /** How many entries the filters being chosen would leave, asked of the server at `url`. */
-export function LiveCount({ url, values, total }: { url: string; values: FilterValues; total?: number }) {
+export function LiveCount({
+    url,
+    values,
+    total,
+    few,
+}: {
+    url: string;
+    values: FilterValues;
+    total?: number;
+    /** Said instead of a number the server keeps back for a small group. */
+    few?: string;
+}) {
     const t = useT();
     const query = new URLSearchParams(filled(values)).toString();
     const address = query ? `${url}${url.includes('?') ? '&' : '?'}${query}` : url;
-    const [answer, setAnswer] = useState<{ asked: string; count: number } | 'failed' | null>(null);
+    const [answer, setAnswer] = useState<{ asked: string; count: number; few?: boolean } | 'failed' | null>(null);
     const [attempt, setAttempt] = useState(0);
     const lookup = useLookup();
 
     useEffect(() => {
         setAnswer((previous) => (previous === 'failed' ? null : previous));
-        lookup.get<{ count: number }>(address).then(
-            ({ count }) => setAnswer({ asked: address, count }),
+        lookup.get<{ count: number; few?: boolean }>(address).then(
+            (found) => setAnswer({ asked: address, ...found }),
             () => setAnswer('failed'),
         );
 
@@ -35,7 +46,8 @@ export function LiveCount({ url, values, total }: { url: string; values: FilterV
     }, [address, attempt, lookup]);
 
     const failed = answer === 'failed';
-    const count = answer !== null && answer !== 'failed' && answer.asked === address ? answer.count : null;
+    const current = answer !== null && answer !== 'failed' && answer.asked === address ? answer : null;
+    const count = current?.count ?? null;
 
     return (
         <div className="reach-line">
@@ -47,9 +59,11 @@ export function LiveCount({ url, values, total }: { url: string; values: FilterV
             >
                 {count !== null && (
                     <p role="status" className="muted">
-                        {total === undefined
-                            ? t('filter.matches_only', { count })
-                            : t('filter.matches', { count, total })}
+                        {current?.few
+                            ? few
+                            : total === undefined
+                              ? t('filter.matches_only', { count })
+                              : t('filter.matches', { count, total })}
                     </p>
                 )}
             </Pending>

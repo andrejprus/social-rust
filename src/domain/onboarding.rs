@@ -5,6 +5,7 @@ use laravel::db;
 use laravel::model::{create, update};
 
 use crate::config::onboarding::OnboardingConfig;
+use crate::domain::discovery::index;
 use crate::domain::handles;
 use crate::domain::names;
 use crate::domain::privacy::Relation;
@@ -327,6 +328,7 @@ pub async fn finish(mut user: User, version: i64) -> laravel::Result<Outcome> {
             status: AccountStatus::Active,
         })
         .await?;
+        index::refresh(user.id).await?;
 
         Ok(Outcome::Saved)
     })

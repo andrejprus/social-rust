@@ -1,6 +1,6 @@
 # SocialRust
 
-SocialRust is a social network built with Laravel for Rust, Inertia, React, TypeScript, Tailwind CSS 4, SCSS and Tabler icons, with server-side rendering. SQLite is its only database; Redis holds sessions, cache, locks, rate limits and the queue. The project is at an early stage: accounts, friends, circles, following, privacy and posts are in place.
+SocialRust is a social network built with Laravel for Rust, Inertia, React, TypeScript, Tailwind CSS 4, SCSS and Tabler icons, with server-side rendering. SQLite is its only database; Redis holds sessions, cache, locks, rate limits and the queue. The project is at an early stage: accounts, friends, circles, following, people search, privacy and posts are in place.
 
 ## Requirements
 
@@ -106,6 +106,8 @@ One access rule decides who sees what: it lives in `src/domain/privacy`, both as
 Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the profile, with filters. There the owner excludes particular people, checks what a chosen person sees and why, and turns on limited mode, which keeps everyone who is not a friend to the name, handle and photo. Every change that would show more to anybody is confirmed with the numbers first. The numbers are also shown while the audiences are first chosen in the questionnaire. Exclusions and the person check work by handle for any account, including one that hides its own card; nothing of that card is revealed.
 
 Under Settings, Places, study and work (`/settings/profile/background`) a member adds cities, schools and universities with faculty and years, jobs, a profession, languages with the native one marked, and interests. Each kind has its own audience, starts visible to its owner only and obeys exclusions, limited mode and blocks like the other parts. The friend list can be narrowed by city and former workplace, and a circle by school, using only what each friend shares.
+
+`/people` finds members by the start of a name in either order, without accents or in Latin letters, or by exact handle, with filters by city, region, school or university, faculty and years of study, native language, circle, friends of friends and leaving friends out. Only people who show their card are found, a filter matches only what they share with the reader, blocks apply both ways, and a number below five found by such a detail is not told. A pasted profile address of this site opens the profile; nothing is fetched from elsewhere. The list, its count and opening an address share a limit of 60 requests a minute.
 
 ## Posts
 
@@ -245,9 +247,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.15**
+**Current version 05.17**
 
 ### 2026-12-30
+
+#### People
+
+- **05.17** · Open a profile from a pasted address.
+- **05.16** · Find people by name or handle, with filters for city, study, native language, circle and friends of friends.
 
 #### Profile
 

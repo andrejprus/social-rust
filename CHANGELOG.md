@@ -1,8 +1,13 @@
 # Changelog
 
-**Current version 05.15**
+**Current version 05.17**
 
 ## 2026-12-30
+
+### People
+
+- **05.17** · Open a profile from a pasted address.
+- **05.16** · Find people by name or handle, with filters for city, study, native language, circle and friends of friends.
 
 ### Profile
 

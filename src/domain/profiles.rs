@@ -8,6 +8,7 @@ use laravel::stream::TryStreamExt;
 use laravel::time::civil::Date;
 use serde::Serialize;
 
+use crate::domain::discovery::index;
 use crate::domain::privacy::profile::{Exceptions, ProfilePart, ProfileRules, may_see_card, stored};
 use crate::domain::privacy::reach::{self, Widening};
 use crate::domain::privacy::{self, Relation};
@@ -112,6 +113,7 @@ pub async fn change(
             gender: identity.gender.clone(),
         })
         .await?;
+        index::refresh(user).await?;
 
         Ok(Change::Done)
     })
