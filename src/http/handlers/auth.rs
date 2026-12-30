@@ -66,13 +66,13 @@ pub async fn root(auth: Auth<User>) -> laravel::Result<Response> {
 
 pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {
     let form: Login = request.validate().await?;
-    let mut user = match sign_in::check(&auth, &form.email, &form.password, request.ip()).await? {
+    let device = request.cookie(sign_in::DEVICE_COOKIE);
+    let user = match sign_in::check(&auth, &form.email, &form.password, request.ip(), device.as_deref()).await? {
         Ok(user) => user,
         Err(refusal) => invalid!(email => refusal.message()),
     };
-    if form.remember {
-        sign_in::retire_remember_token(&mut user).await?;
-    }
+    // An account has one remember token, which the browsers it is remembered on share. It is left
+    // as it is, so that signing in here does not forget them.
     auth.login(&user).with_two_factor().remember(form.remember).await?;
     // Pages another account left in this browser's history are not to be read back.
     inertia.clear_history();
@@ -121,7 +121,8 @@ pub async fn check_email() -> Page {
 }
 
 pub async fn logout(auth: Auth<User>, inertia: Inertia) -> laravel::Result<Redirect> {
-    auth.logout().await?;
+    // Other browsers stay remembered; "log out other devices" and a new password end them.
+    auth.logout_current_device().await?;
     inertia.clear_history();
 
     Ok(Redirect::to("/").with_header("Clear-Site-Data", "\"cache\""))

@@ -17,7 +17,8 @@ use crate::http::handlers::verification;
 use crate::mail::new_device::NewDeviceEmail;
 use crate::models::{LoginDevice, SecurityNotice, User};
 
-/// Attempts on one account, from anywhere, within `WINDOW_MINUTES`.
+/// Attempts on one account within `WINDOW_MINUTES`: one count for each browser the owner has
+/// signed in from, and one shared by everyone else.
 pub const ACCOUNT_LIMIT: u32 = 10;
 /// Attempts from one network, on any accounts, within `WINDOW_MINUTES`.
 pub const SOURCE_LIMIT: u32 = 50;
@@ -110,13 +111,29 @@ async fn count(key: &str, max: u32) -> laravel::Result<Option<u64>> {
         .map(|refused| refused.retry_after().as_secs().max(1)))
 }
 
+/// What one attempt on an account is counted against. A browser that has signed in to it before
+/// has an allowance of its own, so strangers cannot use up the owner's.
+async fn account_key(account: Option<&User>, name: &str, device: Option<&str>) -> laravel::Result<String> {
+    let Some(user) = account else {
+        return Ok(format!("login-unknown:{name}"));
+    };
+    if let Some(device) = device
+        && is_known(user, device).await?
+    {
+        return Ok(format!("login-device:{}:{device}", user.id));
+    }
+
+    Ok(format!("login-account:{}", user.id))
+}
+
 /// Checks the credentials without signing anyone in. A freeze is only mentioned to someone who
-/// knows the password.
+/// knows the password. `device` is what the browser's device cookie holds.
 pub async fn check(
     auth: &Auth<User>,
     input: &str,
     password: &Password,
     source: IpAddr,
+    device: Option<&str>,
 ) -> laravel::Result<Result<User, Refusal>> {
     if let Some(seconds) = count(&format!("login-source:{}", network(source)), SOURCE_LIMIT).await? {
         return Ok(Err(Refusal::Throttled { seconds }));
@@ -129,10 +146,7 @@ pub async fn check(
     };
     let account = find(&identify(&name)).await?;
     // Email and handle of one account share the counter; unknown names are counted alike.
-    let key = match &account {
-        Some(user) => format!("login-account:{}", user.id),
-        None => format!("login-unknown:{name}"),
-    };
+    let key = account_key(account.as_ref(), &name, device).await?;
     if let Some(seconds) = count(&key, ACCOUNT_LIMIT).await? {
         return Ok(Err(Refusal::Throttled { seconds }));
     }
@@ -148,11 +162,6 @@ pub async fn check(
         Some(until) => Err(Refusal::Frozen { until }),
         None => Ok(user),
     })
-}
-
-/// Makes the next remembered sign-in issue a new token, which ends the previous one.
-pub async fn retire_remember_token(user: &mut User) -> laravel::Result<()> {
-    update!(user { remember_token: None }).await
 }
 
 pub async fn record_sign_in(user: &User) -> laravel::Result<()> {
