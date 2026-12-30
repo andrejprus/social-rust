@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { sendJson } from '../lib/send';
 import { useT } from '../lib/i18n';
-import { openChannel, phaseOf, type Deadlines, type Message } from '../lib/session';
+import { openChannel, phaseOf, USED, type Deadlines, type Message } from '../lib/session';
+import { toast } from '../lib/toast';
 import { Dialog } from './Dialog';
 import { Button } from './ui';
 
@@ -26,7 +27,10 @@ export function SessionWatch() {
 
     const look = () => {
         const now = times.current;
-        setState(now ? phaseOf(Date.now(), now.idleAt, now.endsAt, now.idle) : null);
+        const next = now ? phaseOf(Date.now(), now.idleAt, now.endsAt, now.idle) : null;
+        // A warning that was closed is over with its deadline; the next one shows again.
+        if (next?.phase === 'ok') setClosed(null);
+        setState(next);
     };
     const used = () => {
         const now = times.current;
@@ -57,13 +61,16 @@ export function SessionWatch() {
         }
         const timer = window.setInterval(look, TICK_MS);
         document.addEventListener('visibilitychange', look);
-        const stop = router.on('success', () => {
+        const answered = () => {
             used();
             channel.current?.postMessage({ type: 'alive', account });
-        });
+        };
+        const stop = router.on('success', answered);
+        window.addEventListener(USED, answered);
 
         return () => {
             stop();
+            window.removeEventListener(USED, answered);
             window.clearInterval(timer);
             document.removeEventListener('visibilitychange', look);
             channel.current?.close();
@@ -75,11 +82,16 @@ export function SessionWatch() {
         setBusy(true);
         const answer = await sendJson<Deadlines>('POST', '/settings/sessions/current/extension', {}).catch(() => null);
         setBusy(false);
-        if (answer?.data && typeof answer.data.ends === 'number') {
+        if (answer?.status === 200 && typeof answer.data?.ends === 'number') {
             take(answer.data);
             channel.current?.postMessage({ type: 'alive', account });
-        } else if (answer) {
+        } else if (!answer) {
+            toast('error.network', 'error', () => void extend());
+        } else if ([200, 401, 404].includes(answer.status)) {
+            // Refused, or sent to the sign-in page: there is no session left to keep.
             setState({ phase: 'over', absolute: false, minutes: 1 });
+        } else {
+            toast(answer.status === 429 ? 'error.429' : 'error.503', 'error');
         }
     };
 

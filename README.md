@@ -53,7 +53,7 @@ Settings, Sessions lists them with filters by activity, browser and staying sign
 
 Five minutes before a deadline the page warns and offers to stay logged in, which moves the idle deadline only. Logging out in one tab takes the other tabs to the sign-in screen, signed-in pages are sent with `Cache-Control: no-store` and history is encrypted and cleared, so Back shows nothing private. After a session ends, signing in again leads back to the page asked for.
 
-Changes to the email address, password, two-factor authentication, sessions or the account itself ask for the password again after `FRESH_AUTH_MINUTES` (15), with a code where two-factor authentication is on. An account has at most `MAX_SESSIONS` (10, `0` for no limit) open sessions; a further sign-in first chooses which one it replaces.
+The security, two-factor and account deletion screens, their changes and ending another session ask for the password again after `FRESH_AUTH_MINUTES` (15), with a code where two-factor authentication is on; a change that was held back for this has to be repeated. Logging out all other sessions takes the password in its own form. An account has at most `MAX_SESSIONS` (10, `0` for no limit) open sessions; a further sign-in first chooses which one it replaces.
 
 ## Password reset
 
@@ -257,12 +257,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.29**
+**Current version 05.32**
 
 ### 2026-12-30
 
 #### Sessions
 
+- **05.32** · The warning before you are logged out shows again after being closed and counts saving in the background as activity
+- **05.31** · Logging out all other sessions asks for the password once
+- **05.30** · A change held back to confirm your password now says to repeat it, and the security pages ask before you type
 - **05.29** · An account may be signed in ten times at once; a further sign-in chooses which session it replaces
 - **05.28** · Changes to your address, password, two-factor authentication, sessions and account ask for the password again after 15 minutes, with a code where two-factor authentication is on
 - **05.27** · Logging out in one tab takes the other tabs to the sign-in screen, and Back shows nothing private

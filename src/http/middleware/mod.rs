@@ -8,7 +8,7 @@ mod sessions;
 mod shared;
 
 pub use consent::require_current_terms;
-pub use fresh::require_fresh_password;
+pub use fresh::{REPEAT, require_fresh_password};
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use live::{throttle_live_checks, throttle_registration};
 pub use modules::require_friends_module;

@@ -1,4 +1,4 @@
-use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequirePassword, RequireVerifiedEmail};
+use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail};
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
@@ -112,6 +112,10 @@ fn signed_in(route: &mut Router) {
 
     // Reading the list and ending the session in use need no password.
     route.get("/settings/sessions", sessions::index);
+    // Its form carries the password, so no second prompt stands in front of it.
+    route
+        .delete("/settings/sessions", account::logout_other_sessions)
+        .middleware(Throttle::per_minute(5).bucket("sessions-others"));
     route.get("/settings/sessions/limit", session_limit::show);
     route
         .post("/settings/sessions/limit", session_limit::store)
@@ -120,29 +124,22 @@ fn signed_in(route: &mut Router) {
         .post("/settings/sessions/current/extension", session_extension::store)
         .middleware(Throttle::per_minute(30).bucket("session-extend"));
 
-    route.middleware(RequirePassword::default()).group(sensitive);
+    route.middleware(require_fresh_password).group(sensitive);
 }
 
-/// Account settings that ask for the password again.
+/// Account settings, and the changes that could take an account over or end it: the password
+/// must have been confirmed lately. The pages ask too, before anything is typed into them.
 fn sensitive(route: &mut Router) {
     route.get("/settings/security", account::security);
-    route.get("/settings/two-factor", two_factor::show);
-    route.get("/settings/delete-account", account::confirm_deletion);
-    route.middleware(require_fresh_password).group(dangerous);
-}
-
-/// Changes that could take an account over or end it: the password must have been confirmed
-/// lately.
-fn dangerous(route: &mut Router) {
     route
         .put("/settings/email", account::update_email)
         .middleware(Throttle::per_minute(6).bucket("email-change"));
     route.put("/settings/password", account::update_password);
-    route.delete("/settings/sessions", account::logout_other_sessions);
     route
         .delete("/settings/sessions/{id}", sessions::destroy)
         .middleware(Throttle::per_minute(30).bucket("session-end"));
 
+    route.get("/settings/two-factor", two_factor::show);
     route.post("/settings/two-factor", two_factor::enable);
     route.post("/settings/two-factor/confirm", two_factor::confirm);
     route.post(
@@ -151,6 +148,7 @@ fn dangerous(route: &mut Router) {
     );
     route.delete("/settings/two-factor", two_factor::disable);
 
+    route.get("/settings/delete-account", account::confirm_deletion);
     route.delete("/settings/account", account::destroy);
 }
 

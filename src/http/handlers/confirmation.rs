@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::http::handlers::feed;
+use crate::http::middleware::REPEAT;
 use crate::models::User;
 
 #[laravel::input]
@@ -29,6 +30,7 @@ pub async fn confirm(
     auth: Auth<User>,
     two_factor: TwoFactor<User>,
     Authenticated(user): Authenticated<User>,
+    session: Session,
     form: Valid<ConfirmPassword>,
 ) -> laravel::Result<Redirect> {
     if user.two_factor.is_some() {
@@ -43,5 +45,10 @@ pub async fn confirm(
     }
     auth.confirm_password(&form.password).await?;
 
-    Ok(Redirect::intended(feed::show, ()))
+    let back = Redirect::intended(feed::show, ());
+
+    Ok(match session.pull::<bool>(REPEAT) {
+        Some(_) => back.with("status", lang::get!("session.repeat")),
+        None => back,
+    })
 }

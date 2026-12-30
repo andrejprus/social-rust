@@ -13,6 +13,9 @@ export interface Deadlines {
 
 export const CHANNEL = 'session';
 
+/** Said on the window when the server answered a request that is not a visit. */
+export const USED = 'session:used';
+
 export type Message = { type: 'signed-out'; account: number } | { type: 'alive'; account: number };
 
 export const openChannel = () => (typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL));

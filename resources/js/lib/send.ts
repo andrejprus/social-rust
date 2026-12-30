@@ -1,8 +1,14 @@
 /** Data sent and answered without a visit, so that the page stays as it is. */
+import { USED } from './session';
 
 export interface Answer<T> {
     status: number;
     data: T | null;
+}
+
+/** The answer kept the session going too. */
+function used(response: Response) {
+    if (response.ok) window.dispatchEvent(new Event(USED));
 }
 
 /** The token the server puts in a cookie for requests of this page. */
@@ -27,6 +33,7 @@ export async function sendJson<T>(
         body: JSON.stringify(body),
     });
     const data = (await response.json().catch(() => null)) as T | null;
+    used(response);
 
     return { status: response.status, data };
 }
@@ -38,6 +45,7 @@ export async function getJson<T>(url: string, headers: Record<string, string> = 
         headers: { Accept: 'application/json', ...headers },
     });
     const data = (await response.json().catch(() => null)) as T | null;
+    used(response);
 
     return { status: response.status, data };
 }
