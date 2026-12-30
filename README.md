@@ -239,9 +239,26 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.94**
+**Current version 04.95**
 
 ### 2026-12-30
+
+#### Comments
+
+- **04.95** · A quote of words since removed from a post is shown to other readers no further back than the post's history
+- **03.86** · A private reply can no longer be taken as the answer to a question everyone can read, and a closed discussion takes no edits
+- **03.85** · Fixed: line breaks count once, editing and quoting keep the names you cannot see, long branches unfold to the end, folded replies stay folded, a quoted line of the post is marked, J and K work anywhere on the page and an unfinished reply keeps its picture
+- **03.84** · Fixed: asking the writers of a branch whether it may become a post now works, and a branch too long for one post says so
+- **03.83** · A reply without your name stays visible through a block, so blocking cannot reveal who wrote it, and any reply of somebody else can be hidden
+- **03.82** · The summary of new replies shows only when you come back to a discussion
+- **03.81** · Opening and closing times of a discussion keep their own time zones
+- **03.80** · Consent to make a post from a branch is asked again when the branch changes, one refusal ends the question, and the author no longer sees how many answers are missing
+- **03.79** · A muted branch no longer marks what is new in it
+- **03.78** · Make a separate post from a useful branch once everybody who wrote in it agrees
+- **03.77** · Follow a discussion or a branch, mute a branch, stop following once a question is solved and see what is new since your last visit
+- **03.76** · Find replies across discussions on the new Discussions page, with filters by post, branch, writer, questions, links, mentions and more
+- **03.75** · Pin your own reply, link related branches and add editorial notes to the discussion under your post
+- **03.74** · Ask a question under a post, mark its solution and reopen it, and add reasoning to your own answer
 
 #### Privacy
 
@@ -401,22 +418,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 - **03.91** · Blocks that load or refresh by themselves no longer cancel the placeholder or the time limit of the page you are opening
 - **03.90** · A form sent from a page left open too long, or after being signed out elsewhere, keeps what you typed and says how to send it again
-
-#### Comments
-
-- **03.86** · A private reply can no longer be taken as the answer to a question everyone can read, and a closed discussion takes no edits
-- **03.85** · Fixed: line breaks count once, editing and quoting keep the names you cannot see, long branches unfold to the end, folded replies stay folded, a quoted line of the post is marked, J and K work anywhere on the page and an unfinished reply keeps its picture
-- **03.84** · Fixed: asking the writers of a branch whether it may become a post now works, and a branch too long for one post says so
-- **03.83** · A reply without your name stays visible through a block, so blocking cannot reveal who wrote it, and any reply of somebody else can be hidden
-- **03.82** · The summary of new replies shows only when you come back to a discussion
-- **03.81** · Opening and closing times of a discussion keep their own time zones
-- **03.80** · Consent to make a post from a branch is asked again when the branch changes, one refusal ends the question, and the author no longer sees how many answers are missing
-- **03.79** · A muted branch no longer marks what is new in it
-- **03.78** · Make a separate post from a useful branch once everybody who wrote in it agrees
-- **03.77** · Follow a discussion or a branch, mute a branch, stop following once a question is solved and see what is new since your last visit
-- **03.76** · Find replies across discussions on the new Discussions page, with filters by post, branch, writer, questions, links, mentions and more
-- **03.75** · Pin your own reply, link related branches and add editorial notes to the discussion under your post
-- **03.74** · Ask a question under a post, mark its solution and reopen it, and add reasoning to your own answer
 
 ### 2026-12-29
 

@@ -16,7 +16,7 @@ use super::promotion;
 use super::tree::{self, Tree};
 use super::{Access, Closed, MAX_BODY, excerpt, hidden_handles, quote, without_handles};
 use crate::domain::feed::prefs;
-use crate::domain::posts::mentions;
+use crate::domain::posts::{life, mentions};
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::reactions;
 use crate::models::{
@@ -415,6 +415,19 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
         true => mentions::words(&access.post, viewer).await?,
         false => String::new(),
     };
+    // Words since removed from the post are shown to others only as far as its history is.
+    let outdated = |row: &Comment| {
+        row.quote_source_id.is_none()
+            && row.author_id != Some(viewer)
+            && row
+                .quote_text
+                .as_deref()
+                .is_some_and(|quoted| quote::find(&post_words, quoted).is_none())
+    };
+    let past = match viewer != access.post.author_id && found.iter().any(|row| outdated(row)) {
+        true => life::past_words(&access.post, viewer).await?,
+        false => Vec::new(),
+    };
     let words = |row: &Comment| without_handles(&row.body, &hidden, &someone);
     let numbers: Vec<u64> = found.iter().map(|row| row.id).collect();
     let put_away: HashSet<u64> = CommentHide::query()
@@ -505,7 +518,12 @@ async fn views(access: &Access, loaded: &Loaded, ids: &[u64]) -> laravel::Result
             let quote = (row.quote_text.is_some() || row.quote_source_id.is_some()).then(|| {
                 let (current, source_author, available) = match row.quote_source_id {
                     None => {
-                        let author = (access.post.history_public || viewer == access.post.author_id).then_some(viewer);
+                        let kept = viewer == access.post.author_id
+                            || row
+                                .quote_text
+                                .as_deref()
+                                .is_some_and(|quoted| past.iter().any(|words| quote::find(words, quoted).is_some()));
+                        let author = kept.then_some(viewer);
                         (Some(post_words.clone()), author, true)
                     }
                     Some(source) => {

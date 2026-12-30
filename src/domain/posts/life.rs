@@ -193,6 +193,24 @@ pub async fn history(post: &Post, viewer: Option<u64>) -> laravel::Result<Option
     if post.stage == PostStage::Trashed || (!own && !(post.history_public && audience::can_read(post, viewer).await?)) {
         return Ok(None);
     }
+    let mut versions = Vec::new();
+    for revision in &states(post, own).await? {
+        let current = post.current_revision_id == Some(revision.id);
+        versions.push(Version {
+            number: revision.number,
+            blocks: mentions::project(post, viewer, false, as_it_stood(post, revision).await?).await?,
+            edit_kind: revision.edit_kind.clone(),
+            note: revision.note.clone(),
+            at: revision.created_at,
+            current,
+        });
+    }
+
+    Ok(Some(versions))
+}
+
+/// The stored versions behind [`history`], newest first: all of them for the author.
+async fn states(post: &Post, own: bool) -> laravel::Result<Vec<PostRevision>> {
     let changed = PostAudienceChange::query()
         .filter(PostAudienceChange::post_id.eq(post.id))
         .order_by(PostAudienceChange::id.desc())
@@ -205,23 +223,28 @@ pub async fn history(post: &Post, viewer: Option<u64>) -> laravel::Result<Option
         .order_by(PostRevision::number.desc())
         .get()
         .await?;
-    let mut versions = Vec::new();
-    for revision in revisions.iter() {
-        let current = post.current_revision_id == Some(revision.id);
-        if !own && !current && changed.is_some_and(|changed| revision.created_at <= changed) {
-            continue;
+
+    Ok(revisions
+        .into_iter()
+        .filter(|revision| {
+            own || post.current_revision_id == Some(revision.id)
+                || changed.is_none_or(|changed| revision.created_at > changed)
+        })
+        .collect())
+}
+
+/// The words of every version the history shows `viewer`, who may already read the post and
+/// did not write it.
+pub(crate) async fn past_words(post: &Post, viewer: u64) -> laravel::Result<Vec<String>> {
+    let mut words = Vec::new();
+    if post.history_public {
+        for revision in &states(post, false).await? {
+            let blocks = mentions::project(post, Some(viewer), false, revisions::parse(revision)).await?;
+            words.push(content::plain_text(&blocks));
         }
-        versions.push(Version {
-            number: revision.number,
-            blocks: mentions::project(post, viewer, false, as_it_stood(post, revision).await?).await?,
-            edit_kind: revision.edit_kind.clone(),
-            note: revision.note.clone(),
-            at: revision.created_at,
-            current,
-        });
     }
 
-    Ok(Some(versions))
+    Ok(words)
 }
 
 /// A picture as one version of the post had it, to whoever may see that version.
