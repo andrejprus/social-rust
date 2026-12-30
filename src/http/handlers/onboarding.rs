@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, Rule, Rules};
 
 use crate::domain::friends::{self, requests};
+use crate::domain::invitations;
 use crate::domain::navigation;
 use crate::domain::onboarding::{self, Changes, Move, Outcome};
 use crate::domain::posts::life;
@@ -158,7 +159,10 @@ pub async fn interests(
     Valid(form): Valid<Interests>,
 ) -> laravel::Result<Redirect> {
     Ok(match onboarding::choose_interests(user.id, form.interests).await? {
-        Outcome::Saved | Outcome::Closed => redirect!(feed::show),
+        Outcome::Saved | Outcome::Closed => match invitations::claimed(user.id).await? {
+            Some(_) => Redirect::to("/invitation"),
+            None => redirect!(feed::show),
+        },
         outcome => respond(outcome)?,
     })
 }

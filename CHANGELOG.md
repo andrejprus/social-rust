@@ -1,8 +1,13 @@
 # Changelog
 
-**Current version 05.32**
+**Current version 05.34**
 
 ## 2026-12-30
+
+### Invitations
+
+- **05.34** · Those who open an invitation can register, log in or decline without a name, and keep the invitation through sign-up
+- **05.33** · Invite somebody by email, by a link or with a company code, with your own greeting, a term and a printable QR postcard
 
 ### Sessions
 

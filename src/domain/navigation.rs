@@ -364,6 +364,11 @@ const MEMBER_ACCOUNT: &[Link] = &[
         icon: "friends",
     },
     Link {
+        key: "invitations",
+        path: "/invitations",
+        icon: "send",
+    },
+    Link {
         key: "settings",
         path: "/settings/profile",
         icon: "settings",

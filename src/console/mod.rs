@@ -2,6 +2,7 @@ mod clean_avatars;
 mod dispatch_posts;
 mod expire_friend_requests;
 mod inspire;
+mod invitations;
 mod maintain_posts;
 mod notifications;
 mod prune_auth;
@@ -22,6 +23,10 @@ fn schedule(schedule: &mut Schedule) {
         .daily()
         .without_overlapping();
     schedule.command("auth:prune").daily().without_overlapping();
+    schedule
+        .command("invitations:maintenance")
+        .daily()
+        .without_overlapping();
     schedule
         .command("friends:expire-requests")
         .daily()

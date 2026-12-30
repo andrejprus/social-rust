@@ -13,6 +13,11 @@ pub fn is_visible(user: &User) -> bool {
     user.status == AccountStatus::Active && !user.is_frozen()
 }
 
+/// Whether the account may hand out invitations: a frozen or unfinished one issues none.
+pub fn may_invite(user: &User) -> bool {
+    is_visible(user) && user.email_verified_at.is_some()
+}
+
 /// The same rule for a query over `users`.
 pub fn visible() -> Condition {
     col("users.status").eq("active")

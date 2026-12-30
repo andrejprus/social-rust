@@ -6,6 +6,7 @@ mod feed;
 mod follow;
 mod friendship;
 mod insight;
+mod invitation;
 mod link_card;
 mod login;
 mod media;
@@ -45,6 +46,7 @@ pub use friendship::{
     RequestStatus, WhoCanRequest,
 };
 pub use insight::{DailyReach, DailyReachFactory, ReadingSession, ReadingSessionFactory, ViewEvent, ViewEventFactory};
+pub use invitation::{Invitation, InvitationClaim, InvitationFactory, InvitationOptOut, InvitationUse};
 pub use link_card::{LinkCard, LinkCardFactory, LinkStatus, PostLinkCard};
 pub use login::{
     DeviceSession, DeviceSessionFactory, LoginDevice, LoginDeviceFactory, SecurityNotice, SecurityNoticeFactory,

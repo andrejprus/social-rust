@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
 
+use crate::domain::invitations;
 use crate::domain::login as sign_in;
 use crate::domain::names;
 use crate::domain::notifications::push;
@@ -12,6 +13,7 @@ use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::{self, MinimumAge, NewAccount, VisibleText, mask_email, normalize_email};
 use crate::domain::sessions::{self, Reason};
 use crate::http::handlers::feed;
+use crate::http::handlers::invitation_landing;
 use crate::http::handlers::landing;
 use crate::models::User;
 
@@ -111,7 +113,12 @@ pub async fn register(session: Session, Valid(form): Valid<Register>) -> laravel
         gender: form.gender.clone(),
         newsletter: form.newsletter,
     };
-    registration::sign_up(account).await?;
+    // An invitation goes on with the account, whichever browser confirms the address.
+    if let Some(user) = registration::sign_up(account).await?
+        && let Some((invitation, version)) = invitation_landing::in_session(&session)
+    {
+        invitations::claim(user.id, invitation, version).await?;
+    }
 
     // Only the masked form, so that the waiting screen still says where to look after a reload.
     session.put(SENT_TO, mask_email(&email));

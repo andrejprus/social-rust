@@ -11,6 +11,7 @@ use crate::config::blocking::BlockingConfig;
 use crate::config::discussions::DiscussionsConfig;
 use crate::config::friends::FriendsConfig;
 use crate::config::handles::HandleConfig;
+use crate::config::invitations::InvitationsConfig;
 use crate::config::navigation::NavigationConfig;
 use crate::config::notifications::NotificationsConfig;
 use crate::config::onboarding::OnboardingConfig;
@@ -76,6 +77,16 @@ pub fn configure() -> ApplicationBuilder {
             config.set(ReactionSetsConfig::new(
                 env.get::<String>("REACTION_SET_EDITORS").as_deref(),
             ));
+            let invited = InvitationsConfig::default();
+            config.set(InvitationsConfig {
+                mail: env.get("INVITATION_MAIL_ENABLED").unwrap_or(invited.mail),
+                daily_mail: env.get("INVITATION_DAILY_MAIL").unwrap_or(invited.daily_mail),
+                daily_per_address: env
+                    .get("INVITATION_DAILY_PER_ADDRESS")
+                    .unwrap_or(invited.daily_per_address),
+                open_limit: env.get("INVITATION_OPEN_LIMIT").unwrap_or(invited.open_limit),
+                domain_uses: env.get("INVITATION_DOMAIN_USES").unwrap_or(invited.domain_uses),
+            });
             config.set(HandleConfig {
                 cooldown_days: env.get("HANDLE_COOLDOWN_DAYS").unwrap_or(30),
                 reservation_days: env.get("HANDLE_RESERVATION_DAYS").unwrap_or(90),

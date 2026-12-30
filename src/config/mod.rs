@@ -6,6 +6,7 @@ pub mod discussions;
 mod filesystems;
 pub mod friends;
 pub mod handles;
+pub mod invitations;
 pub mod navigation;
 pub mod notifications;
 pub mod onboarding;

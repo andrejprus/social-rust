@@ -2111,3 +2111,35 @@
         @apply mt-2 flex w-full flex-wrap justify-center gap-2;
     }
 }
+
+/* The invitation postcard, on screen and alone on the printed page. */
+@layer components {
+    .postcard {
+        @apply flex flex-col items-center gap-3 rounded-card border border-line p-6 text-center;
+    }
+
+    .postcard-code {
+        /* A scanner needs dark modules on a light ground in both themes. */
+        @apply rounded-control;
+        background: white;
+    }
+}
+
+@media print {
+    body:has(.postcard) {
+        * {
+            visibility: hidden;
+        }
+
+        .postcard,
+        .postcard * {
+            visibility: visible;
+        }
+
+        .postcard {
+            position: absolute;
+            inset: 0 0 auto;
+            color: black;
+        }
+    }
+}

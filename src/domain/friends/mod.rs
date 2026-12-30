@@ -17,7 +17,7 @@ use crate::domain::posts::coauthors;
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::privacy::{policy, scope};
 use crate::domain::shared::{self, Source};
-use crate::domain::{circles, follows, starter_sets};
+use crate::domain::{circles, follows, invitations, starter_sets};
 use crate::events::{FriendshipEnded, FriendshipEstablished};
 use crate::models::{
     AVATAR_PATH, FriendRequest, Friendship, FriendshipSource, Profile, RelationshipPref, RequestStatus, User,
@@ -196,6 +196,7 @@ pub async fn sever(one: u64, other: u64) -> laravel::Result<()> {
     end(one, other).await?;
     follows::sever(one, other).await?;
     starter_sets::sever(one, other).await?;
+    invitations::sever(one, other).await?;
     introductions::cancel_of(one, other).await?;
     introductions::cancel_between(one, other).await?;
     let (min, max) = pair(one, other);

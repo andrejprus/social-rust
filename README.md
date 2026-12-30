@@ -87,6 +87,14 @@ One row per pair records a friendship, and one row per pair records a request, w
 
 Following is separate from friendship: neither starts nor ends the other. Under Settings, Friends an author lets every member follow, approves followers one by one or accepts nobody, and may let friends follow without approval. A refusal is never told. `/following` lists followed authors, followers, mutual follows and requests with filters; a follow can be paused (until a day or until resumed), narrowed to topics of the portal, reposts hidden, or ended in a batch, optionally keeping the list in the browser. The feed honours these choices. The follower lists are closed by default and can be opened to all members, friends or chosen circles; signed-out visitors never see them. `/starter-sets` holds public sets of authors that can be previewed and followed all at once or in part, with the result shown per author.
 
+## Invitations
+
+A member invites somebody from `/invitations`: by email to one address, with a link that has no address, or with a company code for the domain of their own confirmed address (at most `INVITATION_DOMAIN_USES`, 25, people). Each has a language, an optional greeting without links, a term of 1, 7 or 30 days and a place it leads to: the sender's profile or one of their posts. Only a hash of the code is stored. A new link stops the previous one and keeps the uses already counted; an invitation can be withdrawn at any time, and a printable postcard carries a QR code made by the application itself.
+
+Sending by mail is off until `INVITATION_MAIL_ENABLED=true`. The sender sees the mail first; it leaves through the queue, at most `INVITATION_DAILY_MAIL` (20) a day per member and `INVITATION_DAILY_PER_ADDRESS` (2) a day per address, and once more as a single reminder halfway through the term. The sender is told the same whether or not the address has an account, and nothing about a decline, a block or a refusal of mail. Demo accounts are never written to.
+
+Whoever opens a link sees the sender's name, photo and greeting before signing in, and can register, log in, decline without a name or, where the invitation was made for an address, stop all invitation mail to it. A new account keeps the invitation through email confirmation and the questionnaire. Accepting asks separately whether the sender may learn who came; only then are they named and sent a friend request. `invitations:maintenance` runs daily, sends reminders and deletes invitations that ended more than 30 days ago.
+
 ## Feed
 
 `/feed` shows the posts a member may read from what they chose: their own, friends, followed authors and followed public topics, newest first, with tabs for everything, following, close friends and favourites. A tab with nothing to draw from is not shown, and a dot marks one with posts newer than the last visit. Posts load twenty at a time, only when asked, and a post that arrives meanwhile does not move the reading place. The list can be narrowed by source, format, period, language and by what has not been seen yet. An empty feed says whether it has no sources, everything in it is hidden, the filters match nothing or nothing was posted; somebody without sources is offered people to follow and a sample of public posts. What one may read is checked again for every page, so drafts, scheduled posts, blocked people and narrowed audiences never appear.
@@ -257,9 +265,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.32**
+**Current version 05.34**
 
 ### 2026-12-30
+
+#### Invitations
+
+- **05.34** · Those who open an invitation can register, log in or decline without a name, and keep the invitation through sign-up
+- **05.33** · Invite somebody by email, by a link or with a company code, with your own greeting, a term and a printable QR postcard
 
 #### Sessions
 

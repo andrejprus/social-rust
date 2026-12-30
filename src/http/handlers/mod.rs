@@ -27,6 +27,8 @@ pub mod handle;
 pub mod health;
 pub mod insights;
 pub mod introductions;
+pub mod invitation_landing;
+pub mod invitations;
 pub mod landing;
 pub mod name;
 pub mod navigation_preferences;

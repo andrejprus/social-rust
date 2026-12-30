@@ -145,17 +145,18 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
 }
 
 /// Registers and sends the confirmation link. A taken address ends the same way for the
-/// caller, its owner being told instead, so that accounts cannot be probed.
-pub async fn sign_up(account: NewAccount<'_>) -> laravel::Result<()> {
+/// caller, its owner being told instead, so that accounts cannot be probed. The new account is
+/// returned for what follows it, never shown to the visitor.
+pub async fn sign_up(account: NewAccount<'_>) -> laravel::Result<Option<User>> {
     let email = account.email;
     match register(account).await {
         Ok(user) => {
             laravel::event::dispatch(Registered { user: user.clone() }).await?;
             email_verification::send_link(&user).await?;
 
-            Ok(())
+            Ok(Some(user))
         }
-        Err(error) if db::is_unique_violation(&error) => tell_owner(email).await,
+        Err(error) if db::is_unique_violation(&error) => tell_owner(email).await.map(|()| None),
         Err(error) => Err(error),
     }
 }

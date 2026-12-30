@@ -11,6 +11,7 @@ use crate::http::handlers::{
     account, alert_rules, auth, avatar, blocks, circles, comment_marks, comments, confirmation, consent, discussions,
     feed, feed_choices, feed_reads, feed_rules, feed_set_covers, feed_set_parts, feed_set_sharing, feed_sets,
     feed_settings, feed_sources, follows, friend_requests, friend_settings, friends, handle, insights, introductions,
+    invitation_landing, invitations,
     name, navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read,
     notification_settings, notification_snooze, notifications, onboarding, pages, passwords, people, placeholders,
     post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
@@ -39,6 +40,7 @@ pub fn routes(route: &mut Router) {
     route.group(reporting_views);
     // Open to the signed in too: a link that silently led elsewhere would look broken.
     route.get("/reset-password/{token}", passwords::show_reset_password);
+    route.group(invited);
 
     route.middleware(RedirectIfAuthenticated).group(guest);
     route.middleware(Authenticate).group(signed_in);
@@ -127,6 +129,26 @@ fn signed_in(route: &mut Router) {
     route.middleware(require_fresh_password).group(sensitive);
 }
 
+/// Holding an invitation: with or without an account. Reading changes nothing.
+fn invited(route: &mut Router) {
+    let answers = || Throttle::per_minute(20).bucket("invitation-answer");
+    route
+        .get("/invite/{code}", invitation_landing::open)
+        .middleware(Throttle::per_minute(20).bucket("invitation-open"));
+    route
+        .get("/invitation", invitation_landing::show)
+        .middleware(Throttle::per_minute(60).bucket("invitation-show"));
+    route
+        .post("/invitation/decline", invitation_landing::decline)
+        .middleware(answers());
+    route
+        .post("/invitation/opt-out", invitation_landing::opt_out)
+        .middleware(answers());
+    route
+        .post("/invitation/renewal", invitation_landing::renewal)
+        .middleware(answers());
+}
+
 /// Account settings, and the changes that could take an account over or end it: the password
 /// must have been confirmed lately. The pages ask too, before anything is typed into them.
 fn sensitive(route: &mut Router) {
@@ -161,6 +183,9 @@ fn verified(route: &mut Router) {
         .precognitive();
     route.post("/onboarding/finish", onboarding::finish);
     route
+        .post("/invitation/acceptance", invitation_landing::accept)
+        .middleware(Throttle::per_minute(20).bucket("invitation-answer"));
+    route
         .get("/settings/handle/availability", handle::availability)
         .middleware(Throttle::per_minute(30).bucket("handle-availability"));
     // The questionnaire counts too, before there is a profile.
@@ -176,6 +201,7 @@ fn members(route: &mut Router) {
     route.group(alert_pages);
     route.get("/search", pages::search);
     route.group(finding_people);
+    route.group(inviting);
     route.get("/sections", pages::sections);
     route
         .put("/settings/navigation", navigation_preferences::update)
@@ -249,6 +275,31 @@ fn members(route: &mut Router) {
         .middleware(require_friends_module)
         .middleware(changes_relations)
         .group(starter_set_pages);
+}
+
+/// One's own invitations; every id is checked against the reader, and the fixed address comes
+/// before `{id}`.
+fn inviting(route: &mut Router) {
+    let changes = || Throttle::per_minute(30).bucket("invitation-change");
+    route.get("/invitations", invitations::index);
+    route
+        .post("/invitations", invitations::store)
+        .middleware(changes())
+        .middleware(throttle_live_checks)
+        .precognitive();
+    route
+        .get("/invitations/count", invitations::count)
+        .middleware(Throttle::per_minute(60).bucket("invitation-count"));
+    route.get("/invitations/{id}", invitations::show);
+    route
+        .post("/invitations/{id}/mail", invitations::send)
+        .middleware(changes());
+    route
+        .post("/invitations/{id}/replacement", invitations::replace)
+        .middleware(changes());
+    route
+        .delete("/invitations/{id}", invitations::destroy)
+        .middleware(changes());
 }
 
 /// People search. One limit covers the list, its count and opening an address, so that
