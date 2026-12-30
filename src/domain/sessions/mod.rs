@@ -94,7 +94,28 @@ pub fn current_id(session: &Session) -> Option<String> {
     session.get::<String>(KEY)
 }
 
-async fn create_row(user: u64, origin: &Origin<'_>, expires_at: Timestamp) -> laravel::Result<DeviceSession> {
+/// Whether the account has as many sessions as it may, so that a further one has to wait.
+async fn is_full(user: u64) -> laravel::Result<bool> {
+    let max = laravel::config().section::<SecurityConfig>().max_sessions;
+    if max == 0 {
+        return Ok(false);
+    }
+    let held = DeviceSession::query()
+        .filter(DeviceSession::user_id.eq(user))
+        .filter(DeviceSession::pending.eq(false))
+        .filter(open())
+        .count()
+        .await?;
+
+    Ok(held >= max)
+}
+
+async fn create_row(
+    user: u64,
+    origin: &Origin<'_>,
+    expires_at: Timestamp,
+    pending: bool,
+) -> laravel::Result<DeviceSession> {
     create!(DeviceSession {
         public_id: laravel::str::random(ID_LENGTH),
         user_id: user,
@@ -104,7 +125,7 @@ async fn create_row(user: u64, origin: &Origin<'_>, expires_at: Timestamp) -> la
         region: None::<String>,
         ip_masked: agent::mask(origin.ip),
         remembered: origin.remembered,
-        pending: false,
+        pending: pending,
         last_active_at: now(),
         expires_at: expires_at,
     })
@@ -143,7 +164,11 @@ pub async fn start(user: u64, origin: &Origin<'_>) -> laravel::Result<String> {
         )
         .await?;
 
-        Ok(create_row(user, origin, absolute_from(signed_in)).await?.public_id)
+        let pending = is_full(user).await?;
+
+        Ok(create_row(user, origin, absolute_from(signed_in), pending)
+            .await?
+            .public_id)
     })
     .await
 }
@@ -188,7 +213,10 @@ pub async fn resume(user: u64, origin: &Origin<'_>, by_cookie: bool) -> laravel:
             return Ok(None);
         }
 
-        Ok(Some(create_row(user, origin, expires_at).await?.public_id))
+        // A session older than these records was let in already.
+        let pending = by_cookie && is_full(user).await?;
+
+        Ok(Some(create_row(user, origin, expires_at, pending).await?.public_id))
     })
     .await
 }
@@ -336,4 +364,17 @@ pub async fn sweep(user: Option<u64>) -> laravel::Result<()> {
     }
 
     Ok(())
+}
+
+/// Lets a waiting session in once there is room. Returns whether it still waits.
+pub async fn admit(user: u64, mut row: DeviceSession) -> laravel::Result<bool> {
+    db::transaction(async |_| {
+        if !row.pending || is_full(user).await? {
+            return Ok(row.pending);
+        }
+        update!(row { pending: false }).await?;
+
+        Ok(false)
+    })
+    .await
 }

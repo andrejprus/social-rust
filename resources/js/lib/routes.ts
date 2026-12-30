@@ -71,6 +71,7 @@ export const routeIcons: Record<string, IconName> = {
     '/settings/blocks/new/{user}': 'forbidden',
     '/settings/security': 'key',
     '/settings/sessions': 'devices',
+    '/settings/sessions/limit': 'devices',
     '/settings/two-factor': 'shield',
     '/settings/delete-account': 'delete',
     '/search': 'search',

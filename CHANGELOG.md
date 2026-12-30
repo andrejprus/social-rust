@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 05.27**
+**Current version 05.29**
 
 ## 2026-12-30
 
 ### Sessions
 
+- **05.29** · An account may be signed in ten times at once; a further sign-in chooses which session it replaces
+- **05.28** · Changes to your address, password, two-factor authentication, sessions and account ask for the password again after 15 minutes, with a code where two-factor authentication is on
 - **05.27** · Logging out in one tab takes the other tabs to the sign-in screen, and Back shows nothing private
 - **05.26** · A warning appears before you are logged out, with a button to stay logged in
 - **05.25** · Filter sessions by activity, browser and staying signed in, and read why a session ended

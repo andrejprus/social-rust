@@ -14,6 +14,10 @@ use crate::models::User;
 const SIGNED_IN_KEY: &str = "_auth.web";
 /// The framework's remember cookie.
 const REMEMBER_COOKIE: &str = "remember_web";
+/// Where a session over the limit chooses which older one it replaces.
+const LIMIT_PAGE: &str = "/settings/sessions/limit";
+/// All that such a session reaches until it has chosen.
+const BEFORE_CHOOSING: [&str; 5] = [LIMIT_PAGE, "/logout", "/confirm-password", "/terms", "/privacy"];
 
 /// Ends the sessions that are over: those of frozen accounts, and those whose row was ended or
 /// ran out, remembered ones included. Notes remembered sign-ins.
@@ -43,6 +47,13 @@ pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> 
             login::seen_again(&user, device, request.header("user-agent")).await?;
         }
         match registered(&user, &request, by_cookie).await? {
+            Some(Entry::Open(row)) if row.pending && !BEFORE_CHOOSING.contains(&request.path()) => {
+                if asks_for_page(&request) {
+                    request.session()?.put("url.intended", request.full_url());
+                }
+
+                return Ok(Redirect::to(LIMIT_PAGE).into_response());
+            }
             Some(Entry::Open(row)) => inertia::share("session", sessions::deadlines(&row))?,
             Some(Entry::Ended) => return sign_out(&guard, &user, &request, true).await,
             Some(Entry::Lapsed) => return sign_out(&guard, &user, &request, false).await,

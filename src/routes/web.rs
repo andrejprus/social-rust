@@ -3,8 +3,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::middleware::{
-    changes_relations, one_at_a_time, require_current_terms, require_friends_module, require_onboarded,
-    throttle_live_checks, throttle_registration,
+    changes_relations, one_at_a_time, require_current_terms, require_fresh_password, require_friends_module,
+    require_onboarded, throttle_live_checks, throttle_registration,
 };
 
 use crate::http::handlers::{
@@ -16,7 +16,8 @@ use crate::http::handlers::{
     post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
     post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
     profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
-    session_extension, sessions, starter_sets, thread_follows, thread_settings, two_factor, verification,
+    session_extension, session_limit, sessions, starter_sets, thread_follows, thread_settings, two_factor,
+    verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -111,6 +112,10 @@ fn signed_in(route: &mut Router) {
 
     // Reading the list and ending the session in use need no password.
     route.get("/settings/sessions", sessions::index);
+    route.get("/settings/sessions/limit", session_limit::show);
+    route
+        .post("/settings/sessions/limit", session_limit::store)
+        .middleware(Throttle::per_minute(30).bucket("session-limit"));
     route
         .post("/settings/sessions/current/extension", session_extension::store)
         .middleware(Throttle::per_minute(30).bucket("session-extend"));
@@ -121,6 +126,14 @@ fn signed_in(route: &mut Router) {
 /// Account settings that ask for the password again.
 fn sensitive(route: &mut Router) {
     route.get("/settings/security", account::security);
+    route.get("/settings/two-factor", two_factor::show);
+    route.get("/settings/delete-account", account::confirm_deletion);
+    route.middleware(require_fresh_password).group(dangerous);
+}
+
+/// Changes that could take an account over or end it: the password must have been confirmed
+/// lately.
+fn dangerous(route: &mut Router) {
     route
         .put("/settings/email", account::update_email)
         .middleware(Throttle::per_minute(6).bucket("email-change"));
@@ -130,7 +143,6 @@ fn sensitive(route: &mut Router) {
         .delete("/settings/sessions/{id}", sessions::destroy)
         .middleware(Throttle::per_minute(30).bucket("session-end"));
 
-    route.get("/settings/two-factor", two_factor::show);
     route.post("/settings/two-factor", two_factor::enable);
     route.post("/settings/two-factor/confirm", two_factor::confirm);
     route.post(
@@ -139,7 +151,6 @@ fn sensitive(route: &mut Router) {
     );
     route.delete("/settings/two-factor", two_factor::disable);
 
-    route.get("/settings/delete-account", account::confirm_deletion);
     route.delete("/settings/account", account::destroy);
 }
 

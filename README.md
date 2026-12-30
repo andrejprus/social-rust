@@ -53,6 +53,8 @@ Settings, Sessions lists them with filters by activity, browser and staying sign
 
 Five minutes before a deadline the page warns and offers to stay logged in, which moves the idle deadline only. Logging out in one tab takes the other tabs to the sign-in screen, signed-in pages are sent with `Cache-Control: no-store` and history is encrypted and cleared, so Back shows nothing private. After a session ends, signing in again leads back to the page asked for.
 
+Changes to the email address, password, two-factor authentication, sessions or the account itself ask for the password again after `FRESH_AUTH_MINUTES` (15), with a code where two-factor authentication is on. An account has at most `MAX_SESSIONS` (10, `0` for no limit) open sessions; a further sign-in first chooses which one it replaces.
+
 ## Password reset
 
 Reset links have the form `/reset-password/{public id}#token=...&email=...`, so the token stays out of request logs. A link works once: its row is claimed in the same SQLite transaction that stores the new password hash. The token's keyed hash lives in the cache, so keep `CACHE_STORE` a shared store (`redis`). Emptying the cache only invalidates open links.
@@ -255,12 +257,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.27**
+**Current version 05.29**
 
 ### 2026-12-30
 
 #### Sessions
 
+- **05.29** · An account may be signed in ten times at once; a further sign-in chooses which session it replaces
+- **05.28** · Changes to your address, password, two-factor authentication, sessions and account ask for the password again after 15 minutes, with a code where two-factor authentication is on
 - **05.27** · Logging out in one tab takes the other tabs to the sign-in screen, and Back shows nothing private
 - **05.26** · A warning appears before you are logged out, with a button to stay logged in
 - **05.25** · Filter sessions by activity, browser and staying signed in, and read why a session ended

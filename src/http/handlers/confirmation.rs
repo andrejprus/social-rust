@@ -1,7 +1,9 @@
-use laravel::auth::Auth;
+use laravel::auth::{Auth, TwoFactor};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
+use laravel::lang;
 use laravel::prelude::*;
+use laravel::validation::invalid;
 
 use crate::http::handlers::feed;
 use crate::models::User;
@@ -11,14 +13,34 @@ use crate::models::User;
 pub struct ConfirmPassword {
     #[validate(required, label = "attribute.password")]
     password: Password,
+    /// From the authenticator, or a recovery code, where two-factor is on.
+    code: Option<Password>,
 }
 
 #[laravel::auth::page(confirm_password)]
-pub async fn show() -> Page {
-    inertia::render("Auth/ConfirmPassword", props! {})
+pub async fn show(Authenticated(user): Authenticated<User>) -> Page {
+    inertia::render(
+        "Auth/ConfirmPassword",
+        props! { "needsCode" => user.two_factor.is_some() },
+    )
 }
 
-pub async fn confirm(auth: Auth<User>, form: Valid<ConfirmPassword>) -> laravel::Result<Redirect> {
+pub async fn confirm(
+    auth: Auth<User>,
+    two_factor: TwoFactor<User>,
+    Authenticated(user): Authenticated<User>,
+    form: Valid<ConfirmPassword>,
+) -> laravel::Result<Redirect> {
+    if user.two_factor.is_some() {
+        // The password first, so that a wrong one never uses up a recovery code.
+        if !auth.check_password(&form.password).await? {
+            invalid!(password => lang::get!("The provided password is incorrect."));
+        }
+        let Some(code) = &form.code else {
+            invalid!(code => lang::get!("session.code_required"));
+        };
+        two_factor.verify(&user, code).await?;
+    }
     auth.confirm_password(&form.password).await?;
 
     Ok(Redirect::intended(feed::show, ()))
