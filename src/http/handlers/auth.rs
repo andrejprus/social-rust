@@ -106,7 +106,7 @@ pub async fn register(Valid(form): Valid<Register>) -> laravel::Result<Redirect>
     match registration::register(account).await {
         Ok(user) => {
             laravel::event::dispatch(Registered { user: user.clone() }).await?;
-            email_verification::register(&user).await?;
+            email_verification::send_link(&user).await?;
         }
         Err(error) if db::is_unique_violation(&error) => registration::tell_owner(&email).await?,
         Err(error) => return Err(error),

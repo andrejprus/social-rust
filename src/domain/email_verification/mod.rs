@@ -50,13 +50,19 @@ async fn find_or_start(user: &User) -> laravel::Result<EmailVerification> {
     .await
 }
 
-/// Sends the first link of a new account.
-pub async fn register(user: &User) -> laravel::Result<()> {
+/// Marks an account as made by registration, so that the purge removes it if its address is
+/// never confirmed. Belongs in the transaction that creates the account.
+pub async fn mark_registered(user: &User) -> laravel::Result<()> {
     let mut record = find_or_start(user).await?;
     update!(record {
         registered_at: laravel::now().timestamp()
     })
-    .await?;
+    .await
+}
+
+/// Marks the account and sends its first link.
+pub async fn register(user: &User) -> laravel::Result<()> {
+    mark_registered(user).await?;
     send_link(user).await?;
 
     Ok(())

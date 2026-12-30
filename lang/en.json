@@ -862,7 +862,7 @@
     "auth.check_email_text": "Open the link we sent you to confirm the address, then log in. No message? Look in the spam folder, or log in to request a new one.",
     "flash.registration_sent": "We sent a message to :email.",
     "mail.account_exists_subject": "You already have an account",
-    "mail.account_exists_text": "Someone, probably you, tried to register with this address. You already have an account: log in at :url. If it was not you, ignore this message.",
+    "mail.account_exists_text": "Someone, probably you, tried to register with this address. You already have an account: log in at :url. If you no longer know the password, choose a new one at :reset. If it was not you, ignore this message.",
     "validation_rule.email_taken": "This email address is already in use.",
     "validation_rule.no_links": "Leave out links and web addresses.",
     "attribute.password_confirmation": "password confirmation",

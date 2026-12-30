@@ -1,7 +1,7 @@
 //! Creating an account: what is accepted, and what is stored together with it.
 
-use laravel::hash::Password;
-use laravel::mail::{self, Message};
+use laravel::hash::{self, Password};
+use laravel::mail::{self, Mailable, Message};
 use laravel::model::create;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::ToSpan;
@@ -9,6 +9,7 @@ use laravel::time::civil::Date;
 use laravel::validation::{Field, RuleError, ValidationRule};
 use laravel::{db, lang};
 
+use crate::domain::email_verification;
 use crate::models::{AccountStatus, Audience, ConsentRecord, ProfileDraft, User};
 
 pub const MINIMUM_AGE: i16 = 13;
@@ -100,13 +101,16 @@ pub struct NewAccount<'a> {
 /// Stores the account, its empty questionnaire and the accepted terms, all or nothing.
 /// Send mail only after this returns.
 pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
+    // Slow on purpose, so it is done before the database is held. A taken address costs the same.
+    let password = hash::make(account.password).await?;
+
     db::transaction(async |_| {
         let user = create!(User {
             first_name: account.first_name,
             last_name: account.last_name,
             name: User::full_name(account.first_name, account.last_name),
             email: account.email,
-            password: account.password,
+            password: password.clone(),
             birth_date: Some(account.birth_date),
             gender: account.gender.clone(),
             newsletter: account.newsletter,
@@ -129,13 +133,35 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
         })
         .await?;
 
-        User::find_or_fail(user.id).await
+        let user = User::find_or_fail(user.id).await?;
+        // With the account or not at all, or an abandoned one would never be purged.
+        email_verification::mark_registered(&user).await?;
+
+        Ok(user)
     })
     .await
 }
 
+pub struct AccountExistsMail {
+    pub login_url: String,
+    pub reset_url: String,
+}
+
+impl Mailable for AccountExistsMail {
+    fn build(&self) -> laravel::Result<Message> {
+        Ok(Message::new()
+            .subject(lang::get!("mail.account_exists_subject"))
+            .text(lang::get!(
+                "mail.account_exists_text",
+                url = self.login_url.clone(),
+                reset = self.reset_url.clone()
+            )))
+    }
+}
+
 /// Tells the owner of a taken address that someone tried to register it, however often that
-/// happens no more than once an hour.
+/// happens no more than once an hour. The note is queued, so the answer to the form neither
+/// waits for the mail server nor fails with it.
 pub async fn tell_owner(email: &str) -> laravel::Result<()> {
     let key = format!("account-exists:{}", email.to_lowercase());
     let limit = Limit::per_hour(TAKEN_ADDRESS_NOTES_PER_HOUR);
@@ -143,13 +169,11 @@ pub async fn tell_owner(email: &str) -> laravel::Result<()> {
         return Ok(());
     }
 
-    let text = lang::get!("mail.account_exists_text", url = laravel::url::to("/login"));
     mail::to(email)
-        .send(
-            Message::new()
-                .subject(lang::get!("mail.account_exists_subject"))
-                .text(text),
-        )
+        .queue(AccountExistsMail {
+            login_url: laravel::url::to("/login"),
+            reset_url: laravel::url::to("/forgot-password"),
+        })
         .await?;
 
     Ok(())

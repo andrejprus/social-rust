@@ -199,9 +199,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.20**
+**Current version 04.22**
 
 ### 2026-12-30
+
+#### Authentication
+
+- **04.22** · A registration that is interrupted no longer leaves an account that is never cleaned up
+- **04.21** · Registering with a taken address answers the same way as with a new one, and the note to its owner now also offers a new password
 
 #### Email
 
