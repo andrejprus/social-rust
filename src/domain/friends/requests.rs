@@ -614,6 +614,8 @@ pub struct Relationship {
     pub mutual: u64,
     /// Following is apart from friendship and offered beside it.
     pub follow: follows::State,
+    /// Following would begin at once, so the button can show it before the answer.
+    pub follow_at_once: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -662,6 +664,7 @@ pub async fn relationship(viewer: u64, owner: u64) -> laravel::Result<Relationsh
         // What decides the button above is not what may be said aloud.
         mutual: told_mutual_count(viewer, owner).await?,
         follow: follows::state(viewer, owner).await?,
+        follow_at_once: follows::at_once(viewer, owner).await?,
     })
 }
 

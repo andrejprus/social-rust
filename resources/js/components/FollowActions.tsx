@@ -2,18 +2,39 @@ import { router, usePage } from '@inertiajs/react';
 
 import { useAction } from '../lib/action';
 import { useT } from '../lib/i18n';
-import type { FollowState } from '../types';
+import { toast } from '../lib/toast';
+import type { FollowState, Relationship } from '../types';
 import { AppIcon } from './AppIcon';
 import { Button, ErrorText } from './ui';
 
 /** Follow, ask to follow, or stop. Every refusal reads the same. */
-export function FollowActions({ id, name, state }: { id: number; name: string; state: FollowState }) {
+export function FollowActions({
+    id,
+    name,
+    state,
+    atOnce,
+}: {
+    id: number;
+    name: string;
+    state: FollowState;
+    atOnce: boolean;
+}) {
     const t = useT();
     const action = useAction();
     const errors = usePage().props.errors;
-    const options = action.track('follow', { preserveScroll: true, preserveState: true });
+    const options = action.track('follow', {
+        preserveScroll: true,
+        preserveState: true,
+        onError: () => toast('follow.failed', 'error'),
+    });
     const busy = action.running === 'follow';
-    const stop = () => router.delete(`/following/${id}`, options);
+    // The button answers at once; a refusal brings the old one back.
+    const showing = (follow: FollowState) =>
+        router.optimistic<{ relationship: Relationship }>((props) => ({
+            relationship: { ...props.relationship, follow },
+        }));
+    const start = () => showing(atOnce ? 'active' : 'pending').post('/following', { author: id }, options);
+    const stop = () => showing('none').delete(`/following/${id}`, options);
 
     return (
         <div className="flex flex-col gap-1">
@@ -24,7 +45,7 @@ export function FollowActions({ id, name, state }: { id: number; name: string; s
                     icon="rss"
                     busy={busy}
                     aria-label={t('follow.follow_label', { name })}
-                    onClick={() => router.post('/following', { author: id }, options)}
+                    onClick={start}
                 >
                     {t('follow.follow')}
                 </Button>

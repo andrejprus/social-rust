@@ -51,6 +51,8 @@ export type WhoCanRequest = 'members' | 'friends_of_friends' | 'nobody';
 
 /** How the signed-in member stands to the owner of a profile. */
 export interface Relationship {
+    /** Following would begin without the author being asked. */
+    followAtOnce: boolean;
     state: 'none' | 'incoming' | 'outgoing' | 'friends' | 'unavailable';
     requestId: number | null;
     conditions: WhoCanRequest;

@@ -8,6 +8,7 @@ import { Form } from '../Form';
 import { Skeleton } from '../Loading';
 import { Button, ErrorText, Field } from '../ui';
 import { Card } from './FeedCard';
+import { toast } from '../../lib/toast';
 import type { SourcePreview } from './sources';
 
 /** Looking a source up leaves the rest of the screen as it is. */
@@ -36,6 +37,20 @@ export function FollowByAddress({ preview, follows }: { preview: SourcePreview |
     const { errors } = usePage().props;
     const [address, setAddress] = useState('');
     const name = preview?.kind === 'topic' ? t(`interest.${preview.key}` as Key) : (preview?.name ?? '');
+
+    const follow = (seen: SourcePreview) => {
+        const data = { kind: seen.kind!, key: seen.key, via: 'address' };
+        const options = action.track('follow', {
+            preserveScroll: true,
+            preserveState: true,
+            onError: () => toast('follow.failed', 'error'),
+        });
+        // A topic is followed at once; an author may have to agree first, so that answer is waited for.
+        if (seen.kind !== 'topic') return router.post('/feed/sources', data, options);
+        router
+            .optimistic<{ preview: SourcePreview }>((props) => ({ preview: { ...props.preview, following: true } }))
+            .post('/feed/sources', data, options);
+    };
 
     return (
         <section id="add-source" className="card-body form-stack">
@@ -86,13 +101,7 @@ export function FollowByAddress({ preview, follows }: { preview: SourcePreview |
                                 icon="rss"
                                 busy={action.running === 'follow'}
                                 aria-label={t('follow.follow_label', { name })}
-                                onClick={() =>
-                                    router.post(
-                                        '/feed/sources',
-                                        { kind: preview.kind!, key: preview.key, via: 'address' },
-                                        action.track('follow', { preserveScroll: true, preserveState: true }),
-                                    )
-                                }
+                                onClick={() => follow(preview)}
                             >
                                 {t('follow.follow')}
                             </Button>

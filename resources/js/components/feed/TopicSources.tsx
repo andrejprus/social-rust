@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
+import { toast } from '../../lib/toast';
 import { AppIcon } from '../AppIcon';
 import { Button, ErrorText } from '../ui';
 import { lookAt } from './FollowByAddress';
@@ -21,7 +22,11 @@ export function TopicSources({ topics, onMute }: { topics: TopicSource[]; onMute
         const flipped = router.optimistic<{ topics: TopicSource[] }>((props) => ({
             topics: props.topics.map((one) => (one.key === topic.key ? { ...one, followed: !one.followed } : one)),
         }));
-        const options = action.track(topic.key, { preserveScroll: true, preserveState: true });
+        const options = action.track(topic.key, {
+            preserveScroll: true,
+            preserveState: true,
+            onError: () => toast('follow.failed', 'error'),
+        });
         if (topic.followed) flipped.delete('/feed/sources', { ...options, data: { topics: [topic.key] } });
         else flipped.post('/feed/sources', { kind: 'topic', key: topic.key, via: 'manual' }, options);
     };

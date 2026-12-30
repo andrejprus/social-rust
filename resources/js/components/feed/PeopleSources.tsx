@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useAction } from '../../lib/action';
 import { addMonths } from '../../lib/date';
 import { useT } from '../../lib/i18n';
+import { toast } from '../../lib/toast';
 import { AppIcon } from '../AppIcon';
 import { Checkbox } from '../Choice';
 import { ConfirmDialog } from '../Dialog';
@@ -132,14 +133,23 @@ export function PeopleSources({
                                                 busy={action.running === `resume-${person.id}`}
                                                 aria-label={t('feed.resume_label', { name: person.name })}
                                                 onClick={() =>
-                                                    router.delete(
-                                                        `/following/${person.id}/pause`,
-                                                        action.track(`resume-${person.id}`, {
-                                                            only: CHANGED_SOURCES,
-                                                            preserveScroll: true,
-                                                            preserveState: true,
-                                                        }),
-                                                    )
+                                                    router
+                                                        .optimistic<{ people: Source[] }>((props) => ({
+                                                            people: props.people.map((one) =>
+                                                                one.person.id === person.id
+                                                                    ? { ...one, paused: false }
+                                                                    : one,
+                                                            ),
+                                                        }))
+                                                        .delete(
+                                                            `/following/${person.id}/pause`,
+                                                            action.track(`resume-${person.id}`, {
+                                                                only: CHANGED_SOURCES,
+                                                                preserveScroll: true,
+                                                                preserveState: true,
+                                                                onError: () => toast('follow.failed', 'error'),
+                                                            }),
+                                                        )
                                                 }
                                             >
                                                 {t('feed.show_again')}

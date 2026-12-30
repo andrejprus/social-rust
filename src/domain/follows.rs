@@ -51,6 +51,11 @@ async fn terms(viewer: u64, author: u64) -> laravel::Result<Option<Terms>> {
     })
 }
 
+/// Whether following would begin without the author being asked.
+pub async fn at_once(viewer: u64, author: u64) -> laravel::Result<bool> {
+    Ok(matches!(terms(viewer, author).await?, Some(Terms::AtOnce { .. })))
+}
+
 pub async fn find(follower: u64, followed: u64) -> laravel::Result<Option<Follow>> {
     Follow::query()
         .filter(Follow::follower_id.eq(follower) & Follow::followed_id.eq(followed))

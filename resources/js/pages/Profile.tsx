@@ -184,7 +184,14 @@ function Shown({
                             {t('follow.kind_followers')}
                         </Link>
                     )}
-                    {relationship && <FollowActions id={card.id} name={card.name} state={relationship.follow} />}
+                    {relationship && (
+                        <FollowActions
+                            id={card.id}
+                            name={card.name}
+                            state={relationship.follow}
+                            atOnce={relationship.followAtOnce}
+                        />
+                    )}
                     {own ? (
                         <Link href="/settings/profile" className={buttonClass('secondary')}>
                             <AppIcon name="edit" />

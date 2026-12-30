@@ -199,9 +199,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.17**
+**Current version 04.18**
 
 ### 2026-12-30
+
+#### Following
+
+- **04.18** · Follow and unfollow buttons now answer at once, and go back with a notice if the change is refused
 
 #### Privacy
 

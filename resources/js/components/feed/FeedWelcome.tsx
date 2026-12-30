@@ -7,6 +7,7 @@ import { Skeleton } from '../Loading';
 import { ErrorState } from '../States';
 import { Avatar, Button, buttonClass, ErrorText } from '../ui';
 import { Card } from './FeedCard';
+import { toast } from '../../lib/toast';
 import type { Suggestion } from './types';
 import type { PostView } from '../posts/types';
 
@@ -105,11 +106,19 @@ function Suggested({ suggestions }: { suggestions: Suggestion[] }) {
                             busy={action.running === person.id}
                             aria-label={t('follow.follow_label', { name: person.name })}
                             onClick={() =>
-                                router.post(
-                                    '/following',
-                                    { author: person.id, via: 'suggestion' },
-                                    action.track(person.id, { preserveScroll: true }),
-                                )
+                                // Whoever is followed is no longer suggested; a refusal brings them back.
+                                router
+                                    .optimistic<{ suggestions?: Suggestion[] }>((props) => ({
+                                        suggestions: props.suggestions?.filter((one) => one.person.id !== person.id),
+                                    }))
+                                    .post(
+                                        '/following',
+                                        { author: person.id, via: 'suggestion' },
+                                        action.track(person.id, {
+                                            preserveScroll: true,
+                                            onError: () => toast('follow.failed', 'error'),
+                                        }),
+                                    )
                             }
                         >
                             {t('follow.follow')}
