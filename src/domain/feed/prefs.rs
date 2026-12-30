@@ -156,6 +156,15 @@ pub async fn save(user: u64, chosen: Settings) -> laravel::Result<bool> {
     .await
 }
 
+/// The zone the reader's days are told in.
+pub async fn zone(user: u64) -> laravel::Result<String> {
+    Ok(find(user)
+        .await?
+        .map(|row| row.zone)
+        .filter(|zone| known_zone(zone))
+        .unwrap_or_else(|| "UTC".to_owned()))
+}
+
 /// The card the reader was at in each feed, by the name of the feed.
 pub fn places(row: &FeedPreference) -> HashMap<String, u64> {
     serde_json::from_str(&row.last_posts).unwrap_or_default()

@@ -62,10 +62,17 @@ fn own_path(address: &str) -> Option<String> {
 
 /// The source an address names, as `(kind, key)`, as far as the reader may see it.
 pub async fn named(reader: u64, address: &str) -> laravel::Result<Option<(&'static str, String)>> {
-    let Some(path) = own_path(address) else {
+    // A name written as `@name` stands for that person's page.
+    let address = match address.trim().strip_prefix('@') {
+        Some(handle) => format!("/u/{handle}"),
+        None => address.to_owned(),
+    };
+    let Some(path) = own_path(&address) else {
         return Ok(None);
     };
-    let (path, query) = path.split_once('?').unwrap_or((path.as_str(), ""));
+    // What stands after `#` names a place on the page, not another page.
+    let path = path.split('#').next().unwrap_or_default();
+    let (path, query) = path.split_once('?').unwrap_or((path, ""));
     let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
 
     Ok(match parts.as_slice() {

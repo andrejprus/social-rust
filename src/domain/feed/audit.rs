@@ -10,7 +10,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
 use super::scope::{Scope, subscribed_topics};
-use super::{EVERY_TAB, manage};
+use super::{EVERY_TAB, manage, prefs};
 use crate::domain::follows;
 use crate::domain::friends::{self, PersonSummary};
 use crate::domain::onboarding;
@@ -191,9 +191,10 @@ pub struct Return {
     pub tab: String,
 }
 
-fn day(moment: Timestamp) -> String {
+fn day(moment: Timestamp, zone: &str) -> String {
     moment
-        .in_tz("UTC")
+        .in_tz(zone)
+        .or_else(|_| moment.in_tz("UTC"))
         .map(|zoned| zoned.date().to_string())
         .unwrap_or_default()
 }
@@ -214,6 +215,7 @@ pub async fn returns(scope: &Scope) -> laravel::Result<Vec<Return>> {
         )
         .collect();
     let names = visible(scope.viewer, &authors).await?;
+    let zone = prefs::zone(scope.viewer).await?;
     let name = |id: u64| {
         names
             .iter()
@@ -232,7 +234,7 @@ pub async fn returns(scope: &Scope) -> laravel::Result<Vec<Return>> {
             continue;
         }
         found.push(Return {
-            date: day(until),
+            date: day(until, &zone),
             mute: Some(mute.id),
             author,
             name,
@@ -346,9 +348,16 @@ pub async fn audit(scope: &Scope) -> laravel::Result<Audit> {
             });
             continue;
         }
-        let ids: Vec<u64> = recent.iter().map(|post| post.id).collect();
+        // Any post of theirs ever seen counts, however far back it is.
         let looked = FeedRead::query()
-            .filter(FeedRead::user_id.eq(reader) & FeedRead::post_id.is_in(ids))
+            .filter(FeedRead::user_id.eq(reader))
+            .filter(
+                col("feed_reads.post_id").is_in(
+                    db::table("posts")
+                        .select(["id"])
+                        .filter(col("posts.author_id").eq(person.id)),
+                ),
+            )
             .exists()
             .await?;
         if !looked {
@@ -426,6 +435,7 @@ pub async fn compare(scope: &Scope, first: u64, second: u64) -> laravel::Result<
         .filter(col("posts.published_at").gt(now() - (WEEKS * 7 * 24).hours()))
         .get()
         .await?;
+    let zone = prefs::zone(scope.viewer).await?;
     let weeks = (0..WEEKS)
         .map(|week| {
             let until = now() - (week * 7 * 24).hours();
@@ -439,7 +449,7 @@ pub async fn compare(scope: &Scope, first: u64, second: u64) -> laravel::Result<
             };
 
             Week {
-                from: day(from),
+                from: day(from, &zone),
                 first: of(first),
                 second: of(second),
             }
