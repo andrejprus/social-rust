@@ -32,7 +32,7 @@ use laravel::time::ToSpan;
 use laravel::time::civil::Date;
 
 use crate::domain::email_verification::EmailVerification;
-use crate::domain::registration::TERMS_VERSION;
+use crate::domain::registration;
 use crate::models::{
     AccountStatus, Audience, ConsentRecord, HandleDispute, HandleHistory, LoginDevice, NameOrder, Profile,
     SecurityNotice, User,
@@ -239,14 +239,15 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
         })
         .await?;
     }
-    let consent = ConsentRecord::query()
+    registration::accept_terms(user.id).await?;
+    let newsletter = ConsentRecord::query()
         .filter(ConsentRecord::user_id.eq(user.id))
-        .filter(ConsentRecord::version.eq(TERMS_VERSION));
-    if consent.first().await?.is_none() {
+        .filter(ConsentRecord::document.eq("newsletter"));
+    if user.newsletter && newsletter.first().await?.is_none() {
         create!(ConsentRecord {
             user_id: user.id,
-            document: "terms",
-            version: TERMS_VERSION,
+            document: "newsletter",
+            version: registration::PRIVACY_VERSION,
         })
         .await?;
     }

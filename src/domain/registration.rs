@@ -14,6 +14,7 @@ use crate::models::{AccountStatus, Audience, ConsentRecord, ProfileDraft, User};
 
 pub const MINIMUM_AGE: i16 = 13;
 pub const TERMS_VERSION: &str = "2026-12-29";
+pub const PRIVACY_VERSION: &str = "2026-12-29";
 const TAKEN_ADDRESS_NOTES_PER_HOUR: u32 = 1;
 
 /// Rejects text made only of spaces, control or other invisible characters.
@@ -126,18 +127,61 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
             gender_audience: Audience::OnlyMe.as_str(),
         })
         .await?;
-        create!(ConsentRecord {
-            user_id: user.id,
-            document: "terms",
-            version: TERMS_VERSION,
-        })
-        .await?;
+        record_consent(user.id, "terms", TERMS_VERSION).await?;
+        record_consent(user.id, "privacy", PRIVACY_VERSION).await?;
+        // The record's time is when the newsletter was agreed to.
+        if account.newsletter {
+            record_consent(user.id, "newsletter", PRIVACY_VERSION).await?;
+        }
 
         let user = User::find_or_fail(user.id).await?;
         // With the account or not at all, or an abandoned one would never be purged.
         email_verification::mark_registered(&user).await?;
 
         Ok(user)
+    })
+    .await
+}
+
+async fn record_consent(user_id: u64, document: &str, version: &str) -> laravel::Result<()> {
+    create!(ConsentRecord {
+        user_id: user_id,
+        document: document,
+        version: version,
+    })
+    .await?;
+
+    Ok(())
+}
+
+/// Whether the terms changed since the account agreed to them. An account that never agreed to
+/// any was not made by registration and is not asked.
+pub async fn terms_are_due(user_id: u64) -> laravel::Result<bool> {
+    let agreed = ConsentRecord::query()
+        .filter(ConsentRecord::user_id.eq(user_id))
+        .filter(ConsentRecord::document.eq("terms"))
+        .get()
+        .await?;
+
+    Ok(!agreed.is_empty() && !agreed.iter().any(|record| record.version == TERMS_VERSION))
+}
+
+/// Records agreement to the terms and the privacy policy as they stand.
+pub async fn accept_terms(user_id: u64) -> laravel::Result<()> {
+    db::transaction(async |_| {
+        for (document, version) in [("terms", TERMS_VERSION), ("privacy", PRIVACY_VERSION)] {
+            let recorded = ConsentRecord::query()
+                .filter(ConsentRecord::user_id.eq(user_id))
+                .filter(ConsentRecord::document.eq(document))
+                .filter(ConsentRecord::version.eq(version))
+                .exists()
+                .await?;
+            if !recorded {
+                record_consent(user_id, document, version).await?;
+            }
+        }
+
+        Ok(())
     })
     .await
 }

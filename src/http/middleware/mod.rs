@@ -1,3 +1,4 @@
+mod consent;
 mod handle_inertia_requests;
 mod live;
 mod modules;
@@ -5,6 +6,7 @@ mod onboarded;
 mod sessions;
 mod shared;
 
+pub use consent::require_current_terms;
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use live::{throttle_live_checks, throttle_registration};
 pub use modules::require_friends_module;

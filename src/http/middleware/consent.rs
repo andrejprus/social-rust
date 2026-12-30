@@ -1,0 +1,32 @@
+use laravel::http::{Next, Request, Response, middleware};
+use laravel::prelude::*;
+
+use crate::domain::registration::{self, TERMS_VERSION};
+use crate::http::handlers::consent;
+use crate::models::User;
+
+/// Where the session keeps the version of the terms it has seen agreed to.
+const AGREED: &str = "consent.terms";
+
+/// Asks again for agreement when the terms have changed, before anything of the portal is used.
+/// Signing out, the legal pages and deleting the account stay open.
+#[middleware]
+pub async fn require_current_terms(
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
+    let seen = format!("{}:{TERMS_VERSION}", user.id);
+    if session.get::<String>(AGREED).as_deref() != Some(seen.as_str()) {
+        if registration::terms_are_due(user.id).await? {
+            if request.method() == "GET" {
+                session.put("url.intended", request.path());
+            }
+            return Ok(redirect!(consent::show).into_response());
+        }
+        session.put(AGREED, seen);
+    }
+
+    Ok(next.run(request).await)
+}

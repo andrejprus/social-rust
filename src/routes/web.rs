@@ -4,18 +4,18 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::middleware::{
-    changes_relations, one_at_a_time, require_friends_module, require_onboarded, throttle_live_checks,
-    throttle_registration,
+    changes_relations, one_at_a_time, require_current_terms, require_friends_module, require_onboarded,
+    throttle_live_checks, throttle_registration,
 };
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, circles, comment_marks, comments, confirmation, discussions, feed, feed_choices,
-    feed_reads, feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources, follows,
-    friend_requests, friend_settings, friends, handle, introductions, name, navigation_preferences, onboarding, pages,
-    passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions,
-    post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach,
-    profile, promotions, reaction_settings, reactions, recovery, starter_sets, thread_follows, thread_settings,
-    two_factor, verification,
+    account, auth, avatar, blocks, circles, comment_marks, comments, confirmation, consent, discussions, feed,
+    feed_choices, feed_reads, feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources,
+    follows, friend_requests, friend_settings, friends, handle, introductions, name, navigation_preferences,
+    onboarding, pages, passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards,
+    post_mentions, post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts,
+    privacy_reach, profile, promotions, reaction_settings, reactions, recovery, starter_sets, thread_follows,
+    thread_settings, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -42,10 +42,12 @@ pub fn routes(route: &mut Router) {
     route
         .middleware(Authenticate)
         .middleware(RequireVerifiedEmail)
+        .middleware(require_current_terms)
         .group(verified);
     route
         .middleware(Authenticate)
         .middleware(RequireVerifiedEmail)
+        .middleware(require_current_terms)
         .middleware(require_onboarded)
         .group(members);
 
@@ -83,6 +85,8 @@ fn guest(route: &mut Router) {
 
 fn signed_in(route: &mut Router) {
     route.post("/logout", auth::logout);
+    route.get("/consent", consent::show);
+    route.post("/consent", consent::store);
 
     route.get("/confirm-password", confirmation::show);
     route

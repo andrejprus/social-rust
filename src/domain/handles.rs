@@ -30,6 +30,7 @@ const RESERVED: &[&str] = &[
     "circles",
     "comment-links",
     "comments",
+    "consent",
     "discussions",
     "promotion-requests",
     "reaction-items",
