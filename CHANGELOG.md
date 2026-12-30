@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 04.16**
+**Current version 04.17**
 
 ## 2026-12-30
+
+### Privacy
+
+- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 ### Lists
 

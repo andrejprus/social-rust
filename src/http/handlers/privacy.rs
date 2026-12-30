@@ -70,6 +70,7 @@ pub async fn edit(Authenticated(user): Authenticated<User>, Query(filters): Quer
     let Some(profile) = profiles::find(user.id).await? else {
         laravel::abort!(404);
     };
+    let owner = user.id;
     let chosen = Chosen {
         object: filters.object.unwrap_or_default(),
         access: filters.access.unwrap_or_default(),
@@ -88,7 +89,6 @@ pub async fn edit(Authenticated(user): Authenticated<User>, Query(filters): Quer
         .zip(&rows)
         .filter_map(|(part, row)| row.matches.then_some(part))
         .collect();
-    let exceptions = center::exceptions(user.id, &parts).await?;
     let limited = policy::settings(user.id)
         .await?
         .is_some_and(|settings| settings.limited_mode);
@@ -98,7 +98,8 @@ pub async fn edit(Authenticated(user): Authenticated<User>, Query(filters): Quer
         props! {
             "limitedMode" => limited,
             "rules" => rows,
-            "exceptions" => exceptions,
+            // Below the rules and read row by row, so the screen does not wait for it.
+            exceptions => inertia::defer(async move || center::exceptions(owner, &parts).await).rescue(),
             "filters" => chosen,
             "postDefaults" => center::post_defaults(user.id).await?,
             "mentions" => center::mentions(user.id).await?,

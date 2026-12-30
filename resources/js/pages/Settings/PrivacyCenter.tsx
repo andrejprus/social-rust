@@ -5,6 +5,7 @@ import { AppIcon, type IconName } from '../../components/AppIcon';
 import { PrivacyScale } from '../../components/PrivacyScale';
 import { audienceIcons, audiences } from '../../components/AudienceSelect';
 import { Switch } from '../../components/Choice';
+import { DeferredBlock } from '../../components/DeferredBlock';
 import { ConfirmDialog } from '../../components/Dialog';
 import { FilterPanel, type FilterField, type FilterValues } from '../../components/FilterPanel';
 import { FormCard } from '../../components/Form';
@@ -21,6 +22,9 @@ import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { Audience, ProfilePart, Reach } from '../../types';
 import { inSettings } from '../../layouts/frames';
+
+/** What excluding somebody, or taking it back, can alter. */
+const CHANGED = ['rules', 'exceptions', 'limitedMode', 'status', 'navigation'];
 
 export interface Rule {
     part: ProfilePart;
@@ -62,7 +66,8 @@ export default function PrivacyCenter({
 }: {
     limitedMode: boolean;
     rules: Rule[];
-    exceptions: Exceptions;
+    /** Arrives after the page. */
+    exceptions?: Exceptions;
     filters: { object: string; access: string; exclusions: string };
     postDefaults: PostDefaults;
     bulk: BulkChange | null;
@@ -256,7 +261,9 @@ function Exclude() {
             intro={<p className="muted">{t('privacy.exclude_intro')}</p>}
             onSubmit={() => {
                 form.post('/settings/privacy/exceptions', {
+                    only: CHANGED,
                     preserveScroll: true,
+                    preserveState: true,
                     onSuccess: () => form.reset('handle'),
                 });
             }}
@@ -298,7 +305,7 @@ function Excluded({
     refreshing,
     action,
 }: {
-    exceptions: Exceptions;
+    exceptions?: Exceptions;
     refreshing: boolean;
     action: ReturnType<typeof useAction<string>>;
 }) {
@@ -309,6 +316,7 @@ function Excluded({
             `/settings/privacy/exceptions/${id}`,
             action.track(`remove-${id}`, {
                 data: { confirm_widening: confirmed },
+                only: CHANGED,
                 preserveScroll: true,
                 preserveState: true,
                 onSuccess: () => setAsking(null),
@@ -318,56 +326,72 @@ function Excluded({
 
     return (
         <Card title={t('privacy.excluded_title')}>
-            {refreshing ? (
-                <Skeleton shape="list" />
-            ) : exceptions.items.length === 0 ? (
-                <p className="muted">{t('privacy.excluded_empty')}</p>
-            ) : (
-                <ul className="rows">
-                    {exceptions.items.map((entry) => {
-                        const name = entry.person?.name ?? t('privacy.excluded_hidden');
+            <DeferredBlock name="exceptions">
+                {() => {
+                    const { items, previous, next } = exceptions!;
 
-                        return (
-                            <li key={entry.id} className="row flex-wrap">
-                                {entry.person ? (
-                                    <Avatar user={entry.person} className="avatar-small" />
-                                ) : (
-                                    <AppIcon name="user" />
-                                )}
-                                <div className="min-w-0 flex-1 basis-40">
-                                    <p className="font-semibold break-words">{name}</p>
-                                    {entry.person && (
-                                        <Link href={`/u/${entry.person.handle}`} className="link break-all">
-                                            <AppIcon name="at" />
-                                            {entry.person.handle}
-                                        </Link>
-                                    )}
-                                    <p className="muted label-icon">
-                                        <AppIcon name={parts[entry.part].icon} />
-                                        {t(parts[entry.part].label)}
-                                    </p>
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    icon="delete"
-                                    busy={action.running === `remove-${entry.id}`}
-                                    aria-label={t('privacy.remove_label', { name, part: t(parts[entry.part].label) })}
-                                    onClick={() => remove(entry.id, false)}
-                                >
-                                    {t('privacy.remove')}
-                                </Button>
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
-            <Pager
-                label={t('privacy.excluded_title')}
-                previous={exceptions.previous}
-                next={exceptions.next}
-                visit={action.track('list')}
-            />
+                    return (
+                        <>
+                            {refreshing ? (
+                                <Skeleton shape="list" />
+                            ) : items.length === 0 ? (
+                                <p className="muted">{t('privacy.excluded_empty')}</p>
+                            ) : (
+                                <ul className="rows">
+                                    {items.map((entry) => {
+                                        const name = entry.person?.name ?? t('privacy.excluded_hidden');
+
+                                        return (
+                                            <li key={entry.id} className="row flex-wrap">
+                                                {entry.person ? (
+                                                    <Avatar user={entry.person} className="avatar-small" />
+                                                ) : (
+                                                    <AppIcon name="user" />
+                                                )}
+                                                <div className="min-w-0 flex-1 basis-40">
+                                                    <p className="font-semibold break-words">{name}</p>
+                                                    {entry.person && (
+                                                        <Link
+                                                            href={`/u/${entry.person.handle}`}
+                                                            className="link break-all"
+                                                        >
+                                                            <AppIcon name="at" />
+                                                            {entry.person.handle}
+                                                        </Link>
+                                                    )}
+                                                    <p className="muted label-icon">
+                                                        <AppIcon name={parts[entry.part].icon} />
+                                                        {t(parts[entry.part].label)}
+                                                    </p>
+                                                </div>
+                                                <Button
+                                                    type="button"
+                                                    variant="secondary"
+                                                    icon="delete"
+                                                    busy={action.running === `remove-${entry.id}`}
+                                                    aria-label={t('privacy.remove_label', {
+                                                        name,
+                                                        part: t(parts[entry.part].label),
+                                                    })}
+                                                    onClick={() => remove(entry.id, false)}
+                                                >
+                                                    {t('privacy.remove')}
+                                                </Button>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                            <Pager
+                                label={t('privacy.excluded_title')}
+                                previous={previous}
+                                next={next}
+                                visit={action.track('list', { only: ['exceptions', 'status'] })}
+                            />
+                        </>
+                    );
+                }}
+            </DeferredBlock>
             <ConfirmDialog
                 open={asking !== null}
                 title={t('privacy.widening_title')}

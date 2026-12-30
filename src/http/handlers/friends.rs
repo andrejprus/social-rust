@@ -75,7 +75,8 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Quer
             "filters" => filters,
             "reminders" => list::reminders(user.id).await?,
             "introductions" => introductions::waiting(user.id).await?,
-            "choices" => list::choices(user.id).await?,
+            // Up to hundreds of people, wanted only for introducing two of them.
+            choices => inertia::defer(async move || list::choices(owner).await).rescue(),
             "circles" => circles::choices(user.id).await?,
             "pinned" => circles::pinned(user.id).await?,
         },

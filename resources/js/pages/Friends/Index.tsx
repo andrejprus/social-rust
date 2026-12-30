@@ -2,6 +2,7 @@ import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { useId, useState } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
+import { DeferredBlock } from '../../components/DeferredBlock';
 import { Dialog } from '../../components/Dialog';
 import { FilterPanel, type FilterField, type FilterValues } from '../../components/FilterPanel';
 import { Form } from '../../components/Form';
@@ -60,7 +61,8 @@ export default function FriendsIndex({
     filters: { from: string; to: string; sort: string; circle: string };
     reminders: Reminder[];
     introductions: Waiting[];
-    choices: PersonSummary[];
+    /** Arrives after the page. */
+    choices?: PersonSummary[];
     circles: CircleSummary[];
 }) {
     const t = useT();
@@ -217,7 +219,7 @@ export default function FriendsIndex({
                     <AppIcon name="friends" />
                     {t('friends.list_title', { count: total })}
                 </h2>
-                {choices.length > 1 && (
+                {total > 1 && (
                     <Button type="button" variant="secondary" icon="user-plus" onClick={() => setIntroducing(true)}>
                         {t('friends.introduce')}
                     </Button>
@@ -298,7 +300,9 @@ export default function FriendsIndex({
                 icon="user-plus"
                 onClose={() => setIntroducing(false)}
             >
-                <Introduce choices={choices} onDone={() => setIntroducing(false)} />
+                <DeferredBlock name="choices">
+                    {() => <Introduce choices={choices ?? []} onDone={() => setIntroducing(false)} />}
+                </DeferredBlock>
             </Dialog>
         </>
     );
