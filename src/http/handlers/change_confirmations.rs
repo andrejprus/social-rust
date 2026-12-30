@@ -12,7 +12,7 @@ use crate::models::User;
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Code {
-    #[validate(required, max_length(64), label = "attribute.mail_code")]
+    #[validate(required, label = "attribute.mail_code")]
     code: String,
 }
 

@@ -10,6 +10,7 @@ pub mod comment_marks;
 pub mod comments;
 pub mod confirmation;
 pub mod consent;
+pub mod contacts;
 pub mod discussions;
 pub mod email_changes;
 pub mod feed;

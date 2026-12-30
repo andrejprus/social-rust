@@ -1,18 +1,23 @@
 # Changelog
 
-**Current version 05.68**
+**Current version 05.73**
 
 ## 2026-12-31
+
+### Security
+
+- **05.73** · New addresses, passwords and phone numbers are checked as you type them
+- **05.72** · The security page lists every change of your address, filtered by type, stage and dates
+- **05.71** · You can keep a private phone number, shown only by its last digits
+- **05.70** · Verified backup addresses receive your security notices, and one that bounces has to be verified again
+- **05.69** · You can add backup email addresses, verify each with its own code and make one your main address
+- **05.67** · An address you left is kept for your account while you can still take it back
+- **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
+- **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
 
 ### Setup
 
 - **05.68** · The example settings list how long a changed email address can be disputed
-
-### Security
-
-- **05.67** · An address you left is kept for your account while you can still take it back
-- **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
-- **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
 
 ## 2026-12-30
 

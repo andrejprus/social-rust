@@ -179,6 +179,7 @@ export const dataRoutes = [
     '/settings/notifications/contacts',
     '/settings/notifications/contacts/{id}',
     '/settings/blocks/count',
+    '/settings/changes/count',
     '/friends/requests/count',
     '/friends/count',
     '/people/count',

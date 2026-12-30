@@ -37,7 +37,9 @@ pub use comment::{
     CommentSettingFactory, EVERY_READER, MENTION, MarkKind, POST_AUTHOR_ONLY, PromotionRequest, REPLY_TO, ThreadFollow,
     ThreadState,
 };
-pub use credentials::{AccountChange, AccountChangeFactory, ChangeStage};
+pub use credentials::{
+    AccountChange, AccountChangeFactory, AccountContact, AccountContactFactory, BACKUP_EMAIL, ChangeStage, PHONE,
+};
 pub use feed::{
     FeedChange, FeedChangeFactory, FeedChoice, FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedRuleFactory,
     FeedSet, FeedSetCriterion, FeedSetCriterionFactory, FeedSetFactory, FeedSetSource, FeedSetSourceFactory,

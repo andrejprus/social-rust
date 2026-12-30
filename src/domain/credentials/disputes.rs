@@ -11,7 +11,7 @@ use crate::domain::notifications::push;
 use crate::domain::password_reset;
 use crate::domain::security::{self, SecurityEvent};
 use crate::domain::sessions::{self, Reason};
-use crate::models::{AccountChange, ChangeStage, LoginDevice, SecurityNotice, User};
+use crate::models::{AccountChange, AccountContact, ChangeStage, LoginDevice, SecurityNotice, User};
 
 /// Hours after a dispute during which credentials stay as they are.
 const FREEZE_HOURS: i64 = 24;
@@ -109,6 +109,14 @@ pub async fn dispute(public_id: &str) -> laravel::Result<Option<User>> {
         )
         .await?;
         push::detach_others(user.id, None).await?;
+        // Ways in that appeared since the change began, and the one that is the login again.
+        AccountContact::query()
+            .filter(AccountContact::user_id.eq(user.id))
+            .filter(
+                AccountContact::created_at.ge(change.created_at) | AccountContact::value.eq(change.old_value.clone()),
+            )
+            .delete()
+            .await?;
         password_reset::cancel_open(user.id).await?;
         let user = User::find_or_fail(user.id).await?;
         security::tell(&user, SecurityEvent::EmailDisputed).await?;

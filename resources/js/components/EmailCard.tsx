@@ -5,11 +5,13 @@ import { useAction } from '../lib/action';
 import { useT } from '../lib/i18n';
 import { ConfirmDialog } from './Dialog';
 import { FormCard } from './Form';
+import { LiveCheck, quietly } from './LiveCheck';
 import { Button, Field } from './ui';
 import { When } from './When';
 
 export interface PendingChange {
     id: string;
+    kind: string;
     stage: 'await_old' | 'await_new';
     newEmail: string;
     expiresAt: string;
@@ -30,9 +32,11 @@ function Pending({ change, email }: { change: PendingChange; email: string }) {
                 <>
                     <p className="break-words">{t('credentials.pending', { current: email, next: change.newEmail })}</p>
                     <p className="muted break-words">
-                        {old
-                            ? t('credentials.await_old', { email })
-                            : t('credentials.await_new', { email: change.newEmail })}
+                        {change.kind === 'email_swap'
+                            ? t('credentials.await_swap', { email })
+                            : old
+                              ? t('credentials.await_old', { email })
+                              : t('credentials.await_new', { email: change.newEmail })}
                     </p>
                     <p className="muted">
                         <When text="credentials.expires" at={change.expiresAt} time />
@@ -99,7 +103,8 @@ function Pending({ change, email }: { change: PendingChange; email: string }) {
 export function EmailCard({ change }: { change: PendingChange | null }) {
     const t = useT();
     const email = usePage().props.user!.email;
-    const form = useForm({ email: '' });
+    const form = useForm('put', '/settings/email', { email: '' });
+    const same = form.data.email.trim().toLowerCase() === email.toLowerCase();
 
     return change ? (
         <Pending change={change} email={email} />
@@ -127,8 +132,10 @@ export function EmailCard({ change }: { change: PendingChange | null }) {
                 required
                 value={form.data.email}
                 onChange={(event) => form.setData('email', event.target.value)}
-                error={form.errors.email}
+                onBlur={() => form.data.email && !same && form.validate('email', quietly)}
+                error={same ? t('credentials.same_address') : form.errors.email}
             />
+            <LiveCheck busy={form.validating} />
             <p className="muted">{t('settings.change_email_hint')}</p>
             <Button icon="save" busy={form.processing}>
                 {t('credentials.change')}

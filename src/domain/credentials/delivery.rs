@@ -6,9 +6,11 @@ use laravel::model::update;
 use laravel::queue::{Queueable, job};
 use laravel::time::Timestamp;
 
-use super::{code_of, is_open, is_taken, minutes_a_code_lasts, side};
+use super::{code_of, code_of_contact, is_open, is_taken, minutes_a_code_lasts, side};
+use crate::domain::security::{SecurityEvent, SecurityMail};
 use crate::http::handlers::change_disputes;
-use crate::models::{AccountChange, ChangeStage};
+use crate::mail::smtp::SendError;
+use crate::models::{AccountChange, AccountContact, ChangeStage};
 
 pub struct EmailChangeCodeMail {
     pub code: String,
@@ -121,5 +123,114 @@ impl SendReplacedNotice {
             .await?;
 
         Ok(())
+    }
+}
+
+pub struct ContactCodeMail {
+    pub code: String,
+    pub minutes: i64,
+}
+
+impl Mailable for ContactCodeMail {
+    fn build(&self) -> laravel::Result<Message> {
+        Ok(Message::new()
+            .subject(lang::get!("mail.backup_code_subject"))
+            .text(lang::get!(
+                "mail.backup_code_text",
+                code = self.code.clone(),
+                minutes = self.minutes
+            )))
+    }
+}
+
+/// A mailbox that refused for good has to be proved again before it is relied on. A refusal that
+/// may pass, or an unknown outcome, changes nothing.
+async fn bounced(contact_id: u64, error: &laravel::Error) -> laravel::Result<()> {
+    if matches!(error.downcast_ref::<SendError>(), Some(SendError::Permanent(_))) {
+        update!(
+            AccountContact::query().filter(AccountContact::id.eq(contact_id)) {
+                bounced_at: Some(laravel::now().timestamp()),
+                verified_at: None,
+            }
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
+#[derive(Queueable)]
+pub struct SendContactCode {
+    pub contact_id: u64,
+    pub version: i64,
+}
+
+#[job(tries = 3, backoff = [10.seconds(), 1.minutes()])]
+impl SendContactCode {
+    async fn handle(self) -> laravel::Result<()> {
+        let Some(contact) = AccountContact::find(self.contact_id).await? else {
+            return Ok(());
+        };
+        if contact.verified_at.is_some()
+            || contact.code_version != self.version
+            || contact.sent_version == Some(self.version)
+        {
+            return Ok(());
+        }
+        // Nothing goes to a mailbox that signs in another account, and the screen says nothing.
+        if is_taken(&contact.value, contact.user_id).await? {
+            return Ok(());
+        }
+        mail::to(contact.value.as_str())
+            .send(ContactCodeMail {
+                code: code_of_contact(&contact)?,
+                minutes: minutes_a_code_lasts(),
+            })
+            .await?;
+        update!(
+            AccountContact::query().filter(AccountContact::id.eq(contact.id)) {
+                sent_version: Some(self.version),
+            }
+        )
+        .await?;
+
+        Ok(())
+    }
+
+    async fn failed(self, error: &laravel::Error) -> laravel::Result<()> {
+        bounced(self.contact_id, error).await
+    }
+}
+
+/// The copy of a security notice for one backup address.
+#[derive(Queueable)]
+pub struct SendBackupNotice {
+    pub contact_id: u64,
+    pub event: SecurityEvent,
+    pub at: Timestamp,
+}
+
+#[job(tries = 3, backoff = [10.seconds(), 1.minutes()])]
+impl SendBackupNotice {
+    async fn handle(self) -> laravel::Result<()> {
+        let Some(contact) = AccountContact::find(self.contact_id).await? else {
+            return Ok(());
+        };
+        if contact.verified_at.is_none() {
+            return Ok(());
+        }
+        mail::to(contact.value.as_str())
+            .send(SecurityMail {
+                event: self.event,
+                at: self.at,
+                url: format!("{}/forgot-password", laravel::config().app.url),
+            })
+            .await?;
+
+        Ok(())
+    }
+
+    async fn failed(self, error: &laravel::Error) -> laravel::Result<()> {
+        bounced(self.contact_id, error).await
     }
 }

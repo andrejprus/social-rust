@@ -5,12 +5,13 @@ use laravel::mail::{self, Mailable, Message};
 use laravel::model::create;
 use laravel::time::Timestamp;
 use laravel::{db, lang};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
+use crate::domain::credentials::SendBackupNotice;
 use crate::domain::notifications::{self, About, Kind};
-use crate::models::{SecurityNotice, User};
+use crate::models::{AccountContact, BACKUP_EMAIL, SecurityNotice, User};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SecurityEvent {
     PasswordChanged,
     /// Through a reset link, which has a mail of its own.
@@ -23,6 +24,8 @@ pub enum SecurityEvent {
     EmailReplaced,
     /// The change was taken back from the address it left.
     EmailDisputed,
+    BackupAdded,
+    BackupRemoved,
 }
 
 impl SecurityEvent {
@@ -37,6 +40,8 @@ impl SecurityEvent {
             Self::RecoveryCodeUsed => "recovery_code_used",
             Self::EmailReplaced => "email_replaced",
             Self::EmailDisputed => "email_disputed",
+            Self::BackupAdded => "backup_added",
+            Self::BackupRemoved => "backup_removed",
         }
     }
 
@@ -54,6 +59,14 @@ impl SecurityEvent {
             Self::EmailDisputed => (
                 lang::get!("mail.security.email_disputed_subject"),
                 lang::get!("mail.security.email_disputed_text", time = time),
+            ),
+            Self::BackupAdded => (
+                lang::get!("mail.security.backup_added_subject"),
+                lang::get!("mail.security.backup_added_text", time = time),
+            ),
+            Self::BackupRemoved => (
+                lang::get!("mail.security.backup_removed_subject"),
+                lang::get!("mail.security.backup_removed_text", time = time),
             ),
             Self::TwoFactorEnabled => (
                 lang::get!("mail.security.two_factor_enabled_subject"),
@@ -140,6 +153,8 @@ pub async fn note(user: &User, event: SecurityEvent) -> laravel::Result<()> {
         SecurityEvent::RecoveryCodesRegenerated => Kind::RecoveryCodesRegenerated,
         SecurityEvent::RecoveryCodeUsed => Kind::RecoveryCodeUsed,
         SecurityEvent::EmailReplaced | SecurityEvent::EmailDisputed => Kind::EmailChanged,
+        SecurityEvent::BackupAdded => Kind::BackupAdded,
+        SecurityEvent::BackupRemoved => Kind::BackupRemoved,
     };
     let key = format!("notice:{}", notice.id);
     notifications::security(user.id, kind, key, About::Notice(notice.id)).await?;
@@ -151,13 +166,30 @@ pub async fn note(user: &User, event: SecurityEvent) -> laravel::Result<()> {
 pub async fn tell(user: &User, event: SecurityEvent) -> laravel::Result<()> {
     db::transaction(async |_| {
         note(user, event).await?;
+        let at = laravel::now().timestamp();
         mail::to(user)
             .queue(SecurityMail {
                 event,
-                at: laravel::now().timestamp(),
+                at,
                 url: format!("{}/forgot-password", laravel::config().app.url),
             })
             .await?;
+        // Each backup address hears it too, one job apiece, so that one that bounces is noticed.
+        let backups = AccountContact::query()
+            .filter(AccountContact::user_id.eq(user.id))
+            .filter(AccountContact::kind.eq(BACKUP_EMAIL))
+            .filter(AccountContact::verified_at.is_not_null())
+            .get()
+            .await?;
+        for backup in backups {
+            SendBackupNotice {
+                contact_id: backup.id,
+                event,
+                at,
+            }
+            .dispatch()
+            .await?;
+        }
 
         Ok(())
     })

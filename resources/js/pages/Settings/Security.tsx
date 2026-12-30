@@ -1,6 +1,10 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
 
 import { AppIcon } from '../../components/AppIcon';
+import { ChangeHistory, type Changes } from '../../components/ChangeHistory';
+import type { FilterValues } from '../../components/FilterPanel';
+import { ContactsCard, type Contact } from '../../components/ContactsCard';
+import { LiveCheck, quietly } from '../../components/LiveCheck';
 import { EmailCard, type PendingChange } from '../../components/EmailCard';
 import { FormCard } from '../../components/Form';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
@@ -53,12 +57,31 @@ interface Props {
     notices: Notice[];
     change: PendingChange | null;
     frozenUntil: string | null;
+    contacts: Contact[] | null;
+    history: Changes;
+    filters: FilterValues;
 }
 
-export default function Security({ passwordPolicy, passwordChangedAt, notices, change, frozenUntil }: Props) {
+export default function Security({
+    passwordPolicy,
+    passwordChangedAt,
+    notices,
+    change,
+    frozenUntil,
+    contacts,
+    history,
+    filters,
+}: Props) {
     const t = useT();
     const user = usePage().props.user!;
-    const password = useForm({ current_password: '', password: '', password_confirmation: '' });
+    const password = useForm('put', '/settings/password', {
+        current_password: '',
+        password: '',
+        password_confirmation: '',
+    });
+    // Only the new password is checked as it is typed, never the present one.
+    const check = (field: 'password' | 'password_confirmation') =>
+        password.data[field] && password.validate(field, quietly);
 
     return (
         <>
@@ -70,6 +93,10 @@ export default function Security({ passwordPolicy, passwordChangedAt, notices, c
             )}
 
             <EmailCard change={change} />
+
+            {contacts && <ContactsCard contacts={contacts} />}
+
+            <ChangeHistory history={history} filters={filters} />
 
             <FormCard
                 title={t('settings.change_password')}
@@ -108,6 +135,7 @@ export default function Security({ passwordPolicy, passwordChangedAt, notices, c
                     login={[user.email, user.name]}
                     value={password.data.password}
                     onChange={(value) => password.setData('password', value)}
+                    onBlur={() => check('password')}
                     error={password.errors.password}
                 />
                 <PasswordField
@@ -118,8 +146,10 @@ export default function Security({ passwordPolicy, passwordChangedAt, notices, c
                     repeats={password.data.password}
                     value={password.data.password_confirmation}
                     onChange={(value) => password.setData('password_confirmation', value)}
+                    onBlur={() => check('password_confirmation')}
                     error={password.errors.password_confirmation}
                 />
+                <LiveCheck busy={password.validating} />
                 <Button icon="save" busy={password.processing}>
                     {t('common.save')}
                 </Button>

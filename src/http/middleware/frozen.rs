@@ -9,7 +9,8 @@ use crate::models::User;
 /// Refuses a change to how the account is entered while a dispute keeps it frozen.
 #[middleware]
 pub async fn require_open_credentials(guard: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
-    if let Some(user) = guard.user().await?
+    if !request.is_precognitive()
+        && let Some(user) = guard.user().await?
         && let Some(until) = credentials::frozen_until(&user)
     {
         let until = until.strftime("%Y-%m-%d %H:%M UTC").to_string();

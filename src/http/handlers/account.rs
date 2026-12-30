@@ -1,12 +1,14 @@
 use laravel::auth::Auth;
-use laravel::hash::Password;
+use laravel::hash::{self, Password};
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::lang;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
+use laravel::validation::ValidRequest;
 use laravel::validation::invalid;
 use serde::Serialize;
+use serde_json::{Value, json};
 
 use crate::domain::accounts;
 use crate::domain::credentials;
@@ -31,7 +33,7 @@ pub struct UpdateEmail {
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdatePassword {
-    #[validate(required, current_password, label = "attribute.current_password")]
+    #[validate(required, label = "attribute.current_password")]
     current_password: Password,
     #[validate(required, NewPassword, label = "attribute.new_password")]
     password: Password,
@@ -46,10 +48,52 @@ pub struct CurrentPassword {
     password: Password,
 }
 
-pub async fn security(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+/// What to show of the change history.
+#[laravel::query]
+pub struct HistoryQuery {
+    r#type: Option<String>,
+    stage: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+    zone: Option<String>,
+}
+
+impl HistoryQuery {
+    fn filters(self) -> credentials::Filters {
+        credentials::Filters {
+            r#type: self.r#type.unwrap_or_default(),
+            stage: self.stage.unwrap_or_default(),
+            from: self.from.unwrap_or_default(),
+            to: self.to.unwrap_or_default(),
+            zone: self.zone.unwrap_or_default(),
+        }
+    }
+}
+
+/// How many changes the filters being chosen would leave.
+pub async fn history_count(
+    Authenticated(user): Authenticated<User>,
+    Query(chosen): Query<HistoryQuery>,
+) -> laravel::Result<Json<Value>> {
+    let count = credentials::history_count(user.id, &chosen.filters()).await?;
+
+    Ok(Json(json!({ "count": count })))
+}
+
+pub async fn security(
+    Authenticated(user): Authenticated<User>,
+    Query(chosen): Query<HistoryQuery>,
+) -> laravel::Result<Page> {
     let notices = security::recent(user.id).await?;
+    let filters = chosen.filters();
+    let history = credentials::history(user.id, &filters).await?;
+    let contacts = match user.email_verified_at {
+        Some(_) => Some(credentials::contacts_of(user.id).await?),
+        None => None,
+    };
     let change = credentials::pending(user.id).await?.map(|change| PendingChange {
         id: change.public_id,
+        kind: change.kind,
         stage: change.stage,
         new_email: change.new_value,
         expires_at: change.expires_at,
@@ -62,6 +106,9 @@ pub async fn security(Authenticated(user): Authenticated<User>) -> laravel::Resu
             "passwordChangedAt" => user.password_changed_at,
             "notices" => notices,
             "change" => change,
+            "contacts" => contacts,
+            "history" => history,
+            "filters" => filters,
             "frozenUntil" => credentials::frozen_until(&user),
         },
     ))
@@ -90,6 +137,7 @@ pub async fn update_email(
 #[serde(rename_all = "camelCase")]
 struct PendingChange {
     id: String,
+    kind: String,
     stage: String,
     new_email: String,
     expires_at: Timestamp,
@@ -98,10 +146,13 @@ struct PendingChange {
 pub async fn update_password(
     auth: Auth<User>,
     Authenticated(user): Authenticated<User>,
-    request: Request,
+    valid: ValidRequest<UpdatePassword>,
 ) -> laravel::Result<Redirect> {
-    let form: UpdatePassword = request.validate().await?;
+    let (form, request) = valid.into_parts();
     let device = request.cookie(sign_in::DEVICE_COOKIE);
+    if !hash::check(&form.current_password, &user.password).await {
+        invalid!(current_password => lang::get!("credentials.wrong_password"));
+    }
     if passwords::matches_account(form.password.as_str(), &user).await? {
         invalid!(password => lang::get!("password.same_as_login"));
     }

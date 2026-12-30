@@ -93,6 +93,8 @@ kinds! {
     RecoveryCodesRegenerated => "recovery_codes_regenerated", Security;
     RecoveryCodeUsed => "recovery_code_used", Security;
     EmailChanged => "email_changed", Security;
+    BackupAdded => "backup_added", Security;
+    BackupRemoved => "backup_removed", Security;
     HandleDisputeFiled => "handle_dispute_filed", Security;
     Reply => "reply", Replies;
     ThreadReply => "thread_reply", Replies;

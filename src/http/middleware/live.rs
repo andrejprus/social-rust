@@ -30,3 +30,16 @@ pub async fn throttle_registration(request: Request, next: Next) -> laravel::Res
 
     limit.handle(request, next).await
 }
+
+/// Credential forms: checking a new value as it is typed does not use up the attempts to send it.
+/// Starting a change and everything that mails or checks a code share the other allowance.
+#[middleware]
+pub async fn throttle_credentials(request: Request, next: Next) -> laravel::Result<Response> {
+    let limit = if request.is_precognitive() {
+        Throttle::per_minute(LIVE_PER_MINUTE).bucket("live-checks")
+    } else {
+        Throttle::per_minute(6).bucket("email-change")
+    };
+
+    limit.handle(request, next).await
+}

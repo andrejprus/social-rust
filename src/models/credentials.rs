@@ -99,3 +99,49 @@ impl AccountChangeFactory {
         self.state(|change, _| change.expires_at(laravel::now() - 1.minutes()))
     }
 }
+
+/// Another way to reach the owner: a backup address or a phone number.
+#[model]
+pub struct AccountContact {
+    pub id: u64,
+    pub user_id: u64,
+    /// `backup_email` or `phone`.
+    pub kind: String,
+    #[serde(skip)]
+    pub value: String,
+    pub verified_at: Option<Timestamp>,
+    pub code_version: i64,
+    pub code_sent_at: Option<Timestamp>,
+    pub sent_version: Option<i64>,
+    pub bounced_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+pub const BACKUP_EMAIL: &str = "backup_email";
+pub const PHONE: &str = "phone";
+
+#[factory(AccountContact)]
+pub struct AccountContactFactory;
+
+/// A backup address waiting for its code. Set `user_id`.
+impl AccountContactFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<AccountContact> {
+        create!(AccountContact {
+            user_id: 0_u64,
+            kind: BACKUP_EMAIL,
+            value: fake.unique().email(),
+            code_version: 1_i64,
+            code_sent_at: Some(laravel::now().timestamp()),
+            sent_version: Some(1_i64),
+        })
+    }
+
+    pub fn verified(self) -> Self {
+        self.state(|contact, _| contact.verified_at(Some(laravel::now().timestamp())))
+    }
+
+    pub fn bounced(self) -> Self {
+        self.state(|contact, _| contact.bounced_at(Some(laravel::now().timestamp())))
+    }
+}

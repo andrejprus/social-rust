@@ -2,8 +2,10 @@
 //! then from the new one; until both agree the old address stays the login.
 
 mod codes;
+mod contacts;
 mod delivery;
 mod disputes;
+mod history;
 
 use laravel::auth::events::EmailVerified;
 use laravel::model::{create, update};
@@ -16,10 +18,18 @@ use crate::domain::notifications::push;
 use crate::domain::password_reset;
 use crate::domain::security::{self, SecurityEvent};
 use crate::domain::sessions::{self, Reason};
-use crate::models::{AccountChange, ChangeStage, LoginDevice, User};
+use crate::models::{AccountChange, AccountContact, BACKUP_EMAIL, ChangeStage, LoginDevice, User};
 
-pub use delivery::{EmailChangeCodeMail, EmailReplacedMail, SendChangeCode, SendReplacedNotice};
+pub use contacts::{
+    Contact, Proof, add as add_contact, code_of_contact, find as find_contact, is_phone, masked_phone,
+    of as contacts_of, remove as remove_contact, resend_code, swap, verify as verify_contact,
+};
+pub use delivery::{
+    ContactCodeMail, EmailChangeCodeMail, EmailReplacedMail, SendBackupNotice, SendChangeCode, SendContactCode,
+    SendReplacedNotice,
+};
 pub use disputes::{disputable, dispute, frozen_until, is_reserved};
+pub use history::{Entry, Filters, History, history, history_count};
 
 fn now() -> Timestamp {
     laravel::now().timestamp()
@@ -106,22 +116,27 @@ async fn send_code(change: &AccountChange) -> laravel::Result<()> {
 /// Starts a change to `email`, giving up any earlier one. Whether the address is free is looked
 /// at only when a mail would go to it, so that nothing here tells.
 pub async fn start(user: &User, email: &str) -> laravel::Result<AccountChange> {
-    let hours = laravel::config().section::<SecurityConfig>().email_change_hours.max(1);
     // An address nobody has proved cannot be asked to agree.
     let stage = match user.email_verified_at {
         Some(_) => ChangeStage::AwaitOld,
         None => ChangeStage::AwaitNew,
     };
 
+    open(user, "email", stage, email).await
+}
+
+async fn open(user: &User, kind: &str, stage: ChangeStage, new: &str) -> laravel::Result<AccountChange> {
+    let hours = laravel::config().section::<SecurityConfig>().email_change_hours.max(1);
+
     let change = db::transaction(async |_| {
         cancel_open(user.id).await?;
         create!(AccountChange {
             public_id: str::random(32),
             user_id: user.id,
-            kind: "email",
+            kind: kind,
             stage: stage.as_str(),
             old_value: user.email.clone(),
-            new_value: email,
+            new_value: new,
             code_version: 1_i64,
             code_sent_at: now(),
             expires_at: now() + hours.hours(),
@@ -188,7 +203,8 @@ pub async fn confirm(change: &AccountChange, code: &str, keep: Keep<'_>) -> lara
         return Ok(Outcome::Wrong);
     }
 
-    if change.stage == ChangeStage::AwaitNew.as_str() {
+    // A backup address was proved when it was added: the present one agreeing is enough.
+    if change.stage == ChangeStage::AwaitNew.as_str() || change.kind == "email_swap" {
         return complete(change, keep).await;
     }
     let advanced = update!(
@@ -215,12 +231,14 @@ pub async fn confirm(change: &AccountChange, code: &str, keep: Keep<'_>) -> lara
 async fn complete(change: &AccountChange, keep: Keep<'_>) -> laravel::Result<Outcome> {
     let (outcome, confirmed_first) = db::transaction(async |_| {
         // Claimed first: from here the write lock is held, so nobody takes the address meanwhile.
+        let swapping = change.kind == "email_swap";
         let claimed = update!(
             AccountChange::query()
                 .filter(AccountChange::id.eq(change.id))
-                .filter(AccountChange::stage.eq(ChangeStage::AwaitNew.as_str()))
+                .filter(AccountChange::stage.eq(change.stage.clone()))
                 .filter(AccountChange::code_version.eq(change.code_version)) {
                 stage: ChangeStage::Completed.as_str(),
+                old_confirmed_at: change.old_confirmed_at.or_else(|| swapping.then(now)),
                 completed_at: Some(now()),
             }
         )
@@ -231,7 +249,17 @@ async fn complete(change: &AccountChange, keep: Keep<'_>) -> laravel::Result<Out
         let mut user = User::find_or_fail(change.user_id).await?;
         let was_verified = user.email_verified_at.is_some();
         // The login moved since, or the present address was never asked though it could be.
-        let overtaken = user.email != change.old_value || (change.old_confirmed_at.is_none() && was_verified);
+        let owner = user.id;
+        let backup = || {
+            AccountContact::query()
+                .filter(AccountContact::user_id.eq(owner))
+                .filter(AccountContact::kind.eq(BACKUP_EMAIL))
+                .filter(AccountContact::value.eq(change.new_value.clone()))
+        };
+        let overtaken = user.email != change.old_value
+            || (!swapping && change.old_confirmed_at.is_none() && was_verified)
+            // A swap needs its backup address still there and still proved.
+            || (swapping && !backup().filter(AccountContact::verified_at.is_not_null()).exists().await?);
         let refused = if overtaken {
             Some((ChangeStage::Cancelled, Outcome::Closed))
         } else if is_taken(&change.new_value, user.id).await? {
@@ -274,6 +302,8 @@ async fn complete(change: &AccountChange, keep: Keep<'_>) -> laravel::Result<Out
         .await?;
         push::detach_others(user.id, keep.device).await?;
         password_reset::cancel_open(user.id).await?;
+        // The login is no backup of itself.
+        backup().delete().await?;
 
         if was_verified {
             security::tell(&user, SecurityEvent::EmailReplaced).await?;
@@ -286,6 +316,17 @@ async fn complete(change: &AccountChange, keep: Keep<'_>) -> laravel::Result<Out
             .await?;
         } else {
             security::note(&user, SecurityEvent::EmailReplaced).await?;
+        }
+        if swapping {
+            // Told first, so that the address left hears of it once.
+            create!(AccountContact {
+                user_id: user.id,
+                kind: BACKUP_EMAIL,
+                value: change.old_value.clone(),
+                verified_at: Some(now()),
+                code_version: 1_i64,
+            })
+            .await?;
         }
 
         Ok::<_, laravel::Error>((Outcome::Completed, (!was_verified).then_some(user)))

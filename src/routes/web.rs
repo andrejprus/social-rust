@@ -4,12 +4,12 @@ use laravel::prelude::*;
 
 use crate::http::middleware::{
     changes_relations, one_at_a_time, require_current_terms, require_fresh_password, require_friends_module,
-    require_onboarded, require_open_credentials, throttle_live_checks, throttle_registration,
+    require_onboarded, require_open_credentials, throttle_credentials, throttle_live_checks, throttle_registration,
 };
 
 use crate::http::handlers::{
     account, alert_rules, auth, avatar, blocks, change_confirmations, change_disputes, circles, comment_marks,
-    comments, confirmation, consent, discussions, email_changes, feed, feed_choices, feed_reads, feed_rules,
+    comments, confirmation, consent, contacts, discussions, email_changes, feed, feed_choices, feed_reads, feed_rules,
     feed_set_covers, feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources, follows,
     friend_requests, friend_settings, friends, handle, insights, introductions, invitation_landing, invitations, name,
     navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read,
@@ -156,6 +156,7 @@ fn invited(route: &mut Router) {
 /// must have been confirmed lately. The pages ask too, before anything is typed into them.
 fn sensitive(route: &mut Router) {
     route.get("/settings/security", account::security);
+    route.get("/settings/changes/count", account::history_count);
     // Giving up a change is never refused.
     route.delete("/settings/changes/{id}", email_changes::destroy);
     route
@@ -168,16 +169,36 @@ fn sensitive(route: &mut Router) {
 
 /// How the account is entered, or whether it exists: refused while a dispute freezes it.
 fn credential_changes(route: &mut Router) {
-    // Starting a change and everything that mails or checks a code share one allowance.
-    let email = || Throttle::per_minute(6).bucket("email-change");
-    route.put("/settings/email", account::update_email).middleware(email());
+    route
+        .put("/settings/email", account::update_email)
+        .middleware(throttle_credentials)
+        .precognitive();
     route
         .post("/settings/changes/{id}/confirmation", change_confirmations::store)
-        .middleware(email());
+        .middleware(throttle_credentials);
     route
         .post("/settings/changes/{id}/code", email_changes::resend)
-        .middleware(email());
-    route.put("/settings/password", account::update_password);
+        .middleware(throttle_credentials);
+    route
+        .post("/settings/contacts", contacts::store)
+        .middleware(throttle_credentials)
+        .precognitive();
+    route
+        .post("/settings/contacts/{id}/code", contacts::resend)
+        .middleware(throttle_credentials);
+    route
+        .post("/settings/contacts/{id}/verification", contacts::verify)
+        .middleware(throttle_credentials);
+    route
+        .put("/settings/contacts/{id}/primary", contacts::primary)
+        .middleware(throttle_credentials);
+    route
+        .delete("/settings/contacts/{id}", contacts::destroy)
+        .middleware(throttle_credentials);
+    route
+        .put("/settings/password", account::update_password)
+        .middleware(throttle_live_checks)
+        .precognitive();
     route.post("/settings/two-factor", two_factor::enable);
     route.post("/settings/two-factor/confirm", two_factor::confirm);
     route.post(
