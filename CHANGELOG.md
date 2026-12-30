@@ -1,8 +1,15 @@
 # Changelog
 
-**Current version 04.74**
+**Current version 04.76**
 
 ## 2026-12-30
+
+### Privacy
+
+- **04.76** · A command, avatars:clean, writes photos stored earlier anew without that data
+- **04.75** · Profile photos are re-encoded on upload, so no location or camera data is stored with them
+- **04.19** · The list of excluded people shows a placeholder whenever it is being read again
+- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 ### Setup
 
@@ -105,11 +112,6 @@
 
 - **04.40** · Mail can be sent through an external server over TLS with a login
 - **04.20** · Mail that has no formatted version is sent as plain text, so it no longer arrives blank in programs that prefer formatted mail
-
-### Privacy
-
-- **04.19** · The list of excluded people shows a placeholder whenever it is being read again
-- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 ### Following
 

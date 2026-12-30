@@ -101,7 +101,7 @@ In the list by newest, with no narrowing by source, format, period or language, 
 
 ## Privacy
 
-One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are served by the application itself, under the same rule as the profile card, never from a public folder.
+One access rule decides who sees what: it lives in `src/domain/privacy`, both as a check of a single record and as a query condition. A refusal wins over a permission, a stored setting that is not recognised shows nothing, and only visible accounts are shown to others. Profile photos are re-encoded without their location and camera data, turned the way they were taken, and served by the application itself, under the same rule as the profile card, never from a public folder. An installation that holds photos uploaded before this runs `cargo run -- avatars:clean` once; it can be repeated, and it names the accounts whose file it could not read and left as it was.
 
 Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the profile, with filters. There the owner excludes particular people, checks what a chosen person sees and why, and turns on limited mode, which keeps everyone who is not a friend to the name, handle and photo. Every change that would show more to anybody is confirmed with the numbers first. The numbers are also shown while the audiences are first chosen in the questionnaire. Exclusions and the person check work by handle for any account, including one that hides its own card; nothing of that card is revealed.
 
@@ -231,9 +231,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.74**
+**Current version 04.76**
 
 ### 2026-12-30
+
+#### Privacy
+
+- **04.76** · A command, avatars:clean, writes photos stored earlier anew without that data
+- **04.75** · Profile photos are re-encoded on upload, so no location or camera data is stored with them
+- **04.19** · The list of excluded people shows a placeholder whenever it is being read again
+- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 #### Setup
 
@@ -336,11 +343,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 - **04.40** · Mail can be sent through an external server over TLS with a login
 - **04.20** · Mail that has no formatted version is sent as plain text, so it no longer arrives blank in programs that prefer formatted mail
-
-#### Privacy
-
-- **04.19** · The list of excluded people shows a placeholder whenever it is being read again
-- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 #### Following
 

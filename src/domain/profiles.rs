@@ -4,13 +4,14 @@ use laravel::db;
 use laravel::http::UploadedFile;
 use laravel::model::update;
 use laravel::storage;
+use laravel::stream::TryStreamExt;
 use laravel::time::civil::Date;
 use serde::Serialize;
 
 use crate::domain::privacy::profile::{Exceptions, ProfilePart, ProfileRules, may_see_card, stored};
 use crate::domain::privacy::reach::{self, Widening};
 use crate::domain::privacy::{self, Relation};
-use crate::domain::{accounts, blocking, handles, names};
+use crate::domain::{accounts, blocking, handles, media, names};
 use crate::models::{AVATAR_DISK, AVATAR_PATH, Audience, NameOrder, Profile, User};
 
 /// Whether `handle` is a valid key, already lowercase. The rules live in `domain::handles`.
@@ -129,13 +130,75 @@ pub async fn may_see_photo(path: &str, visitor: Option<u64>) -> laravel::Result<
     may_see_card(&owner, visitor).await
 }
 
-/// Stores the new photo and removes the one it replaces.
-pub async fn set_avatar(user: &mut User, photo: &UploadedFile) -> laravel::Result<()> {
-    let previous = user.avatar.clone();
-    let path = photo.store("users").disk(AVATAR_DISK).await?;
-    update!(user { avatar: path }).await?;
+/// Where a photo that was written anew lies. The mark tells [`clean_avatars`] to leave it be.
+const CLEAN_AVATAR: &str = "users/clean-";
 
-    delete_avatar_file(previous).await
+/// Writes a photo anew, without its metadata; `None` if it is not a picture that can be kept.
+async fn keep_avatar(bytes: Vec<u8>) -> laravel::Result<Option<String>> {
+    let stem = format!("{CLEAN_AVATAR}{}", laravel::str::random(24));
+
+    Ok(media::keep_on(AVATAR_DISK, &stem, bytes).await?.map(|kept| kept.path))
+}
+
+/// Stores the new photo and removes the one it replaces; `false` if the file is not a picture
+/// that can be kept.
+pub async fn set_avatar(user: &mut User, photo: &UploadedFile) -> laravel::Result<bool> {
+    let previous = user.avatar.clone();
+    let Some(path) = keep_avatar(photo.bytes().await?.to_vec()).await? else {
+        return Ok(false);
+    };
+    let saved = update!(user { avatar: path.clone() }).await;
+    // A row that could not be written must not leave a file behind.
+    if saved.is_err() {
+        delete_avatar_file(Some(path)).await?;
+    }
+    saved?;
+    delete_avatar_file(previous).await?;
+
+    Ok(true)
+}
+
+/// What [`clean_avatars`] did.
+#[derive(Debug, Default)]
+pub struct Cleaned {
+    pub rewritten: usize,
+    /// The accounts whose photo is missing or cannot be read; theirs is left as it was.
+    pub unreadable: Vec<u64>,
+}
+
+/// Writes anew the photos that were stored as they were uploaded. Safe to repeat.
+pub async fn clean_avatars() -> laravel::Result<Cleaned> {
+    let disk = storage::disk(AVATAR_DISK)?;
+    let mut done = Cleaned::default();
+    let mut users = User::query().filter(User::avatar.is_not_null()).lazy_by_id(100);
+    while let Some(user) = users.try_next().await? {
+        let Some(old) = user.avatar.filter(|path| !path.starts_with(CLEAN_AVATAR)) else {
+            continue;
+        };
+        let new = match disk.exists(&old).await? {
+            true => keep_avatar(disk.get(&old).await?.to_vec()).await?,
+            false => None,
+        };
+        let Some(new) = new else {
+            done.unreadable.push(user.id);
+            continue;
+        };
+        // Only where the photo is still the one read: its owner may have changed it meanwhile.
+        let replaced = User::query()
+            .filter(User::id.eq(user.id))
+            .filter(User::avatar.eq(old.as_str()))
+            .update()
+            .avatar(new.clone())
+            .await?;
+        if replaced == 0 {
+            delete_avatar_file(Some(new)).await?;
+        } else {
+            delete_avatar_file(Some(old)).await?;
+            done.rewritten += 1;
+        }
+    }
+
+    Ok(done)
 }
 
 pub async fn remove_avatar(user: &mut User) -> laravel::Result<()> {

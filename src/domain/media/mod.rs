@@ -94,10 +94,15 @@ pub struct Stored {
     pub hash: String,
 }
 
-/// Writes an upload anew and stores it as `stem` with the extension of its format; `None` if
-/// it is not a picture that can be kept. The one way an uploaded or fetched picture reaches
-/// the disk. Call outside a transaction: it works on files.
+/// [`keep_on`] the disk of attached pictures.
 pub async fn keep(stem: &str, bytes: Vec<u8>) -> laravel::Result<Option<Stored>> {
+    keep_on(MEDIA_DISK, stem, bytes).await
+}
+
+/// Writes an upload anew and stores it on `disk` as `stem` with the extension of its format;
+/// `None` if it is not a picture that can be kept. The one way an uploaded or fetched picture
+/// reaches a disk. Call outside a transaction: it works on files.
+pub async fn keep_on(disk: &str, stem: &str, bytes: Vec<u8>) -> laravel::Result<Option<Stored>> {
     let encoded = tokio::task::spawn_blocking(move || reencode(&bytes))
         .await
         .map_err(std::io::Error::other)?;
@@ -112,7 +117,7 @@ pub async fn keep(stem: &str, bytes: Vec<u8>) -> laravel::Result<Option<Stored>>
         size: i64::try_from(encoded.bytes.len()).unwrap_or(i64::MAX),
         hash: content_hash(&encoded.bytes),
     };
-    storage::disk(MEDIA_DISK)?.put(&stored.path, encoded.bytes).await?;
+    storage::disk(disk)?.put(&stored.path, encoded.bytes).await?;
 
     Ok(Some(stored))
 }

@@ -1,3 +1,4 @@
+mod clean_avatars;
 mod dispatch_posts;
 mod expire_friend_requests;
 mod inspire;

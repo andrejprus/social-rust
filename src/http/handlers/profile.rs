@@ -136,7 +136,9 @@ pub async fn update_avatar(
     Valid(form): Valid<UpdateAvatar>,
 ) -> laravel::Result<Redirect> {
     ensure_can_publish(&user)?;
-    profiles::set_avatar(&mut user, &form.avatar).await?;
+    if !profiles::set_avatar(&mut user, &form.avatar).await? {
+        return Err(invalid("avatar", lang::get!("posts.picture_unreadable")));
+    }
 
     Ok(Redirect::back().with("status", lang::get!("flash.avatar_saved")))
 }
