@@ -86,7 +86,10 @@ export function PushPanel({ push }: { push: Push }) {
                 setAsking(false);
                 return;
             }
-            const subscription = await subscribeBrowser(push.publicKey);
+            const dead = push.registrations.some(
+                (row) => row.expired && own.state === 'known' && row.mark === own.mark,
+            );
+            const subscription = await subscribeBrowser(push.publicKey, dead);
             const { endpoint, keys } = subscription.toJSON();
             router.post(
                 '/notifications/push',
@@ -180,7 +183,7 @@ export function PushPanel({ push }: { push: Push }) {
         if (own.permission === 'denied') {
             return (
                 <p role="status" className="muted">
-                    {t('push.denied')}
+                    {t(`push.denied_${browserName(navigator.userAgent)}`)}
                 </p>
             );
         }
@@ -250,8 +253,13 @@ export function PushPanel({ push }: { push: Push }) {
                                         icon: 'mobile' as const,
                                     }))}
                                     value={row.vibration}
+                                    busy={action.running === `vibration-${row.id}`}
                                     onChange={(vibration) =>
-                                        router.put(`/notifications/push/${row.id}`, { vibration }, quiet)
+                                        router.put(
+                                            `/notifications/push/${row.id}`,
+                                            { vibration },
+                                            action.track(`vibration-${row.id}`, quiet),
+                                        )
                                     }
                                 />
                                 <div className="flex flex-wrap gap-2">

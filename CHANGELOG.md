@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 04.86**
+**Current version 04.88**
 
 ## 2026-12-30
 
 ### Notifications
 
+- **04.88** · A browser whose push address stopped working gets a new one when connected again, and blocked notifications come with steps for that browser
+- **04.87** · A push alert is shown without waiting for its receipt to reach the server
 - **04.86** · Signing out or changing the password detaches the browsers concerned
 - **04.85** · A pushed notification opens the event, marks it read or postpones it, and closes once it is read in the portal
 - **04.84** · Browsers can be registered for push notifications, tested, set to vibrate and removed, once push is turned on

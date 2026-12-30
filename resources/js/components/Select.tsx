@@ -4,6 +4,7 @@ import { useDismiss } from '../lib/control';
 import { useT } from '../lib/i18n';
 import { AppIcon, type IconName } from './AppIcon';
 import { ClearButton, errorId, FieldShell } from './FieldShell';
+import { Spinner } from './Loading';
 
 export interface Option {
     value: string;
@@ -21,6 +22,7 @@ export function Select({
     error,
     icon,
     disabled = false,
+    busy = false,
 }: {
     label: string;
     name?: string;
@@ -30,6 +32,8 @@ export function Select({
     error?: string;
     icon: IconName;
     disabled?: boolean;
+    /** While the choice is being saved. */
+    busy?: boolean;
 }) {
     const t = useT();
     const id = useId();
@@ -109,7 +113,8 @@ export function Select({
                         type="button"
                         role="combobox"
                         className="input select-button"
-                        disabled={disabled}
+                        disabled={disabled || busy}
+                        aria-busy={busy || undefined}
                         aria-haspopup="listbox"
                         aria-expanded={open}
                         aria-controls={`${id}-list`}
@@ -125,7 +130,7 @@ export function Select({
                         onKeyDown={onKeyDown}
                     >
                         <span className="truncate">{selected?.label ?? t('select.placeholder')}</span>
-                        <AppIcon name="expand" />
+                        {busy ? <Spinner /> : <AppIcon name="expand" />}
                     </button>
                     {/* Only a list with an empty choice can be cleared. */}
                     {value !== '' && !disabled && options.some((option) => option.value === '') && (

@@ -30,8 +30,14 @@ const change = (method, url, body) =>
         body: JSON.stringify(body ?? {}),
     }).catch(() => undefined);
 
-async function arrived(data) {
-    if (data.receipt) await change('POST', '/notifications/push/receipts', { receipt: data.receipt });
+/** A slow or failed receipt never holds up the alert: the two run beside each other. */
+const arrived = (data) =>
+    Promise.all([
+        alert(data),
+        data.receipt ? change('POST', '/notifications/push/receipts', { receipt: data.receipt }) : undefined,
+    ]);
+
+async function alert(data) {
     const open = await windows();
     open.forEach((client) => client.postMessage({ type: 'push' }));
     // What is being looked at needs no alert. Only a focused window may stand in for one.

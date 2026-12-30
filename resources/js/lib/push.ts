@@ -45,11 +45,18 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
     return (await registration?.pushManager.getSubscription()) ?? null;
 }
 
-/** Registers the worker and subscribes, keeping a subscription the browser already holds. */
-export async function subscribeBrowser(publicKey: string): Promise<PushSubscription> {
+/**
+ * Registers the worker and subscribes, keeping a subscription the browser already holds unless
+ * `renew` says that its address no longer works.
+ */
+export async function subscribeBrowser(publicKey: string, renew = false): Promise<PushSubscription> {
     await navigator.serviceWorker.register(WORKER);
     const registration = await navigator.serviceWorker.ready;
-    const held = await registration.pushManager.getSubscription();
+    let held = await registration.pushManager.getSubscription();
+    if (held && renew) {
+        await held.unsubscribe();
+        held = null;
+    }
     return (
         held ?? registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) })
     );
