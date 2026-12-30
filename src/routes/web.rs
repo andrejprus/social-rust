@@ -14,8 +14,8 @@ use crate::http::handlers::{
     follows, friend_requests, friend_settings, friends, handle, introductions, name, navigation_preferences,
     onboarding, pages, passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards,
     post_mentions, post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts,
-    privacy_reach, profile, promotions, reaction_items, reaction_sets, reaction_settings, reactions, recovery, starter_sets, thread_follows,
-    thread_settings, two_factor, verification,
+    privacy_reach, profile, promotions, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
+    starter_sets, thread_follows, thread_settings, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {

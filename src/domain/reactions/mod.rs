@@ -221,7 +221,12 @@ fn set_apart(tally: &mut Tally, author: &[String]) {
 
 /// What the author of `post` gave to each target, where they let `viewer` know it. Asked
 /// every time, never cached: who may see it can change at any moment.
-async fn authors_signs(viewer: u64, post: &Post, kind: &str, ids: &[u64]) -> laravel::Result<HashMap<u64, Vec<String>>> {
+async fn authors_signs(
+    viewer: u64,
+    post: &Post,
+    kind: &str,
+    ids: &[u64],
+) -> laravel::Result<HashMap<u64, Vec<String>>> {
     let author = post.author_id;
     let given: Vec<Reaction> = Reaction::query()
         .filter(Reaction::user_id.eq(author))
@@ -346,7 +351,14 @@ pub async fn summary_of(viewer: u64, target: &Target, multiple: bool) -> laravel
         .remove(&target.id)
         .unwrap_or_default();
 
-    Ok(summary(tally(viewer, &rows), &prefs, &under, viewer, &target.post, author))
+    Ok(summary(
+        tally(viewer, &rows),
+        &prefs,
+        &under,
+        viewer,
+        &target.post,
+        author,
+    ))
 }
 
 /// Gives or takes back a sign. The wanted state is named, so sending it twice changes

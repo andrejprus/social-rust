@@ -217,12 +217,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.48**
+**Current version 04.49**
 
 ### 2026-12-30
 
 #### Reactions
 
+- **04.49** · Signs keep the order you give them, a new version that no longer suits a kind of post is passed over for it, and the reason a set cannot be published is shown
 - **04.48** · Designers can make sets of their own signs, preview them, give them to posts and publish new versions
 - **04.47** · The post author's reaction is shown apart from the others where the author lets you see it
 - **04.46** · A post keeps the reaction set it was published with, and a holiday set can be offered between two dates

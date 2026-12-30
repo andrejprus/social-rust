@@ -8,9 +8,9 @@ use laravel::db::{self, col};
 use laravel::model::{create, update};
 use laravel::storage;
 use laravel::time::Timestamp;
+use laravel::time::ToSpan;
 use laravel::time::civil::Date;
 use laravel::time::tz::TimeZone;
-use laravel::time::ToSpan;
 
 use super::assets::{self, Badge};
 use super::offer::{self, kind};
@@ -20,9 +20,7 @@ use crate::domain::media;
 use crate::domain::onboarding;
 use crate::domain::posts::audience;
 use crate::domain::shared::{self, Source};
-use crate::models::{
-    MEDIA_DISK, Post, PostReactionSet, ReactionItem, ReactionSet, ReactionSetAssignment, User,
-};
+use crate::models::{MEDIA_DISK, Post, PostReactionSet, ReactionItem, ReactionSet, ReactionSetAssignment, User};
 
 pub const KINDS: [&str; 4] = ["text", "image", "mixed", "poll"];
 pub const MAX_NAME: usize = 60;
@@ -91,7 +89,12 @@ fn told(description: &Description) -> Result<Told, Refused> {
         .copied()
         .filter(|kind| description.post_types.iter().any(|chosen| chosen == kind))
         .collect();
-    if post_types.is_empty() || description.post_types.iter().any(|chosen| !KINDS.contains(&chosen.as_str())) {
+    if post_types.is_empty()
+        || description
+            .post_types
+            .iter()
+            .any(|chosen| !KINDS.contains(&chosen.as_str()))
+    {
         return Err(Refused::Kinds);
     }
 
@@ -251,7 +254,11 @@ pub async fn add_item(set: &ReactionSet, label: &str, bytes: Vec<u8>) -> Done<Ve
     if held.iter().any(|item| item.image_hash == hash) {
         return Ok(Err(Refused::Repeated));
     }
-    if small_badges(&held).await?.iter().any(|other| assets::alike(&small, other)) {
+    if small_badges(&held)
+        .await?
+        .iter()
+        .any(|other| assets::alike(&small, other))
+    {
         return Ok(Err(Refused::Alike));
     }
     let path = format!("badges/{}.png", laravel::str::random(24));
@@ -296,7 +303,10 @@ pub async fn remove_item(set: &mut ReactionSet, mut item: ReactionItem) -> Done<
     if set.published_at.is_none() {
         let path = item.image_path.clone();
         if set.neutral_key.as_deref() == Some(item.key.as_str()) {
-            update!(set { neutral_key: None::<String> }).await?;
+            update!(set {
+                neutral_key: None::<String>
+            })
+            .await?;
         }
         item.delete().await?;
         let shared_file = ReactionItem::query()
@@ -326,19 +336,35 @@ pub async fn remove_item(set: &mut ReactionSet, mut item: ReactionItem) -> Done<
     Ok(Ok(()))
 }
 
-/// Names the signs of the quick bar, in their order. The same list again changes nothing.
-pub async fn quick_bar(set: &ReactionSet, keys: &[String]) -> Done<()> {
+/// Names the signs of the quick bar, in their order, and may name the order of all the signs
+/// offered. Only how they are shown changes, so a published version takes it too, and the
+/// same lists again change nothing.
+pub async fn arrange(set: &ReactionSet, quick: &[String], order: &[String]) -> Done<()> {
     let held = items(set.id).await?;
-    let distinct: HashSet<&String> = keys.iter().collect();
-    let offered = |key: &String| held.iter().any(|item| &item.key == key && item.retired_at.is_none());
-    if keys.len() > MAX_QUICK || distinct.len() != keys.len() || !keys.iter().all(offered) {
+    let offered = |keys: &[String]| {
+        let distinct: HashSet<&String> = keys.iter().collect();
+
+        distinct.len() == keys.len()
+            && keys
+                .iter()
+                .all(|key| held.iter().any(|item| &item.key == key && item.retired_at.is_none()))
+    };
+    if quick.len() > MAX_QUICK || !offered(quick) || !offered(order) {
         return Ok(Err(Refused::Quick));
     }
     db::transaction(async |_| {
         for mut item in items(set.id).await? {
-            let place = keys.iter().position(|key| *key == item.key).map(|at| at as i64);
-            if item.quick_position != place {
-                update!(item { quick_position: place }).await?;
+            let place = quick.iter().position(|key| *key == item.key).map(|at| at as i64);
+            let position = order
+                .iter()
+                .position(|key| *key == item.key)
+                .map_or(item.position, |at| at as i64 + 1);
+            if item.quick_position != place || item.position != position {
+                update!(item {
+                    quick_position: place,
+                    position: position,
+                })
+                .await?;
             }
         }
 
@@ -362,10 +388,16 @@ pub async fn publish(set: &mut ReactionSet) -> Done<()> {
     if active.len() < 2 {
         return Ok(Err(Refused::TooFew));
     }
-    if !active.iter().any(|item| set.neutral_key.as_deref() == Some(item.key.as_str())) {
+    if !active
+        .iter()
+        .any(|item| set.neutral_key.as_deref() == Some(item.key.as_str()))
+    {
         return Ok(Err(Refused::Neutral));
     }
-    update!(set { published_at: Some(laravel::now().timestamp()) }).await?;
+    update!(set {
+        published_at: Some(laravel::now().timestamp())
+    })
+    .await?;
     changed().await?;
 
     Ok(Ok(()))
@@ -395,7 +427,11 @@ pub async fn new_version(editor: u64, set: &ReactionSet) -> Done<u64> {
             created_by: Some(editor),
         })
         .await?;
-        for item in items(set.id).await?.into_iter().filter(|item| item.retired_at.is_none()) {
+        for item in items(set.id)
+            .await?
+            .into_iter()
+            .filter(|item| item.retired_at.is_none())
+        {
             create!(ReactionItem {
                 set_id: copy.id,
                 key: item.key,
@@ -421,7 +457,10 @@ pub async fn new_version(editor: u64, set: &ReactionSet) -> Done<u64> {
 pub async fn close(set: &ReactionSet) -> laravel::Result<()> {
     for mut version in versions(&set.key).await? {
         if version.closed_at.is_none() {
-            update!(version { closed_at: Some(laravel::now().timestamp()) }).await?;
+            update!(version {
+                closed_at: Some(laravel::now().timestamp())
+            })
+            .await?;
         }
     }
 

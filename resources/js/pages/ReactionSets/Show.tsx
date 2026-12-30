@@ -80,6 +80,8 @@ export default function ReactionSetPage({ set, items, versions, assignments, old
             <SetSigns set={set} items={items} limits={limits} errors={errors} />
             <ReactionSetPreview signs={active} most={limits.items} />
 
+            {/* What stops publishing is said beside the button that asks. */}
+            <ErrorText>{errors.set ?? errors.neutral}</ErrorText>
             <div className="flex flex-wrap gap-2">
                 {set.published ? (
                     <Button

@@ -4,14 +4,12 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use laravel::model::create;
+use laravel::model::{create, update};
 use serde::{Deserialize, Serialize};
 
 use super::{builtin, token};
 use crate::domain::shared::{self, Source};
-use crate::models::{
-    Post, PostFormat, PostReactionSet, PostTopic, ReactionItem, ReactionSet, ReactionSetAssignment,
-};
+use crate::models::{Post, PostFormat, PostReactionSet, PostTopic, ReactionItem, ReactionSet, ReactionSetAssignment};
 
 /// The name of a kind of post, as sets list them.
 pub fn kind(format: PostFormat) -> &'static str {
@@ -39,6 +37,9 @@ struct Published {
     id: u64,
     key: String,
     version: i64,
+    /// The kinds of post and the topic it is meant for.
+    kinds: String,
+    section: String,
     multiple: bool,
     /// What the picker shows, the quick bar first.
     offered: Vec<String>,
@@ -111,6 +112,8 @@ async fn load() -> laravel::Result<Shelf> {
                 id: set.id,
                 key: set.key.clone(),
                 version: set.version,
+                kinds: set.post_types.clone(),
+                section: set.section.clone(),
                 multiple: set.allows_multiple,
                 offered: own()
                     .filter(|item| item.retired_at.is_none())
@@ -142,7 +145,14 @@ async fn load() -> laravel::Result<Shelf> {
 async fn shelf() -> laravel::Result<Shelf> {
     let sources = [Source::ReactionSets];
 
-    shared::remember(shared::EVERYONE, "reaction-shelf", &sources, shared::CHOICES_MINUTES, load).await
+    shared::remember(
+        shared::EVERYONE,
+        "reaction-shelf",
+        &sources,
+        shared::CHOICES_MINUTES,
+        load,
+    )
+    .await
 }
 
 /// Every sign of every published set by its token, for a browser to draw them.
@@ -170,19 +180,17 @@ async fn topics(post: u64) -> laravel::Result<Vec<String>> {
         .collect())
 }
 
-/// Keeps with a post being published the set new posts of its kind and topic are given now.
-/// Call inside the transaction that publishes it; a post that has one keeps it.
-pub async fn pin(post: &Post) -> laravel::Result<()> {
-    if PostReactionSet::first_where(PostReactionSet::post_id.eq(post.id))
-        .await?
-        .is_some()
-    {
-        return Ok(());
-    }
-    let topics = topics(post.id).await?;
+/// Whether a version still serves posts of this kind.
+fn serves(post_types: &str, kind: &str) -> bool {
+    post_types.split(',').any(|served| served == kind)
+}
+
+/// The set new posts of this kind and topics keep now: the latest published version of the
+/// assigned set that is still meant for them.
+async fn lasting(kind: &str, topics: &[String]) -> laravel::Result<Option<u64>> {
     let now = laravel::now().timestamp().as_second();
     let lasting: Vec<Given> = ReactionSetAssignment::query()
-        .filter(ReactionSetAssignment::post_type.eq(kind(post.format)))
+        .filter(ReactionSetAssignment::post_type.eq(kind))
         .filter(ReactionSetAssignment::ends_at.is_null())
         .get()
         .await?
@@ -190,25 +198,57 @@ pub async fn pin(post: &Post) -> laravel::Result<()> {
         .map(given)
         .filter(|given| given.starts <= now)
         .collect();
-    let Some(found) = chosen(lasting.iter().filter(|given| fits(given, kind(post.format), &topics))) else {
-        return Ok(());
+    let Some(found) = chosen(lasting.iter().filter(|given| fits(given, kind, topics))) else {
+        return Ok(None);
     };
     let Some(assigned) = ReactionSet::find(found.set).await? else {
-        return Ok(());
+        return Ok(None);
     };
     // A republished set takes over for the posts that come after.
-    let latest = ReactionSet::query()
+    let versions: Vec<ReactionSet> = ReactionSet::query()
         .filter(ReactionSet::key.eq(assigned.key.clone()))
         .filter(ReactionSet::published_at.is_not_null())
         .order_by(ReactionSet::version.desc())
-        .first()
-        .await?;
-    if let Some(set) = latest {
-        create!(PostReactionSet {
-            post_id: post.id,
-            set_id: set.id,
+        .get()
+        .await?
+        .into_iter()
+        .collect();
+
+    Ok(versions
+        .iter()
+        .find(|set| serves(&set.post_types, kind) && set.section == found.section)
+        .map(|set| set.id))
+}
+
+/// Keeps with a post being published the set for posts of its kind and topics. Call inside
+/// the transaction that publishes it. A post published again keeps its set while that one
+/// still fits what the post has become.
+pub async fn pin(post: &Post) -> laravel::Result<()> {
+    let kind = kind(post.format);
+    let topics = topics(post.id).await?;
+    let held = PostReactionSet::first_where(PostReactionSet::post_id.eq(post.id)).await?;
+    if let Some(held) = &held
+        && ReactionSet::find(held.set_id).await?.is_some_and(|set| {
+            serves(&set.post_types, kind) && (set.section.is_empty() || topics.contains(&set.section))
         })
-        .await?;
+    {
+        return Ok(());
+    }
+    match (held, lasting(kind, &topics).await?) {
+        (Some(mut row), Some(set)) => {
+            update!(row { set_id: set }).await?;
+        }
+        (Some(row), None) => {
+            row.delete().await?;
+        }
+        (None, Some(set)) => {
+            create!(PostReactionSet {
+                post_id: post.id,
+                set_id: set,
+            })
+            .await?;
+        }
+        (None, None) => {}
     }
 
     Ok(())
@@ -254,15 +294,19 @@ pub async fn of(post: &Post) -> laravel::Result<Offer> {
     } else {
         Vec::new()
     };
-    let holiday = chosen(dated.into_iter().filter(|given| fits(given, kind(post.format), &topics)))
-        .and_then(|given| by_id.get(&given.set))
-        .and_then(|assigned| {
-            shelf
-                .sets
-                .iter()
-                .filter(|set| set.key == assigned.key)
-                .max_by_key(|set| set.version)
-        });
+    let fitting = dated
+        .into_iter()
+        .filter(|given| fits(given, kind(post.format), &topics));
+    let holiday = chosen(fitting).and_then(|given| {
+        let assigned = by_id.get(&given.set)?;
+
+        shelf
+            .sets
+            .iter()
+            .filter(|set| set.key == assigned.key && set.section == given.section)
+            .filter(|set| serves(&set.kinds, kind(post.format)))
+            .max_by_key(|set| set.version)
+    });
     let set = match holiday {
         Some(set) => Some(set),
         None => PostReactionSet::first_where(PostReactionSet::post_id.eq(post.id))

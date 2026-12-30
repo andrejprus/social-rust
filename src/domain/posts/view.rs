@@ -192,11 +192,9 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
 
     let out = matches!(post.stage, PostStage::Published | PostStage::Archived);
     let reactions = match viewer {
-        Some(viewer) if may_act && out => {
-            reactions::summaries(viewer, reactions::POST, &[post.id], post)
-                .await?
-                .remove(&post.id)
-        }
+        Some(viewer) if may_act && out => reactions::summaries(viewer, reactions::POST, &[post.id], post)
+            .await?
+            .remove(&post.id),
         _ => None,
     };
 

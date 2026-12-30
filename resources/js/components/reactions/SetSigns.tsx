@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { AppIcon } from '../AppIcon';
 import { ConfirmDialog, Dialog } from '../Dialog';
 import { FilePicker } from '../FilePicker';
-import { Form, FormCard } from '../Form';
+import { Form } from '../Form';
 import { SignMark } from './ReactionGlyph';
 import { SortableList } from '../SortableList';
 import { Button, ErrorText, Field } from '../ui';
@@ -42,15 +42,16 @@ export function quickAfter(before: string[], after: string[], quick: string[], m
     return after.slice(0, count);
 }
 
-/** The items as they would be with this quick bar, before the server says. */
-function arranged(items: Item[], quick: string[]): Item[] {
+/** The items as they would be with this quick bar and order, before the server says. */
+function arranged(items: Item[], quick: string[], order: string[]): Item[] {
     const placed = items.map((item) => {
         const at = quick.indexOf(item.key);
 
         return { ...item, quick: at < 0 ? null : at };
     });
+    const rank = (item: Item) => (item.quick === null ? quick.length + order.indexOf(item.key) : item.quick);
 
-    return placed.sort((one, other) => (one.quick ?? Infinity) - (other.quick ?? Infinity));
+    return placed.sort((one, other) => rank(one) - rank(other));
 }
 
 export function SetSigns({
@@ -73,10 +74,10 @@ export function SetSigns({
     const quick = active.filter((item) => item.quick !== null).map((item) => item.key);
     const options = { preserveScroll: true, preserveState: true, only: ['items', 'set', 'errors', 'status'] };
 
-    const save = (keys: string[]) => {
+    const save = (keys: string[], order: string[] = active.map((item) => item.key)) => {
         router
-            .optimistic<{ items: Item[] }>((props) => ({ items: arranged(props.items, keys) }))
-            .put(`/reaction-sets/${set.id}/quick`, { keys }, options);
+            .optimistic<{ items: Item[] }>((props) => ({ items: arranged(props.items, keys, order) }))
+            .put(`/reaction-sets/${set.id}/quick`, { keys, order }, options);
     };
     const remove = (item: Item) => {
         setBusy(true);
@@ -117,7 +118,7 @@ export function SetSigns({
                 {t('reaction_sets.signs')}
             </h2>
             <p className="muted">{t('reaction_sets.quick_hint', { max: limits.quick })}</p>
-            <ErrorText>{errors.keys ?? errors.set}</ErrorText>
+            <ErrorText>{errors.keys}</ErrorText>
             {active.length === 0 ? (
                 <p className="muted">{t('reaction_sets.no_signs')}</p>
             ) : (
@@ -129,7 +130,7 @@ export function SetSigns({
                     onReorder={(next) => {
                         const before = active.map((item) => item.key);
                         const after = next.map((item) => item.key);
-                        save(quickAfter(before, after, quick, limits.quick));
+                        save(quickAfter(before, after, quick, limits.quick), after);
                     }}
                 >
                     {(item) => (
@@ -237,8 +238,9 @@ function NewSign({ set }: { set: SetCard }) {
     const form = useForm<{ label: string; image: File | null }>({ label: '', image: null });
 
     return (
-        <FormCard
+        <Form
             title={t('reaction_sets.add_title')}
+            level={3}
             onSubmit={() =>
                 form.post(`/reaction-sets/${set.id}/items`, {
                     preserveScroll: true,
@@ -270,6 +272,6 @@ function NewSign({ set }: { set: SetCard }) {
             <Button icon="upload" busy={form.processing}>
                 {t('reaction_sets.add')}
             </Button>
-        </FormCard>
+        </Form>
     );
 }

@@ -9,6 +9,7 @@ use laravel::model::{create, update};
 use laravel::time::{Timestamp, ToSpan};
 
 use super::Demo;
+use crate::domain::onboarding;
 use crate::domain::reactions::sets::{self, Description};
 use crate::domain::reactions::{self, offer};
 use crate::models::{Post, PostReactionSet, Reaction, ReactionSet, ReactionSetAssignment, User};
@@ -56,15 +57,23 @@ const BLUE: [u8; 3] = [28, 126, 214];
 const GREEN: [u8; 3] = [47, 158, 68];
 const VIOLET: [u8; 3] = [156, 54, 181];
 
+fn described(name: &str, section: &str, allows_multiple: bool) -> Description {
+    Description {
+        name: name.to_owned(),
+        section: section.to_owned(),
+        post_types: sets::KINDS.iter().map(|kind| (*kind).to_owned()).collect(),
+        allows_multiple,
+    }
+}
+
 /// Makes a draft with these signs, the last of them the neutral one. Answers with the set,
 /// made now or before.
-async fn draft(editor: u64, request: &str, name: &str, signs: &[(&str, Shape, [u8; 3])]) -> laravel::Result<ReactionSet> {
-    let description = Description {
-        name: name.to_owned(),
-        section: String::new(),
-        post_types: sets::KINDS.iter().map(|kind| (*kind).to_owned()).collect(),
-        allows_multiple: false,
-    };
+async fn draft(
+    editor: u64,
+    request: &str,
+    description: Description,
+    signs: &[(&str, Shape, [u8; 3])],
+) -> laravel::Result<ReactionSet> {
     let id = sets::create(editor, &description, request)
         .await?
         .map_err(|refused| std::io::Error::other(format!("demo set refused: {refused:?}")))?;
@@ -82,15 +91,23 @@ async fn draft(editor: u64, request: &str, name: &str, signs: &[(&str, Shape, [u
     }
     if let Some(last) = sets::items(set.id).await?.last() {
         let neutral = last.key.clone();
-        update!(set { neutral_key: Some(neutral) }).await?;
+        update!(set {
+            neutral_key: Some(neutral)
+        })
+        .await?;
     }
 
     Ok(set)
 }
 
 async fn published(set: &mut ReactionSet) -> laravel::Result<()> {
-    let quick: Vec<String> = sets::items(set.id).await?.iter().take(2).map(|item| item.key.clone()).collect();
-    sets::quick_bar(set, &quick)
+    let quick: Vec<String> = sets::items(set.id)
+        .await?
+        .iter()
+        .take(2)
+        .map(|item| item.key.clone())
+        .collect();
+    sets::arrange(set, &quick, &[])
         .await?
         .and(sets::publish(set).await?)
         .map_err(|refused| std::io::Error::other(format!("demo set not published: {refused:?}")))?;
@@ -101,6 +118,7 @@ async fn published(set: &mut ReactionSet) -> laravel::Result<()> {
 async fn lasting(editor: u64, set: &ReactionSet, kind: &str) -> laravel::Result<()> {
     let given = ReactionSetAssignment::query()
         .filter(ReactionSetAssignment::post_type.eq(kind.to_owned()))
+        .filter(ReactionSetAssignment::section.eq(set.section.clone()))
         .filter(ReactionSetAssignment::ends_at.is_null())
         .exists()
         .await?;
@@ -166,7 +184,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         ("Trail", Shape::Ring, GREEN),
         ("Calm", Shape::Square, VIOLET),
     ];
-    let mut first = draft(editor, "demo-outdoors", "Outdoors", &signs).await?;
+    let mut first = draft(editor, "demo-outdoors", described("Outdoors", "", false), &signs).await?;
     if first.published_at.is_none() {
         published(&mut first).await?;
     }
@@ -177,7 +195,11 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
     }
     let mut second = sets::versions(&first.key).await?.remove(0);
     if second.published_at.is_none() {
-        if let Some(mut item) = sets::items(second.id).await?.into_iter().find(|item| item.label == "Trail") {
+        if let Some(mut item) = sets::items(second.id)
+            .await?
+            .into_iter()
+            .find(|item| item.label == "Trail")
+        {
             sets::relabel(&second, &mut item, "Long walk")
                 .await?
                 .map_err(|refused| std::io::Error::other(format!("demo caption refused: {refused:?}")))?;
@@ -202,7 +224,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         ("Frost", Shape::Diamond, BLUE),
         ("Quiet", Shape::Ring, VIOLET),
     ];
-    let mut holiday = draft(editor, "demo-winter", "Winter holidays", &festive).await?;
+    let mut holiday = draft(editor, "demo-winter", described("Winter holidays", "", false), &festive).await?;
     if holiday.published_at.is_none() {
         published(&mut holiday).await?;
         sets::close(&holiday).await?;
@@ -210,7 +232,22 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
     for_a_while(editor, &holiday, "image", -30, -20).await?;
     for_a_while(editor, &holiday, "poll", -1, 14).await?;
 
-    draft(editor, "demo-draft", "Studio (unfinished)", &[("Sketch", Shape::Diamond, GREEN)]).await?;
+    // A set of one topic that takes several signs, where that topic is offered.
+    if onboarding::offered_interests().iter().any(|topic| topic == "nature") {
+        let green = [
+            ("Bloom", Shape::Disc, GREEN),
+            ("Peak", Shape::Triangle, VIOLET),
+            ("Pebble", Shape::Square, BLUE),
+        ];
+        let mut nature = draft(editor, "demo-nature", described("Nature notes", "nature", true), &green).await?;
+        if nature.published_at.is_none() {
+            published(&mut nature).await?;
+        }
+        lasting(editor, &nature, "image").await?;
+    }
+
+    let unfinished = described("Studio (unfinished)", "", false);
+    draft(editor, "demo-draft", unfinished, &[("Sketch", Shape::Diamond, GREEN)]).await?;
 
     // Demo posts are stored as published without being published, so their sets are kept here:
     // some on the first version, some on the second.

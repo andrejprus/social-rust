@@ -49,6 +49,9 @@ pub struct NewItem {
 pub struct Quick {
     #[serde(default)]
     keys: Vec<String>,
+    /// All the signs offered, where their order changed too.
+    #[serde(default)]
+    order: Vec<String>,
 }
 
 #[laravel::input]
@@ -317,7 +320,7 @@ pub async fn quick(
 ) -> laravel::Result<Redirect> {
     designer(&user)?;
     let set = held(id).await?;
-    sets::quick_bar(&set, &form.keys).await?.map_err(refused)?;
+    sets::arrange(&set, &form.keys, &form.order).await?.map_err(refused)?;
 
     Ok(Redirect::back())
 }
@@ -329,7 +332,13 @@ pub async fn assign(
 ) -> laravel::Result<Redirect> {
     designer(&user)?;
     let set = held(id).await?;
-    let written = |value: &Option<String>| value.as_deref().map(str::trim).filter(|day| !day.is_empty()).map(str::to_owned);
+    let written = |value: &Option<String>| {
+        value
+            .as_deref()
+            .map(str::trim)
+            .filter(|day| !day.is_empty())
+            .map(str::to_owned)
+    };
     let days = match (written(&form.from), written(&form.until)) {
         (None, None) => None,
         (Some(from), Some(until)) => match (from.parse::<Date>(), until.parse::<Date>()) {
