@@ -13,8 +13,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::domain::feed::scope::Scope;
-use crate::domain::feed::window::{self, Arrangement, Cursor, Empty, Filters, Item};
-use crate::domain::feed::{Tab, display, prefs, rank, ranked, reads, rules, sets, sync};
+use crate::domain::feed::window::{self, Arrangement, Empty, Filters, Item};
+use crate::domain::feed::{Tab, display, position, prefs, ranked, reads, rules, sets, sync};
 use crate::domain::friends;
 use crate::domain::posts::LANGUAGES;
 use crate::domain::shared::{self, Source};
@@ -164,16 +164,6 @@ struct TabLink {
     has_new: bool,
 }
 
-/// How the reader's order arranges a list.
-async fn setup(user: u64, settings: &prefs::Settings) -> laravel::Result<rank::Setup> {
-    Ok(rank::Setup {
-        ranking: prefs::cached_priorities(user).await?.saved,
-        replies: rank::Replies::of(&settings.order_by),
-        faves_first: settings.order_by == "faves",
-        share: settings.fave_share,
-    })
-}
-
 /// The tabs that have something to draw from; the open one and the common one always show.
 async fn tabs(scope: &Scope, open: Tab, previous: Option<laravel::time::Timestamp>) -> laravel::Result<Vec<TabLink>> {
     let mut links = Vec::new();
@@ -290,160 +280,58 @@ pub async fn show(
             .or_else(|| Tab::parse(&settings.tab))
             .unwrap_or_default(),
     };
-    // Every order but the newest is worked out once and kept; a set is read by time.
-    let ordered = settings.order_by != "newest" && tab != Tab::Set;
-    let setup = setup(user.id, &settings).await?;
-    let asked_place = reading.cursor.as_deref().filter(|_| ordered).and_then(ranked::decode);
-    // A list that is gone is read again from the top.
-    let (mut kept, place) = match asked_place {
-        Some((ref token, from, to)) => match ranked::find(user.id, token).await? {
-            Some(window) => (Some(window), Some((from, to))),
-            None => (None, None),
-        },
-        None => (None, None),
-    };
-    let paging = match &kept {
-        Some(window) => Some(Cursor::start(window.slice_at)),
-        None => reading.cursor.as_deref().filter(|_| !ordered).and_then(Cursor::decode),
-    };
-    // Paging on is part of the same visit.
-    let visit = match paging {
-        Some(cursor) => prefs::Visit {
-            previous: prefs::find(user.id).await?.and_then(|row| row.previous_visit_at),
-            first: false,
-            slice: cursor.slice,
-            last_post: None,
-        },
-        None => prefs::visit(user.id, fresh).await?,
-    };
-    let mut cursor = paging.unwrap_or_else(|| Cursor::start(visit.slice));
-    let mut resumed = false;
     let rules = rules_apply(&session);
-    let mut scope = Scope::reading(user.id, rules, set.clone()).await?;
-    scope.read_at(cursor.slice).await?;
-    // What is new in a set is counted from when it was last opened.
-    if let Some(set) = &set
-        && paging.is_none()
-    {
-        sets::opened(user.id, set.id).await?;
-    }
-    let told = sets_told(user.id, &library, set.as_ref()).await?;
-    let zone = prefs::find(user.id).await?.map(|row| row.zone);
-    let zone = Some(filters.zone.clone())
-        .filter(|zone| prefs::known_zone(zone))
-        .or(zone)
-        .unwrap_or_else(|| "UTC".to_owned());
-    // A day is asked for once; the pages after it carry a cursor.
-    let mut day = None;
-    if paging.is_none()
-        && let Some(asked) = reading.date.as_deref()
-    {
-        let Some(end) = crate::domain::day_start(asked, 1, &zone) else {
-            let mut errors = InvalidInput::new();
-            errors.add("date", laravel::lang::get!("feed.bad_date"));
-            return Err(errors.into());
-        };
-        let shown = window::nearest_day(&scope, tab, &filters, asked, &zone).await?;
-        let end = shown
-            .as_deref()
-            .and_then(|shown| crate::domain::day_start(shown, 1, &zone))
-            .unwrap_or(end);
-        cursor = Cursor::before(visit.slice, end);
-        day = Some(json!({ "asked": asked, "shown": shown }));
-    }
-    if paging.is_none()
-        && let Some(id) = reading.at.as_deref()
-        && let Some(post) = crate::domain::posts::find(id).await?
-        && window::linked(user.id, id).await?.is_some()
-    {
-        cursor = Cursor::from(visit.slice, &post);
-    }
-    let resume = paging.is_none()
-        && day.is_none()
-        && reading.at.is_none()
-        && settings.open_at == "resume"
-        && !fresh
-        && !filters.active()
-        && tab != Tab::Set
-        && reading.post.is_none();
-    if resume
-        && !ordered
-        && let Some(id) = visit.last_post
-        && let Some(post) = crate::models::Post::find(id).await?
-        && window::linked(user.id, &post.public_id).await?.is_some()
-    {
-        cursor = Cursor::from(visit.slice, &post);
-        resumed = true;
-    }
-    let mut from = 0;
-    let mut pinned = None;
+    let asked_of = position::Asked {
+        cursor: reading.cursor.as_deref(),
+        date: reading.date.as_deref(),
+        at: reading.at.as_deref(),
+        post: reading.post.as_deref(),
+        fresh,
+        // Asking for the newest lets go of the pinned list.
+        pinned: (!fresh).then(|| session.get::<String>(PINNED)).flatten(),
+        rules,
+    };
+    let Ok(at) = position::find(user.id, &settings, tab, set.clone(), &filters, asked_of).await? else {
+        let mut errors = InvalidInput::new();
+        errors.add("date", laravel::lang::get!("feed.bad_date"));
+        return Err(errors.into());
+    };
     if fresh {
         session.forget(PINNED);
     }
-    if ordered {
-        pinned = session.get::<String>(PINNED);
-        // A list made under other rules, mutes or sources holds back what is wanted now.
-        if kept
-            .as_ref()
-            .is_some_and(|window| !ranked::current(window, &scope.stamp()))
-        {
-            kept = None;
-        }
-        if kept.is_none() {
-            let key = ranked::list_key(tab, &filters, &setup, cursor.after, &scope.stamp());
-            // The pinned list, or the one the reading stopped in, while it still exists.
-            if !fresh
-                && let Some(token) = pinned.as_deref()
-                && let Some(window) = ranked::find(user.id, token).await?
-                && window.list_key == key
-            {
-                kept = Some(window);
-            }
-            if resume && let Some(id) = visit.last_post {
-                // A pinned list stays whether or not it holds the last post read.
-                let held = match &kept {
-                    Some(window) => Some(window.clone()),
-                    None => ranked::latest(user.id, &key).await?,
-                };
-                if let Some(window) = held
-                    && let Some(at) = ranked::place_of(&window, id)
-                {
-                    from = at;
-                    resumed = at > 0;
-                    kept = Some(window);
-                }
-            }
-        }
-    }
-    let window_kept = match (ordered, kept) {
-        (false, _) => None,
-        (true, Some(window)) => Some(window),
-        (true, None) => Some(ranked::open(&scope, tab, &filters, cursor.slice, cursor.after, setup).await?),
-    };
-    // A kept list is read at its own moment.
-    if let Some(window) = &window_kept {
-        cursor.slice = window.slice_at;
-        scope.read_at(cursor.slice).await?;
-    }
+    let told = sets_told(user.id, &library, set.as_ref()).await?;
+    let position::Position {
+        scope,
+        cursor,
+        paging,
+        placed,
+        previous_visit,
+        first_visit,
+        resumed,
+        setup,
+        ordered,
+        zone,
+        day,
+        window: window_kept,
+        place,
+        pinned,
+    } = at;
+    let day = day.map(|day| json!({ "asked": day.asked, "shown": day.shown }));
     let scope = Arc::new(scope);
-    let place = place.unwrap_or((from, None));
     let token = window_kept.as_ref().map(|window| window.token.clone());
-    let pinned = pinned.is_some() && pinned == token;
     let linked = match &reading.post {
         Some(id) if paging.is_none() => Some(window::linked(user.id, id).await?),
         _ => None,
     };
     // Whoever has nothing to read yet is offered somewhere to start.
     let starting = filters.set.is_empty() && !scope.has_sources(Tab::All).await?;
-    let arrangement = Arrangement {
-        previous_visit: visit.previous,
-    };
+    let arrangement = Arrangement { previous_visit };
     let viewer = user.id;
     let listed = Arc::clone(&scope);
     let narrowing = filters.clone();
     let first_page = paging.is_none();
     let current = match &token {
-        Some(token) => asked_place.is_some().then(|| ranked::cursor(token, place.0, place.1)),
+        Some(token) => placed.then(|| ranked::cursor(token, place.0, place.1)),
         None => paging.map(|cursor| cursor.encode()),
     };
     let ranged = !filters.active() && !ordered;
@@ -521,13 +409,13 @@ pub async fn show(
             .rescue(),
             "tab" => tab,
             "rules" => rules_told(&scope, tab, &filters, rules).await?,
-            "tabs" => tabs(&scope, tab, visit.previous).await?,
+            "tabs" => tabs(&scope, tab, previous_visit).await?,
             "filters" => filters,
             "sources" => source_choices(&scope).await?,
             "languages" => LANGUAGES,
             "order" => settings.order_by,
             "display" => display::cached(user.id).await?,
-            "welcome" => json!({ "first": visit.first, "starting": starting }),
+            "welcome" => json!({ "first": first_visit, "starting": starting }),
             "resumed" => resumed,
             "window" => window_of,
             "day" => day,
@@ -572,7 +460,7 @@ pub async fn explain(
     let set = chosen(user.id, &filters.set).await?;
     let tab = asked_tab(reading.tab.as_deref(), set.as_ref());
     let settings = prefs::cached_settings(user.id).await?;
-    let setup = setup(user.id, &settings).await?;
+    let setup = position::setup(user.id, &settings).await?;
     let window = match reading.window.as_deref() {
         Some(token) => ranked::find(user.id, token).await?,
         None => None,

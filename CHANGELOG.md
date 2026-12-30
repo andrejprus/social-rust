@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 04.67**
+**Current version 04.68**
 
 ## 2026-12-30
+
+### Feed
+
+- **04.68** · Finding the reader's place in the feed is kept apart from drawing the page; the feed behaves as before
 
 ### Posts
 

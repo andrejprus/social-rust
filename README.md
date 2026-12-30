@@ -231,9 +231,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.67**
+**Current version 04.68**
 
 ### 2026-12-30
+
+#### Feed
+
+- **04.68** · Finding the reader's place in the feed is kept apart from drawing the page; the feed behaves as before
 
 #### Posts
 
