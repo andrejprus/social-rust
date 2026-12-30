@@ -110,6 +110,35 @@ async fn changed() -> laravel::Result<()> {
     shared::changed(Source::ReactionSets).await
 }
 
+pub async fn find(id: u64) -> laravel::Result<Option<ReactionSet>> {
+    ReactionSet::find(id).await
+}
+
+pub async fn item(id: u64) -> laravel::Result<Option<ReactionItem>> {
+    ReactionItem::find(id).await
+}
+
+/// The newest version of every set, newest first, for those who make them.
+pub async fn latest() -> laravel::Result<Vec<ReactionSet>> {
+    let all: Vec<ReactionSet> = ReactionSet::query()
+        .order_by(ReactionSet::id.desc())
+        .get()
+        .await?
+        .into_iter()
+        .collect();
+    let newer = |set: &ReactionSet| {
+        all.iter()
+            .any(|other| other.key == set.key && other.version > set.version)
+    };
+    let kept: Vec<bool> = all.iter().map(|set| !newer(set)).collect();
+
+    Ok(all
+        .into_iter()
+        .zip(kept)
+        .filter_map(|(set, keep)| keep.then_some(set))
+        .collect())
+}
+
 pub async fn items(set: u64) -> laravel::Result<Vec<ReactionItem>> {
     let mut items: Vec<ReactionItem> = ReactionItem::query()
         .filter(ReactionItem::set_id.eq(set))

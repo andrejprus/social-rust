@@ -662,6 +662,48 @@ pub async fn sample(viewer: u64) -> laravel::Result<Vec<View>> {
     views(viewer, readable(viewer, now()) & public & scope.allowed(Tab::All), 3).await
 }
 
+/// A post the rules keep out of the common feed. Its words are not sent: they are what the
+/// reader chose not to see.
+#[derive(Serialize)]
+pub struct Skipped {
+    pub id: String,
+    pub author: PersonSummary,
+    pub rule: u64,
+}
+
+/// How many posts the reader's rules skip, and the newest `limit` of them with the rule that
+/// keeps each out.
+pub async fn skipped_newest(scope: &Scope, limit: u64) -> laravel::Result<(u64, Vec<Skipped>)> {
+    let (count, _) = skipped(scope, Tab::All, &Filters::default()).await?;
+    let (Some(held), Some(verdicts)) = (skipped_from(scope, Tab::All), &scope.verdicts) else {
+        return Ok((0, Vec::new()));
+    };
+    let posts = Post::query()
+        .filter(held)
+        .order_by(Post::published_at.desc())
+        .order_by(Post::id.desc())
+        .limit(limit)
+        .get()
+        .await?;
+    let rules = verdicts
+        .reasons(Tab::All, &posts.iter().map(|post| post.id).collect::<Vec<_>>())
+        .await?;
+    let mut found = Vec::new();
+    for post in posts.iter() {
+        if let Some(rule) = rules.get(&post.id).copied()
+            && let Some(author) = friends::summary(scope.viewer, post.author_id).await?
+        {
+            found.push(Skipped {
+                id: post.public_id.clone(),
+                author,
+                rule,
+            });
+        }
+    }
+
+    Ok((count, found))
+}
+
 /// The post a link from elsewhere pointed at, if the reader may read it now.
 pub async fn linked(viewer: u64, public_id: &str) -> laravel::Result<Option<View>> {
     let Some(post) = posts::find(public_id).await? else {

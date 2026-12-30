@@ -33,6 +33,21 @@ pub fn ending_soon(post: &Post) -> bool {
         .is_some_and(|at| at > now() && at <= now() + hours.hours())
 }
 
+/// The other posts of the author that this one may point readers to once it has ended.
+pub async fn successors(post: &Post) -> laravel::Result<Vec<Post>> {
+    Ok(Post::query()
+        .filter(Post::author_id.eq(post.author_id))
+        .filter(col("posts.stage").eq("published"))
+        .filter(col("posts.id").ne(post.id))
+        .order_by(Post::id.desc())
+        .limit(50)
+        .get()
+        .await?
+        .into_iter()
+        .filter(|other| !ended(other))
+        .collect())
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Ending {
     Done,

@@ -353,6 +353,18 @@ pub(crate) async fn store(post: &mut Post, choice: &Choice) -> laravel::Result<(
     Ok(())
 }
 
+/// The latest changes of who may read the post, newest first, for its author.
+pub async fn changes(post: u64) -> laravel::Result<Vec<PostAudienceChange>> {
+    Ok(PostAudienceChange::query()
+        .filter(PostAudienceChange::post_id.eq(post))
+        .order_by(PostAudienceChange::id.desc())
+        .limit(20)
+        .get()
+        .await?
+        .into_iter()
+        .collect())
+}
+
 /// Whether `viewer` may read the post now. Read from the current state every time.
 pub async fn can_read(post: &Post, viewer: Option<u64>) -> laravel::Result<bool> {
     // A deleted post has no address, for its author either.

@@ -1,7 +1,6 @@
 //! Writing, listing and reading posts. The composer's submissions are all one shape.
 
 use laravel::auth::Auth;
-use laravel::db::col;
 use laravel::http::{Request, UploadedFile};
 use laravel::inertia::{self, Page, Prop, props};
 use laravel::lang;
@@ -26,7 +25,7 @@ use crate::domain::posts::write::{self, Saved, Submission, Target, Undone, Uploa
 use crate::domain::posts::{self, life, view};
 use crate::domain::posts::{coauthors, expiry, schedule};
 use crate::domain::{circles, media, onboarding};
-use crate::models::{Audience, MediaAsset, Post, PostAttachment, PostStage, User};
+use crate::models::{Audience, Post, PostStage, User};
 
 /// Where the newest publication is kept for the page that follows it.
 pub const PUBLISHED: &str = "published_post";
@@ -557,14 +556,7 @@ fn planned(post: &Post) -> Option<Value> {
 
 /// What the author is shown about the end of their post, and the posts it can point to.
 async fn ending(post: &Post) -> laravel::Result<Value> {
-    let options = Post::query()
-        .filter(Post::author_id.eq(post.author_id))
-        .filter(col("posts.stage").eq("published"))
-        .filter(col("posts.id").ne(post.id))
-        .order_by(Post::id.desc())
-        .limit(50)
-        .get()
-        .await?;
+    let options = expiry::successors(post).await?;
     let chosen = match post.replacement_post_id {
         Some(id) => Post::find(id).await?.map(|next| next.public_id),
         None => None,
@@ -577,7 +569,6 @@ async fn ending(post: &Post) -> laravel::Result<Value> {
         "replacement": chosen,
         "options": options
             .iter()
-            .filter(|other| !expiry::ended(other))
             .map(|other| json!({ "id": other.public_id, "excerpt": list::excerpt(&other.plain_text) }))
             .collect::<Vec<_>>(),
     }))
@@ -703,7 +694,7 @@ pub async fn show(
         laravel::abort!(404);
     };
     // Somebody asked to sign the post reads it before it is out.
-    if !audience::can_read(&post, viewer).await? && !coauthors::can_preview(&post, viewer).await? {
+    if !view::may_open(&post, viewer).await? {
         return missing(&post, viewer).await;
     }
     // Replies are for signed-in readers of the post, not for one asked to sign it first.
@@ -764,19 +755,10 @@ pub async fn picture(
     let Some(post) = posts::find(&id).await? else {
         laravel::abort!(404);
     };
-    let allowed = match query.share.as_deref() {
-        Some(token) if share::opens(token, &post, viewer).await? => true,
-        _ => audience::can_read(&post, viewer).await? || coauthors::can_preview(&post, viewer).await?,
-    };
-    if !allowed {
+    if !view::may_see_pictures(&post, viewer, query.share.as_deref()).await? {
         laravel::abort!(404);
     }
-    let Some(row) =
-        PostAttachment::first_where(PostAttachment::id.eq(attachment) & PostAttachment::post_id.eq(post.id)).await?
-    else {
-        laravel::abort!(404);
-    };
-    let Some(asset) = MediaAsset::find(row.media_asset_id).await? else {
+    let Some(asset) = view::attached(&post, attachment).await? else {
         laravel::abort!(404);
     };
     // A narrowed audience must not keep showing from a cache.

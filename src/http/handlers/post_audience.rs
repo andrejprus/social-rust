@@ -15,7 +15,7 @@ use crate::domain::posts::audience::{self, Changed, Choice};
 use crate::domain::posts::share::{self, Linked};
 use crate::domain::posts::{self, content, preview, revisions, view};
 use crate::domain::privacy::policy;
-use crate::models::{Audience, PostAudienceChange, PostStage, User};
+use crate::models::{Audience, PostStage, User};
 
 /// Where a new link's token waits for the one page that shows it.
 const TOKEN: &str = "share_token";
@@ -132,11 +132,7 @@ pub async fn show(
         Some(viewer) => view::preview_for(&post, viewer).await?,
         None => None,
     };
-    let changes: Vec<Value> = PostAudienceChange::query()
-        .filter(PostAudienceChange::post_id.eq(post.id))
-        .order_by(PostAudienceChange::id.desc())
-        .limit(20)
-        .get()
+    let changes: Vec<Value> = audience::changes(post.id)
         .await?
         .iter()
         .map(|change| {

@@ -224,6 +224,26 @@ pub async fn history(post: &Post, viewer: Option<u64>) -> laravel::Result<Option
     Ok(Some(versions))
 }
 
+/// A picture as one version of the post had it, to whoever may see that version.
+pub async fn history_picture(
+    post: &Post,
+    viewer: Option<u64>,
+    number: i64,
+    asset: u64,
+) -> laravel::Result<Option<MediaAsset>> {
+    let named = history(post, viewer)
+        .await?
+        .unwrap_or_default()
+        .iter()
+        .find(|version| version.number == number)
+        .is_some_and(|version| content::media_of(&version.blocks).contains(&asset));
+    if !named {
+        return Ok(None);
+    }
+
+    MediaAsset::find(asset).await
+}
+
 /// The blocks of one stored version with the pictures it named, also those a later
 /// correction took out. Each is addressed through that version, which checks the reader anew.
 async fn as_it_stood(post: &Post, revision: &PostRevision) -> laravel::Result<Vec<ViewBlock>> {

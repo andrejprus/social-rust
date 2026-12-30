@@ -11,13 +11,11 @@ use serde_json::{Value, json};
 use super::feed::RULES_OFF;
 use crate::domain::feed::rules::{self, Draft, Refused};
 use crate::domain::feed::scope::Scope;
-use crate::domain::feed::window::Filters;
 use crate::domain::feed::{Tab, window};
-use crate::domain::friends::{self, PersonSummary};
-use crate::models::{FeedRule, Post, User};
+use crate::models::{FeedRule, User};
 
 /// The skipped posts the screen lists.
-const SKIPPED: usize = 10;
+const SKIPPED: u64 = 10;
 
 #[laravel::query]
 pub struct Asked {
@@ -43,15 +41,6 @@ struct Row {
     ended: bool,
     paused_tabs: Vec<String>,
     enabled: bool,
-}
-
-/// A post the rules keep out of the common feed. Its words are not sent: they are what the
-/// reader chose not to see.
-#[derive(Serialize)]
-struct Skipped {
-    id: String,
-    author: PersonSummary,
-    rule: u64,
 }
 
 async fn rows(reader: u64, stored: &[FeedRule]) -> laravel::Result<Vec<Row>> {
@@ -83,37 +72,6 @@ async fn rows(reader: u64, stored: &[FeedRule]) -> laravel::Result<Vec<Row>> {
         .collect())
 }
 
-async fn skipped(scope: &Scope) -> laravel::Result<(u64, Vec<Skipped>)> {
-    let (count, _) = window::skipped(scope, Tab::All, &Filters::default()).await?;
-    let (Some(held), Some(verdicts)) = (window::skipped_from(scope, Tab::All), &scope.verdicts) else {
-        return Ok((0, Vec::new()));
-    };
-    let posts = Post::query()
-        .filter(held)
-        .order_by(Post::published_at.desc())
-        .order_by(Post::id.desc())
-        .limit(SKIPPED as u64)
-        .get()
-        .await?;
-    let rules = verdicts
-        .reasons(Tab::All, &posts.iter().map(|post| post.id).collect::<Vec<_>>())
-        .await?;
-    let mut found = Vec::new();
-    for post in posts.iter() {
-        if let Some(rule) = rules.get(&post.id).copied()
-            && let Some(author) = friends::summary(scope.viewer, post.author_id).await?
-        {
-            found.push(Skipped {
-                id: post.public_id.clone(),
-                author,
-                rule,
-            });
-        }
-    }
-
-    Ok((count, found))
-}
-
 pub async fn index(
     Authenticated(user): Authenticated<User>,
     session: Session,
@@ -123,7 +81,7 @@ pub async fn index(
     let stored = rules::stored(reader).await?;
     // What the rules would hide is listed even while they are set aside.
     let scope = Scope::of(reader).await?;
-    let (count, list) = skipped(&scope).await?;
+    let (count, list) = window::skipped_newest(&scope, SKIPPED).await?;
     let shown = match asked.show.as_deref() {
         Some(id) => Some(json!({ "post": window::linked(reader, id).await? })),
         None => None,

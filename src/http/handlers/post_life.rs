@@ -12,8 +12,8 @@ use crate::domain::login::internal_path;
 use crate::domain::media;
 use crate::domain::onboarding;
 use crate::domain::posts::life::{self, Back, Corrected, Correction, Pinned, Thrown};
-use crate::domain::posts::{self, blocks, content, view};
-use crate::models::{MediaAsset, Post, User};
+use crate::domain::posts::{self, blocks, view};
+use crate::models::{Post, User};
 
 /// The screen that corrects a published post.
 pub(super) async fn correcting(post: &Post) -> laravel::Result<Response> {
@@ -118,16 +118,7 @@ pub async fn history_picture(
     let Some(post) = posts::find(&id).await? else {
         laravel::abort!(404);
     };
-    let named = life::history(&post, viewer)
-        .await?
-        .unwrap_or_default()
-        .iter()
-        .find(|version| version.number == number)
-        .is_some_and(|version| content::media_of(&version.blocks).contains(&asset));
-    if !named {
-        laravel::abort!(404);
-    }
-    let Some(asset) = MediaAsset::find(asset).await? else {
+    let Some(asset) = life::history_picture(&post, viewer, number, asset).await? else {
         laravel::abort!(404);
     };
     Ok(media::file(&asset)?

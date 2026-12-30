@@ -75,7 +75,7 @@ pub(super) fn designer(user: &User) -> laravel::Result<()> {
 }
 
 pub(super) async fn held(id: u64) -> laravel::Result<ReactionSet> {
-    match ReactionSet::find(id).await? {
+    match sets::find(id).await? {
         Some(set) => Ok(set),
         None => Err(laravel::abort(404)),
     }
@@ -139,20 +139,7 @@ fn day(at: Timestamp) -> String {
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
     designer(&user)?;
-    let all: Vec<ReactionSet> = ReactionSet::query()
-        .order_by(ReactionSet::id.desc())
-        .get()
-        .await?
-        .into_iter()
-        .collect();
-    let latest: Vec<Value> = all
-        .iter()
-        .filter(|set| {
-            !all.iter()
-                .any(|other| other.key == set.key && other.version > set.version)
-        })
-        .map(card)
-        .collect();
+    let latest: Vec<Value> = sets::latest().await?.iter().map(card).collect();
 
     Ok(inertia::render(
         "ReactionSets/Index",

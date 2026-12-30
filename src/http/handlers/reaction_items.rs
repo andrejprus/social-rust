@@ -16,7 +16,7 @@ pub struct Caption {
 }
 
 async fn item(id: u64) -> laravel::Result<(ReactionSet, ReactionItem)> {
-    let Some(item) = ReactionItem::find(id).await? else {
+    let Some(item) = sets::item(id).await? else {
         return Err(laravel::abort(404));
     };
 
@@ -38,7 +38,7 @@ pub async fn update(
 pub async fn destroy(Authenticated(user): Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Redirect> {
     designer(&user)?;
     // Taking out what is already gone is done.
-    let Some(found) = ReactionItem::find(id).await? else {
+    let Some(found) = sets::item(id).await? else {
         return Ok(Redirect::back());
     };
     let mut set = held(found.set_id).await?;

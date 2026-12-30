@@ -10,7 +10,7 @@ use super::posts::invalid;
 use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::media;
 use crate::domain::posts::cards::{self, CardSaved, CoverSaved, Settings};
-use crate::domain::posts::{self, audience, coauthors, fetch, share};
+use crate::domain::posts::{self, fetch, view};
 use crate::models::{PostStage, User};
 
 #[laravel::input]
@@ -163,11 +163,7 @@ pub async fn picture(
     let Some(post) = posts::find(&id).await? else {
         laravel::abort!(404);
     };
-    let allowed = match query.share.as_deref() {
-        Some(token) if share::opens(token, &post, viewer).await? => true,
-        _ => audience::can_read(&post, viewer).await? || coauthors::can_preview(&post, viewer).await?,
-    };
-    if !allowed {
+    if !view::may_see_pictures(&post, viewer, query.share.as_deref()).await? {
         laravel::abort!(404);
     }
     let Some(path) = cards::picture(&post, &kind).await? else {

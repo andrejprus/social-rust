@@ -231,9 +231,18 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.63**
+**Current version 04.64**
 
 ### 2026-12-30
+
+#### Posts
+
+- **04.64** · Who may open a post and its pictures is decided in one place for posts, link cards and earlier versions
+- **04.12** · A message about an earlier action no longer stays on screen through later filter changes
+- **04.11** · Deleting a draft or freeing unused pictures keeps the filters of the list
+- **04.10** · Sending a picture again after a lost answer no longer adds it twice or blocks saving the draft
+- **03.99** · The post editor opens again: writing and correcting a post failed on loading
+- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 #### Profile
 
@@ -327,14 +336,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 #### Lists
 
 - **04.16** · Your posts, mentions, friends and follow lists now grow with a Show more button and keep your place, with a way to try again if a part fails to load
-
-#### Posts
-
-- **04.12** · A message about an earlier action no longer stays on screen through later filter changes
-- **04.11** · Deleting a draft or freeing unused pictures keeps the filters of the list
-- **04.10** · Sending a picture again after a lost answer no longer adds it twice or blocks saving the draft
-- **03.99** · The post editor opens again: writing and correcting a post failed on loading
-- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 #### Friends
 

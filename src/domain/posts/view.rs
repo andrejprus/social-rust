@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 
 use super::content::{Block, PictureFile};
-use super::{cards, coauthors, mentions, polls, revisions};
+use super::{audience, cards, coauthors, mentions, polls, revisions, share};
 use crate::domain::comments::counts;
 use crate::domain::friends::PersonSummary;
 use crate::domain::privacy::profile::{may_see_card, may_see_card_as_told};
@@ -214,4 +214,32 @@ async fn built(post: &Post, viewer: Option<u64>, share: Option<&str>, told: bool
         reactions,
         comments,
     }))
+}
+
+/// Whether `viewer` may open the post at its address: as one of its readers, or as somebody
+/// asked to sign it before it is out.
+pub async fn may_open(post: &Post, viewer: Option<u64>) -> laravel::Result<bool> {
+    Ok(audience::can_read(post, viewer).await? || coauthors::can_preview(post, viewer).await?)
+}
+
+/// Whether the pictures of the post are theirs to see, with a temporary link or without one.
+pub async fn may_see_pictures(post: &Post, viewer: Option<u64>, link: Option<&str>) -> laravel::Result<bool> {
+    if let Some(token) = link
+        && share::opens(token, post, viewer).await?
+    {
+        return Ok(true);
+    }
+
+    may_open(post, viewer).await
+}
+
+/// The stored picture behind one attachment of the post.
+pub async fn attached(post: &Post, attachment: u64) -> laravel::Result<Option<MediaAsset>> {
+    let Some(row) =
+        PostAttachment::first_where(PostAttachment::id.eq(attachment) & PostAttachment::post_id.eq(post.id)).await?
+    else {
+        return Ok(None);
+    };
+
+    MediaAsset::find(row.media_asset_id).await
 }
