@@ -159,6 +159,8 @@ The bell in the header counts unread events (past 99 it shows `99+`) and opens t
 
 People are told of friend requests and their acceptance, introductions, followers and follow requests, mentions, replies and comments, branches they follow and questions solved there, reactions, co-author invitations and withdrawals, requests to reuse their words, and posts about to end. A refusal or a block is never told, and a reply written without a name stays without one.
 
+`/settings/notifications` chooses the channels of each type (account security cannot be switched off), offers ready presets, and keeps rules for words and people and a list of work contacts. Quiet times for weekdays, weekends and work contacts, work hours, a holiday date, an hourly limit and a time zone hold back email and push alerts, never the list. A type that arrives often and is rarely opened can be switched off from an offer on the page. Push alerts are not sent yet.
+
 ## Blocking
 
 A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and the query form of the rule leaves them out. The counts of who sees a part of a profile leave out those the owner blocked, but not those who blocked the owner, so that no number tells of a block. The other person is never told. Whether a block still runs is decided by the clock at read time. When a block ends, a pause of `BLOCK_REQUEST_PAUSE_DAYS` days (7 by default) is recorded; until it is over neither of the two can send the other a friend request. The demo accounts `user9` and `user7` block `user10` and `user8`, and `user6` quiets `user5`. A quiet restriction cuts nothing and tells nobody: the restricted person's friend requests and introductions are simply not shown to whoever set it.
@@ -225,12 +227,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.55**
+**Current version 04.57**
 
 ### 2026-12-30
 
 #### Notifications
 
+- **04.57** · A person can be muted straight from a notification, and a noisy type can be switched off when offered.
+- **04.56** · Notification settings: channels for each type, presets, rules for words and people, work contacts, quiet times, holiday and hourly limit.
 - **04.55** · Notifications for friend requests and introductions, followers, mentions, replies, reactions, co-authoring, consent requests, solved questions and posts that are about to end.
 - **04.54** · Friend requests, introductions and follow requests can be answered from their notification.
 - **04.53** · The bell in the header shows the number of unread events and the latest ones, and stays in step across tabs.

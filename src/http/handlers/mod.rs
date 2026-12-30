@@ -1,4 +1,5 @@
 pub mod account;
+pub mod alert_rules;
 pub mod auth;
 pub mod avatar;
 pub mod blocks;
@@ -29,6 +30,7 @@ pub mod navigation_preferences;
 pub mod notification_decision;
 pub mod notification_pin;
 pub mod notification_read;
+pub mod notification_settings;
 pub mod notification_snooze;
 pub mod notifications;
 pub mod onboarding;

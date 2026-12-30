@@ -952,6 +952,18 @@
         @apply items-start py-2;
     }
 
+    .channel-row {
+        @apply border-b border-line pb-3;
+    }
+
+    .channel-switches {
+        @apply grid gap-x-4 sm:grid-cols-2;
+    }
+
+    .time-pairs {
+        @apply grid gap-4 sm:grid-cols-2;
+    }
+
     .feed-item-unread > .card-body {
         @apply border-l-4 border-l-accent;
     }

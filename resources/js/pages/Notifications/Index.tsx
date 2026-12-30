@@ -9,6 +9,7 @@ import { Form } from '../../components/Form';
 import { GrowingList } from '../../components/GrowingList';
 import { filled, LiveCount } from '../../components/LiveCount';
 import { Skeleton } from '../../components/Loading';
+import { NoiseOffer } from '../../components/notifications/NoiseOffer';
 import { NotificationCard, type Acts } from '../../components/notifications/NotificationCard';
 import type { NotificationRow } from '../../components/notifications/types';
 import { Button, EmptyState, ErrorText } from '../../components/ui';
@@ -71,12 +72,14 @@ export default function Notifications({
     items,
     filters,
     topics,
+    noisy,
 }: {
     asOf: string;
     pinned: NotificationRow[];
     items?: { data: NotificationRow[] };
     filters: { status: string; topic: string; source: string; priority: string; group: string };
     topics: string[];
+    noisy: string | null;
 }) {
     const t = useT();
     const action = useAction<'list' | 'all' | 'snooze' | 'delete'>();
@@ -133,6 +136,12 @@ export default function Notifications({
                 ),
             ).delete(`/notifications/${row.id}/snooze`, { ...quiet, onSuccess: announceInbox }),
         why: setWhy,
+        mute: (row) =>
+            router.post(
+                '/settings/notifications/rules',
+                { scope: 'author', target: String(row.actor!.id), effect: 'mute' },
+                quiet,
+            ),
     };
 
     // Whatever has been on screen loses its dot the next time.
@@ -221,6 +230,12 @@ export default function Notifications({
                     {t('notification.mark_all')}
                 </Button>
             </div>
+            <Link href="/settings/notifications" className="link">
+                <AppIcon name="bell-cog" />
+                {t('notification.settings')}
+            </Link>
+            <ErrorText>{errors.target}</ErrorText>
+            <NoiseOffer topic={noisy} />
             {filters.group && (
                 <Link href="/notifications" className="link">
                     <AppIcon name="back" />

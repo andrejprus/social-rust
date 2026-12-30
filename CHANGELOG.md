@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 04.55**
+**Current version 04.57**
 
 ## 2026-12-30
 
 ### Notifications
 
+- **04.57** · A person can be muted straight from a notification, and a noisy type can be switched off when offered.
+- **04.56** · Notification settings: channels for each type, presets, rules for words and people, work contacts, quiet times, holiday and hourly limit.
 - **04.55** · Notifications for friend requests and introductions, followers, mentions, replies, reactions, co-authoring, consent requests, solved questions and posts that are about to end.
 - **04.54** · Friend requests, introductions and follow requests can be answered from their notification.
 - **04.53** · The bell in the header shows the number of unread events and the latest ones, and stays in step across tabs.

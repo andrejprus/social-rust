@@ -6,6 +6,7 @@ pub mod access;
 pub mod decide;
 pub mod inbox;
 pub mod kinds;
+pub mod manage;
 pub mod preferences;
 pub mod schedule;
 pub mod settings;

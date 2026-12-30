@@ -18,6 +18,7 @@ export interface Acts {
     snoozeUntil: (row: NotificationRow) => void;
     unsnooze: (row: NotificationRow) => void;
     why: (row: NotificationRow) => void;
+    mute: (row: NotificationRow) => void;
 }
 
 const HOUR = 60;
@@ -67,6 +68,10 @@ export function NotificationCard({ row, acts }: { row: NotificationRow; acts: Ac
         { label: t('notification.why'), icon: 'about', onSelect: () => acts.why(row) },
         ...(row.group
             ? [{ label: t('notification.related'), icon: 'list' as const, href: `/notifications?group=${row.group}` }]
+            : []),
+        // Nobody is named on a reply written without a name, so nobody can be muted from it.
+        ...(row.actor
+            ? [{ label: t('notification.mute_person'), icon: 'mute' as const, onSelect: () => acts.mute(row) }]
             : []),
         { label: t('notification.delete'), icon: 'delete', onSelect: () => acts.remove(row) },
     ];

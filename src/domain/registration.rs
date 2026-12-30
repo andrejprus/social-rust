@@ -143,6 +143,11 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
     .await
 }
 
+/// The consent to news by email, given later than at registration.
+pub async fn record_newsletter(user_id: u64) -> laravel::Result<()> {
+    record_consent(user_id, "newsletter", PRIVACY_VERSION).await
+}
+
 async fn record_consent(user_id: u64, document: &str, version: &str) -> laravel::Result<()> {
     create!(ConsentRecord {
         user_id: user_id,

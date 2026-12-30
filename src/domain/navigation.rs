@@ -543,6 +543,11 @@ const PERSONAL_SETTINGS: &[Link] = &[
         icon: "feed",
     },
     Link {
+        key: "notifications",
+        path: "/settings/notifications",
+        icon: "bell-cog",
+    },
+    Link {
         key: "reactions",
         path: "/settings/reactions",
         icon: "react",

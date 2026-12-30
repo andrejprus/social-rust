@@ -6,7 +6,7 @@ use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::domain::notifications::{Topic, access, inbox};
+use crate::domain::notifications::{Topic, access, inbox, manage};
 use crate::models::User;
 
 /// What to show of the list, taken from the address as it is.
@@ -50,6 +50,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Quer
                 .rescue(),
             "filters" => filters,
             "topics" => topics,
+            "noisy" => manage::noisy(user.id).await?,
         },
     ))
 }

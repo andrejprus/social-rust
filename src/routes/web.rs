@@ -9,14 +9,14 @@ use crate::http::middleware::{
 };
 
 use crate::http::handlers::{
-    account, auth, avatar, blocks, circles, comment_marks, comments, confirmation, consent, discussions, feed,
-    feed_choices, feed_reads, feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources,
-    follows, friend_requests, friend_settings, friends, handle, introductions, name, navigation_preferences,
-    notification_decision, notification_pin, notification_read, notification_snooze, notifications, onboarding, pages,
-    passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions,
-    post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach,
-    profile, promotions, reaction_items, reaction_sets, reaction_settings, reactions, recovery, starter_sets,
-    thread_follows, thread_settings, two_factor, verification,
+    account, alert_rules, auth, avatar, blocks, circles, comment_marks, comments, confirmation, consent, discussions,
+    feed, feed_choices, feed_reads, feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings,
+    feed_sources, follows, friend_requests, friend_settings, friends, handle, introductions, name,
+    navigation_preferences, notification_decision, notification_pin, notification_read, notification_settings,
+    notification_snooze, notifications, onboarding, pages, passwords, post_audience, post_coauthors, post_drafts,
+    post_expiry, post_life, post_link_cards, post_mentions, post_polls, post_schedule, posts, privacy, privacy_check,
+    privacy_exceptions, privacy_posts, privacy_reach, profile, promotions, reaction_items, reaction_sets,
+    reaction_settings, reactions, recovery, starter_sets, thread_follows, thread_settings, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -154,6 +154,7 @@ fn verified(route: &mut Router) {
 fn members(route: &mut Router) {
     route.group(feeds);
     route.group(notification_pages);
+    route.group(alert_pages);
     route.get("/search", pages::search);
     route.get("/sections", pages::sections);
     route
@@ -429,6 +430,35 @@ fn notification_pages(route: &mut Router) {
     route
         .post("/notifications/{id}/decision", notification_decision::store)
         .middleware(changes_relations)
+        .middleware(changes());
+}
+
+fn alert_pages(route: &mut Router) {
+    route.get("/settings/notifications", notification_settings::edit);
+    let changes = || Throttle::per_minute(60).bucket("alert-settings");
+    route
+        .put("/settings/notifications", notification_settings::update)
+        .middleware(changes());
+    route
+        .put("/settings/notifications/matrix", notification_settings::matrix)
+        .middleware(changes());
+    route
+        .post("/settings/notifications/preset", notification_settings::preset)
+        .middleware(changes());
+    route
+        .put("/settings/notifications/noise", notification_settings::noise)
+        .middleware(changes());
+    route
+        .post("/settings/notifications/rules", alert_rules::store)
+        .middleware(changes());
+    route
+        .delete("/settings/notifications/rules/{id}", alert_rules::destroy)
+        .middleware(changes());
+    route
+        .post("/settings/notifications/contacts", alert_rules::store_contact)
+        .middleware(changes());
+    route
+        .delete("/settings/notifications/contacts/{id}", alert_rules::destroy_contact)
         .middleware(changes());
 }
 
