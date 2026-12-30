@@ -9,6 +9,7 @@ use crate::domain::password_reset;
 use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::normalize_email;
 use crate::http::handlers::auth;
+use crate::http::handlers::landing;
 use crate::models::User;
 
 #[laravel::input]
@@ -91,5 +92,5 @@ pub async fn reset_password(passwords: Passwords<User>, request: Request) -> lar
 
     Ok(redirect!(auth::show_login)
         .with("status", lang::get!("flash.password_reset"))
-        .with_cookie(sign_in::device_cookie(device)))
+        .with_cookie(landing::device_cookie(device)))
 }

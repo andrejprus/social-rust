@@ -3,10 +3,8 @@
 use std::net::IpAddr;
 
 use laravel::auth::Auth;
-use laravel::cookie::Cookie;
 use laravel::hash::Password;
 use laravel::model::{create, update};
-use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::{Timestamp, ToSpan};
 use laravel::{db, lang, mail};
@@ -14,7 +12,6 @@ use laravel::{db, lang, mail};
 use crate::domain::notifications::{self, About, Kind};
 use crate::domain::registration::normalize_email;
 use crate::domain::{handles, profiles};
-use crate::http::handlers::verification;
 use crate::mail::new_device::NewDeviceEmail;
 use crate::models::{LoginDevice, SecurityNotice, User};
 
@@ -27,9 +24,6 @@ const WINDOW_MINUTES: i32 = 15;
 
 pub const DEVICE_COOKIE: &str = "device";
 const DEVICE_LENGTH: usize = 40;
-
-/// Where `Authenticate` keeps the page a guest asked for.
-const INTENDED: &str = "url.intended";
 
 /// Where emailed confirmation links lead.
 const VERIFICATION_LINKS: [&str; 2] = ["/email/verify/", "/verify-email/"];
@@ -179,10 +173,6 @@ fn device_id(known: Option<String>) -> String {
         .unwrap_or_else(|| laravel::str::random(DEVICE_LENGTH))
 }
 
-pub fn device_cookie(device: String) -> Cookie {
-    Cookie::new(DEVICE_COOKIE, device).forever()
-}
-
 async fn is_known(user: &User, device: &str) -> laravel::Result<bool> {
     LoginDevice::query()
         .filter(LoginDevice::user_id.eq(user.id))
@@ -293,42 +283,24 @@ pub fn internal_path(url: &str, origin: &str) -> Option<String> {
     (internal && !guest_page).then(|| path.to_owned())
 }
 
-/// Where to go after signing in: the first unfinished step, else the page asked for, else the feed.
-pub async fn destination(user: &User, request: &Request) -> laravel::Result<Redirect> {
-    let session = request.session()?;
-    let intended = session
-        .pull::<String>(INTENDED)
-        .and_then(|url| internal_path(&url, &request.origin()));
+/// What a signed-in account still has to do before it is let in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unfinished {
+    Email,
+    Questionnaire,
+}
 
-    let step = if user.email_verified_at.is_none() {
-        // The link that completes the step is what they came for.
-        let is_link = |path: &&str| VERIFICATION_LINKS.iter().any(|prefix| path.starts_with(prefix));
-        if let Some(link) = intended.as_deref().filter(is_link) {
-            return Ok(Redirect::to(link));
-        }
-        Some(redirect!(verification::notice))
+pub async fn unfinished(user: &User) -> laravel::Result<Option<Unfinished>> {
+    Ok(if user.email_verified_at.is_none() {
+        Some(Unfinished::Email)
     } else if profiles::find(user.id).await?.is_none() {
-        Some(Redirect::to("/onboarding"))
+        Some(Unfinished::Questionnaire)
     } else {
         None
-    };
-
-    Ok(match (step, intended) {
-        (Some(step), intended) => {
-            if let Some(path) = intended {
-                session.put(INTENDED, path);
-            }
-            step
-        }
-        (None, Some(path)) => Redirect::to(path),
-        (None, None) => Redirect::to("/feed"),
     })
 }
 
-/// Everything that follows a completed sign-in, with or without a second factor.
-pub async fn complete(user: &User, request: &Request) -> laravel::Result<Redirect> {
-    record_sign_in(user).await?;
-    let device = record_device(user, request.cookie(DEVICE_COOKIE), request.header("user-agent")).await?;
-
-    Ok(destination(user, request).await?.with_cookie(device_cookie(device)))
+/// Whether the path is one of the emailed links that complete the first step.
+pub fn is_verification_link(path: &str) -> bool {
+    VERIFICATION_LINKS.iter().any(|prefix| path.starts_with(prefix))
 }

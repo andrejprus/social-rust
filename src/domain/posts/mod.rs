@@ -47,6 +47,11 @@ pub async fn owned_or_deleted(author: u64, public_id: &str) -> laravel::Result<O
     Post::first_where(Post::public_id.eq(public_id) & Post::author_id.eq(author)).await
 }
 
+/// The post the author's composer made under its own key.
+pub async fn by_client(author: u64, client_id: &str) -> laravel::Result<Option<Post>> {
+    Post::first_where(Post::author_id.eq(author) & Post::client_id.eq(client_id)).await
+}
+
 /// Moves the post to its next version, unless somebody else did so since `seen`.
 pub(crate) async fn advance(post: &mut Post, seen: i64) -> laravel::Result<bool> {
     let taken = update!(

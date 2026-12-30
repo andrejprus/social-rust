@@ -4,18 +4,14 @@ use laravel::inertia::{self, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
-use serde::Serialize;
 use serde_json::json;
 
 use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::feed::manage::{self, Length, Muted};
 use crate::domain::feed::scope::Scope;
-use crate::domain::feed::{audit, window};
-use crate::domain::follows::{self, Followed, State};
-use crate::domain::posts::view::View;
-use crate::domain::privacy::profile::may_see_card;
-use crate::domain::profiles::{self, Seen};
-use crate::domain::{navigation, onboarding};
+use crate::domain::feed::{audit, source};
+use crate::domain::follows::{self, Followed};
+use crate::domain::navigation;
 use crate::models::User;
 
 #[laravel::query]
@@ -29,136 +25,17 @@ pub struct Asked {
     second: Option<u64>,
 }
 
-/// A source somebody is looking at before adding it.
-#[derive(Serialize)]
-struct Preview {
-    /// `author` or `topic`; absent where nothing was found.
-    kind: Option<&'static str>,
-    key: String,
-    name: Option<String>,
-    following: bool,
-    /// Asked for and not yet approved.
-    requested: bool,
-    posts: Vec<View>,
-}
-
-impl Preview {
-    /// One answer for no such source and for one the reader may not see.
-    fn unknown() -> Self {
-        Self {
-            kind: None,
-            key: String::new(),
-            name: None,
-            following: false,
-            requested: false,
-            posts: Vec::new(),
-        }
-    }
-}
-
-/// The path and query of an address of this site; `None` for any other. Nothing is requested.
-fn own_path(address: &str) -> Option<String> {
-    let address = address.trim();
-    if address.starts_with('/') && !address.starts_with("//") {
-        return Some(address.to_owned());
-    }
-    let host = |url: &str| {
-        let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-        rest.split(['/', '?', '#']).next().unwrap_or_default().to_lowercase()
-    };
-    let own = host(&laravel::config().app.url);
-    let rest = address.split_once("://").map_or(address, |(_, rest)| rest);
-    if own.is_empty() || host(rest) != own {
-        return None;
-    }
-
-    Some(
-        rest.find('/')
-            .map_or_else(|| "/".to_owned(), |at| rest[at..].to_owned()),
-    )
-}
-
-/// The source an address names, as `(kind, key)`, as far as the reader may see it.
-async fn named(reader: u64, address: &str) -> laravel::Result<Option<(&'static str, String)>> {
-    let Some(path) = own_path(address) else {
-        return Ok(None);
-    };
-    let (path, query) = path.split_once('?').unwrap_or((path.as_str(), ""));
-    let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
-
-    Ok(match parts.as_slice() {
-        ["u", handle] => match profiles::seen_at(&handle.to_lowercase(), Some(reader)).await? {
-            Some((Seen::Card(_), owner)) if owner != reader => Some(("author", owner.to_string())),
-            _ => None,
-        },
-        ["profiles", id] => match id.parse::<u64>() {
-            Ok(id) if id != reader => match User::find(id).await? {
-                Some(user) if may_see_card(&user, Some(reader)).await? => Some(("author", id.to_string())),
-                _ => None,
-            },
-            _ => None,
-        },
-        // The address shown while looking at a topic, or the short one.
-        ["feed", "sources"] => {
-            let looking = query.split('&').any(|pair| pair == "preview_kind=topic");
-            query
-                .split('&')
-                .find_map(|pair| {
-                    pair.strip_prefix("topic=")
-                        .or_else(|| pair.strip_prefix("preview_key=").filter(|_| looking))
-                })
-                .filter(|topic| onboarding::offered_interests().iter().any(|offered| offered == topic))
-                .map(|topic| ("topic", topic.to_owned()))
-        }
-        _ => None,
-    })
-}
-
-async fn preview(reader: u64, kind: &'static str, key: String) -> laravel::Result<Preview> {
-    let (name, state) = match kind {
-        "author" => {
-            let Ok(id) = key.parse::<u64>() else {
-                return Ok(Preview::unknown());
-            };
-            let Some(user) = User::find(id).await? else {
-                return Ok(Preview::unknown());
-            };
-            if !may_see_card(&user, Some(reader)).await? {
-                return Ok(Preview::unknown());
-            }
-            (Some(user.name), follows::state(reader, id).await?)
-        }
-        _ => {
-            if !onboarding::offered_interests().contains(&key) {
-                return Ok(Preview::unknown());
-            }
-            let following = Scope::of(reader).await?.topics.contains(&key);
-
-            (None, if following { State::Active } else { State::None })
-        }
-    };
-
-    Ok(Preview {
-        posts: window::preview(reader, kind, &key).await?,
-        kind: Some(kind),
-        key,
-        name,
-        following: state == State::Active,
-        requested: state == State::Pending,
-    })
-}
-
 pub async fn index(Authenticated(user): Authenticated<User>, Query(asked): Query<Asked>) -> laravel::Result<Page> {
     let reader = user.id;
     let found = match (&asked.address, &asked.preview_kind, asked.preview_key) {
-        (Some(address), _, _) if !address.trim().is_empty() => Some(match named(reader, address).await? {
-            Some((kind, key)) => preview(reader, kind, key).await?,
-            None => Preview::unknown(),
+        (Some(address), _, _) if !address.trim().is_empty() => Some(match source::named(reader, address).await? {
+            Some((kind, key)) => source::preview(reader, kind, key).await?,
+            None => source::Preview::unknown(),
         }),
         (_, Some(kind), Some(key)) => Some(match kind.as_str() {
-            "author" => preview(reader, "author", key).await?,
-            "topic" => preview(reader, "topic", key).await?,
-            _ => Preview::unknown(),
+            "author" => source::preview(reader, "author", key).await?,
+            "topic" => source::preview(reader, "topic", key).await?,
+            _ => source::Preview::unknown(),
         }),
         _ => None,
     };

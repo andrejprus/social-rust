@@ -14,7 +14,7 @@ use crate::domain::posts::content;
 use crate::domain::posts::drafts::{self, Filters, Forked, Named, Restored, Taken};
 use crate::domain::posts::write::{self, Saved, Target};
 use crate::domain::posts::{self, view};
-use crate::models::{Post, PostStage, User};
+use crate::models::{PostStage, User};
 
 #[laravel::query]
 pub struct ListQuery {
@@ -40,11 +40,7 @@ async fn autosave(user: &User, target: Target, form: Compose) -> laravel::Result
     ensure_can_publish(user)?;
     let (seen, mine, base) = (form.version(), form.blocks()?, form.base()?);
     let known = match &target {
-        Target::New(client_id) => {
-            Post::first_where(Post::author_id.eq(user.id) & Post::client_id.eq(client_id.as_str()))
-                .await?
-                .map(|post| post.public_id)
-        }
+        Target::New(client_id) => posts::by_client(user.id, client_id).await?.map(|post| post.public_id),
         Target::Existing(id, _) => Some(id.clone()),
     };
 

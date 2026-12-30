@@ -1,5 +1,6 @@
 //! Creating an account: what is accepted, and what is stored together with it.
 
+use laravel::auth::events::Registered;
 use laravel::hash::{self, Password};
 use laravel::mail::{self, Mailable, Message};
 use laravel::model::create;
@@ -141,6 +142,22 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
         Ok(user)
     })
     .await
+}
+
+/// Registers and sends the confirmation link. A taken address ends the same way for the
+/// caller, its owner being told instead, so that accounts cannot be probed.
+pub async fn sign_up(account: NewAccount<'_>) -> laravel::Result<()> {
+    let email = account.email;
+    match register(account).await {
+        Ok(user) => {
+            laravel::event::dispatch(Registered { user: user.clone() }).await?;
+            email_verification::send_link(&user).await?;
+
+            Ok(())
+        }
+        Err(error) if db::is_unique_violation(&error) => tell_owner(email).await,
+        Err(error) => Err(error),
+    }
 }
 
 /// The consent to news by email, given later than at registration.

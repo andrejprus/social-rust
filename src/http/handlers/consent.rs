@@ -1,8 +1,8 @@
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
-use crate::domain::login as sign_in;
 use crate::domain::registration;
+use crate::http::handlers::landing;
 use crate::models::User;
 
 #[laravel::input]
@@ -25,5 +25,5 @@ pub async fn store(Authenticated(user): Authenticated<User>, request: Request) -
     let _: Consent = request.validate().await?;
     registration::accept_terms(user.id).await?;
 
-    sign_in::destination(&user, &request).await
+    landing::destination(&user, &request).await
 }

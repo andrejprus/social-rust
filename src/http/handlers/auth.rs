@@ -1,18 +1,16 @@
 use laravel::auth::Auth;
-use laravel::auth::events::Registered;
-use laravel::db;
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
 
-use crate::domain::email_verification;
 use crate::domain::login as sign_in;
 use crate::domain::names;
 use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::{self, MinimumAge, NewAccount, VisibleText, mask_email, normalize_email};
 use crate::http::handlers::feed;
+use crate::http::handlers::landing;
 use crate::models::User;
 
 /// Where the session keeps the masked address a sign-up mail went to.
@@ -81,7 +79,7 @@ pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> lara
     // Pages another account left in this browser's history are not to be read back.
     inertia.clear_history();
 
-    sign_in::complete(&user, &request).await
+    landing::complete(&user, &request).await
 }
 
 pub async fn show_register() -> Page {
@@ -109,14 +107,7 @@ pub async fn register(session: Session, Valid(form): Valid<Register>) -> laravel
         gender: form.gender.clone(),
         newsletter: form.newsletter,
     };
-    match registration::register(account).await {
-        Ok(user) => {
-            laravel::event::dispatch(Registered { user: user.clone() }).await?;
-            email_verification::send_link(&user).await?;
-        }
-        Err(error) if db::is_unique_violation(&error) => registration::tell_owner(&email).await?,
-        Err(error) => return Err(error),
-    }
+    registration::sign_up(account).await?;
 
     // Only the masked form, so that the waiting screen still says where to look after a reload.
     session.put(SENT_TO, mask_email(&email));

@@ -9,6 +9,7 @@ use serde_json::json;
 use crate::domain::login as sign_in;
 use crate::domain::security::{self, SecurityEvent};
 use crate::http::handlers::auth;
+use crate::http::handlers::landing;
 use crate::models::User;
 
 #[laravel::input]
@@ -47,7 +48,7 @@ pub async fn challenge(two_factor: TwoFactor<User>, inertia: Inertia, request: R
     let user = two_factor.challenge(&form.code).await?;
     inertia.clear_history();
 
-    sign_in::complete(&user, &request).await
+    landing::complete(&user, &request).await
 }
 
 pub async fn show(user: Authenticated<User>, two_factor: TwoFactor<User>) -> laravel::Result<Page> {

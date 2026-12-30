@@ -13,6 +13,7 @@ pub mod reads;
 pub mod rules;
 pub mod scope;
 pub mod sets;
+pub mod source;
 pub mod sync;
 pub mod window;
 

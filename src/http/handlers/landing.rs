@@ -1,0 +1,54 @@
+//! Where a sign-in leads, and what the browser is given to keep.
+
+use laravel::cookie::Cookie;
+use laravel::prelude::*;
+
+use crate::domain::login::{self, DEVICE_COOKIE, Unfinished};
+use crate::http::handlers::verification;
+use crate::models::User;
+
+/// Where `Authenticate` keeps the page a guest asked for.
+const INTENDED: &str = "url.intended";
+
+pub fn device_cookie(device: String) -> Cookie {
+    Cookie::new(DEVICE_COOKIE, device).forever()
+}
+
+/// Where to go after signing in: the first unfinished step, else the page asked for, else the feed.
+pub async fn destination(user: &User, request: &Request) -> laravel::Result<Redirect> {
+    let session = request.session()?;
+    let intended = session
+        .pull::<String>(INTENDED)
+        .and_then(|url| login::internal_path(&url, &request.origin()));
+
+    let step = match login::unfinished(user).await? {
+        Some(Unfinished::Email) => {
+            // The link that completes the step is what they came for.
+            if let Some(link) = intended.as_deref().filter(|path| login::is_verification_link(path)) {
+                return Ok(Redirect::to(link));
+            }
+            Some(redirect!(verification::notice))
+        }
+        Some(Unfinished::Questionnaire) => Some(Redirect::to("/onboarding")),
+        None => None,
+    };
+
+    Ok(match (step, intended) {
+        (Some(step), intended) => {
+            if let Some(path) = intended {
+                session.put(INTENDED, path);
+            }
+            step
+        }
+        (None, Some(path)) => Redirect::to(path),
+        (None, None) => Redirect::to("/feed"),
+    })
+}
+
+/// Everything that follows a completed sign-in, with or without a second factor.
+pub async fn complete(user: &User, request: &Request) -> laravel::Result<Redirect> {
+    login::record_sign_in(user).await?;
+    let device = login::record_device(user, request.cookie(DEVICE_COOKIE), request.header("user-agent")).await?;
+
+    Ok(destination(user, request).await?.with_cookie(device_cookie(device)))
+}
