@@ -109,7 +109,7 @@ Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the pr
 
 A post is a list of typed blocks with revisions; `src/domain/posts` holds its rules. Blocks are paragraphs, two levels of headings, quotes with their source, bulleted, numbered and checklist lists, code, dividers, cards, cards in two or three columns and pictures; text can be bold, italic, struck through, highlighted, inline code or a link. The server rebuilds every block from what was sent, so no markup is ever stored. The composer is at `/posts/create` and opens from the feed: the editor offers a palette of blocks (type `/`), moves them by their handles or the keyboard, chooses several to duplicate, copy or lay out, cleans pasted formatting and says what was removed, marks what is over `POST_MAX_CHARS` (5000), takes up to `POST_MAX_IMAGES` (10) pictures, saves drafts and offers to continue the last one. A published post can be taken back into a draft for `POST_UNDO_SECONDS` (30). `/posts` lists one's own posts with filters by audience, format, stage and publication date. The share menu of a phone or desktop can send text and links to the composer once the site is installed; nothing is published by itself.
 
-Each post has its own audience: everyone, members, friends, close friends, chosen circles and people, or only its author, with exclusions that always win. Opening a post to more people than usual asks first. `/posts/{id}/audience` shows who can read, checks one friend with the reason, simulates a signed-out visitor, keeps a history of changes and makes temporary links (1, 7 or 30 days) that never pass a block or an exclusion and end when the audience narrows. A public post can be allowed inside other sites (`/posts/{id}/embed`) and listed by search engines. Pictures are re-encoded without their metadata, kept on a private disk and served only after the post's rule is checked. Under Settings, Privacy the owner sets where new posts start and narrows older posts in bulk.
+Each post has its own audience: everyone, members, friends, close friends, chosen circles and people, or only its author, with exclusions that always win. Opening a post to more people than usual asks first. `/posts/{id}/audience` shows who can read, checks one friend with the reason, simulates a signed-out visitor, keeps a history of changes and makes temporary links (1, 7 or 30 days) that never pass a block or an exclusion and end when the audience narrows or the author blocks somebody. A public post can be allowed inside other sites (`/posts/{id}/embed`) and listed by search engines. Pictures are re-encoded without their metadata, kept on a private disk and served only after the post's rule is checked. Under Settings, Privacy the owner sets where new posts start and narrows older posts in bulk.
 
 While somebody writes, the draft is saved after a short pause and says when it is not. Every save is checked against the version it started from: a draft changed in another tab is merged block by block, and blocks both sides changed are shown side by side. `/posts/drafts` searches and filters drafts, puts them aside and deletes pictures nothing shows any more; a draft keeps checkpoints (before a large paste or a clearing) and named points, and can be branched, compared and merged. A published post can be corrected at the same address, with a note and a history that readers see only if the author opens it, pinned to the profile (at most `POST_MAX_PINS`, 3), moved to the archive or deleted. A deleted post is gone from every address at once and can be restored for `POST_TRASH_DAYS` (30) days; `posts:maintenance` runs hourly and removes what is past that. A profile lists the posts its visitor may read, pinned ones first.
 
@@ -239,9 +239,17 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.90**
+**Current version 04.91**
 
 ### 2026-12-30
+
+#### Privacy
+
+- **04.91** · Blocking somebody now ends the temporary links to all your posts
+- **04.76** · A command, avatars:clean, writes photos stored earlier anew without that data
+- **04.75** · Profile photos are re-encoded on upload, so no location or camera data is stored with them
+- **04.19** · The list of excluded people shows a placeholder whenever it is being read again
+- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 #### Friends
 
@@ -276,13 +284,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 - **04.78** · A language that is not on offer falls back to English in messages and email too, not only on the pages
 - **04.77** · Interface languages are listed in one place, and the build stops when a listed language misses a text
-
-#### Privacy
-
-- **04.76** · A command, avatars:clean, writes photos stored earlier anew without that data
-- **04.75** · Profile photos are re-encoded on upload, so no location or camera data is stored with them
-- **04.19** · The list of excluded people shows a placeholder whenever it is being read again
-- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 #### Setup
 

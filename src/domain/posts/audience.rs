@@ -528,10 +528,20 @@ pub async fn within_bounds(author: u64, quoting: &Rule, quoted: &Rule) -> larave
 
 /// Ends every live share link of a post.
 pub(crate) async fn revoke_links(post: u64) -> laravel::Result<()> {
+    end_links(col("post_share_links.post_id").eq(post)).await
+}
+
+/// Ends every live share link of the author's posts, for a block: signed out, whoever was
+/// blocked would otherwise read through one.
+pub(crate) async fn revoke_links_of(author: u64) -> laravel::Result<()> {
+    end_links(col("post_share_links.post_id").is_in(own_posts(author))).await
+}
+
+async fn end_links(which: Condition) -> laravel::Result<()> {
     let now: Timestamp = laravel::now().timestamp();
     update!(
         PostShareLink::query()
-            .filter(PostShareLink::post_id.eq(post))
+            .filter(which)
             .filter(col("post_share_links.revoked_at").is_null()) {
             revoked_at: Some(now),
         }

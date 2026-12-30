@@ -18,6 +18,7 @@ const effects: Record<BlockMode, [IconName, Key][]> = {
     block: [
         ['hide', 'block.effect_hidden'],
         ['unfriend', 'block.effect_ties'],
+        ['link', 'block.effect_links'],
         ['lock', 'block.effect_silent'],
         ['everyone', 'block.effect_public'],
         ['refresh', 'block.effect_undo'],
