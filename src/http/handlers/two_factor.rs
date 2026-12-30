@@ -38,11 +38,7 @@ pub async fn show_challenge(two_factor: TwoFactor<User>) -> laravel::Result<Resp
 pub async fn challenge(two_factor: TwoFactor<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {
     let form: Challenge = request.validate().await?;
     // A freeze may have started after the password was checked.
-    if let Some(until) = two_factor
-        .challenged_user()
-        .await?
-        .and_then(|user| user.frozen_until.filter(|_| user.is_frozen()))
-    {
+    if let Some(until) = two_factor.challenged_user().await?.and_then(|user| user.frozen()) {
         invalid!(code => sign_in::frozen_message(until));
     }
     let user = two_factor.challenge(&form.code).await?;

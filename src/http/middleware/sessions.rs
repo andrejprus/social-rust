@@ -15,7 +15,7 @@ pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> 
         return Ok((StatusCode::UNAUTHORIZED, [("x-session-expired", "1")]).into_response());
     }
     if let Some(user) = user {
-        if let Some(until) = user.frozen_until.filter(|_| user.is_frozen()) {
+        if let Some(until) = user.frozen() {
             guard.logout_current_device().await?;
 
             return Ok(redirect!(auth::show_login)

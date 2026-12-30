@@ -8,12 +8,7 @@ pub struct ReactionSetsConfig {
 impl ReactionSetsConfig {
     pub fn new(editors: Option<&str>) -> Self {
         Self {
-            editors: editors
-                .unwrap_or_default()
-                .split(',')
-                .map(|email| email.trim().to_lowercase())
-                .filter(|email| !email.is_empty())
-                .collect(),
+            editors: super::email_list(editors),
         }
     }
 }

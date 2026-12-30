@@ -51,8 +51,12 @@ impl User {
     }
 
     pub fn is_frozen(&self) -> bool {
-        self.frozen_until
-            .is_some_and(|until| until > laravel::now().timestamp())
+        self.frozen().is_some()
+    }
+
+    /// Until when the account is frozen, while it is.
+    pub fn frozen(&self) -> Option<Timestamp> {
+        self.frozen_until.filter(|until| *until > laravel::now().timestamp())
     }
 }
 

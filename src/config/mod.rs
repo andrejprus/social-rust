@@ -15,3 +15,13 @@ pub mod reaction_sets;
 pub mod services;
 pub mod ssr;
 pub mod verification;
+
+/// Email addresses from one setting that lists them with commas.
+fn email_list(listed: Option<&str>) -> Vec<String> {
+    listed
+        .unwrap_or_default()
+        .split(',')
+        .map(|email| email.trim().to_lowercase())
+        .filter(|email| !email.is_empty())
+        .collect()
+}
