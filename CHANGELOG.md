@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 04.61**
+**Current version 04.62**
 
 ## 2026-12-30
+
+### Replies
+
+- **04.62** · Pictures on replies are prepared by the same steps as other pictures, without holding up other requests while they are processed
 
 ### Setup
 

@@ -7,7 +7,6 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use laravel::http::client::{self, reqwest};
 use laravel::model::update;
 use laravel::queue::{Queueable, job};
-use laravel::storage;
 use laravel::stream::StreamExt;
 use laravel::time::{Timestamp, ToSpan};
 use scraper::{Html, Selector};
@@ -16,7 +15,7 @@ use super::links;
 use crate::config::posts::PostsConfig;
 use crate::domain::media;
 use crate::domain::shared::{self, Source};
-use crate::models::{LinkCard, LinkStatus, MEDIA_DISK};
+use crate::models::{LinkCard, LinkStatus};
 
 const MAX_REDIRECTS: usize = 3;
 const MAX_PAGE: usize = 512 * 1024;
@@ -260,16 +259,12 @@ async fn keep(base: &reqwest::Url, address: Option<String>) -> laravel::Result<P
     if got.cut || !got.kind.starts_with("image/") {
         return Ok(Picture::Absent);
     }
-    let encoded = tokio::task::spawn_blocking(move || media::reencode(&got.body))
-        .await
-        .map_err(std::io::Error::other)?;
-    let Some(encoded) = encoded else {
-        return Ok(Picture::Absent);
-    };
-    let path = format!("card-{}.{}", laravel::str::random(24), encoded.extension);
-    storage::disk(MEDIA_DISK)?.put(&path, encoded.bytes).await?;
+    let stem = format!("card-{}", laravel::str::random(24));
 
-    Ok(Picture::Kept(path))
+    Ok(match media::keep(&stem, got.body).await? {
+        Some(kept) => Picture::Kept(kept.path),
+        None => Picture::Absent,
+    })
 }
 
 /// The address a page declares as its own, taken only where it names the same host: a page

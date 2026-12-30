@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use laravel::db::{self, col};
 use laravel::lang;
 use laravel::model::{create, update};
-use laravel::storage;
 use laravel::time::Timestamp;
 
 use super::notify;
@@ -15,9 +14,7 @@ use crate::domain::notifications::{self, About};
 use crate::domain::posts::{audience, mentions};
 use crate::domain::privacy::policy;
 use crate::domain::{handles, media, reactions};
-use crate::models::{
-    Comment, CommentAddressee, EVERY_READER, MEDIA_DISK, MENTION, POST_AUTHOR_ONLY, Post, REPLY_TO, User,
-};
+use crate::models::{Comment, CommentAddressee, EVERY_READER, MENTION, POST_AUTHOR_ONLY, Post, REPLY_TO, User};
 
 /// The longest text that describes a picture or a correction.
 pub const MAX_NOTE: usize = 200;
@@ -201,12 +198,11 @@ pub async fn create(access: &Access, draft: Draft) -> laravel::Result<Result<u64
     let mentioned = named(access, &wanted, private).await?;
     let picture = match &draft.image {
         Some(bytes) => {
-            let Some(encoded) = media::reencode(bytes) else {
+            let stem = format!("comments/{}", laravel::str::random(24));
+            let Some(kept) = media::keep(&stem, bytes.clone()).await? else {
                 return Ok(Err(Refused::Image));
             };
-            let path = format!("comments/{}.{}", laravel::str::random(24), encoded.extension);
-            storage::disk(MEDIA_DISK)?.put(&path, encoded.bytes).await?;
-            Some((path, i64::from(encoded.width), i64::from(encoded.height)))
+            Some((kept.path, kept.width, kept.height))
         }
         None => None,
     };

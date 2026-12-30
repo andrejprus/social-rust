@@ -3,7 +3,6 @@
 
 use laravel::db::{self, col};
 use laravel::model::{create, update};
-use laravel::storage;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -13,7 +12,7 @@ use crate::config::posts::PostsConfig;
 use crate::domain::media;
 use crate::domain::shared::{self, Source};
 use crate::events::PostChanged;
-use crate::models::{EditKind, LinkCard, LinkStatus, MEDIA_DISK, Post, PostLinkCard, PostStage};
+use crate::models::{EditKind, LinkCard, LinkStatus, Post, PostLinkCard, PostStage};
 
 pub const MAX_TITLE: usize = 200;
 pub const MAX_DESCRIPTION: usize = 500;
@@ -301,14 +300,10 @@ pub async fn set_cover(author: u64, public_id: &str, bytes: Vec<u8>, alt: &str) 
     let Some(mut row) = row(post.id).await? else {
         return Ok(CoverSaved::NotFound);
     };
-    let encoded = tokio::task::spawn_blocking(move || media::reencode(&bytes))
-        .await
-        .map_err(std::io::Error::other)?;
-    let Some(encoded) = encoded else {
+    let Some(kept) = media::keep(&format!("card-{}", laravel::str::random(24)), bytes).await? else {
         return Ok(CoverSaved::Picture);
     };
-    let path = format!("card-{}.{}", laravel::str::random(24), encoded.extension);
-    storage::disk(MEDIA_DISK)?.put(&path, encoded.bytes).await?;
+    let path = kept.path;
     let old = row.cover_path.clone();
     db::transaction(async |_| {
         let before = signed(post.id).await?;
