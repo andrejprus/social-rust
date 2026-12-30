@@ -152,6 +152,8 @@ pub struct RelationshipPref {
     #[default]
     pub posts_muted: bool,
     pub remind_on: Option<Date>,
+    /// Until then the friend is not offered for writing to again.
+    pub reconnect_after: Option<Date>,
     #[default]
     pub hide_anniversary: bool,
     #[default]

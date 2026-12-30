@@ -522,6 +522,18 @@
         @apply flex items-center gap-3 py-3;
     }
 
+    .photo-grid {
+        @apply grid grid-cols-3 gap-2 sm:grid-cols-4;
+
+        a {
+            @apply block aspect-square overflow-hidden rounded-control;
+        }
+
+        img {
+            @apply h-full w-full object-cover;
+        }
+    }
+
     .filter-bar,
     .chips {
         @apply flex flex-wrap items-center gap-2;

@@ -1,8 +1,14 @@
 # Changelog
 
-**Current version 04.88**
+**Current version 04.90**
 
 ## 2026-12-30
+
+### Friends
+
+- **04.90** · Friends can be ordered by when you were last in touch, and those you have not heard from for a while are suggested.
+- **04.89** · A friend's page now lists the posts you share and the public photos you are both in.
+- **04.01** · A friend's page opens again instead of failing while it loads
 
 ### Notifications
 
@@ -135,10 +141,6 @@
 ### Lists
 
 - **04.16** · Your posts, mentions, friends and follow lists now grow with a Show more button and keep your place, with a way to try again if a part fails to load
-
-### Friends
-
-- **04.01** · A friend's page opens again instead of failing while it loads
 
 ### Design
 

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::domain::circles;
 use crate::domain::friends::list::{self, Filters, Kept, Saved};
-use crate::domain::friends::{self, introductions, requests};
+use crate::domain::friends::{self, introductions, requests, together};
 use crate::domain::profiles::{self, Seen};
 use crate::domain::registration::VisibleText;
 use crate::models::User;
@@ -74,6 +74,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Quer
             "total" => list::cached_count(user.id, &Filters::default()).await?,
             "filters" => filters,
             "reminders" => list::reminders(user.id).await?,
+            reconnect => inertia::defer(async move || list::reconnect(owner).await).rescue(),
             "introductions" => introductions::waiting(user.id).await?,
             // Up to hundreds of people, wanted only for introducing two of them.
             choices => inertia::defer(async move || list::choices(owner).await).rescue(),
@@ -93,16 +94,26 @@ pub async fn count(
     ))
 }
 
-pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Page> {
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    Params(id): Params<u64>,
+    Query(at): Query<At>,
+) -> laravel::Result<Page> {
     let Some(friend) = list::friend(user.id, id).await? else {
         laravel::abort!(404);
     };
+
+    let viewer = user.id;
 
     Ok(inertia::render(
         "Friends/Show",
         props! {
             "friend" => friend,
             "today" => requests::today(),
+            chronicle => inertia::scroll_with(async move || together::chronicle(viewer, id, at.cursor).await)
+                .match_on("data.id")
+                .rescue(),
+            photos => inertia::defer(async move || together::public_photos(viewer, id).await).rescue(),
             "pinned" => circles::pinned(user.id).await?,
         },
     ))
@@ -161,6 +172,18 @@ pub async fn destroy_reminder(
     }
 
     Ok(Redirect::back().with("status", lang::get!("flash.reminder_dismissed")))
+}
+
+/// Puts off the offer to get back in touch with a friend.
+pub async fn destroy_reconnect(
+    Authenticated(user): Authenticated<User>,
+    Params(id): Params<u64>,
+) -> laravel::Result<Redirect> {
+    if !list::put_off(user.id, id).await? {
+        laravel::abort!(404);
+    }
+
+    Ok(Redirect::back().with("status", lang::get!("flash.reconnect_put_off")))
 }
 
 #[laravel::query]

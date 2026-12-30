@@ -5,8 +5,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::kinds::Topic;
-use crate::models::Notification;
 use super::settings::Settings;
+use crate::models::Notification;
 use crate::models::{AlertRule, NotificationPreference};
 
 pub const AUTHOR: &str = "author";

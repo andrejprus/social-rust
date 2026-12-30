@@ -32,6 +32,12 @@ export interface FriendRow {
     anniversary: number | null;
 }
 
+interface Reconnect {
+    person: PersonSummary;
+    alias: string | null;
+    last: string | null;
+}
+
 interface Reminder {
     person: PersonSummary;
     alias: string | null;
@@ -51,6 +57,7 @@ export default function FriendsIndex({
     total,
     filters,
     reminders,
+    reconnect,
     introductions,
     choices,
     circles,
@@ -60,6 +67,8 @@ export default function FriendsIndex({
     total: number;
     filters: { from: string; to: string; sort: string; circle: string };
     reminders: Reminder[];
+    /** Arrives after the page. */
+    reconnect?: Reconnect[];
     introductions: Waiting[];
     /** Arrives after the page. */
     choices?: PersonSummary[];
@@ -100,6 +109,8 @@ export default function FriendsIndex({
                 { value: '', label: t('friends.sort_name'), icon: 'user' },
                 { value: 'newest', label: t('friends.sort_newest'), icon: 'move-down' },
                 { value: 'oldest', label: t('friends.sort_oldest'), icon: 'move-up' },
+                { value: 'recent', label: t('friends.sort_recent'), icon: 'messages' },
+                { value: 'quiet', label: t('friends.sort_quiet'), icon: 'reminders' },
             ],
         },
     ];
@@ -213,6 +224,58 @@ export default function FriendsIndex({
                     </ul>
                 </section>
             )}
+
+            <DeferredBlock name="reconnect">
+                {() =>
+                    reconnect && reconnect.length > 0 ? (
+                        <section className="card-body form-stack" aria-labelledby={`${id}-reconnect`}>
+                            <h2 id={`${id}-reconnect`} className="title-card label-icon">
+                                <AppIcon name="messages" />
+                                {t('friends.reconnect_title')}
+                            </h2>
+                            <p className="muted">{t('friends.reconnect_intro')}</p>
+                            <ul className="rows">
+                                {reconnect.map(({ person, alias, last }) => (
+                                    <PersonRow
+                                        key={person.id}
+                                        person={person}
+                                        name={alias ?? person.name}
+                                        actions={
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                icon="clear"
+                                                busy={action.running === `reconnect-${person.id}`}
+                                                aria-label={t('friends.reconnect_later_label', { name: person.name })}
+                                                onClick={() =>
+                                                    router.delete(
+                                                        `/friends/${person.id}/reconnect`,
+                                                        action.track(`reconnect-${person.id}`, {
+                                                            only: ['reconnect', 'status', 'navigation'],
+                                                            preserveScroll: true,
+                                                            preserveState: true,
+                                                        }),
+                                                    )
+                                                }
+                                            >
+                                                {t('friends.reconnect_later')}
+                                            </Button>
+                                        }
+                                    >
+                                        <p className="muted">
+                                            {last ? (
+                                                <When text="friends.reconnect_last" at={last} />
+                                            ) : (
+                                                t('friends.reconnect_never')
+                                            )}
+                                        </p>
+                                    </PersonRow>
+                                ))}
+                            </ul>
+                        </section>
+                    ) : null
+                }
+            </DeferredBlock>
 
             <section className="card-body form-stack" aria-labelledby={id}>
                 <h2 id={id} className="title-card label-icon">

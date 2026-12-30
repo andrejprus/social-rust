@@ -11,12 +11,12 @@ use crate::http::handlers::{
     account, alert_rules, auth, avatar, blocks, circles, comment_marks, comments, confirmation, consent, discussions,
     feed, feed_choices, feed_reads, feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings,
     feed_sources, follows, friend_requests, friend_settings, friends, handle, introductions, name,
-    navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read, notification_settings,
-    notification_snooze, notifications, onboarding, pages, passwords, placeholders, post_audience, post_coauthors,
-    post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls, post_schedule, posts, privacy,
-    privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, promotions, push, reaction_items,
-    reaction_sets, reaction_settings, reactions, recovery, starter_sets, thread_follows, thread_settings, two_factor,
-    verification,
+    navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read,
+    notification_settings, notification_snooze, notifications, onboarding, pages, passwords, placeholders,
+    post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
+    post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
+    promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery, starter_sets,
+    thread_follows, thread_settings, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -459,7 +459,10 @@ fn alert_pages(route: &mut Router) {
     route.get("/settings/notifications", notification_settings::edit);
     route.get("/settings/notifications/deliveries", notification_deliveries::index);
     route
-        .get("/settings/notifications/deliveries/count", notification_deliveries::count)
+        .get(
+            "/settings/notifications/deliveries/count",
+            notification_deliveries::count,
+        )
         .middleware(Throttle::per_minute(60).bucket("delivery-count"));
     let changes = || Throttle::per_minute(60).bucket("alert-settings");
     route
@@ -931,6 +934,9 @@ fn friend_pages(route: &mut Router) {
         .put("/friends/{id}/preferences", friends::update_preferences)
         .middleware(Throttle::per_minute(30).bucket("friend-change"));
     route.delete("/friends/{id}/reminder", friends::destroy_reminder);
+    route
+        .delete("/friends/{id}/reconnect", friends::destroy_reconnect)
+        .middleware(Throttle::per_minute(30).bucket("friend-reconnect"));
     route.get("/settings/friends", friend_settings::edit);
     route.put("/settings/friends", friend_settings::update);
     route.delete("/settings/friends/refusals/{id}", friend_settings::destroy_refusal);

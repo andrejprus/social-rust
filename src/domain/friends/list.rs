@@ -6,6 +6,7 @@ use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
+use super::together as contact;
 use super::{PersonSummary, ids_condition, pref, pref_row, requests, shown_to, summaries};
 use crate::domain::privacy::profile::{ProfilePart, ProfileRules};
 use crate::domain::privacy::{self, Relation, policy};
@@ -23,7 +24,8 @@ const CHOICES: u64 = 500;
 pub struct Filters {
     pub from: String,
     pub to: String,
-    /// `newest`, `oldest` or empty for by name. Pinned friends always come first.
+    /// `newest`, `oldest`, `recent` or `quiet` (by the last time in touch), or empty for by
+    /// name. Pinned friends always come first.
     pub sort: String,
     /// One of the owner's circles.
     pub circle: String,
@@ -213,8 +215,128 @@ async fn following_on(owner: u64, sort: &str, after: After) -> laravel::Result<O
     }))
 }
 
+/// Friends who were not in touch for this long are offered for writing to again.
+const PAUSE_DAYS: i64 = 90;
+/// How many are offered at once.
+const OFFERED: usize = 3;
+
+/// What the order by last contact and the offer to get back in touch are made of.
+struct Contact {
+    id: u64,
+    name: String,
+    pinned: bool,
+    muted: bool,
+    snoozed: bool,
+    since: Timestamp,
+    last: Option<Timestamp>,
+}
+
+async fn contacts(owner: u64, wanted: Condition) -> laravel::Result<Vec<Contact>> {
+    let users = User::query().filter(wanted).order_by(User::name).get().await?;
+    let ids: Vec<u64> = users.iter().map(|user| user.id).collect();
+    let kept = RelationshipPref::query()
+        .filter(RelationshipPref::owner_id.eq(owner) & RelationshipPref::other_id.is_in(ids.clone()))
+        .get()
+        .await?;
+    let last = contact::last_contacts(owner, &ids).await?;
+    let today = requests::today();
+    let mut found = Vec::new();
+    for user in users {
+        let Some(friendship) = friends::find(owner, user.id).await? else {
+            continue;
+        };
+        let row = kept.iter().find(|row| row.other_id == user.id);
+        found.push(Contact {
+            pinned: row.is_some_and(|row| row.pinned),
+            muted: row.is_some_and(|row| row.posts_muted),
+            snoozed: row.and_then(|row| row.reconnect_after).is_some_and(|day| day > today),
+            since: friendship.created_at,
+            last: last.get(&user.id).copied(),
+            id: user.id,
+            name: user.name,
+        });
+    }
+
+    Ok(found)
+}
+
+/// The ids in the order by last contact. A friendship counts as contact when nothing newer
+/// is known, only for the longest pause first.
+async fn by_contact(owner: u64, filters: &Filters) -> laravel::Result<Vec<u64>> {
+    let mut found = contacts(owner, matching(owner, filters)).await?;
+    let quiet = filters.sort == "quiet";
+    found.sort_by(|one, other| {
+        let order = if quiet {
+            one.last.unwrap_or(one.since).cmp(&other.last.unwrap_or(other.since))
+        } else {
+            other.last.cmp(&one.last)
+        };
+
+        other
+            .pinned
+            .cmp(&one.pinned)
+            .then(order)
+            .then_with(|| one.name.cmp(&other.name))
+            .then(one.id.cmp(&other.id))
+    });
+
+    Ok(found.into_iter().map(|contact| contact.id).collect())
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Reconnect {
+    pub person: PersonSummary,
+    pub alias: Option<String>,
+    /// Empty where the two were never in touch in a way the owner can see.
+    pub last: Option<Timestamp>,
+}
+
+/// Friends the owner has not been in touch with for a while, the longest pause first. Muted
+/// friends and those put off are left out.
+pub async fn reconnect(owner: u64) -> laravel::Result<Vec<Reconnect>> {
+    let limit = laravel::now().timestamp() - (PAUSE_DAYS * 24).hours();
+    let mut due: Vec<Contact> = contacts(owner, reachable(owner))
+        .await?
+        .into_iter()
+        .filter(|contact| !contact.muted && !contact.snoozed && contact.last.unwrap_or(contact.since) < limit)
+        .collect();
+    due.sort_by_key(|contact| (contact.last.unwrap_or(contact.since), contact.id));
+    due.truncate(OFFERED);
+    let ids: Vec<u64> = due.iter().map(|contact| contact.id).collect();
+    let mut offered = Vec::new();
+    for person in summaries(owner, &ids).await? {
+        let alias = pref(owner, person.id).await?.and_then(|row| row.alias);
+        let last = due
+            .iter()
+            .find(|contact| contact.id == person.id)
+            .and_then(|contact| contact.last);
+        offered.push(Reconnect { person, alias, last });
+    }
+
+    Ok(offered)
+}
+
+/// Stops offering this friend for a while. `false` for anybody who is not a friend.
+pub async fn put_off(owner: u64, other: u64) -> laravel::Result<bool> {
+    if !friends::are_friends(owner, other).await? {
+        return Ok(false);
+    }
+    let mut row = pref_row(owner, other).await?;
+    let until = requests::today().checked_add(PAUSE_DAYS.days())?;
+    update!(row {
+        reconnect_after: Some(until)
+    })
+    .await?;
+
+    Ok(true)
+}
+
 /// A stretch of the owner's friends, pinned first.
 pub async fn list(owner: u64, filters: &Filters, cursor: Option<String>) -> laravel::Result<Scrolled<FriendRow>> {
+    if ["recent", "quiet"].contains(&filters.sort.as_str()) {
+        return list_by_contact(owner, filters, cursor).await;
+    }
     let pinned = db::table("relationship_prefs")
         .select(["pinned"])
         .filter(col("relationship_prefs.owner_id").eq(owner))
@@ -258,6 +380,36 @@ pub async fn list(owner: u64, filters: &Filters, cursor: Option<String>) -> lara
         Some(&last) if more => after(owner, last).await?,
         _ => None,
     };
+
+    Ok(Scrolled {
+        data,
+        current: cursor,
+        next,
+    })
+}
+
+/// The same by last contact. The place to go on from is the last friend shown; one who is
+/// gone meanwhile starts the list over.
+async fn list_by_contact(
+    owner: u64,
+    filters: &Filters,
+    cursor: Option<String>,
+) -> laravel::Result<Scrolled<FriendRow>> {
+    let ids = by_contact(owner, filters).await?;
+    let from = cursor
+        .as_deref()
+        .and_then(|cursor| cursor.parse::<u64>().ok())
+        .and_then(|last| ids.iter().position(|id| *id == last))
+        .map_or(0, |at| at + 1);
+    let page: Vec<u64> = ids.iter().skip(from).take(PER_PAGE as usize).copied().collect();
+    let next = page
+        .last()
+        .filter(|_| from + page.len() < ids.len())
+        .map(ToString::to_string);
+    let mut data = Vec::new();
+    for person in summaries(owner, &page).await? {
+        data.extend(friend_row(owner, person).await?);
+    }
 
     Ok(Scrolled {
         data,
@@ -396,6 +548,8 @@ pub struct Friend {
     /// The friend lets friends pass their profile on, and members may open it.
     pub shareable: bool,
     pub removal: Removal,
+    /// The last time the two were in touch, as the owner may see it.
+    pub last_contact: Option<Timestamp>,
 }
 
 /// One friend of `owner`, or `None` for anybody else.
@@ -431,7 +585,10 @@ pub async fn friend(owner: u64, other: u64) -> laravel::Result<Option<Friend>> {
         _ => false,
     };
 
+    let last_contact = contact::last_contacts(owner, &[other]).await?.remove(&other);
+
     Ok(Some(Friend {
+        last_contact,
         row,
         mutual: friends::told_mutual_count(owner, other).await?,
         kept,

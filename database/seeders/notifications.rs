@@ -229,11 +229,10 @@ async fn browsers(user: u64, now: Timestamp) -> laravel::Result<()> {
         .await?;
     }
     let endpoint_hash = push::hash(&format!("https://push.example.invalid/demo/{user}/desktop"));
-    let subscription = PushSubscription::first_where(PushSubscription::endpoint_hash.eq(endpoint_hash.as_str())).await?;
-    let notification = Notification::first_where(
-        Notification::user_id.eq(user) & Notification::event_key.eq("seed:reply"),
-    )
-    .await?;
+    let subscription =
+        PushSubscription::first_where(PushSubscription::endpoint_hash.eq(endpoint_hash.as_str())).await?;
+    let notification =
+        Notification::first_where(Notification::user_id.eq(user) & Notification::event_key.eq("seed:reply")).await?;
     let (Some(subscription), Some(notification)) = (subscription, notification) else {
         return Ok(());
     };

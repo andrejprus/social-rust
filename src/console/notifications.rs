@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use laravel::config::app::Environment;
 use laravel::console::{Console, command};
-use laravel::mail::{self, Message};
 use laravel::lang;
+use laravel::mail::{self, Message};
 
 use crate::config::accounts::AccountsConfig;
 use crate::domain::notifications::delivery;
@@ -70,7 +70,10 @@ async fn report(console: &mut Console) -> laravel::Result<()> {
         }
     }
     for ((channel, state), (count, sent, seconds)) in totals {
-        let average = i64::try_from(sent).ok().filter(|sent| *sent > 0).map_or(0, |sent| seconds / sent);
+        let average = i64::try_from(sent)
+            .ok()
+            .filter(|sent| *sent > 0)
+            .map_or(0, |sent| seconds / sent);
         console.line(format!("{channel} {state} {count} average_seconds={average}"));
     }
 

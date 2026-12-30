@@ -249,6 +249,15 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         })
         .await?;
     }
+    // One friend put off from "Get back in touch".
+    if let Some(mut row) = friends::pref(id(5), id(4)).await?
+        && row.reconnect_after.is_none()
+    {
+        update!(row {
+            reconnect_after: Some(day(60)?)
+        })
+        .await?;
+    }
 
     Ok(())
 }

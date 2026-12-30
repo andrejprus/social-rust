@@ -5,8 +5,10 @@ import { AppIcon, type IconName } from '../../components/AppIcon';
 import { Checkbox, Switch } from '../../components/Choice';
 import { CopyLink } from '../../components/CopyLink';
 import { DatePicker } from '../../components/DatePicker';
+import { DeferredBlock } from '../../components/DeferredBlock';
 import { Dialog } from '../../components/Dialog';
 import { FormCard } from '../../components/Form';
+import { GrowingList } from '../../components/GrowingList';
 import { profileParts } from '../../components/profileParts';
 import { Avatar, Button, buttonClass, Field, TextArea } from '../../components/ui';
 import { When } from '../../components/When';
@@ -16,6 +18,19 @@ import { useT, type Key } from '../../lib/i18n';
 import type { ProfilePart } from '../../types';
 import type { FriendRow } from './Index';
 import { inFriends } from '../../layouts/frames';
+
+interface Moment {
+    id: string;
+    excerpt: string;
+    author: string;
+    publishedAt: string | null;
+}
+
+interface Photo {
+    url: string;
+    alt: string;
+    post: string;
+}
 
 interface Friend {
     row: FriendRow;
@@ -29,6 +44,7 @@ interface Friend {
         hideAnniversary: boolean;
     };
     shareable: boolean;
+    lastContact: string | null;
     removal: {
         lose: ProfilePart[];
         theyLose: ProfilePart[];
@@ -39,7 +55,19 @@ interface Friend {
     };
 }
 
-export default function FriendShow({ friend, today }: { friend: Friend; today: string }) {
+export default function FriendShow({
+    friend,
+    today,
+    chronicle,
+    photos,
+}: {
+    friend: Friend;
+    today: string;
+    /** Absent where reading it failed. */
+    chronicle?: { data: Moment[] };
+    /** Arrives after the page. */
+    photos?: Photo[];
+}) {
     const t = useT();
     const id = useId();
     const action = useAction();
@@ -90,6 +118,11 @@ export default function FriendShow({ friend, today }: { friend: Friend; today: s
                     <When text="friends.since" at={row.since} />
                 </p>
                 <p className="muted">{t(`friends.source_${row.source}` as Key)}</p>
+                {friend.lastContact && (
+                    <p className="muted">
+                        <When text="friends.reconnect_last" at={friend.lastContact} />
+                    </p>
+                )}
                 {row.anniversary !== null && (
                     <p className="label-icon">
                         <AppIcon name="birthday" />
@@ -106,6 +139,67 @@ export default function FriendShow({ friend, today }: { friend: Friend; today: s
                 ) : (
                     <p className="muted">{t('friends.not_shareable')}</p>
                 )}
+            </section>
+
+            <section className="card-body form-stack" aria-labelledby={`${id}-photos`}>
+                <h2 id={`${id}-photos`} className="title-card label-icon">
+                    <AppIcon name="album" />
+                    {t('friends.photos_title')}
+                </h2>
+                <DeferredBlock name="photos">
+                    {() =>
+                        photos && photos.length > 0 ? (
+                            <ul className="photo-grid">
+                                {photos.map((photo) => (
+                                    <li key={photo.url}>
+                                        <Link href={`/posts/${photo.post}`} aria-label={t('friends.photos_open')}>
+                                            <img src={photo.url} alt={photo.alt} loading="lazy" />
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <p className="muted">{t('friends.photos_empty')}</p>
+                        )
+                    }
+                </DeferredBlock>
+            </section>
+
+            <section className="card-body form-stack" aria-labelledby={`${id}-chronicle`}>
+                <h2 id={`${id}-chronicle`} className="title-card label-icon">
+                    <AppIcon name="history" />
+                    {t('friends.chronicle_title')}
+                </h2>
+                <p className="muted">{t('friends.chronicle_text')}</p>
+                <GrowingList
+                    name="chronicle"
+                    items={chronicle?.data}
+                    empty={<p className="muted">{t('friends.chronicle_empty')}</p>}
+                >
+                    {(moments) => (
+                        <ul className="rows">
+                            {moments.map((moment) => (
+                                <li key={moment.id} className="row flex-wrap">
+                                    <div className="min-w-0 flex-1 basis-40">
+                                        <p className="break-words">
+                                            {moment.excerpt || t('friends.chronicle_untitled')}
+                                        </p>
+                                        <p className="muted">{t('friends.chronicle_by', { name: moment.author })}</p>
+                                        {moment.publishedAt && (
+                                            <p className="muted">
+                                                <When text="posts.published_on" at={moment.publishedAt} />
+                                            </p>
+                                        )}
+                                    </div>
+                                    <Link href={`/posts/${moment.id}`} className={buttonClass('secondary')}>
+                                        <AppIcon name="expand" />
+                                        {t('friends.chronicle_open')}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </GrowingList>
             </section>
 
             <Preferences id={person.id} kept={kept} today={today} />

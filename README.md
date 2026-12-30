@@ -67,7 +67,7 @@ A new account confirms its address from the link in the email before it can go o
 
 One row per pair records a friendship, and one row per pair records a request, which whoever asks next writes over; `src/domain/friends` holds the rules. A request lapses after `FRIEND_REQUEST_EXPIRY_DAYS` (90), a declined person waits `FRIEND_REQUEST_COOLDOWN_DAYS` (30) before asking again, at most `FRIEND_REQUEST_PENDING_LIMIT` (100) may wait at once and more than `FRIEND_REQUEST_BURST_PER_HOUR` (20) attempts in an hour are refused and recorded as mass sending. A decline is never told: the sender gets the same neutral answer as for a pause, a closed setting or a block. `friends:expire-requests` runs daily to tidy lapsed requests. Parts of a profile can be shown to friends only, and ending a friendship closes them at once. No email is sent about friendships.
 
-`/friends/requests` lists what waits, was sent or was put off; a request can be asked from a profile, carries a short note without links and can be taken back, refused (with or without allowing another) or postponed to a date. `/settings/friends` holds who may ask (every member, friends of friends, nobody), a pause for all new requests, who sees the friend list, whether friends may pass one's profile on and the list of refused people. `/friends` lists friends, pinned ones first, with filters by circle and by when the friendship started; each friend has a private nickname, note, reminder, pin, post mute and anniversary switch, and ending the friendship shows what changes first. Two friends can be introduced: they become friends only when both agree, within `INTRODUCTION_EXPIRY_DAYS` (30). `/u/{handle}/friends` shows a friend list as far as its owner shares it. A quiet restriction (see Blocking) keeps a person's requests and introductions out of the way without telling them.
+`/friends/requests` lists what waits, was sent or was put off; a request can be asked from a profile, carries a short note without links and can be taken back, refused (with or without allowing another) or postponed to a date. `/settings/friends` holds who may ask (every member, friends of friends, nobody), a pause for all new requests, who sees the friend list, whether friends may pass one's profile on and the list of refused people. `/friends` lists friends, pinned ones first, with filters by circle and by when the friendship started; each friend has a private nickname, note, reminder, pin, post mute and anniversary switch, and ending the friendship shows what changes first. Two friends can be introduced: they become friends only when both agree, within `INTRODUCTION_EXPIRY_DAYS` (30). `/u/{handle}/friends` shows a friend list as far as its owner shares it. A quiet restriction (see Blocking) keeps a person's requests and introductions out of the way without telling them. The page of one friend shows the posts that involve both (written, co-signed or mentioning them) as far as the reader may open them, with the pictures of public ones; it closes with the friendship. The list can be ordered by the last time in touch, and up to three friends without an exchange for 90 days are offered under "Get back in touch"; both count only posts, named replies and named reactions the reader can see.
 
 ## Circles
 
@@ -239,9 +239,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.88**
+**Current version 04.90**
 
 ### 2026-12-30
+
+#### Friends
+
+- **04.90** · Friends can be ordered by when you were last in touch, and those you have not heard from for a while are suggested.
+- **04.89** · A friend's page now lists the posts you share and the public photos you are both in.
+- **04.01** · A friend's page opens again instead of failing while it loads
 
 #### Notifications
 
@@ -374,10 +380,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 #### Lists
 
 - **04.16** · Your posts, mentions, friends and follow lists now grow with a Show more button and keep your place, with a way to try again if a part fails to load
-
-#### Friends
-
-- **04.01** · A friend's page opens again instead of failing while it loads
 
 #### Design
 

@@ -5,17 +5,18 @@ pub mod introductions;
 pub mod list;
 pub mod requests;
 pub mod settings;
+pub mod together;
 
 use laravel::db::{self, Condition, col};
 use laravel::model::{create, update};
 use laravel::time::civil::Date;
 use serde::Serialize;
 
+use crate::domain::notifications::{self, About};
 use crate::domain::posts::coauthors;
 use crate::domain::privacy::profile::may_see_card;
 use crate::domain::privacy::{policy, scope};
 use crate::domain::shared::{self, Source};
-use crate::domain::notifications::{self, About};
 use crate::domain::{circles, follows, starter_sets};
 use crate::events::{FriendshipEnded, FriendshipEstablished};
 use crate::models::{
@@ -173,6 +174,7 @@ pub(crate) async fn end(one: u64, other: u64) -> laravel::Result<bool> {
                 pinned: false,
                 posts_muted: false,
                 remind_on: None::<Date>,
+                reconnect_after: None::<Date>,
             })
             .await?;
         }

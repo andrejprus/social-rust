@@ -25,7 +25,11 @@ pub const PAYLOAD_LIMIT: usize = 3000;
 const HEARTBEAT_MINUTES: i64 = 5;
 /// The push services of the browsers. Only these are ever called: an address comes from the
 /// visitor.
-const HOSTS: [&str; 3] = ["fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com"];
+const HOSTS: [&str; 3] = [
+    "fcm.googleapis.com",
+    "updates.push.services.mozilla.com",
+    "web.push.apple.com",
+];
 const HOST_SUFFIXES: [&str; 3] = [".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com"];
 
 fn now() -> Timestamp {
@@ -38,11 +42,16 @@ pub fn allowed_endpoint(endpoint: &str) -> bool {
         return false;
     };
     let host = rest.split('/').next().unwrap_or_default();
-    let plain = !host.is_empty() && host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-');
+    let plain = !host.is_empty()
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-');
 
     plain
         && endpoint.len() <= 1000
-        && !endpoint.chars().any(|c| c.is_whitespace() || c.is_control() || c == '\\')
+        && !endpoint
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || c == '\\')
         && (HOSTS.contains(&host) || HOST_SUFFIXES.iter().any(|suffix| host.ends_with(suffix)))
 }
 
@@ -151,7 +160,9 @@ pub async fn subscribe(user: u64, device: &str, offered: Offered<'_>) -> laravel
 pub async fn rotate(user: u64, old: &str, offered: Offered<'_>) -> laravel::Result<Option<Stored>> {
     let Some(mut row) = by_hash(&hash(old)).await?.filter(|row| row.user_id == user) else {
         // Sent twice: the new address is already in place.
-        let done = by_hash(&hash(offered.endpoint)).await?.is_some_and(|row| row.user_id == user);
+        let done = by_hash(&hash(offered.endpoint))
+            .await?
+            .is_some_and(|row| row.user_id == user);
 
         return Ok(done.then_some(Stored::Done));
     };
@@ -218,7 +229,12 @@ pub async fn detach_others(user: u64, keep: Option<&str>) -> laravel::Result<()>
         .get()
         .await?;
 
-    drop_all(rows.into_iter().filter(|row| Some(row.device.as_str()) != keep).collect()).await
+    drop_all(
+        rows.into_iter()
+            .filter(|row| Some(row.device.as_str()) != keep)
+            .collect(),
+    )
+    .await
 }
 
 /// Somebody signed in on a browser: what other accounts registered there no longer reaches it.

@@ -105,8 +105,18 @@ impl SendTestPush {
             return Ok(());
         }
         match transport::send(&subscription, &push::trial(&subscription.vibration)).await? {
-            Response::Accepted(_) => update!(subscription { last_success_at: Some(now()) }).await?,
-            Response::Gone => update!(subscription { expired_at: Some(now()) }).await?,
+            Response::Accepted(_) => {
+                update!(subscription {
+                    last_success_at: Some(now())
+                })
+                .await?
+            }
+            Response::Gone => {
+                update!(subscription {
+                    expired_at: Some(now())
+                })
+                .await?
+            }
             Response::Temporary(status) | Response::Refused(status) => {
                 tracing::warn!(subscription = subscription.id, status, "test push not taken");
             }
@@ -278,7 +288,10 @@ struct Ready {
 enum Verdict {
     Drop,
     /// Not now. `held` rows are told together once their time comes.
-    Wait { until: Timestamp, held: bool },
+    Wait {
+        until: Timestamp,
+        held: bool,
+    },
     Send(Box<Ready>),
 }
 
@@ -345,7 +358,9 @@ async fn judge(row: &NotificationDelivery) -> laravel::Result<Verdict> {
         return Ok(Verdict::Drop);
     };
     let answered = inbox::answerable(&notification.kind)
-        && shown.standing.is_some_and(|standing| standing != access::Standing::Open);
+        && shown
+            .standing
+            .is_some_and(|standing| standing != access::Standing::Open);
     if answered {
         return Ok(Verdict::Drop);
     }
@@ -516,14 +531,20 @@ async fn send_push(row: &NotificationDelivery, ready: &Ready, count: usize) -> l
     Ok(match transport::send(subscription, &payload).await? {
         Response::Accepted(id) => {
             let mut subscription = subscription.clone();
-            update!(subscription { last_success_at: Some(now()) }).await?;
+            update!(subscription {
+                last_success_at: Some(now())
+            })
+            .await?;
             Outcome::Done(id)
         }
         Response::Temporary(status) => Outcome::Temporary(format!("push {status}")),
         Response::Refused(status) => Outcome::Refused(format!("push {status}")),
         Response::Gone => {
             let mut subscription = subscription.clone();
-            update!(subscription { expired_at: Some(now()) }).await?;
+            update!(subscription {
+                expired_at: Some(now())
+            })
+            .await?;
             Outcome::Gone
         }
     })
@@ -798,7 +819,8 @@ pub async fn history_count(user: u64, filters: &HistoryFilters) -> laravel::Resu
 }
 
 fn between(from: Option<Timestamp>, to: Option<Timestamp>) -> Option<i64> {
-    from.zip(to).map(|(from, to)| (to.as_second() - from.as_second()).max(0))
+    from.zip(to)
+        .map(|(from, to)| (to.as_second() - from.as_second()).max(0))
 }
 
 /// The reader's own sendings, newest first.
