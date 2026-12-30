@@ -7,6 +7,7 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::domain::login as sign_in;
+use crate::domain::security::{self, SecurityEvent};
 use crate::http::handlers::auth;
 use crate::models::User;
 
@@ -81,8 +82,16 @@ pub async fn confirm(two_factor: TwoFactor<User>, form: Valid<ConfirmTwoFactor>)
     Ok(Redirect::back().with("status", lang::get!("flash.two_factor_enabled")))
 }
 
-pub async fn regenerate_recovery_codes(two_factor: TwoFactor<User>) -> laravel::Result<Redirect> {
+pub async fn regenerate_recovery_codes(
+    Authenticated(user): Authenticated<User>,
+    two_factor: TwoFactor<User>,
+) -> laravel::Result<Redirect> {
     two_factor.regenerate_recovery_codes().await?;
+    // The framework's event also fires while two-factor is being turned on, which has its own
+    // mail, so this one is sent from here.
+    if user.two_factor.is_some() {
+        security::tell(&user, SecurityEvent::RecoveryCodesRegenerated).await?;
+    }
 
     Ok(Redirect::back().with("status", lang::get!("flash.recovery_codes_regenerated")))
 }

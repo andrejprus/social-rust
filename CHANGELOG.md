@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 04.28**
+**Current version 04.29**
 
 ## 2026-12-30
 
 ### Authentication
 
+- **04.29** · You are now mailed when your password is changed, two-factor authentication is turned on or off, new recovery codes are made or a recovery code is used
 - **04.28** · Setting a new password from a reset link no longer holds up other writes while the password is hashed
 - **04.27** · Opening a password reset link while signed in now says who you are signed in as and lets you log out and carry on, instead of silently moving you away
 - **04.26** · Strangers trying your password can no longer lock you out of a browser you have signed in from

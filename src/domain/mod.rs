@@ -23,6 +23,7 @@ pub mod profiles;
 pub mod reactions;
 pub mod registration;
 pub mod scroll;
+pub mod security;
 pub mod shared;
 pub mod starter_sets;
 

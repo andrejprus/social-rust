@@ -1,4 +1,5 @@
 pub mod feed;
+pub mod security;
 
 use laravel::event::{Event, listener};
 
