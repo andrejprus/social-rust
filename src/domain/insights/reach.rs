@@ -42,7 +42,8 @@ pub struct Overview {
 pub struct Day {
     pub day: String,
     pub impressions: u64,
-    pub readers: u64,
+    /// Nothing where too few to show.
+    pub readers: Option<u64>,
     pub partial: bool,
     /// How much the readers of closed days changed when late data came in.
     pub revised: i64,
@@ -67,7 +68,7 @@ pub struct Publication {
     pub id: String,
     pub excerpt: String,
     pub day: Option<String>,
-    pub readers: u64,
+    pub readers: Option<u64>,
     pub impressions: u64,
     pub repeats: u64,
 }
@@ -92,6 +93,7 @@ pub struct Pin {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Repeats {
     /// Views per reader, in tenths.
     pub frequency: Option<u64>,
@@ -168,13 +170,18 @@ pub async fn overview(author: u64, filters: &Filters) -> laravel::Result<Overvie
         || async move {
             let posts = filters::scope(author, filters).await?;
             let range = filters.range();
-            let narrowed = filters.narrowed_by_source();
+            let narrowed = filters.narrowed();
             let events = views(&posts, range, &filters.source).await?;
             let previous = match filters.previous() {
                 Some(before) => Some(totals(&views(&posts, before, &filters.source).await?, narrowed)),
                 None => None,
             };
-            let summed: u64 = per_post(&events).values().map(|(_, _, seen)| seen.len() as u64).sum();
+            // Left out where one publication's readers are not shown, or the sum would tell them.
+            let each: Vec<u64> = per_post(&events)
+                .values()
+                .map(|(_, _, seen)| seen.len() as u64)
+                .collect();
+            let summed = (!each.iter().any(|&count| small(count))).then(|| each.iter().sum::<u64>());
             let totals = totals(&events, narrowed);
 
             Ok(Overview {
@@ -182,7 +189,7 @@ pub async fn overview(author: u64, filters: &Filters) -> laravel::Result<Overvie
                 to: range.to.to_string(),
                 partial: range.to == today(),
                 publications: posts.len(),
-                summed: totals.readers.map(|_| summed),
+                summed: totals.readers.and(summed),
                 totals,
                 previous,
             })
@@ -232,10 +239,11 @@ fn daily(events: &[ViewEvent], range: Range, revised: &BTreeMap<String, i64>) ->
                 .map_or((0, 0), |(views, seen)| (*views, seen.len() as u64));
             Day {
                 partial: date == today,
-                revised: revised.get(&day).copied().unwrap_or(0),
+                // A change of a hidden number would say something of it.
+                revised: revised.get(&day).copied().filter(|_| !small(seen)).unwrap_or(0),
                 day,
                 impressions,
-                readers: seen,
+                readers: (!small(seen)).then_some(seen),
             }
         })
         .collect()
@@ -332,12 +340,22 @@ pub async fn details(author: u64, filters: &Filters) -> laravel::Result<Details>
                         id: post.public_id.clone(),
                         excerpt: filters::short(&post.plain_text),
                         day: post.published_at.map(|at| date_of(at).to_string()),
-                        readers: seen,
+                        readers: Some(seen),
                         impressions,
                         repeats,
                     }
                 })
                 .collect();
+            // Over all of them, before the list is cut.
+            let shown = suppress(
+                &publications
+                    .iter()
+                    .map(|post| post.readers.unwrap_or(0))
+                    .collect::<Vec<_>>(),
+            );
+            for (post, readers) in publications.iter_mut().zip(shown) {
+                post.readers = readers;
+            }
             publications.sort_by_key(|post| std::cmp::Reverse(post.impressions));
             publications.truncate(LISTED);
 

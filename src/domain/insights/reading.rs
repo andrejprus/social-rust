@@ -28,6 +28,7 @@ pub struct Length {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Depth {
     pub visits: u64,
     /// Too few visits to say anything about them.
@@ -63,6 +64,7 @@ pub struct Chapter {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Parts {
     /// One publication was asked for, so its paragraphs and chapters can be told.
     pub single: bool,

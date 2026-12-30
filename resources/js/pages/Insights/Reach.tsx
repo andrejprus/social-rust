@@ -29,14 +29,14 @@ interface Overview {
 }
 
 interface Details {
-    daily: { day: string; impressions: number; readers: number; partial: boolean; revised: number }[];
+    daily: { day: string; impressions: number; readers: number | null; partial: boolean; revised: number }[];
     sources: { source: Source; impressions: number | null; readers: number | null; opens: number | null }[];
     groups: { key: string; readers: number | null }[][];
     publications: {
         id: string;
         excerpt: string;
         day: string | null;
-        readers: number;
+        readers: number | null;
         impressions: number;
         repeats: number;
     }[];
@@ -121,10 +121,9 @@ function Head({ overview }: { overview: Overview }) {
     );
 }
 
-function Body({ details }: { details: Details }) {
+function Body({ details, opens }: { details: Details; opens: number }) {
     const t = useT();
     const shown = (value: number | null) => value ?? t('insights.hidden');
-    const opens = details.sources.reduce((sum, row) => sum + (row.opens ?? 0), 0);
     const wall = details.sources.find((row) => row.source === 'wall')?.opens;
     const revised = details.daily.filter((day) => day.revised !== 0);
 
@@ -219,7 +218,7 @@ function Body({ details }: { details: Details }) {
                             <Link href={`/posts/${post.id}`} className="link">
                                 {post.excerpt || t('insights.untitled')}
                             </Link>,
-                            post.readers,
+                            shown(post.readers),
                             post.impressions,
                             post.repeats,
                         ])}
@@ -290,7 +289,9 @@ export default function Reach({ overview, details, repeats, ...shared }: Props) 
                 <p className="card-body muted">{t('insights.no_publications')}</p>
             ) : (
                 <>
-                    <DeferredBlock name="details">{() => <Body details={details!} />}</DeferredBlock>
+                    <DeferredBlock name="details">
+                        {() => <Body details={details!} opens={overview.totals.opens} />}
+                    </DeferredBlock>
                     <WhenVisible
                         key={JSON.stringify(shared.filters)}
                         data="repeats"

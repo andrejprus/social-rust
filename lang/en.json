@@ -3433,7 +3433,7 @@
     "insights.method_reader": "A reader is one signed-in account, counted once over the period however many publications they saw. Guests cannot be told apart, so only their views are counted. You and your co-authors are never counted.",
     "insights.method_view": "A view counts after half of a post was on a visible screen for one second. A report delivered twice counts once.",
     "insights.method_days": "Days are calendar days in UTC. Today is not over, and late data may change a closed day.",
-    "insights.method_small": "Groups of fewer than :count readers are not shown, sometimes together with a second group that would give them away.",
+    "insights.method_small": "Groups of fewer than :count readers are not shown, sometimes together with a second group that would give them away. The total of readers over all your publications and sources is always shown.",
     "insights.method_time": "Time is active reading: it stops in a hidden tab and after a minute without any movement. Only posts opened on their own page or in the reading view are measured.",
     "insights.method_finished": "A post is read to the end when its last part was reached after at least a third of the time its length asks for. Reaching the end faster, or by jumping there, is counted apart.",
     "insights.incomplete": "Not covered",

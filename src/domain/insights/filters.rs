@@ -82,9 +82,9 @@ impl Filters {
         (from > days_before(today(), KEEP_DAYS)).then_some(Range { from, to })
     }
 
-    /// Whether only a part of the views is counted.
-    pub fn narrowed_by_source(&self) -> bool {
-        !self.source.is_empty()
+    /// Whether only a part of one's views is counted, so that a total may stand for few.
+    pub fn narrowed(&self) -> bool {
+        !(self.source.is_empty() && self.post.is_empty() && self.format.is_empty())
     }
 }
 

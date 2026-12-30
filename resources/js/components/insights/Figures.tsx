@@ -62,15 +62,16 @@ export function DayColumns({
 }: {
     title: string;
     head: [string, string];
-    days: { day: string; value: number; partial: boolean }[];
+    days: { day: string; value: number | null; partial: boolean }[];
 }) {
     const t = useT();
     const id = useId();
     const [pointed, setPointed] = useState<number | null>(null);
     const [listed, setListed] = useState(false);
-    const most = Math.max(1, ...days.map((day) => day.value));
-    const said = (day: { day: string; value: number; partial: boolean }) =>
-        t(day.partial ? 'insights.day_partial' : 'insights.day_value', { day: day.day, value: day.value });
+    const most = Math.max(1, ...days.map((day) => day.value ?? 0));
+    const shown = (value: number | null) => value ?? t('insights.hidden');
+    const said = (day: { day: string; value: number | null; partial: boolean }) =>
+        t(day.partial ? 'insights.day_partial' : 'insights.day_value', { day: day.day, value: shown(day.value) });
 
     return (
         <figure className="form-stack">
@@ -89,7 +90,7 @@ export function DayColumns({
                     </pattern>
                 </defs>
                 {days.map((day, at) => {
-                    const height = (day.value / most) * HEIGHT;
+                    const height = ((day.value ?? 0) / most) * HEIGHT;
 
                     return (
                         <g key={day.day} onPointerEnter={() => setPointed(at)} onClick={() => setPointed(at)}>
@@ -126,7 +127,7 @@ export function DayColumns({
                     head={head}
                     rows={days.map((day) => [
                         day.partial ? t('insights.partial_name', { day: day.day }) : day.day,
-                        day.value,
+                        shown(day.value),
                     ])}
                 />
             )}

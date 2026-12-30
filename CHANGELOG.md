@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 05.00**
+**Current version 05.01**
 
 ## 2026-12-30
 
 ### Statistics
 
+- **05.01** · Numbers of fewer than five readers are now hidden for single days, publications and narrowed totals too, and figures for reading, returns and link presses show their values
 - **05.00** · Reading depth and pace: how far posts are read, how long it takes, where readers stop and which chapters they return to; small groups of readers are not shown
 - **04.99** · Authors see under Statistics how many readers their publications reached, from where, and how often they came back, with periods, comparison and filters
 

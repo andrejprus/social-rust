@@ -157,7 +157,7 @@ The designers are the accounts whose addresses are listed in `REACTION_SET_EDITO
 
 ## Statistics
 
-`/insights` shows authors how far their publications reached and how far they were read, for the last 7, 28 or 90 days or chosen dates, compared with the period before, by source, format and publication. A reader is one signed-in account counted once; guests are counted as views only; authors and co-authors are never counted, nor are readers with private reading on; groups of fewer than five readers are not shown. A view counts after half of a post was on a visible screen for a second, and reading time stops in a hidden tab or after a minute without activity. Browsers report to `POST /insights/events` and `/insights/reading`, each view with its own id so a repeated delivery counts once. The queue worker stores the reports and the scheduler runs `insights:rollup` every five minutes, which works out the daily numbers (days are UTC) and removes single views older than 400 days.
+`/insights` shows authors how far their publications reached and how far they were read, for the last 7, 28 or 90 days or chosen dates, compared with the period before, by source, format and publication. A reader is one signed-in account counted once; guests are counted as views only; authors and co-authors are never counted, nor are readers with private reading on; numbers of readers under five are not shown, except the total over all publications and sources. A view counts after half of a post was on a visible screen for a second, and reading time stops in a hidden tab or after a minute without activity. Browsers report to `POST /insights/events` and `/insights/reading`, each view with its own id so a repeated delivery counts once. The queue worker stores the reports and the scheduler runs `insights:rollup` every five minutes, which works out the daily numbers (days are UTC) and removes single views older than 400 days.
 
 ## Notifications
 
@@ -243,12 +243,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.00**
+**Current version 05.01**
 
 ### 2026-12-30
 
 #### Statistics
 
+- **05.01** · Numbers of fewer than five readers are now hidden for single days, publications and narrowed totals too, and figures for reading, returns and link presses show their values
 - **05.00** · Reading depth and pace: how far posts are read, how long it takes, where readers stop and which chapters they return to; small groups of readers are not shown
 - **04.99** · Authors see under Statistics how many readers their publications reached, from where, and how often they came back, with periods, comparison and filters
 
