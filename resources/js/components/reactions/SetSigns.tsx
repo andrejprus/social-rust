@@ -118,7 +118,7 @@ export function SetSigns({
                 {t('reaction_sets.signs')}
             </h2>
             <p className="muted">{t('reaction_sets.quick_hint', { max: limits.quick })}</p>
-            <ErrorText>{errors.keys}</ErrorText>
+            <ErrorText>{errors.keys ?? errors.sign}</ErrorText>
             {active.length === 0 ? (
                 <p className="muted">{t('reaction_sets.no_signs')}</p>
             ) : (

@@ -101,7 +101,7 @@ pub(super) fn refused(refusal: Refused) -> laravel::Error {
         Refused::Repeated => ("image", lang::get!("reaction_sets.repeated")),
         Refused::Alike => ("image", lang::get!("reaction_sets.alike")),
         Refused::TooFew => ("set", lang::get!("reaction_sets.too_few")),
-        Refused::LastSign => ("set", lang::get!("reaction_sets.last_sign")),
+        Refused::LastSign => ("sign", lang::get!("reaction_sets.last_sign")),
         Refused::Quick => ("keys", lang::get!("reaction_sets.bad_quick", max = sets::MAX_QUICK)),
         Refused::Window => ("until", lang::get!("reaction_sets.bad_window")),
         Refused::Kind => ("post_type", lang::get!("reaction_sets.bad_kind")),
