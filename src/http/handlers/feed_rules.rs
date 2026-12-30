@@ -132,6 +132,9 @@ pub struct Form {
     paused_tabs: Vec<String>,
     #[serde(default)]
     enabled: bool,
+    /// The rule a trial is a change of.
+    #[serde(default)]
+    changed: Option<u64>,
 }
 
 impl From<Form> for Draft {
@@ -228,7 +231,10 @@ pub async fn preview(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<Form>,
 ) -> laravel::Result<Json<Value>> {
-    let trial = rules::try_out(user.id, form.into()).await?.map_err(refused)?;
+    let changed = form.changed;
+    let trial = rules::try_changed(user.id, form.into(), changed)
+        .await?
+        .map_err(refused)?;
 
     Ok(Json(json!(trial)))
 }

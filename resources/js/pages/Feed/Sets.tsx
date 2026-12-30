@@ -30,7 +30,7 @@ export default function FeedSets({ sets, covers, windows, limit, today, counts }
     const t = useT();
     const page = usePage();
     const { errors } = page.props;
-    const action = useAction<'order' | 'remove' | 'fork'>();
+    const action = useAction<'order' | 'remove' | 'fork' | 'retry'>();
     const [reaching, setReaching] = useState<number | null>(null);
     const [removing, setRemoving] = useState<SetCard | null>(null);
     const quiet = { only: ['sets', 'counts', 'status', 'navigation'], preserveScroll: true, preserveState: true };
@@ -62,7 +62,8 @@ export default function FeedSets({ sets, covers, windows, limit, today, counts }
                     {failed && (
                         <ErrorState
                             text={t('feedsets.count_failed')}
-                            onRetry={() => router.reload({ only: ['counts'] })}
+                            busy={action.running === 'retry'}
+                            onRetry={() => router.reload(action.track('retry', { only: ['counts'] }))}
                         />
                     )}
                     <SortableList

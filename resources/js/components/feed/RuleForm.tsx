@@ -88,7 +88,10 @@ export function RuleForm({
     const trial = () => {
         setTried({ state: 'loading' });
         form.clearErrors();
-        sendJson<Trial & { errors?: Record<string, string | string[]> }>('POST', '/feed/rules/preview', data)
+        sendJson<Trial & { errors?: Record<string, string | string[]> }>('POST', '/feed/rules/preview', {
+            ...data,
+            changed: rule?.id,
+        })
             .then(({ status, data: answer }) => {
                 if (status === 200 && answer) return setTried({ state: 'done', trial: answer });
                 if (status !== 422 || !answer?.errors) return setTried({ state: 'failed' });

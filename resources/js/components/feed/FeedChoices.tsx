@@ -1,6 +1,7 @@
 import { router, usePage, WhenVisible } from '@inertiajs/react';
 import { useState } from 'react';
 
+import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 import { AppIcon } from '../AppIcon';
 import { Skeleton } from '../Loading';
@@ -56,6 +57,7 @@ function List({ choices }: { choices: Decision[] }) {
 /** The reader's standing decisions about stacks, read when they come into view. */
 export function FeedChoices({ choices }: { choices?: Decision[] }) {
     const t = useT();
+    const retry = useAction<'retry'>();
     const failed = usePage().rescuedProps?.includes('choices') ?? false;
 
     return (
@@ -65,7 +67,11 @@ export function FeedChoices({ choices }: { choices?: Decision[] }) {
                 {t('feed.choices_title')}
             </h2>
             {failed ? (
-                <ErrorState text={t('feed.choices_failed')} onRetry={() => router.reload({ only: ['choices'] })} />
+                <ErrorState
+                    text={t('feed.choices_failed')}
+                    busy={retry.running === 'retry'}
+                    onRetry={() => router.reload(retry.track('retry', { only: ['choices'] }))}
+                />
             ) : (
                 <WhenVisible data="choices" fallback={<Skeleton shape="post" />}>
                     {choices ? <List choices={choices} /> : <Skeleton shape="post" />}

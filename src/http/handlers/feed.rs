@@ -508,10 +508,16 @@ pub async fn explain(
             .and_then(|slice| laravel::time::Timestamp::from_microsecond(slice).ok())
             .map(|slice| slice.min(scope.as_of)),
     };
+    let latest = scope.as_of;
     if let Some(slice) = read_at {
         scope.read_at(slice).await?;
     }
-    let found = ranked::explain(&scope, tab, &filters, &post, order, setup, window.as_ref()).await?;
+    let mut found = ranked::explain(&scope, tab, &filters, &post, order, setup, window.as_ref()).await?;
+    // A post slipped in above since came out after the page's moment.
+    if found.is_none() && window.is_none() {
+        scope.read_at(latest).await?;
+        found = ranked::explain(&scope, tab, &filters, &post, order, setup, None).await?;
+    }
     let Some(found) = found else {
         laravel::abort!(404);
     };

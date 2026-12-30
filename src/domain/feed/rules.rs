@@ -1018,6 +1018,12 @@ pub struct Trial {
 /// Tries a rule on the newest posts the reader's feed holds without any rule. What a rule in
 /// force keeps is left out of what a hiding rule fits. Nothing is saved.
 pub async fn try_out(reader: u64, draft: Draft) -> laravel::Result<Result<Trial, Refused>> {
+    try_changed(reader, draft, None).await
+}
+
+/// The same for a change of the rule `changed`, which keeps its place: only the rules before
+/// it decide ahead of it. A new rule comes after all of them.
+pub async fn try_changed(reader: u64, draft: Draft, changed: Option<u64>) -> laravel::Result<Result<Trial, Refused>> {
     // A rule being changed may spare somebody no longer followed.
     let spared = match draft.except_author {
         Some(author) => stored(reader)
@@ -1032,7 +1038,12 @@ pub async fn try_out(reader: u64, draft: Draft) -> laravel::Result<Result<Trial,
     };
     let keeping: Vec<Rule> = match rule.keep {
         true => Vec::new(),
-        false => active(reader).await?.into_iter().filter(|rule| rule.keep).collect(),
+        false => active(reader)
+            .await?
+            .into_iter()
+            .take_while(|rule| Some(rule.id) != changed)
+            .filter(|rule| rule.keep)
+            .collect(),
     };
     let scope = super::scope::Scope::with_rules(reader, false).await?;
     let posts: Vec<Post> = Post::query()
