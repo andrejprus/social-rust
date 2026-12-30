@@ -12,6 +12,7 @@ use crate::domain::privacy::Relation;
 use crate::domain::privacy::profile::ProfileRules;
 use crate::domain::profiles;
 use crate::domain::registration::has_visible_character;
+use crate::domain::welcome;
 use crate::models::{AccountStatus, Audience, Profile, ProfileDraft, Step, User, UserInterest};
 
 pub const NAME_LENGTH: usize = 100;
@@ -329,6 +330,7 @@ pub async fn finish(mut user: User, version: i64) -> laravel::Result<Outcome> {
         })
         .await?;
         index::refresh(user.id).await?;
+        welcome::start(user.id).await?;
 
         Ok(Outcome::Saved)
     })

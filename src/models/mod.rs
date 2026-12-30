@@ -16,6 +16,7 @@ mod password_reset;
 mod poll;
 mod post;
 mod presence;
+mod welcome;
 mod privacy;
 mod profile;
 mod push;
@@ -47,6 +48,7 @@ pub use friendship::{
     RequestStatus, WhoCanRequest,
 };
 pub use insight::{DailyReach, DailyReachFactory, ReadingSession, ReadingSessionFactory, ViewEvent, ViewEventFactory};
+pub use welcome::{WelcomeState, WelcomeStateFactory};
 pub use presence::{PresenceExclusion, PresenceSetting, PresenceSettingFactory};
 pub use invitation::{Invitation, InvitationClaim, InvitationFactory, InvitationOptOut, InvitationUse};
 pub use link_card::{LinkCard, LinkCardFactory, LinkStatus, PostLinkCard};

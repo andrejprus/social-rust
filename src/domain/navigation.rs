@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::navigation::NavigationConfig;
 use crate::domain::posts::mentions;
 use crate::domain::profiles::{self, Account};
+use crate::domain::welcome;
 use crate::models::NavigationPreference;
 
 /// How far the visitor has come.
@@ -359,6 +360,11 @@ const UNFINISHED_ACCOUNT: &[Link] = &[
 /// The Account column of a member, after the profile itself.
 const MEMBER_ACCOUNT: &[Link] = &[
     Link {
+        key: "welcome",
+        path: "/welcome",
+        icon: "home",
+    },
+    Link {
         key: "friends",
         path: "/friends",
         icon: "friends",
@@ -647,6 +653,8 @@ pub struct Navigation {
     pub context: Option<Item>,
     /// What is still open on the account: real items only, so the count is never invented.
     pub tasks: Vec<Item>,
+    /// The introduction while it is on: `true` until it was opened, to mark it as new.
+    pub welcome: Option<bool>,
     pub footer: Footer,
 }
 
@@ -659,6 +667,15 @@ pub fn allowed(module: &str, disabled: &[String]) -> bool {
 /// Whether the module is switched on.
 pub fn enabled(module: &str) -> bool {
     allowed(module, &laravel::config().section::<NavigationConfig>().disabled)
+}
+
+/// The sections that can be pinned: every module that is on and is not a tab already.
+pub fn pinnable() -> Vec<Item> {
+    MODULES
+        .iter()
+        .filter(|module| enabled(module.key) && !TABS.contains(&module.key))
+        .map(Link::item)
+        .collect()
 }
 
 fn modules(keys: &[&str]) -> Vec<Item> {
@@ -748,6 +765,13 @@ pub async fn build(account: Option<&Account>) -> laravel::Result<Navigation> {
         _ => Vec::new(),
     };
     let sections = tabs.clone();
+    let welcome = match account {
+        Some(account) if member => {
+            let hint = welcome::hint(account.id).await?;
+            hint.running.then_some(hint.fresh)
+        }
+        _ => None,
+    };
 
     Ok(Navigation {
         settings: settings(access),
@@ -779,6 +803,7 @@ pub async fn build(account: Option<&Account>) -> laravel::Result<Navigation> {
             icon: "personal",
         }),
         tasks,
+        welcome,
         footer: Footer {
             sections,
             account: account_links(access, account),

@@ -99,6 +99,10 @@ Whoever opens a link sees the sender's name, photo and greeting before signing i
 
 Under Settings, Online status a member chooses who sees that they are online: every member, friends, chosen circles or nobody, which is where everybody starts, minus single people left out. A browser in view and in use reports once a minute; what it reports lives in Redis and runs out by itself after 150 seconds, so a lost connection never leaves anybody online. Input within five minutes reads as online, older as away. Several browsers count together, one can be left out, and signing out of one drops only that one. A status can be set by hand (online, do not disturb, away with a reason, invisible), and ready hours follow the owner's time zone, daylight saving included. Everybody who may not see a status gets the same "Status not shown" as for an account that does not exist; nobody is told a moment, only "within the last hour, day or week". `/friends/presence` lists friends by status. Marks on screen are read in batches by polling, and only while visible; there is no push channel.
 
+## Getting started tour
+
+Finishing the questionnaire opens `/welcome`: a greeting, whom to follow (from public posts, shared interests first), following against friendship with two examples, a privacy check, what the audience icons mean, a first post that starts closed, people search, one's own card, pinning sections and choosing the feed's opening tab, and where to get help. The step is kept with the account, so a new session starts nothing again; the tour can be skipped, finished to a chosen screen and asked for again. Below it is the list of first tasks, filtered by readiness and kind. While the tour is on, the sidebar links to it, marked New until opened. A member may choose to keep the feed empty.
+
 ## Feed
 
 `/feed` shows the posts a member may read from what they chose: their own, friends, followed authors and followed public topics, newest first, with tabs for everything, following, close friends and favourites. A tab with nothing to draw from is not shown, and a dot marks one with posts newer than the last visit. Posts load twenty at a time, only when asked, and a post that arrives meanwhile does not move the reading place. The list can be narrowed by source, format, period, language and by what has not been seen yet. An empty feed says whether it has no sources, everything in it is hidden, the filters match nothing or nothing was posted; somebody without sources is offered people to follow and a sample of public posts. What one may read is checked again for every page, so drafts, scheduled posts, blocked people and narrowed audiences never appear.
@@ -269,9 +273,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.40**
+**Current version 05.42**
 
 ### 2026-12-30
+
+#### Getting started
+
+- **05.42** · A list of first things to try, and the choice to keep your feed empty for now
+- **05.41** · A short tour after sign-up: whom to follow, privacy, a first post and pinned sections, which you can skip, finish where you like or take again
 
 #### Online status
 

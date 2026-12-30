@@ -18,7 +18,7 @@ use crate::http::handlers::{
     post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
     profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
     session_extension, session_limit, sessions, starter_sets, thread_follows, thread_settings, two_factor,
-    verification, presence,
+    verification, presence, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -203,6 +203,7 @@ fn members(route: &mut Router) {
     route.group(finding_people);
     route.group(inviting);
     route.group(online);
+    route.group(introduction);
     route.get("/sections", pages::sections);
     route
         .put("/settings/navigation", navigation_preferences::update)
@@ -300,6 +301,20 @@ fn inviting(route: &mut Router) {
         .middleware(changes());
     route
         .delete("/invitations/{id}", invitations::destroy)
+        .middleware(changes());
+}
+
+/// The introduction of a new member.
+fn introduction(route: &mut Router) {
+    let changes = || Throttle::per_minute(60).bucket("welcome");
+    route.get("/welcome", welcome::show);
+    route.post("/welcome/step", welcome::step).middleware(changes());
+    route.post("/welcome/skip", welcome::skip).middleware(changes());
+    route.post("/welcome/finish", welcome::finish).middleware(changes());
+    route.post("/welcome/replay", welcome::replay).middleware(changes());
+    route.put("/welcome/home-tab", welcome::home_tab).middleware(changes());
+    route
+        .put("/welcome/empty-feed", welcome::empty_feed)
         .middleware(changes());
 }
 

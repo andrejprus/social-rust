@@ -118,6 +118,8 @@ export interface Navigation {
     /** Who the member acts as; organisations are not built, so it is oneself. */
     context: NavItem | null;
     tasks: NavItem[];
+    /** The introduction while it is on; true until it was opened. */
+    welcome: boolean | null;
     footer: { sections: NavItem[]; account: NavItem[]; help: NavItem[]; rules: NavItem[] };
 }
 

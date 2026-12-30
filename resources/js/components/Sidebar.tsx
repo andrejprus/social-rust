@@ -74,6 +74,15 @@ export function Sidebar() {
                 </nav>
             )}
             <nav aria-label={t('sidebar.service')} className="sidebar-service">
+                {props.navigation.welcome !== null && props.navigation.welcome !== undefined && (
+                    <Link href="/welcome" aria-current={currentOf(url, '/welcome')} className="nav-row">
+                        <AppIcon name="home" />
+                        <span className={collapsed ? 'sr-only' : undefined}>{t('nav.welcome')}</span>
+                        {props.navigation.welcome && !collapsed && (
+                            <span className="badge-new">{t('welcome.new')}</span>
+                        )}
+                    </Link>
+                )}
                 {service.filter((item) => !pinned.some((other) => other.key === item.key)).map(named)}
                 {modules.length > 0 &&
                     row(all, t('nav.sections'), currentOf(url, all.path) ?? (elsewhere ? 'true' : undefined))}

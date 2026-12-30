@@ -19,6 +19,7 @@ use crate::domain::feed::{Tab, display, position, prefs, ranked, reads, rules, s
 use crate::domain::friends;
 use crate::domain::posts::LANGUAGES;
 use crate::domain::shared::{self, Source};
+use crate::domain::welcome;
 use crate::models::User;
 
 /// Remembers the feed last chosen on this device, where the reader asked for that.
@@ -350,7 +351,9 @@ pub async fn show(
         _ => None,
     };
     // Whoever has nothing to read yet is offered somewhere to start.
-    let starting = filters.set.is_empty() && !scope.has_sources(Tab::All).await?;
+    // Somebody who chose an empty feed is not pressed to fill it.
+    let starting =
+        filters.set.is_empty() && !scope.has_sources(Tab::All).await? && !welcome::hint(user.id).await?.empty_feed;
     let arrangement = Arrangement { previous_visit };
     let viewer = user.id;
     let listed = Arc::clone(&scope);

@@ -78,3 +78,4 @@ pub mod thread_settings;
 pub mod two_factor;
 pub mod verification;
 pub mod version;
+pub mod welcome;

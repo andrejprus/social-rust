@@ -13,13 +13,14 @@ use crate::domain::privacy::policy;
 use crate::domain::profiles::{self, Seen};
 use crate::domain::registration::VisibleText;
 use crate::http::handlers::{blocks, feed, handle};
+use crate::domain::welcome;
 use crate::models::{OfferedAudience, Step, User};
 
 /// The current step, or the interest selection right after finishing.
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
     if profiles::find(user.id).await?.is_some() {
         if !onboarding::awaits_interests(user.id).await? {
-            return Ok(redirect!(feed::show).into_response());
+            return Ok(onward(user.id).await?.into_response());
         }
         return Ok(
             inertia::render("Onboarding", props! { "interests" => onboarding::offered_interests() }).into_response(),
@@ -159,10 +160,7 @@ pub async fn interests(
     Valid(form): Valid<Interests>,
 ) -> laravel::Result<Redirect> {
     Ok(match onboarding::choose_interests(user.id, form.interests).await? {
-        Outcome::Saved | Outcome::Closed => match invitations::claimed(user.id).await? {
-            Some(_) => Redirect::to("/invitation"),
-            None => redirect!(feed::show),
-        },
+        Outcome::Saved | Outcome::Closed => onward(user.id).await?,
         outcome => respond(outcome)?,
     })
 }
@@ -186,6 +184,18 @@ pub async fn finish(Authenticated(user): Authenticated<User>, Valid(form): Valid
         // The questionnaire page goes on to the interests, or to the feed.
         Outcome::Saved | Outcome::Closed => redirect!(show),
         outcome => respond(outcome)?,
+    })
+}
+
+/// Where a member goes once the questionnaire is over: to the invitation they came with, else
+/// into the introduction while it is on, else to the feed.
+async fn onward(user: u64) -> laravel::Result<Redirect> {
+    if invitations::claimed(user).await?.is_some() {
+        return Ok(Redirect::to("/invitation"));
+    }
+    Ok(match welcome::find(user).await? {
+        Some(row) if welcome::running(&row) => Redirect::to("/welcome"),
+        _ => redirect!(feed::show),
     })
 }
 

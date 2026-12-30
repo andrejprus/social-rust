@@ -1,8 +1,13 @@
 # Changelog
 
-**Current version 05.40**
+**Current version 05.42**
 
 ## 2026-12-30
+
+### Getting started
+
+- **05.42** · A list of first things to try, and the choice to keep your feed empty for now
+- **05.41** · A short tour after sign-up: whom to follow, privacy, a first post and pinned sections, which you can skip, finish where you like or take again
 
 ### Online status
 

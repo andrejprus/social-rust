@@ -2158,3 +2158,33 @@
         }
     }
 }
+
+/* The introduction: its steps, tasks and the mark of something new. */
+@layer components {
+    .badge-new {
+        @apply ms-auto rounded-full px-2 text-xs font-semibold;
+        background: var(--ok-soft);
+        color: var(--ok);
+    }
+
+    .steps {
+        @apply flex flex-wrap gap-1;
+
+        li {
+            @apply h-2 w-6 rounded-full;
+            background: var(--line);
+        }
+
+        li[data-done] {
+            background: var(--ok);
+        }
+
+        li[aria-current] {
+            @apply outline-2 outline-offset-1;
+        }
+    }
+
+    .task-done {
+        @apply text-muted line-through;
+    }
+}

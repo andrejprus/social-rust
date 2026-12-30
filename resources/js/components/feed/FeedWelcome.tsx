@@ -69,13 +69,21 @@ export function FeedWelcome({
                         <AppIcon name="rss" />
                         {t('feed.sources')}
                     </Link>
+                    <Link href="/people" className={buttonClass('secondary')}>
+                        <AppIcon name="user-search" />
+                        {t('nav.people')}
+                    </Link>
+                    <Link href="/starter-sets" className={buttonClass('secondary')}>
+                        <AppIcon name="star" />
+                        {t('nav.starter_sets')}
+                    </Link>
                 </div>
             </div>
         </details>
     );
 }
 
-function Suggested({ suggestions }: { suggestions: Suggestion[] }) {
+export function Suggested({ suggestions }: { suggestions: Suggestion[] }) {
     const t = useT();
     const action = useAction<number>();
     const { errors } = usePage().props;

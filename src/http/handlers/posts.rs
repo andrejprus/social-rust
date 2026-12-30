@@ -154,6 +154,8 @@ pub struct Opening {
     title: Option<String>,
     text: Option<String>,
     url: Option<String>,
+    /// `only_me` starts the post closed, whatever the usual audience is.
+    audience: Option<String>,
 }
 
 #[laravel::query]
@@ -348,7 +350,13 @@ pub async fn create(
         .await?
         .map(|post| json!({ "id": post.public_id, "excerpt": list::excerpt(&post.plain_text), "updatedAt": post.updated_at }));
     let from = opened_from(query.from.as_deref(), &request);
-    let page = composer(&user, Value::Null, Vec::new(), from, prefill).await?;
+    let mut page = composer(&user, Value::Null, Vec::new(), from, prefill).await?;
+    if query.audience.as_deref() == Some(Audience::OnlyMe.as_str()) {
+        let mut closed = audience::cached_default_choice(user.id).await?;
+        closed.audience = Audience::OnlyMe;
+        closed.comment = Audience::OnlyMe;
+        page = page.with("defaults", closed);
+    }
 
     Ok(page.with("resume", resume).with("identity", asked))
 }
