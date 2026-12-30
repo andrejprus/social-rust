@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 05.05**
+**Current version 05.06**
 
 ## 2026-12-30
 
 ### Feed
 
+- **05.06** · In an ordered feed the space between posts of one author now holds across the whole list
 - **05.05** · Why is it here now works for a post that has just counted as read, and tells its place as of the page you are looking at
 - **05.04** · Each feed tab now remembers its own place to continue from
 - **05.03** · Show more stays on the tab you are reading, even after another tab was chosen elsewhere

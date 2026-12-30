@@ -243,6 +243,24 @@ pub async fn open(
     .await
 }
 
+/// The authors of the last `count` places of a list, in its order.
+async fn last_authors(held: &[Placed], count: i64) -> laravel::Result<Vec<u64>> {
+    let count = usize::try_from(count).unwrap_or(0);
+    let ids: Vec<u64> = held[held.len().saturating_sub(count)..]
+        .iter()
+        .map(|entry| entry.id)
+        .collect();
+    let authors: HashMap<u64, u64> = Post::query()
+        .filter(Post::id.is_in(ids.clone()))
+        .get()
+        .await?
+        .iter()
+        .map(|post| (post.id, post.author_id))
+        .collect();
+
+    Ok(ids.iter().filter_map(|id| authors.get(id).copied()).collect())
+}
+
 /// Adds the next older stretch, ordered among itself.
 async fn extend(
     scope: &Scope,
@@ -259,8 +277,9 @@ async fn extend(
     let candidates = describe(scope, &posts, setup.replies, window.slice_at).await?;
     let mut held = entries(window);
     let before = held.len();
+    let tail = last_authors(&held, setup.ranking.author_gap).await?;
     held.extend(
-        rank::arrange(&candidates, setup, window.slice_at.as_second(), PER_PAGE)
+        rank::arrange_after(&candidates, setup, window.slice_at.as_second(), PER_PAGE, &tail)
             .into_iter()
             .map(|mut entry| {
                 entry.chrono += before;
@@ -421,7 +440,7 @@ pub async fn explain(
     setup: Setup,
     window: Option<&FeedWindow>,
 ) -> laravel::Result<Option<Explanation>> {
-    let slice = window.map_or_else(now, |window| window.slice_at);
+    let slice = window.map_or(scope.as_of, |window| window.slice_at);
     let Some(post) = Post::query()
         .filter(window::wanted(scope, tab, filters, slice) & col("posts.public_id").eq(public_id.to_owned()))
         .first()

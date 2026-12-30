@@ -150,6 +150,13 @@ struct Weighed<'a> {
 /// `candidates` come newest first. `slice` is the moment the reading began, in seconds; ages
 /// are counted from it, so that the order stays as it is while one reads.
 pub fn arrange(candidates: &[Candidate], setup: Setup, slice: i64, page: usize) -> Vec<Placed> {
+    arrange_after(candidates, setup, slice, page, &[])
+}
+
+/// The same for a stretch that goes on below another: `before` are the authors that one ended
+/// with, the last of them last, so that the space between two posts of one author holds where
+/// the stretches meet.
+pub fn arrange_after(candidates: &[Candidate], setup: Setup, slice: i64, page: usize, before: &[u64]) -> Vec<Placed> {
     let ranking = setup.ranking;
     let mut weighed: Vec<(i64, i64, Weighed)> = candidates
         .iter()
@@ -212,7 +219,12 @@ pub fn arrange(candidates: &[Candidate], setup: Setup, slice: i64, page: usize) 
         let on_page = &taken[at - at % page..];
         let gap = usize::try_from(ranking.author_gap).unwrap_or(0);
         let broken = |one: &Candidate| {
-            if taken.iter().rev().take(gap).any(|before| before.author == one.author) {
+            let mut latest = taken
+                .iter()
+                .rev()
+                .map(|one| one.author)
+                .chain(before.iter().rev().copied());
+            if latest.by_ref().take(gap).any(|author| author == one.author) {
                 return Some("spacing");
             }
             let cap = usize::try_from(ranking.topic_cap).unwrap_or(0);
