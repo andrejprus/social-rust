@@ -1,11 +1,13 @@
 //! The owner's own arrangement of the navigation: pinned sections and the sidebar.
 
-use laravel::http::Redirect;
+use laravel::http::{Json, Redirect};
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
+use serde_json::{Value, json};
 
 use crate::domain::navigation::{self, Change, PinAction};
+use crate::domain::profiles;
 use crate::models::User;
 
 #[laravel::input]
@@ -34,4 +36,12 @@ pub async fn update(
     }
 
     Ok(Redirect::back())
+}
+
+/// The open to-dos behind the counter in the header, asked for again while a page stays open.
+/// A small answer of its own: asking the page again would run everything it shows.
+pub async fn tasks(Authenticated(user): Authenticated<User>) -> laravel::Result<Json<Value>> {
+    let account = profiles::account(&user).await?;
+
+    Ok(Json(json!({ "tasks": navigation::tasks(&account).await? })))
 }

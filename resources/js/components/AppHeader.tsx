@@ -4,6 +4,7 @@ import { helpTopicOf } from '../lib/help';
 import { useT, type Key } from '../lib/i18n';
 import { currentOf, ownAddress } from '../lib/nav';
 import { forgetOrigin } from '../lib/origin';
+import { useTasks } from '../lib/tasks';
 import { toggleTheme } from '../lib/theme';
 import type { NavItem } from '../types';
 import { AppIcon } from './AppIcon';
@@ -34,7 +35,7 @@ export function AppHeader({ endless = false }: { endless?: boolean }) {
         current: currentOf(ownAddress(url, user), item.path),
     });
     const has = (key: string) => navigation.modules.some((module) => module.key === key);
-    const tasks = navigation.tasks;
+    const tasks = useTasks(navigation.tasks, member);
     // The menu's way to help opens at the topic of the screen one is on.
     const helpHere = `/help#${helpTopicOf(url)}`;
 

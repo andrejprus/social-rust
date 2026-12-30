@@ -1,19 +1,14 @@
 # Changelog
 
-**Current version 04.12**
+**Current version 04.15**
 
 ## 2026-12-30
 
-### Posts
-
-- **04.12** · A message about an earlier action no longer stays on screen through later filter changes
-- **04.11** · Deleting a draft or freeing unused pictures keeps the filters of the list
-- **04.10** · Sending a picture again after a lost answer no longer adds it twice or blocks saving the draft
-- **03.99** · The post editor opens again: writing and correcting a post failed on loading
-- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
-
 ### Setup
 
+- **04.15** · A background update that fails or finds the session ended no longer takes you away from the page
+- **04.14** · A tab that is hidden or left untouched for ten minutes stops asking for updates
+- **04.13** · Friend requests, drafts and the to-do counter in the header update by themselves while a page is open
 - **04.09** · Counts of your own feed sets follow at once after marking posts as read
 - **04.08** · Changes of blocks, friend requests and friendships are limited per minute
 - **04.07** · Sending the same privacy, post, draft, schedule or vote form twice at once runs one after the other
@@ -23,6 +18,14 @@
 - **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health
 - **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
 - **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
+
+### Posts
+
+- **04.12** · A message about an earlier action no longer stays on screen through later filter changes
+- **04.11** · Deleting a draft or freeing unused pictures keeps the filters of the list
+- **04.10** · Sending a picture again after a lost answer no longer adds it twice or blocks saving the draft
+- **03.99** · The post editor opens again: writing and correcting a post failed on loading
+- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 ### Friends
 

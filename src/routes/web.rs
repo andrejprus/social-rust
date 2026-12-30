@@ -152,6 +152,9 @@ fn members(route: &mut Router) {
     route
         .put("/settings/navigation", navigation_preferences::update)
         .middleware(Throttle::per_minute(60).bucket("navigation-preferences"));
+    route
+        .get("/navigation/tasks", navigation_preferences::tasks)
+        .middleware(Throttle::per_minute(30).bucket("navigation-tasks"));
     route.get("/profile", handle::own);
     route.group(sections);
     route.group(create_screens);

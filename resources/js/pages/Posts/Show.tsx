@@ -1,5 +1,4 @@
-import { Link, usePage, usePoll } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { Link, usePage } from '@inertiajs/react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { Discussion } from '../../components/comments/Thread';
@@ -14,7 +13,7 @@ import { postAudienceIcons, type PostAudience, type PostView } from '../../compo
 import { UndoPublication } from '../../components/posts/UndoPublication';
 import { buttonClass } from '../../components/ui';
 import { useT } from '../../lib/i18n';
-import { BACKGROUND } from '../../lib/poll';
+import { useQuietPoll } from '../../lib/poll';
 import { forAnyone } from '../../layouts/frames';
 
 const POLL_EVERY = 20_000;
@@ -55,17 +54,7 @@ export default function Show({
     // Votes of others and the closing of a poll show up by themselves, while one is running
     // and the tab is looked at.
     const running = post.blocks.some((block) => block.type === 'poll' && block.state && !block.state.closed);
-    const { start, stop } = usePoll(
-        POLL_EVERY,
-        { only: ['post'], headers: BACKGROUND },
-        { autoStart: false, background: 'pause', mode: 'rest' },
-    );
-    useEffect(() => {
-        if (!running) return;
-        start();
-
-        return stop;
-    }, [running, start, stop]);
+    useQuietPoll(POLL_EVERY, { only: ['post'] }, running);
     const content = (
         <>
             {shared && (

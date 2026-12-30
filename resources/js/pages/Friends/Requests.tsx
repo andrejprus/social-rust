@@ -17,6 +17,7 @@ import { When } from '../../components/When';
 import { useAction } from '../../lib/action';
 import { addDays } from '../../lib/date';
 import { useT } from '../../lib/i18n';
+import { useQuietPoll } from '../../lib/poll';
 import { useLatched } from '../../lib/loading';
 import type { CircleSummary, PersonSummary, PublicCard } from '../../types';
 import { inFriends } from '../../layouts/frames';
@@ -41,6 +42,8 @@ export interface Requests {
     next: string | null;
 }
 
+const REFRESH_MS = 30_000;
+
 export default function FriendRequests({
     tab,
     requests,
@@ -61,6 +64,10 @@ export default function FriendRequests({
     const action = useAction<string>();
     const refreshing = useLatched(action.running === 'list');
     const errors = usePage().props.errors;
+    // Requests made or taken back meanwhile show up without a reload.
+    useQuietPoll(REFRESH_MS, { only: ['requests', 'counts'] });
+    // Requests made or taken back meanwhile show up without a reload.
+    useQuietPoll(REFRESH_MS, { only: ['requests', 'counts'] });
     const [shown, setShown] = useState<number | null>(null);
     const [later, setLater] = useState<number | null>(null);
     const [declining, setDeclining] = useState<number | null>(null);

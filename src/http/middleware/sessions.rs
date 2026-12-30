@@ -1,5 +1,5 @@
 use laravel::auth::Auth;
-use laravel::http::{Method, Next, Request, Response, StatusCode, middleware};
+use laravel::http::{Next, Request, Response, StatusCode, middleware};
 use laravel::prelude::*;
 
 use crate::domain::login;
@@ -30,10 +30,10 @@ pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> 
     Ok(next.run(request).await)
 }
 
-/// A change sent from a page of a signed-in account. Logging out again is left to run.
+/// A request from a page of a signed-in account that says so: every change, and the reads that
+/// add to the page on screen. Logging out again is left to run.
 fn lost_session(request: &Request) -> bool {
-    request.method() != Method::GET
-        && request.header("x-inertia").is_some()
+    request.header("x-inertia").is_some()
         && request.header("x-signed-in").is_some()
         && request.path() != "/logout"
 }

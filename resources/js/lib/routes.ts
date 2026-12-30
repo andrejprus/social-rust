@@ -124,6 +124,7 @@ export const dataRoutes = [
     '/settings/handle/availability',
     '/settings/privacy/check',
     '/settings/privacy/reach',
+    '/navigation/tasks',
     '/settings/blocks/count',
     '/friends/requests/count',
     '/friends/count',

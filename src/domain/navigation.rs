@@ -653,7 +653,7 @@ fn account_links(access: Access, account: Option<&Account>) -> Vec<Item> {
     }
 }
 
-async fn tasks(account: &Account) -> laravel::Result<Vec<Item>> {
+pub async fn tasks(account: &Account) -> laravel::Result<Vec<Item>> {
     let bio = profiles::find(account.id).await?.and_then(|profile| profile.bio);
     let open = [
         (

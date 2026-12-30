@@ -14,6 +14,7 @@ import { When } from '../../components/When';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
+import { useQuietPoll } from '../../lib/poll';
 import { inPosts } from '../../layouts/frames';
 
 export interface DraftRow {
@@ -28,6 +29,8 @@ export interface DraftRow {
 
 /** What a change on this screen can alter; the rest of the page stays as it is. */
 const CHANGED = ['drafts', 'filters', 'total', 'unused', 'status', 'navigation'];
+
+const REFRESH_MS = 60_000;
 
 export default function Drafts({
     drafts,
@@ -46,6 +49,8 @@ export default function Drafts({
     const t = useT();
     const action = useAction<'list' | 'search' | 'shelf' | 'free' | 'delete'>();
     const { url } = usePage();
+    // Drafts written in another tab or on another device join the list by themselves.
+    useQuietPoll(REFRESH_MS, { only: ['drafts', 'total', 'unused'] });
     const refreshing = useLatched(action.running === 'list' || action.running === 'search');
     const [words, setWords] = useRemember(filters.q, 'drafts-words');
     const [asking, setAsking] = useState<{ kind: 'free' } | { kind: 'delete'; id: string } | null>(null);

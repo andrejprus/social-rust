@@ -5,6 +5,7 @@ import { AppIcon, type IconName } from '../../components/AppIcon';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
+import { useQuietPoll } from '../../lib/poll';
 import { inGuest } from '../../layouts/frames';
 
 export interface Verification {
@@ -26,24 +27,6 @@ const screens: Record<Verification['state'], { icon: IconName; title: Key; text:
     invalid: { icon: 'error', title: 'verify.invalid_title', text: 'verify.invalid_text' },
     mismatch: { icon: 'error', title: 'verify.mismatch_title', text: 'verify.mismatch_text' },
 };
-
-/** Notices a confirmation made in another tab or on another device. */
-function useConfirmationWatch(active: boolean) {
-    useEffect(() => {
-        if (!active) return;
-
-        const check = () => {
-            if (document.visibilityState === 'visible') router.reload({ only: ['verification', 'user'] });
-        };
-        const timer = window.setInterval(check, POLL_MS);
-        document.addEventListener('visibilitychange', check);
-
-        return () => {
-            window.clearInterval(timer);
-            document.removeEventListener('visibilitychange', check);
-        };
-    }, [active]);
-}
 
 function LogoutButton() {
     const t = useT();
@@ -113,7 +96,8 @@ export default function VerifyEmail({ verification }: { verification: Verificati
     const screen = screens[state];
     const unconfirmed = state === 'waiting' || state === 'expired';
 
-    useConfirmationWatch(unconfirmed);
+    // Notices a confirmation made in another tab or on another device.
+    useQuietPoll(POLL_MS, { only: ['verification', 'user'] }, unconfirmed);
 
     // Signing out first makes the link ask for a login and then open for its owner.
     const action = useAction();
