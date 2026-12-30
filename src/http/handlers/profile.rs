@@ -64,7 +64,7 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
         laravel::abort!(404);
     };
     let rules = ProfileRules::of(&profile).await?;
-    let preview = |relation| profiles::public_card(&user, &profile, &rules, &relation);
+    let preview = async |relation| profiles::full_card(&user, &profile, &rules, &relation).await;
 
     Ok(inertia::render(
         "Settings/Profile",
@@ -78,10 +78,10 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
                 "genderAudience": OfferedAudience::shown(&profile.gender_audience),
             }),
             "previews" => serde_json::json!({
-                "everyone": preview(Relation::guest()),
-                "members": preview(Relation::any_member()),
-                "friends": preview(Relation::any_friend()),
-                "only_me": preview(Relation::between(user.id, Some(user.id))),
+                "everyone": preview(Relation::guest()).await?,
+                "members": preview(Relation::any_member()).await?,
+                "friends": preview(Relation::any_friend()).await?,
+                "only_me": preview(Relation::between(user.id, Some(user.id))).await?,
             }),
         },
     ))

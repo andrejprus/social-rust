@@ -6,7 +6,7 @@ import { DatePicker } from './DatePicker';
 import { Dialog } from './Dialog';
 import { Form } from './Form';
 import { Select, type Option } from './Select';
-import { Button } from './ui';
+import { Button, Field } from './ui';
 
 export type FilterField = { name: string; label: string; icon: IconName } & (
     | {
@@ -14,6 +14,7 @@ export type FilterField = { name: string; label: string; icon: IconName } & (
           options: Option[];
       }
     | { date: true }
+    | { text: true }
 );
 
 export type FilterValues = Record<string, string>;
@@ -51,7 +52,7 @@ export function FilterPanel({
     };
     // A value nobody offers, from a typed address, is still shown so it can be removed.
     const chosen = (field: FilterField) =>
-        'date' in field
+        !('options' in field)
             ? value[field.name]
             : (field.options.find((option) => option.value === value[field.name])?.label ?? t('filter.unknown'));
 
@@ -103,6 +104,17 @@ export function FilterPanel({
                                 value: draft[field.name] ?? '',
                                 onChange: (next: string) => setDraft({ ...draft, [field.name]: next }),
                             };
+
+                            if ('text' in field) {
+                                return (
+                                    <Field
+                                        key={field.name}
+                                        {...common}
+                                        maxLength={150}
+                                        onChange={(event) => common.onChange(event.target.value)}
+                                    />
+                                );
+                            }
 
                             return 'date' in field ? (
                                 <DatePicker key={field.name} {...common} />

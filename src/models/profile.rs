@@ -97,6 +97,23 @@ pub struct Profile {
     pub bio_audience: String,
     pub birth_date_audience: String,
     pub gender_audience: String,
+    #[default]
+    pub city_audience: String,
+    #[default]
+    pub education_audience: String,
+    #[default]
+    pub work_audience: String,
+    #[default]
+    pub profession_audience: String,
+    #[default]
+    pub languages_audience: String,
+    #[default]
+    pub interests_audience: String,
+    pub profession: Option<String>,
+    pub profession_key: Option<String>,
+    /// Whether the profession takes part in suggestions.
+    #[default]
+    pub suggest_by_profession: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

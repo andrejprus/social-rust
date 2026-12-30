@@ -105,6 +105,8 @@ One access rule decides who sees what: it lives in `src/domain/privacy`, both as
 
 Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the profile, with filters. There the owner excludes particular people, checks what a chosen person sees and why, and turns on limited mode, which keeps everyone who is not a friend to the name, handle and photo. Every change that would show more to anybody is confirmed with the numbers first. The numbers are also shown while the audiences are first chosen in the questionnaire. Exclusions and the person check work by handle for any account, including one that hides its own card; nothing of that card is revealed.
 
+Under Settings, Places, study and work (`/settings/profile/background`) a member adds cities, schools and universities with faculty and years, jobs, a profession, languages with the native one marked, and interests. Each kind has its own audience, starts visible to its owner only and obeys exclusions, limited mode and blocks like the other parts. The friend list can be narrowed by city and former workplace, and a circle by school, using only what each friend shares.
+
 ## Posts
 
 A post is a list of typed blocks with revisions; `src/domain/posts` holds its rules. Blocks are paragraphs, two levels of headings, quotes with their source, bulleted, numbered and checklist lists, code, dividers, cards, cards in two or three columns and pictures; text can be bold, italic, struck through, highlighted, inline code or a link. The server rebuilds every block from what was sent, so no markup is ever stored. The composer is at `/posts/create` and opens from the feed: the editor offers a palette of blocks (type `/`), moves them by their handles or the keyboard, chooses several to duplicate, copy or lay out, cleans pasted formatting and says what was removed, marks what is over `POST_MAX_CHARS` (5000), takes up to `POST_MAX_IMAGES` (10) pictures, saves drafts and offers to continue the last one. A published post can be taken back into a draft for `POST_UNDO_SECONDS` (30). `/posts` lists one's own posts with filters by audience, format, stage and publication date. The share menu of a phone or desktop can send text and links to the composer once the site is installed; nothing is published by itself.
@@ -243,9 +245,19 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.13**
+**Current version 05.15**
 
 ### 2026-12-30
+
+#### Profile
+
+- **05.15** · Friends can be filtered by city and former workplace, and circle members by school.
+- **05.14** · Add where you live, studied and worked, your profession, languages and interests, each with its own audience.
+- **04.71** · Who may load a profile photo by its address is decided with the other profile rules
+- **04.63** · Closing an account, removing unconfirmed accounts, profile changes and photos now run through the same rules wherever they start
+- **04.41** · Invisible direction marks and control characters are removed from names, and accented letters are stored the same way however they are typed
+- **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
+- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
 
 #### Feed
 
@@ -364,14 +376,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health
 - **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
 - **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
-
-#### Profile
-
-- **04.71** · Who may load a profile photo by its address is decided with the other profile rules
-- **04.63** · Closing an account, removing unconfirmed accounts, profile changes and photos now run through the same rules wherever they start
-- **04.41** · Invisible direction marks and control characters are removed from names, and accented letters are stored the same way however they are typed
-- **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
-- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
 
 #### Authentication
 

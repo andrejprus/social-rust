@@ -15,8 +15,8 @@ use crate::http::handlers::{
     notification_settings, notification_snooze, notifications, onboarding, pages, passwords, placeholders,
     post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
     post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
-    promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery, starter_sets,
-    thread_follows, thread_settings, two_factor, verification,
+    profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
+    starter_sets, thread_follows, thread_settings, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -174,6 +174,28 @@ fn members(route: &mut Router) {
         .put("/settings/profile", profile::update)
         .middleware(throttle_live_checks)
         .precognitive();
+    route.get("/settings/profile/background", profile_background::edit);
+    route
+        .put("/settings/profile/background", profile_background::update)
+        .middleware(Throttle::per_minute(30).bucket("profile-background"));
+    route
+        .post("/settings/profile/background/cities", profile_background::store_city)
+        .middleware(Throttle::per_minute(30).bucket("profile-background"));
+    route
+        .post("/settings/profile/background/studies", profile_background::store_study)
+        .middleware(Throttle::per_minute(30).bucket("profile-background"));
+    route
+        .post("/settings/profile/background/jobs", profile_background::store_job)
+        .middleware(Throttle::per_minute(30).bucket("profile-background"));
+    route
+        .post(
+            "/settings/profile/background/languages",
+            profile_background::store_language,
+        )
+        .middleware(Throttle::per_minute(30).bucket("profile-background"));
+    route
+        .delete("/settings/profile/background/{kind}/{id}", profile_background::destroy)
+        .middleware(Throttle::per_minute(30).bucket("profile-background"));
     route.get("/settings/name", name::edit);
     route
         .put("/settings/name", name::update)

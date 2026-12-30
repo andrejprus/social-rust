@@ -21,8 +21,8 @@ export function ReachText({ reach }: { reach: Reach | undefined }) {
 }
 
 /** How many people the audiences now chosen in the form would reach, saved or not. */
-export function useReach(choices: Record<ProfilePart, Audience>) {
-    const query = new URLSearchParams(choices).toString();
+export function useReach(choices: Partial<Record<ProfilePart, Audience>>) {
+    const query = new URLSearchParams(choices as Record<string, string>).toString();
     const [answer, setAnswer] = useState<{ asked: string; reach: Record<ProfilePart, Reach> } | 'failed' | null>(null);
     const [attempt, setAttempt] = useState(0);
     const lookup = useLookup();

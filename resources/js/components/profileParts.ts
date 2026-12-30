@@ -8,6 +8,12 @@ export const profileParts: Record<ProfilePart, { label: Key; icon: IconName }> =
     bio: { label: 'field.bio', icon: 'about' },
     birth_date: { label: 'field.birth_date', icon: 'birthday' },
     gender: { label: 'field.gender', icon: 'gender' },
+    city: { label: 'background.city', icon: 'map-pin' },
+    education: { label: 'background.education', icon: 'school' },
+    work: { label: 'background.work', icon: 'briefcase' },
+    profession: { label: 'background.profession', icon: 'briefcase' },
+    languages: { label: 'background.languages', icon: 'language' },
+    interests: { label: 'background.interests', icon: 'tags' },
 };
 
 export const profilePartNames = Object.keys(profileParts) as ProfilePart[];

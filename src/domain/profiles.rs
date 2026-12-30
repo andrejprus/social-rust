@@ -11,7 +11,7 @@ use serde::Serialize;
 use crate::domain::privacy::profile::{Exceptions, ProfilePart, ProfileRules, may_see_card, stored};
 use crate::domain::privacy::reach::{self, Widening};
 use crate::domain::privacy::{self, Relation};
-use crate::domain::{accounts, blocking, handles, media, names};
+use crate::domain::{accounts, background, blocking, handles, media, names};
 use crate::models::{AVATAR_DISK, AVATAR_PATH, Audience, NameOrder, Profile, User};
 
 /// Whether `handle` is a valid key, already lowercase. The rules live in `domain::handles`.
@@ -77,7 +77,9 @@ pub async fn change(
         if !confirmed {
             let exceptions = Exceptions::of(user).await?;
             let before = ProfileRules::new(stored(&profile)).except(&exceptions);
-            let after = ProfileRules::new(audiences.stored()).except(&exceptions);
+            let mut next = stored(&profile);
+            next[..4].copy_from_slice(&audiences.stored());
+            let after = ProfileRules::new(next).except(&exceptions);
             let widening = reach::widening(user, &before, &after, false).await?;
             if !widening.is_empty() {
                 return Ok(Change::Widens(widening));
@@ -229,6 +231,8 @@ pub struct PublicCard {
     pub bio: Option<String>,
     pub birth_date: Option<String>,
     pub gender: Option<String>,
+    /// Filled where the whole profile is asked for, not in lists.
+    pub details: Vec<background::Detail>,
 }
 
 pub fn public_card(user: &User, profile: &Profile, rules: &ProfileRules, relation: &Relation) -> Option<PublicCard> {
@@ -271,7 +275,23 @@ pub fn card_of(
             .filter(|_| visible(ProfilePart::BirthDate))
             .map(|date| date.to_string()),
         gender: user.gender.clone().filter(|_| visible(ProfilePart::Gender)),
+        details: Vec::new(),
     })
+}
+
+/// [`public_card`] with the details `relation` may see.
+pub async fn full_card(
+    user: &User,
+    profile: &Profile,
+    rules: &ProfileRules,
+    relation: &Relation,
+) -> laravel::Result<Option<PublicCard>> {
+    let Some(mut card) = public_card(user, profile, rules, relation) else {
+        return Ok(None);
+    };
+    card.details = background::shown(profile, rules, relation).await?;
+
+    Ok(Some(card))
 }
 
 /// What `visitor` may see of one profile, if anything.
@@ -282,7 +302,7 @@ pub async fn card_for(user: &User, profile: &Profile, visitor: Option<u64>) -> l
     let rules = ProfileRules::of(profile).await?;
     let relation = privacy::relation(user.id, visitor).await?;
 
-    Ok(public_card(user, profile, &rules, &relation))
+    full_card(user, profile, &rules, &relation).await
 }
 
 /// What a visitor finds at the address of a profile.

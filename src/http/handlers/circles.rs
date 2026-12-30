@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
+use crate::domain::background;
 use crate::domain::circles::{self, Combine, Details, Filters, Outcome};
 use crate::domain::registration::VisibleText;
 use crate::models::{CircleColor, CircleSymbol, User};
@@ -176,6 +177,9 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<u
         .filter(|other| other.id != id)
         .collect();
 
+    let members = circles::members(user.id, id).await?;
+    let ids: Vec<u64> = members.iter().map(|person| person.id).collect();
+
     Ok(inertia::render(
         "Circles/Show",
         props! {
@@ -189,7 +193,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<u
                 "includeNewFriends": circle.include_new_friends,
                 "pinned": circle.pinned,
             }),
-            "members" => circles::members(user.id, id).await?,
+            "members" => members,
+            "schools" => background::schools(user.id, &ids).await?,
             "outsiders" => circles::outsiders(user.id, id).await?,
             "others" => others,
             "history" => circles::history(user.id, id).await?,

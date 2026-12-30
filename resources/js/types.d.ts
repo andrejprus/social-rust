@@ -21,7 +21,17 @@ export type Audience = 'everyone' | 'members' | 'friends' | 'only_me';
 
 export type BlockMode = 'block' | 'quiet';
 
-export type ProfilePart = 'card' | 'bio' | 'birth_date' | 'gender';
+export type ProfilePart =
+    | 'card'
+    | 'bio'
+    | 'birth_date'
+    | 'gender'
+    | 'city'
+    | 'education'
+    | 'work'
+    | 'profession'
+    | 'languages'
+    | 'interests';
 
 /** Somebody as a list shows them. */
 export interface PersonSummary {
@@ -80,6 +90,8 @@ export interface PublicCard {
     bio: string | null;
     birthDate: string | null;
     gender: 'female' | 'male' | 'custom' | null;
+    /** The further kinds of detail the reader may see. */
+    details?: { part: ProfilePart; values: string[] }[];
 }
 
 /** One thing that can be opened; its words are `nav.<key>`. */

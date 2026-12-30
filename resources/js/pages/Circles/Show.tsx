@@ -49,6 +49,7 @@ interface History {
 export default function CircleShow({
     circle,
     members,
+    schools,
     outsiders,
     others,
     history,
@@ -57,6 +58,8 @@ export default function CircleShow({
 }: {
     circle: CircleDetails;
     members: PersonSummary[];
+    /** The schools of the members, as far as they share them. */
+    schools?: Record<number, string[]>;
     outsiders: PersonSummary[];
     others: CircleSummary[];
     history: History;
@@ -79,7 +82,7 @@ export default function CircleShow({
                 </Link>
             </p>
             <Details circle={circle} />
-            <Members base={base} members={members} others={others} />
+            <Members base={base} members={members} schools={schools ?? {}} others={others} />
             <Add base={base} outsiders={outsiders} />
             <Card title={t('circles.history_title')} icon="history">
                 {refreshing ? (
@@ -177,7 +180,17 @@ function Details({ circle }: { circle: CircleDetails }) {
     );
 }
 
-function Members({ base, members, others }: { base: string; members: PersonSummary[]; others: CircleSummary[] }) {
+function Members({
+    base,
+    members,
+    schools,
+    others,
+}: {
+    base: string;
+    members: PersonSummary[];
+    schools: Record<number, string[]>;
+    others: CircleSummary[];
+}) {
     const t = useT();
     const change = useConfirmed();
     const [selected, setSelected] = useState<number[]>([]);
@@ -185,6 +198,9 @@ function Members({ base, members, others }: { base: string; members: PersonSumma
     // Somebody taken off meanwhile is no longer selected.
     const chosen = selected.filter((id) => members.some((person) => person.id === id));
     const done = { onSuccess: () => setSelected([]) };
+    const [school, setSchool] = useState('');
+    const names = [...new Set(Object.values(schools).flat())].sort();
+    const listed = school ? members.filter((person) => schools[person.id]?.includes(school)) : members;
 
     return (
         <Card title={t('circles.members_title', { count: members.length })} icon="friends">
@@ -192,13 +208,29 @@ function Members({ base, members, others }: { base: string; members: PersonSumma
                 <p className="muted">{t('circles.members_empty')}</p>
             ) : (
                 <>
+                    {names.length > 0 && (
+                        <Select
+                            label={t('circles.by_school')}
+                            name="school"
+                            icon="school"
+                            value={school}
+                            options={[
+                                { value: '', label: t('circles.every_school'), icon: 'list-check' },
+                                ...names.map((name) => ({ value: name, label: name, icon: 'school' as const })),
+                            ]}
+                            onChange={setSchool}
+                        />
+                    )}
                     <ul className="rows">
-                        {members.map((person) => (
-                            <li key={person.id} className="row">
+                        {listed.map((person) => (
+                            <li key={person.id} className="row flex-wrap">
                                 <Link href={`/u/${person.handle}`} className="link break-all">
                                     <AppIcon name="user" />
                                     {person.name}
                                 </Link>
+                                {schools[person.id] && (
+                                    <span className="muted break-words">{schools[person.id].join(', ')}</span>
+                                )}
                             </li>
                         ))}
                     </ul>

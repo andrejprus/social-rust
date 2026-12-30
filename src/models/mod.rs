@@ -1,3 +1,4 @@
+mod background;
 mod block;
 mod circle;
 mod comment;
@@ -19,6 +20,10 @@ mod push;
 mod reaction;
 mod user;
 
+pub use background::{
+    Employment, EmploymentFactory, Residence, ResidenceFactory, StudyPeriod, StudyPeriodFactory, UserLanguage,
+    UserLanguageFactory,
+};
 pub use block::{BlockMode, UserBlock, UserBlockFactory};
 pub use circle::{
     Circle, CircleAction, CircleChange, CircleColor, CircleFactory, CircleMember, CircleMemberFactory, CircleSymbol,
@@ -39,9 +44,7 @@ pub use friendship::{
     FriendshipSource, Introduction, IntroductionFactory, IntroductionStatus, RelationshipPref, RelationshipPrefFactory,
     RequestStatus, WhoCanRequest,
 };
-pub use insight::{
-    DailyReach, DailyReachFactory, ReadingSession, ReadingSessionFactory, ViewEvent, ViewEventFactory,
-};
+pub use insight::{DailyReach, DailyReachFactory, ReadingSession, ReadingSessionFactory, ViewEvent, ViewEventFactory};
 pub use link_card::{LinkCard, LinkCardFactory, LinkStatus, PostLinkCard};
 pub use login::{LoginDevice, LoginDeviceFactory, SecurityNotice, SecurityNoticeFactory};
 pub use media::{MEDIA_DISK, MediaAsset, MediaAssetFactory, MediaStatus};

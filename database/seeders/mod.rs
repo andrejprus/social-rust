@@ -4,6 +4,7 @@
 //! Running it again brings the same accounts up to date and leaves other data alone.
 //! It refuses to run in production, where a known password must never exist.
 
+mod background;
 mod blocking;
 mod circles;
 mod comments;
@@ -120,6 +121,7 @@ pub async fn database() -> laravel::Result<()> {
     }
     // A second pass: these name another demo account, which must exist by now.
     db::transaction(async |_| privacy::demo(&DEMOS).await).await?;
+    background::demo(&DEMOS).await?;
     db::transaction(async |_| friends::demo(&DEMOS).await).await?;
     db::transaction(async |_| circles::demo(&DEMOS).await).await?;
     db::transaction(async |_| follows::demo(&DEMOS).await).await?;

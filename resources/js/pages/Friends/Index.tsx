@@ -65,7 +65,7 @@ export default function FriendsIndex({
     /** Absent where reading it failed. */
     friends?: { data: FriendRow[] };
     total: number;
-    filters: { from: string; to: string; sort: string; circle: string };
+    filters: { from: string; to: string; sort: string; circle: string; place: string; workplace: string };
     reminders: Reminder[];
     /** Arrives after the page. */
     reconnect?: Reconnect[];
@@ -99,6 +99,8 @@ export default function FriendsIndex({
                   },
               ]
             : []),
+        { name: 'place', label: t('friends.filter_place'), icon: 'map-pin', text: true },
+        { name: 'workplace', label: t('friends.filter_workplace'), icon: 'briefcase', text: true },
         { name: 'from', label: t('friends.filter_from'), icon: 'calendar', date: true },
         { name: 'to', label: t('friends.filter_to'), icon: 'calendar', date: true },
         {

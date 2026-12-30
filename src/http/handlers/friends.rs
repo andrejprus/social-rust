@@ -21,6 +21,8 @@ pub struct Chosen {
     to: Option<String>,
     sort: Option<String>,
     circle: Option<String>,
+    place: Option<String>,
+    workplace: Option<String>,
     zone: Option<String>,
     /// Where the next stretch of the list begins.
     cursor: Option<String>,
@@ -33,6 +35,8 @@ impl Chosen {
             to: self.to.unwrap_or_default(),
             sort: self.sort.unwrap_or_default(),
             circle: self.circle.unwrap_or_default(),
+            place: self.place.unwrap_or_default(),
+            workplace: self.workplace.unwrap_or_default(),
             zone: self.zone.unwrap_or_default(),
         }
     }

@@ -2,7 +2,6 @@ mod clean_avatars;
 mod dispatch_posts;
 mod expire_friend_requests;
 mod inspire;
-mod rollup_insights;
 mod maintain_posts;
 mod notifications;
 mod prune_auth;
@@ -10,6 +9,7 @@ mod purge_feed;
 mod purge_unverified;
 mod recover_jobs;
 mod recovery;
+mod rollup_insights;
 
 use laravel::schedule::{self, Schedule};
 

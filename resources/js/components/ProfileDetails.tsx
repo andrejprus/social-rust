@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/react';
 import { useT, type Key } from '../lib/i18n';
 import type { ProfilePart, PublicCard } from '../types';
 import { AppIcon, type IconName } from './AppIcon';
+import { profileParts } from './profileParts';
 
 /** The fields of a card that the server chose to show. */
 export function ProfileDetails({ card, closed = [] }: { card: PublicCard; closed?: ProfilePart[] }) {
@@ -19,6 +20,9 @@ export function ProfileDetails({ card, closed = [] }: { card: PublicCard; closed
         ['field.birth_date', 'birthday', card.birthDate && date(card.birthDate), 'birth_date'],
         ['field.gender', 'gender', card.gender && t(`gender.${card.gender}`), 'gender'],
     ];
+    for (const { part, values } of card.details ?? []) {
+        details.push([profileParts[part].label, profileParts[part].icon, values.join('; '), part]);
+    }
     const shown = details.filter(([, , value]) => value);
     // A closed card closes everything on it.
     const locked = (part: ProfilePart) => closed.includes('card') || closed.includes(part);

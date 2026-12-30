@@ -66,7 +66,7 @@ pub async fn rules(owner: u64, profile: &Profile) -> laravel::Result<Vec<RuleRow
 pub async fn reach_of(owner: u64, audiences: [&str; 4]) -> laravel::Result<Vec<(ProfilePart, Reach)>> {
     let rules = ProfileRules::new(audiences).except(&Exceptions::of(owner).await?);
     let mut all = Vec::new();
-    for part in ProfilePart::ALL {
+    for part in ProfilePart::BASIC {
         all.push((part, reach::reach(owner, &rules, part).await?));
     }
 

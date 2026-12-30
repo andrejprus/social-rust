@@ -64,6 +64,7 @@ export const routeIcons: Record<string, IconName> = {
     '/insights/reading': 'articles',
     '/settings/profile': 'user',
     '/settings/name': 'at',
+    '/settings/profile/background': 'school',
     '/settings/privacy': 'lock',
     '/settings/blocks': 'forbidden',
     '/settings/blocks/new': 'forbidden',

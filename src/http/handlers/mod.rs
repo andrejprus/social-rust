@@ -57,6 +57,7 @@ pub mod privacy_exceptions;
 pub mod privacy_posts;
 pub mod privacy_reach;
 pub mod profile;
+pub mod profile_background;
 pub mod promotions;
 pub mod push;
 pub mod reaction_items;

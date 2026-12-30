@@ -4,6 +4,7 @@
 
 use laravel::db::{self, Condition, col};
 
+use crate::domain::privacy::profile::ProfilePart;
 use crate::domain::{accounts, blocking, circles, friends};
 use crate::models::Audience;
 
@@ -124,4 +125,25 @@ pub fn readable_profiles(viewer: Option<u64>) -> Condition {
 
     col("profiles.user_id").eq(viewer)
         | (visible_owner("profiles.user_id") & others & unblocked("profiles.user_id", viewer))
+}
+
+/// Which profiles let `viewer` see `part`: the card, then the part with its own audience and
+/// exclusions. Searches, filters and suggestions ask here before anything is matched.
+pub fn readable_part(part: ProfilePart, viewer: u64) -> Condition {
+    let entries = db::table("audience_member_entries")
+        .select(["user_id"])
+        .filter(col("audience_member_entries.subject_type").eq(part.subject_type()))
+        .filter(col("audience_member_entries.subject_id").eq(0))
+        .filter(col("audience_member_entries.member_id").eq(viewer))
+        .filter(
+            col("audience_member_entries.ability").ne("comment")
+                & !(col("audience_member_entries.ability").eq("view")
+                    & col("audience_member_entries.effect").eq("allow")),
+        );
+    let is = Memberships {
+        denied: col("profiles.user_id").is_in(entries),
+        ..Memberships::of("profiles.user_id", viewer)
+    };
+
+    readable_profiles(Some(viewer)) & audience_condition("profiles.user_id", part.column(), Some(viewer), is)
 }

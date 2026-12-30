@@ -12,7 +12,7 @@ use crate::domain::privacy::profile::{ProfilePart, ProfileRules};
 use crate::domain::privacy::{self, Relation, policy};
 use crate::domain::scroll::Scrolled;
 use crate::domain::shared::{self, Source};
-use crate::domain::{accounts, blocking, circles, day_start, follows, friends, profiles};
+use crate::domain::{accounts, background, blocking, circles, day_start, follows, friends, profiles};
 use crate::models::{Audience, FollowPolicy, FollowStatus, FriendshipSource, RelationshipPref, User};
 
 const PER_PAGE: u64 = 20;
@@ -29,6 +29,10 @@ pub struct Filters {
     pub sort: String,
     /// One of the owner's circles.
     pub circle: String,
+    /// The city a friend lives in, as far as they share it with the owner.
+    pub place: String,
+    /// Where a friend used to work, likewise.
+    pub workplace: String,
     /// The reader's time zone, for the two days.
     pub zone: String,
 }
@@ -71,6 +75,12 @@ fn matching(owner: u64, filters: &Filters) -> Condition {
             Err(_) => nothing(),
         };
     }
+    if !filters.place.is_empty() {
+        wanted &= background::living_in("users.id", owner, &filters.place);
+    }
+    if !filters.workplace.is_empty() {
+        wanted &= background::once_at("users.id", owner, &filters.workplace);
+    }
     let bound = |date: &str, days: i64| (!date.is_empty()).then(|| day_start(date, days, &filters.zone));
     let (from, to) = (bound(&filters.from, 0), bound(&filters.to, 1));
     if from == Some(None) || to == Some(None) {
@@ -89,6 +99,10 @@ pub async fn count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
 
 /// [`count`] for the screens, kept until a relation or the owner's own choices change.
 pub async fn cached_count(owner: u64, filters: &Filters) -> laravel::Result<u64> {
+    // A friend closing a detail must take them out of the number at once.
+    if !filters.place.is_empty() || !filters.workplace.is_empty() {
+        return count(owner, filters).await;
+    }
     let what = format!("friend-count:{filters:?}");
     let sources = [Source::Own(owner), Source::Graph];
 

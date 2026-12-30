@@ -15,10 +15,39 @@ pub enum ProfilePart {
     Bio,
     BirthDate,
     Gender,
+    City,
+    Education,
+    Work,
+    Profession,
+    Languages,
+    Interests,
 }
 
 impl ProfilePart {
-    pub const ALL: [Self; 4] = [Self::Card, Self::Bio, Self::BirthDate, Self::Gender];
+    /// In the order the variants are declared, which the rules are kept in.
+    pub const ALL: [Self; 10] = [
+        Self::Card,
+        Self::Bio,
+        Self::BirthDate,
+        Self::Gender,
+        Self::City,
+        Self::Education,
+        Self::Work,
+        Self::Profession,
+        Self::Languages,
+        Self::Interests,
+    ];
+    /// The parts the profile form and the questionnaire choose.
+    pub const BASIC: [Self; 4] = [Self::Card, Self::Bio, Self::BirthDate, Self::Gender];
+    /// The parts chosen beside their entries.
+    pub const DETAILS: [Self; 6] = [
+        Self::City,
+        Self::Education,
+        Self::Work,
+        Self::Profession,
+        Self::Languages,
+        Self::Interests,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -26,6 +55,12 @@ impl ProfilePart {
             Self::Bio => "bio",
             Self::BirthDate => "birth_date",
             Self::Gender => "gender",
+            Self::City => "city",
+            Self::Education => "education",
+            Self::Work => "work",
+            Self::Profession => "profession",
+            Self::Languages => "languages",
+            Self::Interests => "interests",
         }
     }
 
@@ -35,6 +70,28 @@ impl ProfilePart {
             Self::Bio => "profile_bio",
             Self::BirthDate => "profile_birth_date",
             Self::Gender => "profile_gender",
+            Self::City => "profile_city",
+            Self::Education => "profile_education",
+            Self::Work => "profile_work",
+            Self::Profession => "profile_profession",
+            Self::Languages => "profile_languages",
+            Self::Interests => "profile_interests",
+        }
+    }
+
+    /// The column of `profiles` holding its audience.
+    pub fn column(self) -> &'static str {
+        match self {
+            Self::Card => "profiles.card_audience",
+            Self::Bio => "profiles.bio_audience",
+            Self::BirthDate => "profiles.birth_date_audience",
+            Self::Gender => "profiles.gender_audience",
+            Self::City => "profiles.city_audience",
+            Self::Education => "profiles.education_audience",
+            Self::Work => "profiles.work_audience",
+            Self::Profession => "profiles.profession_audience",
+            Self::Languages => "profiles.languages_audience",
+            Self::Interests => "profiles.interests_audience",
         }
     }
 
@@ -49,6 +106,12 @@ impl ProfilePart {
             Self::Bio => "field.bio",
             Self::BirthDate => "field.birth_date",
             Self::Gender => "field.gender",
+            Self::City => "background.city",
+            Self::Education => "background.education",
+            Self::Work => "background.work",
+            Self::Profession => "background.profession",
+            Self::Languages => "background.languages",
+            Self::Interests => "background.interests",
         }
     }
 }
@@ -79,18 +142,19 @@ impl Exceptions {
     }
 }
 
-/// The four rules of one profile, in the order of `ProfilePart::ALL`.
+/// The rules of one profile, in the order of `ProfilePart::ALL`.
 #[derive(Clone, Debug)]
 pub struct ProfileRules {
-    rules: [Rule; 4],
+    rules: [Rule; 10],
     limited: bool,
 }
 
 impl ProfileRules {
-    /// The rules as the four stored audiences alone give them.
-    pub fn new(stored: [&str; 4]) -> Self {
+    /// The rules as the stored audiences alone give them, in the order of `ProfilePart::ALL`.
+    /// Parts left off the end are closed.
+    pub fn new<const N: usize>(stored: [&str; N]) -> Self {
         Self {
-            rules: stored.map(Rule::new),
+            rules: std::array::from_fn(|at| Rule::new(stored.get(at).copied().unwrap_or("only_me"))),
             limited: false,
         }
     }
@@ -118,13 +182,8 @@ impl ProfileRules {
 
     /// What must allow a part: the card first, since nothing shows without it.
     pub fn chain(&self, part: ProfilePart) -> impl Iterator<Item = &Rule> {
-        let [card, bio, birth_date, gender] = &self.rules;
-        let own = match part {
-            ProfilePart::Card => None,
-            ProfilePart::Bio => Some(bio),
-            ProfilePart::BirthDate => Some(birth_date),
-            ProfilePart::Gender => Some(gender),
-        };
+        let [card, ..] = &self.rules;
+        let own = (part != ProfilePart::Card).then(|| &self.rules[part as usize]);
 
         std::iter::once(card).chain(own)
     }
@@ -144,12 +203,18 @@ impl ProfileRules {
     }
 }
 
-pub fn stored(profile: &Profile) -> [&str; 4] {
+pub fn stored(profile: &Profile) -> [&str; 10] {
     [
         &profile.card_audience,
         &profile.bio_audience,
         &profile.birth_date_audience,
         &profile.gender_audience,
+        &profile.city_audience,
+        &profile.education_audience,
+        &profile.work_audience,
+        &profile.profession_audience,
+        &profile.languages_audience,
+        &profile.interests_audience,
     ]
 }
 
