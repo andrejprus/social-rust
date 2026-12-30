@@ -8,7 +8,8 @@ import { Dialog } from '../Dialog';
 import { Skeleton } from '../Loading';
 import { ErrorState } from '../States';
 import { Avatar, Button, Field } from '../ui';
-import type { ReactionCount, ReactionKey } from './types';
+import { ReactionGlyph, useSigns } from './ReactionGlyph';
+import type { ReactionCount } from './types';
 
 export interface Reactor {
     name: string;
@@ -70,7 +71,7 @@ function People({
     const [busy, setBusy] = useState(true);
     const [failed, setFailed] = useState(false);
     const latest = useRef(0);
-    const label = (key: string) => t(`reactions.${key}` as 'reactions.like');
+    const label = useSigns().name;
 
     const load = useCallback(
         async (from: number) => {
@@ -120,7 +121,7 @@ function People({
                             aria-pressed={filter === entry.key}
                             onClick={() => onFilter(entry.key)}
                         >
-                            <AppIcon name={entry.key as ReactionKey} />
+                            <ReactionGlyph token={entry.key} named />
                             {label(entry.key)} {entry.count}
                         </button>
                     ))}
@@ -154,7 +155,7 @@ function People({
                             <span className="flex gap-1">
                                 {person.keys.map((key) => (
                                     <span key={key}>
-                                        <AppIcon name={key as ReactionKey} />
+                                        <ReactionGlyph token={key} named />
                                         <span className="sr-only">{label(key)}</span>
                                     </span>
                                 ))}

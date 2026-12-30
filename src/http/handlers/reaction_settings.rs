@@ -5,7 +5,7 @@ use laravel::lang;
 use laravel::prelude::*;
 
 use super::posts::invalid;
-use crate::domain::reactions::{self, Prefs, builtin, prefs};
+use crate::domain::reactions::{self, Prefs, builtin, prefs, sets};
 use crate::models::User;
 
 #[laravel::input]
@@ -44,6 +44,7 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<R
             }),
             "keys" => builtin::KEYS,
             "audiences" => prefs::AUDIENCES,
+            "canDesign" => sets::is_editor(&user),
         },
     )
     .into_response())

@@ -1,9 +1,11 @@
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
+
+import { AppIcon } from '../../components/AppIcon';
 
 import { RadioGroup, Switch } from '../../components/Choice';
 import { FormCard } from '../../components/Form';
 import type { ReactionKey } from '../../components/reactions/types';
-import { Button } from '../../components/ui';
+import { Button, buttonClass } from '../../components/ui';
 import { useT, type Key } from '../../lib/i18n';
 import { inSettings } from '../../layouts/frames';
 
@@ -15,6 +17,7 @@ export default function ReactionSettings({
     settings,
     keys,
     audiences,
+    canDesign,
 }: {
     settings: {
         preferred: ReactionKey;
@@ -27,6 +30,7 @@ export default function ReactionSettings({
     };
     keys: ReactionKey[];
     audiences: Audience[];
+    canDesign?: boolean;
 }) {
     const t = useT();
     const form = useForm({
@@ -87,6 +91,12 @@ export default function ReactionSettings({
                     {t('common.save')}
                 </Button>
             </FormCard>
+            {canDesign && (
+                <Link href="/reaction-sets" className={buttonClass('secondary')}>
+                    <AppIcon name="react" />
+                    {t('reaction_sets.title')}
+                </Link>
+            )}
         </>
     );
 }

@@ -46,6 +46,8 @@ pub mod privacy_posts;
 pub mod privacy_reach;
 pub mod profile;
 pub mod promotions;
+pub mod reaction_items;
+pub mod reaction_sets;
 pub mod reaction_settings;
 pub mod reactions;
 pub mod recovery;

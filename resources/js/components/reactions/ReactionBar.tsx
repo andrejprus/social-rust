@@ -4,11 +4,11 @@ import { useDismiss } from '../../lib/control';
 import { useT } from '../../lib/i18n';
 import { sendJson } from '../../lib/send';
 import { toast } from '../../lib/toast';
-import { AppIcon } from '../AppIcon';
 import { IconButton } from '../IconButton';
 import { Button } from '../ui';
+import { ReactionGlyph, useSigns } from './ReactionGlyph';
 import { ReactionPeople } from './ReactionPeople';
-import { reactionKeys, type ReactionKey, type ReactionSummary } from './types';
+import { reactionKeys, type ReactionSummary } from './types';
 
 /** How long a finger rests on the button before the whole row of signs opens. */
 export const HOLD_MS = 500;
@@ -21,6 +21,8 @@ export const SHOWN_COUNTS = 3;
 export function guessed(held: ReactionSummary, key: string, on: boolean): ReactionSummary {
     const kept = held.mine.filter((mine) => mine !== key);
     const mine = on ? (held.multiple ? [...kept, key] : [key]) : kept;
+    // The author of the post is shown apart and is not among the numbers.
+    if (held.byAuthor) return { ...held, mine, author: mine };
     if (!held.counts) return { ...held, mine };
 
     const counts = new Map(held.counts.map((entry) => [entry.key, entry.count]));
@@ -45,6 +47,7 @@ export function ReactionBar({
     summary: ReactionSummary;
 }) {
     const t = useT();
+    const signs = useSigns();
     const [held, setHeld] = useState(summary);
     const [open, setOpen] = useState(false);
     const [unfolded, setUnfolded] = useState(false);
@@ -106,7 +109,7 @@ export function ReactionBar({
     };
 
     // The sign of the reader where they have one, else the one they like to give.
-    const usual = (held.mine.length === 1 ? held.mine[0] : held.quick) as ReactionKey;
+    const usual = held.mine.length === 1 ? held.mine[0]! : held.quick;
     const pressed = held.mine.includes(usual);
 
     const release = () => {
@@ -166,7 +169,9 @@ export function ReactionBar({
 
     const counts = held.counts ?? [];
     const shown = unfolded ? counts : counts.slice(0, SHOWN_COUNTS);
-    const label = (key: string) => t(`reactions.${key}` as 'reactions.like');
+    const label = signs.name;
+    const offered: readonly string[] = held.offer ?? reactionKeys;
+    const author = held.author ?? [];
 
     return (
         <div ref={root} className="reactions" data-noswipe aria-busy={pending > 0 || undefined}>
@@ -184,7 +189,7 @@ export function ReactionBar({
                     }}
                     {...holding}
                 >
-                    <AppIcon name={usual} />
+                    <ReactionGlyph token={usual} named />
                     {label(usual)}
                 </button>
                 <div ref={moreButton}>
@@ -203,7 +208,7 @@ export function ReactionBar({
                         aria-label={t('reactions.count_of', { name: label(entry.key), count: entry.count })}
                         onClick={() => setAsking(entry.key)}
                     >
-                        <AppIcon name={entry.key as ReactionKey} />
+                        <ReactionGlyph token={entry.key} />
                         {entry.count}
                     </button>
                 ))}
@@ -228,6 +233,17 @@ export function ReactionBar({
                     </Button>
                 )}
             </div>
+            {author.length > 0 && (
+                <p className="reactions-author">
+                    {t('reactions.author')}
+                    {author.map((key) => (
+                        <span key={key} className="reaction-author">
+                            <ReactionGlyph token={key} named />
+                            {label(key)}
+                        </span>
+                    ))}
+                </p>
+            )}
             {held.hidden === 'vote' && <p className="muted text-sm">{t('reactions.after_vote')}</p>}
             {open && (
                 <div
@@ -237,7 +253,7 @@ export function ReactionBar({
                     className="reaction-picker"
                     onKeyDown={onPickerKey}
                 >
-                    {reactionKeys.map((key, index) => (
+                    {offered.map((key, index) => (
                         <button
                             key={key}
                             type="button"
@@ -250,7 +266,7 @@ export function ReactionBar({
                                 if (!held.multiple) back();
                             }}
                         >
-                            <AppIcon name={key} />
+                            <ReactionGlyph token={key} named />
                             {label(key)}
                         </button>
                     ))}

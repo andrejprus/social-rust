@@ -3,7 +3,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
 use crate::config::ssr::SsrConfig;
-use crate::domain::{navigation, profiles};
+use crate::domain::{media, navigation, profiles, reactions};
 use crate::models::User;
 use crate::translations;
 
@@ -27,7 +27,16 @@ impl inertia::Middleware for HandleInertiaRequests {
             inertia::once(async move || translations::messages(&locale, &fallback)).once_as(revision)
         };
 
+        // The drawings of made signs: what a post offers and was given only names them.
+        let signs = match &account {
+            Some(_) => reactions::offer::catalogue().await?,
+            None => Default::default(),
+        };
+        let drawn = media::content_hash(serde_json::to_string(&signs)?.as_bytes());
+        let signs = inertia::once(async move || signs).once_as(format!("reaction-signs:{locale}:{drawn}"));
+
         Ok(props! {
+            "reactionSigns" => signs,
             name => config.app.name.clone(),
             translations => strings,
             direction => translations::direction(&locale),

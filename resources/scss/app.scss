@@ -13,7 +13,8 @@
  * Semantic colors. Components use these names only; the values change with the theme.
  * Text pairs meet 4.5:1, control borders and the focus ring 3:1.
  */
-:root {
+:root,
+.theme-light {
     --canvas: #f2f3f5;
     --surface: #ffffff;
     --sunken: #eceef1;
@@ -45,7 +46,8 @@
     --code-title: #5b3a9e;
 }
 
-:root.dark {
+:root.dark,
+.theme-dark {
     --canvas: #111215;
     --surface: #1b1d21;
     --sunken: #26292f;
@@ -1929,6 +1931,38 @@
     /* Reactions: a tap, a row of signs and folded counters. */
     .reactions {
         @apply space-y-1;
+    }
+
+    .reaction-badge {
+        @apply size-5 shrink-0 object-contain;
+    }
+
+    .reaction-word {
+        @apply text-sm;
+    }
+
+    .reactions-author {
+        @apply m-0 flex flex-wrap items-center gap-2 text-sm text-muted;
+    }
+
+    .reaction-author {
+        @apply inline-flex items-center gap-1;
+    }
+
+    .preview-frame {
+        @apply flex w-full flex-col gap-3 rounded-card border border-line bg-canvas p-3 text-ink;
+    }
+
+    .preview-narrow {
+        max-width: 20rem;
+    }
+
+    .preview-card {
+        @apply flex flex-col gap-2 rounded-card border border-line bg-surface p-3;
+    }
+
+    .preview-names {
+        @apply m-0 list-decimal ps-6;
     }
 
     .reactions-row,

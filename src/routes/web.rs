@@ -14,7 +14,7 @@ use crate::http::handlers::{
     follows, friend_requests, friend_settings, friends, handle, introductions, name, navigation_preferences,
     onboarding, pages, passwords, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards,
     post_mentions, post_polls, post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts,
-    privacy_reach, profile, promotions, reaction_settings, reactions, recovery, starter_sets, thread_follows,
+    privacy_reach, profile, promotions, reaction_items, reaction_sets, reaction_settings, reactions, recovery, starter_sets, thread_follows,
     thread_settings, two_factor, verification,
 };
 
@@ -184,6 +184,7 @@ fn members(route: &mut Router) {
     route.group(writing_posts);
     route.group(discussing);
     route.group(curating);
+    route.group(designing);
     route.middleware(one_at_a_time).group(privacy_settings);
     route.middleware(changes_relations).group(blocking_settings);
     route
@@ -477,6 +478,45 @@ fn discussing(route: &mut Router) {
     route
         .put("/settings/reactions", reaction_settings::update)
         .middleware(Throttle::per_minute(30).bucket("reaction-settings"));
+}
+
+/// Sets of signs: their designers only, checked by each handler. Badges are for any member.
+fn designing(route: &mut Router) {
+    let limit = || Throttle::per_minute(30).bucket("reaction-set");
+    route.get("/reaction-sets", reaction_sets::index);
+    route.post("/reaction-sets", reaction_sets::store).middleware(limit());
+    route.get("/reaction-sets/{id}", reaction_sets::show);
+    route
+        .patch("/reaction-sets/{id}", reaction_sets::update)
+        .middleware(limit());
+    route
+        .post("/reaction-sets/{id}/items", reaction_sets::store_item)
+        .middleware(limit());
+    route
+        .put("/reaction-sets/{id}/quick", reaction_sets::quick)
+        .middleware(Throttle::per_minute(60).bucket("reaction-quick"));
+    route
+        .post("/reaction-sets/{id}/publication", reaction_sets::publish)
+        .middleware(limit());
+    route
+        .post("/reaction-sets/{id}/versions", reaction_sets::store_version)
+        .middleware(limit());
+    route
+        .post("/reaction-sets/{id}/closure", reaction_sets::close)
+        .middleware(limit());
+    route
+        .post("/reaction-sets/{id}/assignments", reaction_sets::assign)
+        .middleware(limit());
+    route
+        .delete("/reaction-sets/{id}/assignments/{assignment}", reaction_sets::unassign)
+        .middleware(limit());
+    route
+        .patch("/reaction-items/{id}", reaction_items::update)
+        .middleware(limit());
+    route
+        .delete("/reaction-items/{id}", reaction_items::destroy)
+        .middleware(limit());
+    route.get("/reaction-items/{id}/image", reaction_items::image);
 }
 
 fn curating(route: &mut Router) {
