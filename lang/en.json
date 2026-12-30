@@ -1020,6 +1020,8 @@
     "onboarding.confirm_required": "Confirm that you checked what others will see.",
     "onboarding.preview_friend": "What friends see",
     "flash.verification_wait": "Please wait a moment before asking for another link.",
+    "mail.recovery_alert_subject": "An account recovery request is waiting",
+    "mail.recovery_alert_text": "Request number :id is waiting. Read it with the recovery:list command and close it with recovery:handle :id.",
     "mail.security.advice": "If this was not you, set a new password at :url and check your account settings.",
     "mail.security.password_changed_subject": "Your password was changed",
     "mail.security.password_changed_text": "The password of your account was changed on :time.",

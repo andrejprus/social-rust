@@ -190,6 +190,29 @@ async fn is_known(user: &User, device: &str) -> laravel::Result<bool> {
         .await
 }
 
+/// Notes that a known browser signed in again, so that it is not forgotten while in use.
+async fn touch(user: &User, device: &str, user_agent: Option<&str>) -> laravel::Result<()> {
+    let user_agent = user_agent.map(|agent| agent.chars().take(200).collect::<String>());
+    update!(
+        LoginDevice::query()
+            .filter(LoginDevice::user_id.eq(user.id))
+            .filter(LoginDevice::device.eq(device)) {
+            user_agent: user_agent,
+        }
+    )
+    .await?;
+
+    Ok(())
+}
+
+/// `touch` for a sign-in by remember cookie, which shows no form.
+pub async fn seen_again(user: &User, device: Option<String>, user_agent: Option<&str>) -> laravel::Result<()> {
+    match device {
+        Some(device) => touch(user, &device, user_agent).await,
+        None => Ok(()),
+    }
+}
+
 async fn store_device(user: &User, device: &str, user_agent: Option<&str>, report: bool) -> laravel::Result<()> {
     let user_agent = user_agent.map(|agent| agent.chars().take(200).collect::<String>());
     let stored = db::transaction(async |_| {
@@ -226,7 +249,9 @@ async fn store_device(user: &User, device: &str, user_agent: Option<&str>, repor
 /// another. Returns the value the browser has to keep.
 pub async fn record_device(user: &User, known: Option<String>, user_agent: Option<&str>) -> laravel::Result<String> {
     let device = device_id(known);
-    if !is_known(user, &device).await? {
+    if is_known(user, &device).await? {
+        touch(user, &device, user_agent).await?;
+    } else {
         // The first browser of an account has nothing to differ from.
         let report = LoginDevice::query()
             .filter(LoginDevice::user_id.eq(user.id))

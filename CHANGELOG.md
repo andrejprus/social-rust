@@ -1,11 +1,28 @@
 # Changelog
 
-**Current version 04.35**
+**Current version 04.37**
 
 ## 2026-12-30
 
+### Setup
+
+- **04.37** · Old reset links, handled recovery requests, unused browsers and old security notices are removed daily
+- **04.15** · A background update that fails or finds the session ended no longer takes you away from the page
+- **04.14** · A tab that is hidden or left untouched for ten minutes stops asking for updates
+- **04.13** · Friend requests, drafts and the to-do counter in the header update by themselves while a page is open
+- **04.09** · Counts of your own feed sets follow at once after marking posts as read
+- **04.08** · Changes of blocks, friend requests and friendships are limited per minute
+- **04.07** · Sending the same privacy, post, draft, schedule or vote form twice at once runs one after the other
+- **04.06** · Pages that show counts, feed choices, reaction and poll numbers and link cards load them from a short-lived cache that follows every change
+- **04.05** · Long scheduled tasks are never run twice at the same time
+- **04.04** · Work queued just before an interruption, such as a confirmation email, the announcement of a post or a change of older posts, is asked for again on its own, and done once
+- **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health
+- **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
+- **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
+
 ### Authentication
 
+- **04.36** · Account recovery requests are marked open or handled, and an operator can be mailed about new ones
 - **04.35** · On a computer, the log in and forgotten password screens start in the first field
 - **04.34** · Sign-up no longer clears your passwords when only another field needs fixing
 - **04.33** · The check your email screen still shows where the message went after a reload, and offers to log in to send it again
@@ -38,21 +55,6 @@
 ### Lists
 
 - **04.16** · Your posts, mentions, friends and follow lists now grow with a Show more button and keep your place, with a way to try again if a part fails to load
-
-### Setup
-
-- **04.15** · A background update that fails or finds the session ended no longer takes you away from the page
-- **04.14** · A tab that is hidden or left untouched for ten minutes stops asking for updates
-- **04.13** · Friend requests, drafts and the to-do counter in the header update by themselves while a page is open
-- **04.09** · Counts of your own feed sets follow at once after marking posts as read
-- **04.08** · Changes of blocks, friend requests and friendships are limited per minute
-- **04.07** · Sending the same privacy, post, draft, schedule or vote form twice at once runs one after the other
-- **04.06** · Pages that show counts, feed choices, reaction and poll numbers and link cards load them from a short-lived cache that follows every change
-- **04.05** · Long scheduled tasks are never run twice at the same time
-- **04.04** · Work queued just before an interruption, such as a confirmation email, the announcement of a post or a change of older posts, is asked for again on its own, and done once
-- **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health
-- **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
-- **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
 
 ### Posts
 

@@ -6,6 +6,7 @@ use laravel::redis::client::RedisError;
 use laravel::time::ToSpan;
 use laravel::{Application, inertia, model};
 
+use crate::config::accounts::AccountsConfig;
 use crate::config::blocking::BlockingConfig;
 use crate::config::discussions::DiscussionsConfig;
 use crate::config::friends::FriendsConfig;
@@ -69,6 +70,15 @@ pub fn configure() -> ApplicationBuilder {
             config.set(NavigationConfig::new(env.get::<String>("DISABLED_MODULES").as_deref()));
             config.set(VerificationConfig {
                 purge_after_days: env.get("UNVERIFIED_ACCOUNT_DAYS").unwrap_or(7),
+            });
+            config.set(AccountsConfig {
+                recovery_alert_email: env
+                    .get::<String>("RECOVERY_ALERT_EMAIL")
+                    .filter(|email| !email.is_empty()),
+                password_reset_days: env.get("PASSWORD_RESET_KEPT_DAYS").unwrap_or(30),
+                recovery_request_days: env.get("RECOVERY_REQUEST_KEPT_DAYS").unwrap_or(180),
+                login_device_days: env.get("LOGIN_DEVICE_KEPT_DAYS").unwrap_or(365),
+                security_notice_days: env.get("SECURITY_NOTICE_KEPT_DAYS").unwrap_or(365),
             });
             config.set(SsrConfig {
                 url: env

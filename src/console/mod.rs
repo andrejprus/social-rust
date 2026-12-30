@@ -2,6 +2,7 @@ mod dispatch_posts;
 mod expire_friend_requests;
 mod inspire;
 mod maintain_posts;
+mod prune_auth;
 mod purge_feed;
 mod purge_unverified;
 mod recover_jobs;
@@ -17,6 +18,7 @@ fn schedule(schedule: &mut Schedule) {
         .command("accounts:purge-unverified")
         .daily()
         .without_overlapping();
+    schedule.command("auth:prune").daily().without_overlapping();
     schedule
         .command("friends:expire-requests")
         .daily()

@@ -29,6 +29,8 @@ pub struct RecoveryRequest {
     pub account_email: String,
     pub contact_email: String,
     pub details: String,
+    /// Unset while the request is open.
+    pub handled_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -75,5 +77,9 @@ impl RecoveryRequestFactory {
             contact_email: fake.unique().email(),
             details: "My old mail provider closed.",
         })
+    }
+
+    pub fn handled(self) -> Self {
+        self.state(|request, _| request.handled_at(laravel::now()))
     }
 }

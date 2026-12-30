@@ -24,6 +24,8 @@ pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> 
         }
         if guard.via_remember().await? {
             login::record_sign_in(&user).await?;
+            let device = request.cookie(login::DEVICE_COOKIE);
+            login::seen_again(&user, device, request.header("user-agent")).await?;
         }
     }
 

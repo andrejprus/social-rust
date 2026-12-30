@@ -1,3 +1,4 @@
+pub mod accounts;
 pub mod blocking;
 mod cors;
 mod database;

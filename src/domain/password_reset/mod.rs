@@ -13,6 +13,7 @@ use laravel::validation::invalid;
 use laravel::view::{data, view};
 use laravel::{db, lang, str};
 
+use crate::config::accounts::AccountsConfig;
 use crate::domain::passwords;
 use crate::domain::security::{self, SecurityEvent};
 use crate::models::{PasswordReset, RecoveryRequest, User};
@@ -230,6 +231,42 @@ pub async fn complete(
     Ok(user)
 }
 
+/// Tells the operator that a request waits. It carries the number only: nothing that was typed,
+/// and nothing about whether an account exists.
+pub struct RecoveryAlertMail {
+    pub id: u64,
+}
+
+impl Mailable for RecoveryAlertMail {
+    fn build(&self) -> laravel::Result<Message> {
+        Ok(Message::new()
+            .subject(lang::get!("mail.recovery_alert_subject"))
+            .text(lang::get!("mail.recovery_alert_text", id = self.id)))
+    }
+}
+
+async fn alert_operator(id: u64) -> laravel::Result<()> {
+    if let Some(operator) = &laravel::config().section::<AccountsConfig>().recovery_alert_email {
+        mail::to(operator.as_str()).queue(RecoveryAlertMail { id }).await?;
+    }
+
+    Ok(())
+}
+
+/// Marks a request as dealt with. Returns whether an open one had that number.
+pub async fn handle_recovery(id: u64) -> laravel::Result<bool> {
+    let changed = update!(
+        RecoveryRequest::query()
+            .filter(RecoveryRequest::id.eq(id))
+            .filter(RecoveryRequest::handled_at.is_null()) {
+            handled_at: Some(Timestamp::from(laravel::now())),
+        }
+    )
+    .await?;
+
+    Ok(changed == 1)
+}
+
 /// Keeps a contact request for a person to read. It never touches an account, and the answer does
 /// not depend on whether one exists.
 pub async fn request_recovery(account_email: &str, contact_email: &str, details: &str) -> laravel::Result<()> {
@@ -245,17 +282,20 @@ pub async fn request_recovery(account_email: &str, contact_email: &str, details:
         .filter(
             RecoveryRequest::account_email.eq(account_email.to_owned())
                 & RecoveryRequest::contact_email.eq(contact_email.to_owned())
-                & RecoveryRequest::details.eq(details.to_owned()),
+                & RecoveryRequest::details.eq(details.to_owned())
+                // Asked again after it was dealt with, it is a new request.
+                & RecoveryRequest::handled_at.is_null(),
         )
         .exists()
         .await?;
     if !repeated {
-        create!(RecoveryRequest {
+        let request = create!(RecoveryRequest {
             account_email: account_email,
             contact_email: contact_email,
             details: details,
         })
         .await?;
+        alert_operator(request.id).await?;
     }
 
     Ok(())

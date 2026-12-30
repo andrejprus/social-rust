@@ -15,7 +15,8 @@ pub async fn password_reset_states() -> laravel::Result<()> {
         link().expired().create().await?;
         link().replaced().create().await?;
     }
-    RecoveryRequest::factory().count(2).create().await?;
+    RecoveryRequest::factory().create().await?;
+    RecoveryRequest::factory().handled().create().await?;
 
     Ok(())
 }

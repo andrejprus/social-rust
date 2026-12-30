@@ -22,6 +22,7 @@ pub mod privacy;
 pub mod profiles;
 pub mod reactions;
 pub mod registration;
+pub mod retention;
 pub mod scroll;
 pub mod security;
 pub mod shared;
