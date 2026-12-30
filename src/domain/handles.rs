@@ -59,6 +59,7 @@ const RESERVED: &[&str] = &[
     "groups",
     "help",
     "home",
+    "insights",
     "jobs",
     "journal",
     "learning",

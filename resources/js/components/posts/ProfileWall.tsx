@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 
 import { useT } from '../../lib/i18n';
 import { AppIcon } from '../AppIcon';
+import { Viewed } from '../insights/Viewed';
 import { Pager } from '../Pager';
 import { buttonClass } from '../ui';
 import { PostArticle } from './PostArticle';
@@ -33,7 +34,9 @@ export function ProfileWall({ wall }: { wall: Wall }) {
                             {t('posts.pinned')}
                         </p>
                     )}
-                    <PostArticle post={post} level={3} linked={false} />
+                    <Viewed post={post.id} source="wall">
+                        <PostArticle post={post} level={3} linked={false} />
+                    </Viewed>
                     <Link href={`/posts/${post.id}`} className={buttonClass('secondary')}>
                         <AppIcon name="reveal" />
                         {t('posts.open')}

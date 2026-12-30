@@ -2054,6 +2054,29 @@
         @apply size-2 rounded-full bg-accent;
     }
 
+    /* Statistics: one number a day as columns. */
+    .day-chart {
+        @apply h-32 w-full border-b border-line;
+    }
+
+    .day-chart-bar {
+        fill: var(--accent);
+    }
+
+    /* Its hatching is given as an attribute, which a fill rule here would override. */
+    .day-chart-partial {
+        stroke: var(--accent);
+        vector-effect: non-scaling-stroke;
+    }
+
+    .day-chart-hit {
+        fill: transparent;
+    }
+
+    g:hover > .day-chart-hit {
+        fill: var(--sunken);
+    }
+
     /* Full-page messages */
     .empty {
         @apply px-4 py-12 text-center;

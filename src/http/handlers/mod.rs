@@ -24,6 +24,7 @@ pub mod friend_settings;
 pub mod friends;
 pub mod handle;
 pub mod health;
+pub mod insights;
 pub mod introductions;
 pub mod landing;
 pub mod name;

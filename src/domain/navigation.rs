@@ -97,6 +97,11 @@ const MODULES: &[Link] = &[
         icon: "saved",
     },
     Link {
+        key: "insights",
+        path: "/insights",
+        icon: "chart-line",
+    },
+    Link {
         key: "events",
         path: "/events",
         icon: "events",

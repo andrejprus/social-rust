@@ -4,6 +4,8 @@ import { useT } from '../../lib/i18n';
 import { sendJson } from '../../lib/send';
 import { toast } from '../../lib/toast';
 import { RadioGroup } from '../Choice';
+import { useReading } from '../../lib/reading';
+import { useViewed } from '../../lib/viewed';
 import { Dialog } from '../Dialog';
 import { PostArticle } from '../posts/PostArticle';
 import type { PostView } from '../posts/types';
@@ -26,6 +28,8 @@ export function screens(top: number, height: number, full: number): [number, num
 function Page({ post, width, onWidth }: { post: PostView; width: Width; onWidth: (width: Width) => void }) {
     const t = useT();
     const root = useRef<HTMLDivElement>(null);
+    const text = useViewed<HTMLDivElement>(post.id, 'reader', 'open');
+    useReading(text, post.id, 'reader');
     const [[screen, total], setScreen] = useState<[number, number]>([1, 1]);
     const box = () => root.current!.closest('dialog')!;
     const turn = (by: 1 | -1) => box().scrollBy({ top: by * box().clientHeight * STEP });
@@ -75,7 +79,7 @@ function Page({ post, width, onWidth }: { post: PostView; width: Width; onWidth:
                 ]}
                 onChange={(next) => onWidth(next as Width)}
             />
-            <div className={`feed-reader-text feed-reader-${width}`}>
+            <div ref={text} className={`feed-reader-text feed-reader-${width}`}>
                 <PostArticle post={post} level={3} voting={false} />
             </div>
             <div className="feed-reader-turn">

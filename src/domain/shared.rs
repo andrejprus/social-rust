@@ -32,6 +32,8 @@ pub enum Source {
     Own(u64),
     /// The events one account is told of: whatever others do may add one.
     Inbox(u64),
+    /// What the views of an author's posts add up to.
+    Insights(u64),
     /// Who is tied to whom, and who is kept apart from whom.
     Graph,
     Reactions,
@@ -47,6 +49,7 @@ impl Source {
         match self {
             Self::Own(user) => format!("stamp:own:{user}"),
             Self::Inbox(user) => format!("stamp:inbox:{user}"),
+            Self::Insights(user) => format!("stamp:insights:{user}"),
             Self::Graph => "stamp:graph".to_owned(),
             Self::Reactions => "stamp:reactions".to_owned(),
             Self::ReactionSets => "stamp:reaction-sets".to_owned(),

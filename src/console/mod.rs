@@ -2,6 +2,7 @@ mod clean_avatars;
 mod dispatch_posts;
 mod expire_friend_requests;
 mod inspire;
+mod rollup_insights;
 mod maintain_posts;
 mod notifications;
 mod prune_auth;
@@ -35,6 +36,11 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .command("notifications:deliver")
         .every_minute()
+        .without_overlapping();
+    // Closes the days that have ended and catches views that were not yet counted.
+    schedule
+        .command("insights:rollup")
+        .every_five_minutes()
         .without_overlapping();
     schedule.command("notifications:prune").daily().without_overlapping();
     schedule

@@ -155,6 +155,10 @@ The designers are the accounts whose addresses are listed in `REACTION_SET_EDITO
 - Only who is allowed is named in the list of people: by default nobody but yourself. Numbers can be hidden altogether, or until you have reacted.
 - `/settings/reactions` holds the preferred reaction, who sees yours, animation, vibration and whether they appear in your public activity (off by default).
 
+## Statistics
+
+`/insights` shows authors how far their publications reached and how far they were read, for the last 7, 28 or 90 days or chosen dates, compared with the period before, by source, format and publication. A reader is one signed-in account counted once; guests are counted as views only; authors and co-authors are never counted, nor are readers with private reading on; groups of fewer than five readers are not shown. A view counts after half of a post was on a visible screen for a second, and reading time stops in a hidden tab or after a minute without activity. Browsers report to `POST /insights/events` and `/insights/reading`, each view with its own id so a repeated delivery counts once. The queue worker stores the reports and the scheduler runs `insights:rollup` every five minutes, which works out the daily numbers (days are UTC) and removes single views older than 400 days.
+
 ## Notifications
 
 Events that concern an account are recorded once per recipient, together with the change they tell of. No words of their source are stored: they are read again, with the reader's rights, whenever the list is shown. Nothing is recorded for one's own actions, across a block or from somebody one asked to be shown less of. 
@@ -239,9 +243,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.98**
+**Current version 05.00**
 
 ### 2026-12-30
+
+#### Statistics
+
+- **05.00** · Reading depth and pace: how far posts are read, how long it takes, where readers stop and which chapters they return to; small groups of readers are not shown
+- **04.99** · Authors see under Statistics how many readers their publications reached, from where, and how often they came back, with periods, comparison and filters
 
 #### Privacy
 

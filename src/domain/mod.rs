@@ -9,6 +9,7 @@ pub mod feed;
 pub mod follows;
 pub mod friends;
 pub mod handles;
+pub mod insights;
 pub mod login;
 pub mod lost_jobs;
 pub mod media;

@@ -10,7 +10,7 @@ use crate::http::middleware::{
 use crate::http::handlers::{
     account, alert_rules, auth, avatar, blocks, circles, comment_marks, comments, confirmation, consent, discussions,
     feed, feed_choices, feed_reads, feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings,
-    feed_sources, follows, friend_requests, friend_settings, friends, handle, introductions, name,
+    feed_sources, follows, friend_requests, friend_settings, friends, handle, insights, introductions, name,
     navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read,
     notification_settings, notification_snooze, notifications, onboarding, pages, passwords, placeholders,
     post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
@@ -35,6 +35,7 @@ pub fn routes(route: &mut Router) {
     route.get("/profiles/{id}", handle::permalink);
     route.get("/avatars/users/{file}", avatar::show);
     route.group(reading_posts);
+    route.group(reporting_views);
     // Open to the signed in too: a link that silently led elsewhere would look broken.
     route.get("/reset-password/{token}", passwords::show_reset_password);
 
@@ -166,6 +167,7 @@ fn members(route: &mut Router) {
     route.get("/profile", handle::own);
     route.group(sections);
     route.group(create_screens);
+    route.group(statistics);
     route.get("/design/icons", pages::icon_catalog);
     route.get("/settings/profile", profile::edit);
     route
@@ -489,6 +491,23 @@ fn alert_pages(route: &mut Router) {
     route
         .delete("/settings/notifications/contacts/{id}", alert_rules::destroy_contact)
         .middleware(changes());
+}
+
+/// What readers' screens report about posts; guests read public ones too.
+fn reporting_views(route: &mut Router) {
+    route
+        .post("/insights/events", insights::views)
+        .middleware(Throttle::per_minute(120).bucket("insight-events"));
+    route
+        .post("/insights/reading", insights::visit)
+        .middleware(Throttle::per_minute(120).bucket("insight-reading"));
+}
+
+/// An author's statistics, their own only.
+fn statistics(route: &mut Router) {
+    route.get("/insights", insights::index);
+    route.get("/insights/reach", insights::reach);
+    route.get("/insights/reading", insights::reading);
 }
 
 /// The modules that are not built yet, one honest screen each.

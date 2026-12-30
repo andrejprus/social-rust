@@ -1,8 +1,13 @@
 # Changelog
 
-**Current version 04.98**
+**Current version 05.00**
 
 ## 2026-12-30
+
+### Statistics
+
+- **05.00** · Reading depth and pace: how far posts are read, how long it takes, where readers stop and which chapters they return to; small groups of readers are not shown
+- **04.99** · Authors see under Statistics how many readers their publications reached, from where, and how often they came back, with periods, comparison and filters
 
 ### Privacy
 

@@ -3,6 +3,7 @@ import { useId, useRef, type PointerEvent } from 'react';
 
 import { useT, type Key } from '../../lib/i18n';
 import { sendJson } from '../../lib/send';
+import { useViewed } from '../../lib/viewed';
 import { AppIcon } from '../AppIcon';
 import { IconButton } from '../IconButton';
 import { Menu, type MenuItem } from '../Menu';
@@ -143,6 +144,7 @@ export function FeedCard({
     const t = useT();
     const id = useId();
     const swipe = useSwipe(display.swipe, onSkip);
+    const viewed = useViewed<HTMLDivElement>(post.id, item.from === 'topic' ? 'topic' : 'feed');
     const skippable = display.swipe === 'off' ? undefined : onSkip;
     const opened = () => void sendJson('PUT', '/feed/reads', { read: [item.id] }, true).catch(() => {});
     const name = { name: post.author.name };
@@ -229,6 +231,7 @@ export function FeedCard({
     // The wrapper takes the focus by the J and K keys and when a neighbour is taken off.
     return (
         <div
+            ref={viewed}
             data-post={item.id}
             tabIndex={-1}
             className={`feed-item ${unread ? 'feed-item-unread' : ''} ${skippable ? 'feed-swipe' : ''}`}

@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { AppIcon } from '../../components/AppIcon';
 import { Discussion } from '../../components/comments/Thread';
 import { CopyLink } from '../../components/CopyLink';
+import { ReadPost } from '../../components/insights/ReadPost';
 import { CoauthorCard, type Signing } from '../../components/posts/CoauthorCard';
 import { ExpiryCard, type Ending } from '../../components/posts/ExpiryCard';
 import { PostArticle } from '../../components/posts/PostArticle';
@@ -63,7 +64,13 @@ export default function Show({
                     {t('posts.opened_by_link')}
                 </p>
             )}
-            <PostArticle post={post} />
+            {own ? (
+                <PostArticle post={post} />
+            ) : (
+                <ReadPost key={post.id} post={post.id}>
+                    <PostArticle post={post} />
+                </ReadPost>
+            )}
             {signing && <CoauthorCard post={post.id} own={own} signing={signing} />}
             {!own && post.historyPublic && post.editedAt && (
                 <Link href={`/posts/${post.id}/history`} className={buttonClass('secondary')}>
