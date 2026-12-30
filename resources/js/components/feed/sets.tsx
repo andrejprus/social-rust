@@ -6,6 +6,12 @@ import type { Key, useT } from '../../lib/i18n';
 import { AppIcon, type IconName } from '../AppIcon';
 import type { Option } from '../Select';
 
+/** The owner's own picture of a set. */
+export interface CoverPicture {
+    url: string;
+    alt: string;
+}
+
 export type Cover = 'general' | 'nature' | 'technology' | 'food' | 'sport' | 'travel' | 'art' | 'music';
 
 export const covers: Record<Cover, { icon: IconName; color: string }> = {
@@ -22,8 +28,10 @@ export const covers: Record<Cover, { icon: IconName; color: string }> = {
 export const coverOptions = (names: Cover[], t: ReturnType<typeof useT>): Option[] =>
     names.map((name) => ({ value: name, label: t(`feedsets.cover_${name}`), icon: covers[name].icon }));
 
-/** The sign of a set in its colour. The name always stands beside it. */
-export function SetCover({ cover }: { cover: Cover }) {
+/** The sign of a set: its own picture, or else the built-in one in its colour. */
+export function SetCover({ cover, picture }: { cover: Cover; picture?: CoverPicture | null }) {
+    if (picture) return <img src={picture.url} alt={picture.alt} className="set-cover" />;
+
     return (
         <span className={covers[cover].color}>
             <AppIcon name={covers[cover].icon} size="lg" />
@@ -35,6 +43,7 @@ export interface SetTab {
     id: number;
     name: string;
     cover: Cover;
+    picture?: CoverPicture | null;
     hotkey: number | null;
     onHome: boolean;
 }
@@ -45,6 +54,7 @@ export interface OpenSet {
     name: string;
     description: string;
     cover: Cover;
+    picture?: CoverPicture | null;
     updates: boolean;
 }
 
@@ -53,6 +63,7 @@ export interface SetCard {
     name: string;
     description: string;
     cover: Cover;
+    picture?: CoverPicture | null;
     hotkey: number | null;
     onHome: boolean;
     startsHome: boolean;

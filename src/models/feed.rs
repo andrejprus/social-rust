@@ -259,6 +259,10 @@ pub struct FeedSet {
     pub description: String,
     /// One of the built-in covers.
     pub cover: String,
+    /// The owner's own picture, shown in place of the built-in one.
+    pub cover_path: Option<String>,
+    /// What the picture shows, said with it.
+    pub cover_alt: Option<String>,
     pub match_all: bool,
     /// How many days back it reaches from now; nought has no end.
     pub window_days: i64,

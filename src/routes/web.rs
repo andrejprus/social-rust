@@ -9,9 +9,9 @@ use crate::http::middleware::{
 
 use crate::http::handlers::{
     account, alert_rules, auth, avatar, blocks, circles, comment_marks, comments, confirmation, consent, discussions,
-    feed, feed_choices, feed_reads, feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings,
-    feed_sources, follows, friend_requests, friend_settings, friends, handle, insights, introductions, name,
-    navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read,
+    feed, feed_choices, feed_reads, feed_rules, feed_set_covers, feed_set_parts, feed_set_sharing, feed_sets,
+    feed_settings, feed_sources, follows, friend_requests, friend_settings, friends, handle, insights, introductions,
+    name, navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read,
     notification_settings, notification_snooze, notifications, onboarding, pages, passwords, placeholders,
     post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
     post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
@@ -223,6 +223,13 @@ fn feed_set_pages(route: &mut Router) {
         .get("/feed/sets/compare", feed_sets::compare)
         .middleware(Throttle::per_minute(30).bucket("feed-set-compare"));
     route.get("/feed/sets/{id}", feed_sets::show);
+    route.get("/feed/sets/{id}/cover", feed_set_covers::show);
+    route
+        .post("/feed/sets/{id}/cover", feed_set_covers::store)
+        .middleware(Throttle::per_minute(20).bucket("feed-set-cover"));
+    route
+        .delete("/feed/sets/{id}/cover", feed_set_covers::destroy)
+        .middleware(Throttle::per_minute(20).bucket("feed-set-cover"));
     route
         .put("/feed/sets/{id}", feed_sets::update)
         .middleware(Throttle::per_minute(60).bucket("feed-set"));

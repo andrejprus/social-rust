@@ -3,6 +3,7 @@
 //! paged, and every page is checked again as it is read.
 
 pub mod audit;
+pub mod covers;
 pub mod display;
 pub mod manage;
 pub mod merge;

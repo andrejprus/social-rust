@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use super::feed_sets::{found, refused};
-use crate::domain::feed::sets;
+use crate::domain::feed::{covers, sets};
 use crate::models::User;
 
 pub async fn publish(Authenticated(user): Authenticated<User>, Params(id): Params<u64>) -> laravel::Result<Redirect> {
@@ -45,6 +45,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(token): Param
                 "name": set.name,
                 "description": set.description,
                 "cover": set.cover,
+                "picture": covers::picture(&set, Some(&token)),
                 "windowDays": set.window_days,
                 "matchAll": set.match_all,
             }),

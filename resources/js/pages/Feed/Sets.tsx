@@ -84,7 +84,7 @@ export default function FeedSets({ sets, covers, windows, limit, today, counts }
                         {(set) => (
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-start gap-3">
-                                    <SetCover cover={set.cover} />
+                                    <SetCover cover={set.cover} picture={set.picture} />
                                     <div className="min-w-0 flex-1">
                                         <Link
                                             href={`/feed/sets/${set.id}`}

@@ -12,6 +12,7 @@ use laravel::validation::InvalidInput;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::domain::feed::covers;
 use crate::domain::feed::scope::Scope;
 use crate::domain::feed::window::{self, Arrangement, Empty, Filters, Item};
 use crate::domain::feed::{Tab, display, position, prefs, ranked, reads, rules, sets, sync};
@@ -112,6 +113,7 @@ async fn sets_told(user: u64, library: &sets::Library, open: Option<&sets::Resol
                 "id": set.id,
                 "name": set.name,
                 "cover": set.cover,
+                "picture": covers::picture(set, None),
                 "hotkey": set.hotkey,
                 "onHome": set.on_home,
             })
@@ -124,6 +126,7 @@ async fn sets_told(user: u64, library: &sets::Library, open: Option<&sets::Resol
             "name": set.name,
             "description": set.description,
             "cover": set.cover,
+            "picture": covers::picture(set, None),
             "updates": sets::update_waits(user, set).await?,
         }));
     }

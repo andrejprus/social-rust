@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 05.11**
+**Current version 05.12**
 
 ## 2026-12-30
 
 ### Feed
 
+- **05.12** · A feed set can have your own cover picture with a description, seen by you and by whoever has its link, and copies of the set keep it
 - **05.11** · A post opened by a link is shown once, compact and grid cards name co-authors and edits, and a post's language is named in its own words
 - **05.10** · Retry, refresh and stack buttons show that they are working, and set counts load in place
 - **05.09** · Repeats now stack in every tab even when one copy is muted only in another

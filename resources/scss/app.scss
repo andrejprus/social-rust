@@ -1414,6 +1414,14 @@
         @apply h-11;
     }
 
+    .set-cover {
+        @apply size-8 shrink-0 rounded-full object-cover;
+    }
+
+    .set-picture {
+        @apply max-h-48 w-full rounded-card object-cover;
+    }
+
     .skeleton-chip {
         @apply h-7 w-28;
     }

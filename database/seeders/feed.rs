@@ -3,6 +3,7 @@
 
 use laravel::db::{self, col};
 use laravel::model::{create, update};
+use laravel::storage;
 use laravel::time::ToSpan;
 
 use crate::domain::feed::EVERY_TAB;
@@ -12,7 +13,7 @@ use crate::domain::onboarding;
 use crate::domain::posts::audience;
 use crate::models::{
     FeedChoice, FeedPreference, FeedRead, FeedReadRange, FeedRule, FeedSet, FeedSetCriterion, FeedSetSource,
-    FeedSubscription, Follow, Mute, Post, User,
+    FeedSubscription, Follow, MEDIA_DISK, Mute, Post, User,
 };
 
 use super::Demo;
@@ -325,7 +326,32 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         .await?;
     }
 
-    sets(&ids, &topics).await
+    sets(&ids, &topics).await?;
+    pictures(&ids).await
+}
+
+/// Every demo set without a picture of its own gets one; a set that has one keeps it.
+async fn pictures(ids: &[u64]) -> laravel::Result<()> {
+    let sets = FeedSet::query()
+        .filter(FeedSet::user_id.is_in(ids.to_vec()))
+        .filter(col("feed_sets.cover_path").is_null())
+        .get()
+        .await?;
+    for mut set in sets.into_iter() {
+        let number = usize::try_from(set.id).unwrap_or_default();
+        let path = format!("set-demo-{}.png", set.id);
+        storage::disk(MEDIA_DISK)?
+            .put(&path, super::posts::picture(number)?)
+            .await?;
+        let alt = format!("Cover picture of {}: a landscape under a wide sky.", set.name);
+        update!(set {
+            cover_path: Some(path),
+            cover_alt: Some(alt),
+        })
+        .await?;
+    }
+
+    Ok(())
 }
 
 /// Name, description and cover of each reader's own set.

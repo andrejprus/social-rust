@@ -13,6 +13,7 @@ pub mod feed;
 pub mod feed_choices;
 pub mod feed_reads;
 pub mod feed_rules;
+pub mod feed_set_covers;
 pub mod feed_set_parts;
 pub mod feed_set_sharing;
 pub mod feed_sets;

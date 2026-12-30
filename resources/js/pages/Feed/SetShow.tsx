@@ -6,6 +6,7 @@ import { CopyLink } from '../../components/CopyLink';
 import { ConfirmDialog } from '../../components/Dialog';
 import { SetCriteria, SetSources } from '../../components/feed/SetComposition';
 import { SetFields } from '../../components/feed/SetFields';
+import { SetPicture } from '../../components/feed/SetPicture';
 import { SetReach } from '../../components/feed/SetReach';
 import { SetTest } from '../../components/feed/SetTest';
 import { SetCover, type Cover, type Named, type SetCard } from '../../components/feed/sets';
@@ -61,7 +62,7 @@ export default function FeedSetShow({
     return (
         <>
             <h1 className="title-page label-icon break-words">
-                <SetCover cover={set.cover} />
+                <SetCover cover={set.cover} picture={set.picture} />
                 {set.name}
             </h1>
             {set.description && <p className="muted break-words">{set.description}</p>}
@@ -126,6 +127,7 @@ export default function FeedSetShow({
                 windows={windows}
                 copied={origin !== null}
             />
+            <SetPicture set={set.id} picture={set.picture ?? null} />
             <SetTest set={set.id} />
             <section className="card-body form-stack" aria-labelledby="share">
                 <h2 id="share" className="title-card label-icon">

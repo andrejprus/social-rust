@@ -2,7 +2,7 @@ import { Link, useForm } from '@inertiajs/react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { Switch } from '../../components/Choice';
-import { fieldIcons, SetCover, valueName, type Cover } from '../../components/feed/sets';
+import { fieldIcons, SetCover, valueName, type Cover, type CoverPicture } from '../../components/feed/sets';
 import { FormCard } from '../../components/Form';
 import { Avatar, Button, buttonClass, ErrorText } from '../../components/ui';
 import { useT, type Key } from '../../lib/i18n';
@@ -10,7 +10,14 @@ import type { PersonSummary } from '../../types';
 import { inApp } from '../../layouts/frames';
 
 interface Props {
-    set: { name: string; description: string; cover: Cover; windowDays: 0 | 1 | 7 | 30 | 90; matchAll: boolean };
+    set: {
+        name: string;
+        description: string;
+        cover: Cover;
+        picture?: CoverPicture | null;
+        windowDays: 0 | 1 | 7 | 30 | 90;
+        matchAll: boolean;
+    };
     owner: PersonSummary | null;
     own: boolean;
     authors: PersonSummary[];
@@ -27,7 +34,7 @@ export default function FeedSharedSet({ set, owner, own, authors, topics, criter
     return (
         <>
             <h1 className="title-page label-icon break-words">
-                <SetCover cover={set.cover} />
+                <SetCover cover={set.cover} picture={set.picture} />
                 {set.name}
             </h1>
             {owner && <p className="muted">{t('feedsets.shared_by', { name: owner.name })}</p>}

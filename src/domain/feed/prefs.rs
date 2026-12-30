@@ -222,11 +222,7 @@ pub async fn visit(user: u64, fresh: bool) -> laravel::Result<Visit> {
         })
         .await?;
 
-        Ok(Visit {
-            previous,
-            first,
-            slice,
-        })
+        Ok(Visit { previous, first, slice })
     })
     .await
 }

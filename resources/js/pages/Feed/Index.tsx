@@ -354,7 +354,7 @@ export default function Feed({
                         aria-keyshortcuts={keys && set.hotkey !== null ? String(set.hotkey) : undefined}
                         className="tabs-tab"
                     >
-                        <SetCover cover={set.cover} />
+                        <SetCover cover={set.cover} picture={set.picture} />
                         {set.name}
                         {set.id !== open?.id && (setCounts?.[set.id] ?? 0) > 0 && (
                             <>
@@ -389,7 +389,7 @@ export default function Feed({
             {open && (
                 <section className="card-body form-stack" aria-labelledby="open-set">
                     <h2 id="open-set" className="title-card label-icon break-words">
-                        <SetCover cover={open.cover} />
+                        <SetCover cover={open.cover} picture={open.picture} />
                         {open.name}
                     </h2>
                     {open.description && <p className="muted break-words">{open.description}</p>}

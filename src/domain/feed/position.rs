@@ -133,9 +133,7 @@ pub async fn find(
         .unwrap_or_else(|| "UTC".to_owned());
     // A day is asked for once; the pages after it carry a cursor.
     let mut day = None;
-    if starting
-        && let Some(date) = asked.date
-    {
+    if starting && let Some(date) = asked.date {
         let Some(end) = day_start(date, 1, &zone) else {
             return Ok(Err(BadDate));
         };

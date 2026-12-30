@@ -3,6 +3,7 @@
 
 use laravel::db::{self, Condition, col};
 
+use crate::domain::feed::covers;
 use crate::domain::posts::cards;
 use crate::domain::shared::{self, Source};
 use crate::domain::{comments, handles, media, profiles};
@@ -22,6 +23,8 @@ pub fn visible() -> Condition {
 pub(crate) struct Files {
     avatar: Option<String>,
     pictures: Vec<String>,
+    /// Pictures of sets, which other people's copies may still show.
+    set_pictures: Vec<String>,
 }
 
 pub(crate) async fn files_of(user: &User) -> laravel::Result<Files> {
@@ -31,6 +34,7 @@ pub(crate) async fn files_of(user: &User) -> laravel::Result<Files> {
     Ok(Files {
         avatar: user.avatar.clone(),
         pictures,
+        set_pictures: covers::files_of(user.id).await?,
     })
 }
 
@@ -46,7 +50,12 @@ pub(crate) async fn release(user: u64, files: &mut Files) -> laravel::Result<()>
 /// Call after the transaction that removed the account has committed.
 pub(crate) async fn delete_files(files: Files) -> laravel::Result<()> {
     profiles::delete_avatar_file(files.avatar).await?;
-    media::delete_files(files.pictures).await
+    media::delete_files(files.pictures).await?;
+    for path in files.set_pictures {
+        covers::forget(Some(path)).await?;
+    }
+
+    Ok(())
 }
 
 /// Removes an account at its owner's request.

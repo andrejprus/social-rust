@@ -8,6 +8,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Value, json};
 
 use super::feed::rules_apply;
+use crate::domain::feed::covers;
 use crate::domain::feed::sets::{self, Draft, Reach, Refused};
 use crate::domain::feed::{prefs, rules};
 use crate::domain::onboarding;
@@ -70,6 +71,7 @@ async fn card(owner: u64, set: &FeedSet, library: &sets::Library) -> laravel::Re
         "name": set.name,
         "description": set.description,
         "cover": set.cover,
+        "picture": covers::picture(set, None),
         "hotkey": set.hotkey,
         "onHome": set.on_home,
         "startsHome": set.starts_home,

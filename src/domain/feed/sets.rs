@@ -10,6 +10,7 @@ use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
+use super::covers;
 use super::scope::{Scope, marked, of_topics};
 use super::{Tab, rules, window};
 use crate::domain::friends::{self, PersonSummary};
@@ -531,7 +532,8 @@ async fn bump(set: u64) -> laravel::Result<()> {
 
 /// Takes a set away, out of every set that held it too.
 pub async fn remove(owner: u64, id: u64) -> laravel::Result<bool> {
-    shared::then_changed(Source::Own(owner), async {
+    let picture = own(owner, id).await?.and_then(|set| set.cover_path);
+    let removed = shared::then_changed(Source::Own(owner), async {
         db::transaction(async |_| {
             let library = Library::of(owner).await?;
             let Some(set) = library.set(id).cloned() else {
@@ -552,7 +554,12 @@ pub async fn remove(owner: u64, id: u64) -> laravel::Result<bool> {
         })
         .await
     })
-    .await
+    .await?;
+    if removed {
+        covers::forget(picture).await?;
+    }
+
+    Ok(removed)
 }
 
 /// Writes a copy of the composition. `inherited` marks it as coming from elsewhere.
@@ -610,6 +617,8 @@ pub async fn fork(owner: u64, id: u64, name: String) -> laravel::Result<Option<R
                 name: name.clone(),
                 description: set.description.clone(),
                 cover: set.cover.clone(),
+                cover_path: set.cover_path.clone(),
+                cover_alt: set.cover_alt.clone(),
                 match_all: set.match_all,
                 window_days: set.window_days,
                 forked_from_id: Some(id),
@@ -1092,8 +1101,12 @@ pub async fn copy(viewer: u64, token: &str, follow_updates: bool) -> laravel::Re
             if count_of(viewer).await? >= MAX_SETS {
                 return Ok(Some(Err(Refused::TooMany)));
             }
+            // Read again here: the picture may have changed since the link was looked at.
+            let picture = FeedSet::find(origin.id).await?;
             let set = create!(FeedSet {
                 user_id: viewer,
+                cover_path: picture.as_ref().and_then(|set| set.cover_path.clone()),
+                cover_alt: picture.and_then(|set| set.cover_alt),
                 name: origin.name.clone(),
                 description: origin.description.clone(),
                 cover: origin.cover.clone(),
