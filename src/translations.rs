@@ -5,6 +5,20 @@ use std::time::UNIX_EPOCH;
 
 use serde_json::Value;
 
+/// The interface languages on offer, each code with its own name, from `lang/locales.json`.
+pub fn locales() -> laravel::Result<BTreeMap<String, String>> {
+    Ok(serde_json::from_slice(&std::fs::read("lang/locales.json")?)?)
+}
+
+/// `wanted` if it is one of the languages on offer, and `fallback` otherwise.
+pub fn offered(wanted: &str, fallback: &str) -> laravel::Result<String> {
+    Ok(if locales()?.contains_key(wanted) {
+        wanted.to_owned()
+    } else {
+        fallback.to_owned()
+    })
+}
+
 /// The strings of `locale`, with the fallback language filling any gap.
 pub fn messages(locale: &str, fallback: &str) -> laravel::Result<BTreeMap<String, Value>> {
     let mut messages = read(fallback)?;

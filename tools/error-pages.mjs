@@ -54,8 +54,10 @@ ${logo}
 }
 
 async function build() {
-    const locale = process.env.APP_LOCALE ?? 'en';
     const read = (path) => readFile(new URL(path, root), 'utf8');
+    // As the application does: a language that is not on offer falls back to English.
+    const offered = JSON.parse(await read('lang/locales.json'));
+    const locale = Object.hasOwn(offered, process.env.APP_LOCALE ?? '') ? process.env.APP_LOCALE : 'en';
     const strings = JSON.parse(await read(`lang/${locale}.json`));
     const manifest = JSON.parse(await read('public/build/manifest.json'));
     const css = await read(`public/build/${manifest['resources/scss/app.scss'].file}`);

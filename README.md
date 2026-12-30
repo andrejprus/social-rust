@@ -193,7 +193,11 @@ Screens below the feed show breadcrumbs and, after a detour, a link back to the 
 
 ## Icons
 
-Every icon comes from one typed registry, `resources/js/components/AppIcon.tsx`, grouped by purpose (actions, signs, data, statuses, places), in three sizes with one line thickness; directional signs turn with a right-to-left layout. Each screen has its icon in `resources/js/lib/routes.ts`. `npm run build` runs `tools/icons.mjs` first and stops on an unknown key or a route without an icon. Outside production, `/design/icons` shows the catalogue.
+Every icon comes from one typed registry, `resources/js/components/AppIcon.tsx`, grouped by purpose (actions, signs, data, statuses, places), in three sizes with one line thickness; directional signs turn with a right-to-left layout. Each screen has its icon in `resources/js/lib/routes.ts`. `npm run build` runs `tools/icons.mjs` before the assets and stops on an unknown key or a route without an icon. Outside production, `/design/icons` shows the catalogue.
+
+## Languages
+
+The interface is in English and fully translatable. Each language has one file, `lang/<code>.json`, and `lang/locales.json` lists the ones on offer, each code with the language's own name. To add one, create its file, list it and set `APP_LOCALE`; a code that is not listed falls back to English. `npm run build` stops when a listed language has no file or misses a string that English has.
 
 ## Checks
 
@@ -231,9 +235,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.76**
+**Current version 04.77**
 
 ### 2026-12-30
+
+#### Localization
+
+- **04.77** · Interface languages are listed in one place, and the build stops when a listed language misses a text
 
 #### Privacy
 

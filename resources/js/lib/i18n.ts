@@ -1,6 +1,10 @@
 import { usePage } from '@inertiajs/react';
 
 import type en from '../../../lang/en.json';
+import type locales from '../../../lang/locales.json';
+
+/** An interface language on offer. */
+export type Locale = keyof typeof locales;
 
 export type Key = keyof typeof en;
 

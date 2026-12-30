@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 04.76**
+**Current version 04.77**
 
 ## 2026-12-30
+
+### Localization
+
+- **04.77** · Interface languages are listed in one place, and the build stops when a listed language misses a text
 
 ### Privacy
 

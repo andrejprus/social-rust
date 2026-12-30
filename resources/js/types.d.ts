@@ -113,7 +113,7 @@ declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
             name: string;
-            locale: string;
+            locale: import('./lib/i18n').Locale;
             direction: 'ltr' | 'rtl';
             translations: Record<string, unknown>;
             user: User | null;
