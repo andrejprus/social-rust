@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use laravel::db::{self, col};
+use laravel::db::{self, Condition, col};
 use laravel::model::create;
 use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
@@ -311,11 +311,17 @@ pub(super) async fn of_feeds(scope: &Scope, choices: &Choices) -> laravel::Resul
     // As of the moment the list is read at: a copy that came out after it must neither lead
     // a stack nor be offered under one.
     let as_of = scope.as_of;
+    // What one feed keeps out may still stack in another, so every feed's own mutes and
+    // rules are asked: together here, and feed by feed below.
+    let wanted = Tab::EVERY
+        .into_iter()
+        .fold(laravel::db::any(std::iter::empty::<Condition>()), |wanted, tab| {
+            wanted | (scope.sources(tab) & scope.allowed(tab))
+        });
     let recent: Vec<Post> = Post::query()
         .filter(
             window::readable(viewer, as_of)
-                & scope.sources(Tab::All)
-                & scope.allowed(Tab::All)
+                & wanted
                 & col("posts.published_at").gt(as_of - (LOOKED_DAYS * 24).hours())
                 & (col("posts.canonical_url").is_not_null()
                     | col("posts.format").is_in(vec!["image", "mixed"])
@@ -359,20 +365,17 @@ pub(super) async fn of_feeds(scope: &Scope, choices: &Choices) -> laravel::Resul
     }
     let copies: Vec<Copy> = copies.into_iter().filter(|copy| shared.contains(&copy.key)).collect();
     for (stacked, tab) in found.iter_mut().zip(Tab::EVERY) {
-        let held: HashSet<u64> = match tab {
-            Tab::All => copies.iter().map(|copy| copy.post).collect(),
-            _ => Post::query()
-                .filter(
-                    col("posts.id").is_in(copies.iter().map(|copy| copy.post).collect::<Vec<_>>())
-                        & scope.sources(tab)
-                        & scope.allowed(tab),
-                )
-                .get()
-                .await?
-                .iter()
-                .map(|post| post.id)
-                .collect(),
-        };
+        let held: HashSet<u64> = Post::query()
+            .filter(
+                col("posts.id").is_in(copies.iter().map(|copy| copy.post).collect::<Vec<_>>())
+                    & scope.sources(tab)
+                    & scope.allowed(tab),
+            )
+            .get()
+            .await?
+            .iter()
+            .map(|post| post.id)
+            .collect();
         let within = copies
             .iter()
             .filter(|copy| held.contains(&copy.post))
