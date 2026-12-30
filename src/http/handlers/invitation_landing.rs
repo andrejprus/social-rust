@@ -16,6 +16,14 @@ use crate::models::{Invitation, User};
 /// The invitation this visit is about, as `(id, code version)`.
 const HELD: &str = "invitation";
 const COUNTED: &str = "invitation_counted";
+/// The invitation whose mail this visit came with, as `(id, code version)`.
+const FROM_MAIL: &str = "invitation_mail";
+
+#[laravel::query]
+pub struct Opening {
+    /// Only the link in the mail carries it.
+    stop: Option<String>,
+}
 
 pub(super) fn in_session(session: &Session) -> Option<(u64, i64)> {
     session.get::<(u64, i64)>(HELD)
@@ -42,12 +50,16 @@ pub async fn open(
     auth: laravel::auth::Auth<User>,
     session: Session,
     Params(code): Params<String>,
+    Query(opening): Query<Opening>,
 ) -> laravel::Result<Redirect> {
     let Some(row) = invitations::find_by_code(&code).await? else {
         forget(&session);
         return Ok(redirect!(show));
     };
     session.put(HELD, (row.id, row.code_version));
+    if opening.stop.as_deref() == Some(invitations::mailbox_proof(row.id, row.code_version)?.as_str()) {
+        session.put(FROM_MAIL, (row.id, row.code_version));
+    }
     if session.get::<u64>(COUNTED) != Some(row.id) {
         invitations::opened(row.id).await?;
         session.put(COUNTED, row.id);
@@ -62,11 +74,12 @@ pub async fn open(
 
 pub async fn show(auth: laravel::auth::Auth<User>, session: Session) -> laravel::Result<Response> {
     let user = auth.user().await?;
-    let found = match current(&session, user.as_ref()).await? {
+    let asked = current(&session, user.as_ref()).await?;
+    let found = match asked {
         Some((id, version)) => invitations::held(id, version).await?,
         None => Held::Gone,
     };
-    let (state, row) = match found {
+    let (state, mut row) = match found {
         Held::Usable(row) => ("usable", Some(row)),
         Held::Expired(row) => ("expired", Some(row)),
         Held::Gone => ("gone", None),
@@ -81,6 +94,17 @@ pub async fn show(auth: laravel::auth::Auth<User>, session: Session) -> laravel:
         if !apart {
             invitation = Some(shown(row, user.as_ref()).await?);
         }
+    }
+    // Kept apart, the answer is that of an invitation that is gone, in every part.
+    if invitation.is_none() {
+        row = None;
+    }
+    // An account that has yet to finish keeps the invitation, however it came to be here.
+    if state == "usable"
+        && let (Some(user), Some(row)) = (&user, &row)
+        && profiles::find(user.id).await?.is_none()
+    {
+        invitations::claim(user.id, row.id, row.code_version).await?;
     }
     let state = if invitation.is_some() { state } else { "gone" };
     let viewer = match &user {
@@ -204,7 +228,9 @@ pub async fn opt_out(auth: laravel::auth::Auth<User>, session: Session) -> larav
     let Some(address) = &row.recipient_email else {
         return Err(invalid(lang::get!("invite.no_address")));
     };
-    invitations::opt_out(address).await?;
+    // With the mail in hand, nobody may mail this address again; else only this sender may not.
+    let from_mail = session.get::<(u64, i64)>(FROM_MAIL) == Some((row.id, row.code_version));
+    invitations::opt_out(address, (!from_mail).then_some(row.sender_id)).await?;
     invitations::decline(&row).await?;
     forget(&session);
 

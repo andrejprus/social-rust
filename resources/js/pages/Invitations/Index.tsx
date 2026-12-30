@@ -202,10 +202,10 @@ function NewInvitation({ domainUses, validDays, locales, targets, mail }: Props)
         channel: mail ? 'email' : 'link',
         email: '',
         domain: '',
-        max_uses: '5',
+        max_uses: 5,
         greeting: '',
         locale: Object.keys(locales)[0] ?? 'en',
-        valid_days: '7',
+        valid_days: 7,
         target: '',
     });
     const { data, errors } = form;
@@ -264,8 +264,8 @@ function NewInvitation({ domainUses, validDays, locales, targets, mail }: Props)
                         icon="friends"
                         inputMode="numeric"
                         name="max_uses"
-                        value={data.max_uses}
-                        onChange={(event) => form.setData('max_uses', event.target.value.replace(/\D/g, ''))}
+                        value={data.max_uses || ''}
+                        onChange={(event) => form.setData('max_uses', Number(event.target.value.replace(/\D/g, '')))}
                         error={errors.max_uses}
                     />
                     <p className="muted">{t('invite.max_uses_hint', { count: domainUses })}</p>
@@ -294,13 +294,13 @@ function NewInvitation({ domainUses, validDays, locales, targets, mail }: Props)
             <Select
                 label={t('invite.term')}
                 icon="calendar"
-                value={data.valid_days}
+                value={String(data.valid_days)}
                 options={validDays.map((days) => ({
                     value: String(days),
                     label: days === 1 ? t('invite.term_one_day') : t('invite.term_days', { days }),
                     icon: 'clock',
                 }))}
-                onChange={(days) => form.setData('valid_days', days)}
+                onChange={(days) => form.setData('valid_days', Number(days))}
                 error={errors.valid_days}
             />
             <Select

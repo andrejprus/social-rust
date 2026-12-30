@@ -5,12 +5,13 @@ use laravel::mail::{self, Mailable, Message};
 use laravel::model::update;
 use laravel::queue::job;
 use laravel::rate_limit::{self, Limit};
-use laravel::time::{Timestamp, ToSpan};
-use laravel::{db, lang};
+use laravel::time::ToSpan;
+use laravel::db::{self, col};
+use laravel::lang;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::{Held, State, config, held, link, of, opted_out, state};
+use super::{Held, State, VALID_DAYS, config, held, link, mailbox_proof, of, opted_out, state};
 use crate::domain::posts::audience;
 use crate::domain::{accounts, blocking, follows};
 use crate::models::{Invitation, User};
@@ -24,36 +25,56 @@ fn is_demo(address: &str) -> bool {
         .is_some_and(|number| (1..=10).contains(&number))
 }
 
+/// The mail in the parts its words are made of, so that they are put together in the
+/// invitation's language.
 #[derive(Clone, Debug)]
 pub struct InvitationMail {
-    pub subject: String,
-    pub body: String,
+    pub sender: String,
+    pub greeting: Option<String>,
+    pub url: String,
+    pub reminder: bool,
+}
+
+impl InvitationMail {
+    fn subject(&self) -> String {
+        if self.reminder {
+            lang::get!("mail.invitation_reminder_subject", name = self.sender.clone())
+        } else {
+            lang::get!("mail.invitation_subject", name = self.sender.clone())
+        }
+    }
+
+    /// The link is the last thing but one, the way to refuse the last.
+    fn body(&self) -> String {
+        let mut body = lang::get!("mail.invitation_text", name = self.sender.clone());
+        if let Some(greeting) = &self.greeting {
+            body.push_str("\n\n");
+            body.push_str(greeting);
+        }
+        body.push_str("\n\n");
+        body.push_str(&lang::get!("mail.invitation_link", url = self.url.clone()));
+        body.push_str("\n\n");
+        body.push_str(&lang::get!("mail.invitation_refuse"));
+
+        body
+    }
 }
 
 impl Mailable for InvitationMail {
     fn build(&self) -> laravel::Result<Message> {
-        Ok(Message::new().subject(self.subject.clone()).text(self.body.clone()))
+        Ok(Message::new().subject(self.subject()).text(self.body()))
     }
 }
 
-/// The words of the mail, as previewed and as sent. The link is the last thing in it.
-pub fn words(row: &Invitation, sender: &User, url: &str, reminder: bool) -> InvitationMail {
-    let subject = if reminder {
-        lang::get!("mail.invitation_reminder_subject", name = sender.name.clone())
-    } else {
-        lang::get!("mail.invitation_subject", name = sender.name.clone())
-    };
-    let mut body = lang::get!("mail.invitation_text", name = sender.name.clone());
-    if let Some(greeting) = &row.greeting {
-        body.push_str("\n\n");
-        body.push_str(greeting);
-    }
-    body.push_str("\n\n");
-    body.push_str(&lang::get!("mail.invitation_link", url = url));
-    body.push_str("\n\n");
-    body.push_str(&lang::get!("mail.invitation_refuse"));
-
-    InvitationMail { subject, body }
+/// The mail of one invitation. `proof` is what only the mailbox may hold: the preview shows
+/// dots in its place.
+fn words(row: &Invitation, sender: &User, proof: &str, reminder: bool) -> laravel::Result<InvitationMail> {
+    Ok(InvitationMail {
+        sender: sender.name.clone(),
+        greeting: row.greeting.clone(),
+        url: format!("{}?stop={proof}", link(row)?),
+        reminder,
+    })
 }
 
 /// What the sender looks at before sending, and the mark that they saw exactly this.
@@ -65,14 +86,14 @@ pub struct Preview {
 }
 
 pub fn preview(row: &Invitation, sender: &User) -> laravel::Result<Preview> {
-    let mail = words(row, sender, &link(row)?, false);
-    let digest = audience::hex(&Sha256::digest(format!("{}\n{}", mail.subject, mail.body).as_bytes()));
+    let mail = words(row, sender, "......", false)?;
+    let ambient = lang::locale();
+    lang::set_locale(row.locale.clone());
+    let (subject, body) = (mail.subject(), mail.body());
+    lang::set_locale(ambient);
+    let digest = audience::hex(&Sha256::digest(format!("{subject}\n{body}").as_bytes()));
 
-    Ok(Preview {
-        subject: mail.subject,
-        body: mail.body,
-        digest,
-    })
+    Ok(Preview { subject, body, digest })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -181,7 +202,7 @@ pub async fn deliver(id: u64, seq: i64, reminder: bool) -> laravel::Result<()> {
     }
     mail::to(address.as_str())
         .locale(row.locale.clone())
-        .send(words(&row, &sender, &link(&row)?, reminder))
+        .send(words(&row, &sender, &mailbox_proof(row.id, row.code_version)?, reminder)?)
         .await?;
 
     Ok(())
@@ -189,7 +210,7 @@ pub async fn deliver(id: u64, seq: i64, reminder: bool) -> laravel::Result<()> {
 
 /// Everything that keeps a mail from leaving. None of it is told to the sender.
 async fn may_reach(row: &Invitation, sender: &User, address: &str) -> laravel::Result<bool> {
-    if is_demo(address) || is_demo(&sender.email) || row.declined_version > 0 || opted_out(address).await? {
+    if is_demo(address) || is_demo(&sender.email) || row.declined_version > 0 || opted_out(address, sender.id).await? {
         return Ok(false);
     }
     if let Some(account) = User::first_where(User::email.eq(address)).await? {
@@ -211,20 +232,21 @@ pub async fn remind() -> laravel::Result<u64> {
         return Ok(0);
     }
     let now = laravel::now().timestamp();
+    // Half of the term is left, or less.
+    let halfway = db::any(VALID_DAYS.map(|days| {
+        col("invitations.valid_days").eq(days) & col("invitations.expires_at").le(now + (days * 12).hours())
+    }));
     let due = Invitation::query()
         .filter(Invitation::channel.eq("email"))
         .filter(Invitation::sent_at.is_not_null() & Invitation::reminded_at.is_null())
         .filter(Invitation::revoked_at.is_null() & Invitation::uses.eq(0) & Invitation::expires_at.gt(now))
+        .filter(halfway)
         .order_by(Invitation::id)
         .limit(500)
         .get()
         .await?;
     let mut reminded = 0;
     for row in due.iter() {
-        let half: Timestamp = row.expires_at - (row.valid_days * 12).hours();
-        if now < half {
-            continue;
-        }
         let claimed = update!(
             Invitation::query()
                 .filter(Invitation::id.eq(row.id))

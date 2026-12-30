@@ -76,8 +76,23 @@ pub fn hash_of(code: &str) -> String {
     audience::hex(&Sha256::digest(code.as_bytes()))
 }
 
-fn address_hash(email: &str) -> laravel::Result<String> {
-    keyed(&format!("invitation-opt-out:{}", email.trim().to_lowercase()))
+/// Of one sender's mail where one is named, else of everybody's.
+fn address_hash(email: &str, sender: Option<u64>) -> laravel::Result<String> {
+    let email = email.trim().to_lowercase();
+
+    keyed(&match sender {
+        Some(sender) => format!("invitation-opt-out:{sender}:{email}"),
+        None => format!("invitation-opt-out:{email}"),
+    })
+}
+
+/// What only the mail carries: whoever holds it reads the mailbox, so may stop all mail to it.
+/// The sender holds the link and never this.
+pub fn mailbox_proof(id: u64, version: i64) -> laravel::Result<String> {
+    let mut proof = keyed(&format!("invitation-mailbox:{id}:{version}"))?;
+    proof.truncate(CODE_LENGTH);
+
+    Ok(proof)
 }
 
 /// The address of the page a code opens, on the configured origin.
@@ -284,6 +299,7 @@ pub async fn replace(sender: u64, id: u64) -> laravel::Result<bool> {
             code_version: version,
             code_hash: code,
             expires_at: expires,
+            sent_at: None::<Timestamp>,
             reminded_at: None::<Timestamp>,
             renewal_asked_at: None::<Timestamp>,
         })
@@ -375,9 +391,10 @@ pub async fn decline(row: &Invitation) -> laravel::Result<()> {
     Ok(())
 }
 
-/// No further invitation mail to this address, from anybody.
-pub async fn opt_out(email: &str) -> laravel::Result<()> {
-    let address_hash = address_hash(email)?;
+/// No further invitation mail to this address: from one sender, or from anybody where the
+/// request came with the mail itself.
+pub async fn opt_out(email: &str, sender: Option<u64>) -> laravel::Result<()> {
+    let address_hash = address_hash(email, sender)?;
     let stored = create!(InvitationOptOut { address_hash: address_hash }).await;
 
     match stored {
@@ -386,11 +403,12 @@ pub async fn opt_out(email: &str) -> laravel::Result<()> {
     }
 }
 
-pub async fn opted_out(email: &str) -> laravel::Result<bool> {
-    let hash = address_hash(email)?;
+/// Whether this address wants no invitation mail of `sender`.
+pub async fn opted_out(email: &str, sender: u64) -> laravel::Result<bool> {
+    let hashes = [address_hash(email, None)?, address_hash(email, Some(sender))?];
 
     InvitationOptOut::query()
-        .filter(InvitationOptOut::address_hash.eq(hash))
+        .filter(InvitationOptOut::address_hash.is_in(hashes))
         .exists()
         .await
 }

@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 05.36**
+**Current version 05.38**
 
 ## 2026-12-30
 
 ### Invitations
 
+- **05.38** · A renewed link is mailed only after you send it again, and an unfinished account keeps its invitation
+- **05.37** · Stopping invitation mail from a page now covers that sender only, unless you came from the mail itself
 - **05.36** · People search offers to invite somebody who cannot be found
 - **05.35** · Turning invitations off now stops invitation mail to your address
 - **05.34** · Those who open an invitation can register, log in or decline without a name, and keep the invitation through sign-up

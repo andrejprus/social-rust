@@ -25,7 +25,7 @@ fn schedule(schedule: &mut Schedule) {
     schedule.command("auth:prune").daily().without_overlapping();
     schedule
         .command("invitations:maintenance")
-        .daily()
+        .hourly()
         .without_overlapping();
     schedule
         .command("friends:expire-requests")

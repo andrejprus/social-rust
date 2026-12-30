@@ -93,7 +93,7 @@ A member invites somebody from `/invitations`: by email to one address, with a l
 
 Sending by mail is off until `INVITATION_MAIL_ENABLED=true`. The sender sees the mail first; it leaves through the queue, at most `INVITATION_DAILY_MAIL` (20) a day per member and `INVITATION_DAILY_PER_ADDRESS` (2) a day per address, and once more as a single reminder halfway through the term. The sender is told the same whether or not the address has an account, and nothing about a decline, a block or a refusal of mail. Demo accounts are never written to.
 
-Whoever opens a link sees the sender's name, photo and greeting before signing in, and can register, log in, decline without a name or, where the invitation was made for an address, stop all invitation mail to it. A new account keeps the invitation through email confirmation and the questionnaire. Accepting asks separately whether the sender may learn who came; only then are they named and sent a friend request. `invitations:maintenance` runs daily, sends reminders and deletes invitations that ended more than 30 days ago.
+Whoever opens a link sees the sender's name, photo and greeting before signing in, and can register, log in, decline without a name or, where the invitation was made for an address, stop invitation mail from that sender to it (from anybody, when they came through the mail itself). A new account keeps the invitation through email confirmation and the questionnaire. Accepting asks separately whether the sender may learn who came; only then are they named and sent a friend request. `invitations:maintenance` runs hourly, sends reminders and deletes invitations that ended more than 30 days ago.
 
 ## Feed
 
@@ -265,12 +265,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.36**
+**Current version 05.38**
 
 ### 2026-12-30
 
 #### Invitations
 
+- **05.38** · A renewed link is mailed only after you send it again, and an unfinished account keeps its invitation
+- **05.37** · Stopping invitation mail from a page now covers that sender only, unless you came from the mail itself
 - **05.36** · People search offers to invite somebody who cannot be found
 - **05.35** · Turning invitations off now stops invitation mail to your address
 - **05.34** · Those who open an invitation can register, log in or decline without a name, and keep the invitation through sign-up

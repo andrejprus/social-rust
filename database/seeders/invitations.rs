@@ -84,5 +84,5 @@ pub(super) async fn demo() -> laravel::Result<()> {
             }
         }
     }
-    opt_out("no-invitations@example.org").await
+    opt_out("no-invitations@example.org", None).await
 }
