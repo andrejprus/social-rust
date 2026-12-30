@@ -3,6 +3,7 @@
 //! a state, and the claim that lets it be used only once.
 
 use laravel::auth::Passwords;
+use laravel::auth::events::PasswordReset as PasswordResetEvent;
 use laravel::hash::{self, Password};
 use laravel::mail::{self, Mailable, Message};
 use laravel::model::{create, update};
@@ -152,8 +153,12 @@ fn invalid_link() -> laravel::Error {
         .into()
 }
 
-/// Sets the new password with a link. Claiming the link, spending the token, storing the hash and
-/// ending old access commit together or not at all, so of two concurrent submissions one wins.
+/// Sets the new password with a link. Claiming the link, storing the hash and ending old access
+/// commit together or not at all, so of two concurrent submissions one wins.
+///
+/// `Passwords::reset` would hash inside that transaction, which holds the only write lock, so the
+/// hash is made first and stored here. The token left in the cache opens nothing: every use needs
+/// an open row, and the next request replaces it.
 pub async fn complete(
     passwords: &Passwords<User>,
     public_id: &str,
@@ -179,7 +184,9 @@ pub async fn complete(
         invalid!(password => lang::get!("password.same_as_login"));
     }
 
-    db::transaction(async |_| {
+    let hash = hash::make(password).await?;
+
+    let user = db::transaction(async |_| {
         let now = Timestamp::from(laravel::now());
         let claimed = update!(
             PasswordReset::query().filter(
@@ -196,16 +203,28 @@ pub async fn complete(
             return Err(invalid_link());
         }
 
-        // Checks the token and the address again, then stores the hash and ends stored sessions.
-        let user = passwords.reset(email, token, password).await?;
-        update!(User::query().filter(User::id.eq(user.id)) { remember_token: None }).await?;
+        // The new hash ends every session and remembered browser of the account.
+        let stored = update!(
+            User::query().filter(User::id.eq(user.id) & User::email.eq(user.email.clone())) {
+                password: hash.clone(),
+                remember_token: None,
+            }
+        )
+        .await?;
+        if stored != 1 {
+            return Err(invalid_link());
+        }
+        let user = User::find_or_fail(user.id).await?;
 
         let login_url = format!("{}/login", laravel::config().app.url);
         mail::to(&user).queue(ResetDoneMail { login_url }).await?;
 
         Ok(user)
     })
-    .await
+    .await?;
+    laravel::event::dispatch(PasswordResetEvent { user: user.clone() }).await?;
+
+    Ok(user)
 }
 
 /// Keeps a contact request for a person to read. It never touches an account, and the answer does
