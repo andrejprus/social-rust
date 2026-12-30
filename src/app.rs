@@ -34,6 +34,12 @@ pub fn configure() -> ApplicationBuilder {
             config.set(SmtpConfig {
                 host: env.get("SMTP_HOST").unwrap_or_else(|| "127.0.0.1".to_owned()),
                 port: env.get("SMTP_PORT").unwrap_or(1025),
+                encryption: env
+                    .get::<String>("SMTP_ENCRYPTION")
+                    .filter(|value| !value.is_empty())
+                    .unwrap_or_else(|| "none".to_owned()),
+                username: env.get::<String>("SMTP_USERNAME").filter(|value| !value.is_empty()),
+                password: env.get::<String>("SMTP_PASSWORD").filter(|value| !value.is_empty()),
             });
             config.mail.add_mailer("smtp", MailerConfig::custom("smtp"));
             config.set(BlockingConfig {
@@ -88,7 +94,7 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_services(|app| {
             app.mail().extend("smtp", async |app, _mailer| {
-                Ok(SmtpTransport::new(app.config().section::<SmtpConfig>()))
+                SmtpTransport::new(app.config().section::<SmtpConfig>())
             });
         })
         .with_auth(|auth, _| {

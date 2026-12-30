@@ -37,6 +37,10 @@ To move a running installation from the database drivers: stop the web server an
 
 `cargo run -- db:seed` creates or updates `user1@example.com` to `user10@example.com`, all with the password `password`, for trying the screens locally. It refuses to run when `APP_ENV` is `production`.
 
+## Mail
+
+Locally, mail goes unencrypted to the server on `SMTP_HOST` and `SMTP_PORT`. For a server elsewhere set `SMTP_ENCRYPTION` to `starttls` or `tls`, with `SMTP_USERNAME` and `SMTP_PASSWORD`; a login is never sent unencrypted.
+
 ## Password reset
 
 Reset links have the form `/reset-password/{public id}#token=...&email=...`, so the token stays out of request logs. A link works once: its row is claimed in the same SQLite transaction that stores the new password hash. The token's keyed hash lives in the cache, so keep `CACHE_STORE` a shared store (`redis`). Emptying the cache only invalidates open links.
@@ -209,9 +213,20 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.39**
+**Current version 04.41**
 
 ### 2026-12-30
+
+#### Profile
+
+- **04.41** · Invisible direction marks and control characters are removed from names, and accented letters are stored the same way however they are typed
+- **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
+- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
+
+#### Email
+
+- **04.40** · Mail can be sent through an external server over TLS with a login
+- **04.20** · Mail that has no formatted version is sent as plain text, so it no longer arrives blank in programs that prefer formatted mail
 
 #### Authentication
 
@@ -250,10 +265,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
 - **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
 
-#### Email
-
-- **04.20** · Mail that has no formatted version is sent as plain text, so it no longer arrives blank in programs that prefer formatted mail
-
 #### Privacy
 
 - **04.19** · The list of excluded people shows a placeholder whenever it is being read again
@@ -278,11 +289,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 #### Friends
 
 - **04.01** · A friend's page opens again instead of failing while it loads
-
-#### Profile
-
-- **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
-- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
 
 #### Design
 

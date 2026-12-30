@@ -1,8 +1,19 @@
 # Changelog
 
-**Current version 04.39**
+**Current version 04.41**
 
 ## 2026-12-30
+
+### Profile
+
+- **04.41** · Invisible direction marks and control characters are removed from names, and accented letters are stored the same way however they are typed
+- **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
+- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
+
+### Email
+
+- **04.40** · Mail can be sent through an external server over TLS with a login
+- **04.20** · Mail that has no formatted version is sent as plain text, so it no longer arrives blank in programs that prefer formatted mail
 
 ### Authentication
 
@@ -41,10 +52,6 @@
 - **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
 - **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
 
-### Email
-
-- **04.20** · Mail that has no formatted version is sent as plain text, so it no longer arrives blank in programs that prefer formatted mail
-
 ### Privacy
 
 - **04.19** · The list of excluded people shows a placeholder whenever it is being read again
@@ -69,11 +76,6 @@
 ### Friends
 
 - **04.01** · A friend's page opens again instead of failing while it loads
-
-### Profile
-
-- **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
-- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
 
 ### Design
 

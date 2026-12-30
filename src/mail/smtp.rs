@@ -1,12 +1,18 @@
-//! A plain SMTP transport for a local mail server. The framework ships no SMTP driver.
+//! An SMTP transport, plain for a mail server on this machine or over TLS with a login for one
+//! elsewhere. The framework ships no SMTP driver.
 
 use laravel::mail::{Email, SentMessage, Transport};
 use lettre::message::{Mailbox, MultiPart, SinglePart};
+use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
 pub struct SmtpConfig {
     pub host: String,
     pub port: u16,
+    /// `tls` from the first byte, `starttls` to switch to it, or `none`.
+    pub encryption: String,
+    pub username: Option<String>,
+    pub password: Option<String>,
 }
 
 pub struct SmtpTransport {
@@ -14,13 +20,27 @@ pub struct SmtpTransport {
 }
 
 impl SmtpTransport {
-    /// Connects without TLS, so it is only fit for a mail server on this machine.
-    pub fn new(config: &SmtpConfig) -> Self {
-        let mailer = AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(config.host.as_str())
-            .port(config.port)
-            .build();
+    /// Without encryption it is only fit for a mail server on this machine, and no login is sent.
+    pub fn new(config: &SmtpConfig) -> laravel::Result<Self> {
+        let host = config.host.as_str();
+        let mut builder = match config.encryption.as_str() {
+            "tls" => AsyncSmtpTransport::<Tokio1Executor>::relay(host)?,
+            "starttls" => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host)?,
+            "none" if config.username.is_none() => AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(host),
+            "none" => {
+                return Err(laravel::Error::msg(
+                    "SMTP_USERNAME needs SMTP_ENCRYPTION=tls or starttls",
+                ));
+            }
+            _ => return Err(laravel::Error::msg("SMTP_ENCRYPTION must be none, starttls or tls")),
+        };
+        if let (Some(username), Some(password)) = (&config.username, &config.password) {
+            builder = builder.credentials(Credentials::new(username.clone(), password.clone()));
+        }
 
-        Self { mailer }
+        Ok(Self {
+            mailer: builder.port(config.port).build(),
+        })
     }
 }
 

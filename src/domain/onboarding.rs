@@ -6,6 +6,7 @@ use laravel::model::{create, update};
 
 use crate::config::onboarding::OnboardingConfig;
 use crate::domain::handles;
+use crate::domain::names;
 use crate::domain::privacy::Relation;
 use crate::domain::privacy::profile::ProfileRules;
 use crate::domain::profiles;
@@ -159,10 +160,10 @@ async fn step_problems(user: &User, draft: &ProfileDraft, step: Step) -> laravel
 
 fn apply(draft: &mut ProfileDraft, changes: Changes) {
     if let Some(value) = changes.first_name {
-        draft.first_name = Some(value.trim().to_owned());
+        draft.first_name = Some(names::clean(&value));
     }
     if let Some(value) = changes.last_name {
-        draft.last_name = Some(value.trim().to_owned());
+        draft.last_name = Some(names::clean(&value));
     }
     if let Some(value) = changes.handle {
         draft.handle = Some(value.trim().to_owned()).filter(|handle| !handle.is_empty());

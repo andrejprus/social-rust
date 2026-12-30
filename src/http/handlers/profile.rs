@@ -106,7 +106,10 @@ pub async fn update(
     }
     let order = profile.name_order.unwrap_or(NameOrder::GivenFirst);
     let (first_name, last_name) = match form.first_name.clone() {
-        Some(first) => (first, form.last_name.clone().unwrap_or_default()),
+        Some(first) => (
+            names::clean(&first),
+            names::clean(&form.last_name.clone().unwrap_or_default()),
+        ),
         None => (user.first_name.clone(), user.last_name.clone()),
     };
     let audiences = Audiences {

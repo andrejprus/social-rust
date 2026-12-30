@@ -9,6 +9,7 @@ use laravel::validation::invalid;
 
 use crate::domain::email_verification;
 use crate::domain::login as sign_in;
+use crate::domain::names;
 use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::{self, MinimumAge, NewAccount, VisibleText, mask_email, normalize_email};
 use crate::http::handlers::feed;
@@ -97,9 +98,11 @@ pub async fn register(session: Session, Valid(form): Valid<Register>) -> laravel
         laravel::abort!(422);
     };
     let email = normalize_email(&form.email);
+    let first_name = names::clean(&form.first_name);
+    let last_name = names::clean(form.last_name.as_deref().unwrap_or_default());
     let account = NewAccount {
-        first_name: &form.first_name,
-        last_name: form.last_name.as_deref().unwrap_or_default(),
+        first_name: &first_name,
+        last_name: &last_name,
         email: &email,
         password: &form.password,
         birth_date,

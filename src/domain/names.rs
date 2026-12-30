@@ -4,9 +4,24 @@ use laravel::db;
 use laravel::model::update;
 use laravel::str::Str;
 use laravel::validation::{Field, RuleError, ValidationRule};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::domain::{handles, profiles};
 use crate::models::{NameOrder, User};
+
+/// A name as it is stored: composed the same way however it was typed, without control characters
+/// and without the marks that turn the direction of the text around it. Joiners stay, as some
+/// scripts need them.
+pub fn clean(name: &str) -> String {
+    name.nfc()
+        .filter(|c| {
+            !(c.is_control()
+                || matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'))
+        })
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
 
 /// One name is enough; the surname may be empty.
 pub fn display_name(first: &str, last: &str, order: NameOrder) -> String {
@@ -42,6 +57,11 @@ pub struct Name {
 /// Stores the name of `user` and their profile's notes about it. `false` without a profile.
 pub async fn save(user: &mut User, name: Name) -> laravel::Result<bool> {
     let id = user.id;
+    let name = Name {
+        first: clean(&name.first),
+        last: clean(&name.last),
+        ..name
+    };
     db::transaction(async |_| {
         let Some(mut profile) = profiles::find(id).await? else {
             return Ok(false);
