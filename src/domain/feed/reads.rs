@@ -180,12 +180,16 @@ pub async fn report(user: u64, report: Report) -> laravel::Result<()> {
         // The card at the top was usually reported before: it is looked up on its own.
         if let Some(position) = report.position.clone()
             && let Some(post) = readable(user, vec![position]).await?.pop()
-            && row.last_post_id != Some(post.id)
         {
-            update!(row {
-                last_post_id: Some(post.id)
-            })
-            .await?;
+            let tab = report.tab.unwrap_or_default().as_str();
+            let mut places = prefs::places(&row);
+            if places.insert(tab.to_owned(), post.id) != Some(post.id) || row.last_post_id != Some(post.id) {
+                update!(row {
+                    last_post_id: Some(post.id),
+                    last_posts: serde_json::to_string(&places)?,
+                })
+                .await?;
+            }
         }
 
         Ok(())

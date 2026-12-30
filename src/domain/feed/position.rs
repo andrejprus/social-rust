@@ -100,7 +100,6 @@ pub async fn find(
             previous: prefs::find(user).await?.and_then(|row| row.previous_visit_at),
             first: false,
             slice: cursor.slice,
-            last_post: None,
         },
         None => prefs::visit(user, fresh).await?,
     };
@@ -167,9 +166,12 @@ pub async fn find(
         && !filters.active()
         && tab != Tab::Set
         && asked.post.is_none();
-    if resume
-        && !ordered
-        && let Some(id) = visit.last_post
+    let last_post = match resume {
+        true => prefs::place(user, tab).await?,
+        false => None,
+    };
+    if !ordered
+        && let Some(id) = last_post
         && let Some(post) = Post::find(id).await?
         && window::linked(user, &post.public_id).await?.is_some()
     {
@@ -190,7 +192,7 @@ pub async fn find(
             {
                 kept = Some(window);
             }
-            if resume && let Some(id) = visit.last_post {
+            if let Some(id) = last_post {
                 // A pinned list stays whether or not it holds the last post read.
                 let held = match &kept {
                     Some(window) => Some(window.clone()),

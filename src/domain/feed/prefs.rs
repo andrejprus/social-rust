@@ -1,5 +1,7 @@
 //! How a reader's feed opens, when they were last here and what was on their screen.
 
+use std::collections::HashMap;
+
 use laravel::db;
 use laravel::model::{create, update};
 use laravel::time::{Timestamp, ToSpan};
@@ -154,6 +156,25 @@ pub async fn save(user: u64, chosen: Settings) -> laravel::Result<bool> {
     .await
 }
 
+/// The card the reader was at in each feed, by the name of the feed.
+pub fn places(row: &FeedPreference) -> HashMap<String, u64> {
+    serde_json::from_str(&row.last_posts).unwrap_or_default()
+}
+
+/// The card the reader was at in `tab`. A place noted before each feed had its own belongs to
+/// the feed the reader opens with.
+pub async fn place(user: u64, tab: Tab) -> laravel::Result<Option<u64>> {
+    let Some(row) = find(user).await? else {
+        return Ok(None);
+    };
+    let places = places(&row);
+
+    Ok(match places.is_empty() {
+        true => row.last_post_id.filter(|_| row.tab == tab.as_str()),
+        false => places.get(tab.as_str()).copied(),
+    })
+}
+
 /// What opening the feed found.
 #[derive(Clone, Copy, Debug)]
 pub struct Visit {
@@ -163,8 +184,6 @@ pub struct Visit {
     pub first: bool,
     /// The moment the feed is read at.
     pub slice: Timestamp,
-    /// The card the reader was at.
-    pub last_post: Option<u64>,
 }
 
 /// Records that the feed was opened. `fresh` asks for the newest whatever the settings say.
@@ -186,7 +205,6 @@ pub async fn visit(user: u64, fresh: bool) -> laravel::Result<Visit> {
             .filter(|slice| *slice > at - SLICE_KEPT_HOURS.hours())
             .unwrap_or(at);
         let first = !row.welcome_seen;
-        let last_post = row.last_post_id;
         update!(row {
             slice_at: Some(slice),
             last_visit_at: Some(at),
@@ -199,7 +217,6 @@ pub async fn visit(user: u64, fresh: bool) -> laravel::Result<Visit> {
             previous,
             first,
             slice,
-            last_post,
         })
     })
     .await

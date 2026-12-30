@@ -275,6 +275,17 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         )
         .await?;
         let last_post = read.first().copied().or(preference.last_post_id);
+        // Each feed keeps its own place.
+        let places = serde_json::to_string(
+            &["all", "following", "close", "faves"]
+                .iter()
+                .enumerate()
+                .filter_map(|(at, feed)| {
+                    let post = read.get(at % read.len().max(1)).copied().or(last_post)?;
+                    Some((*feed, post))
+                })
+                .collect::<std::collections::BTreeMap<_, _>>(),
+        )?;
         let (layout, teaser, dates, actions, swipe) = LOOKS[number % LOOKS.len()];
         let view = serde_json::to_string(&Display {
             layout: layout.to_owned(),
@@ -302,6 +313,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
             last_visit_at: Some(now - 2.hours()),
             previous_visit_at: Some(now - 26.hours()),
             last_post_id: last_post,
+            last_posts: places,
             history_private: false,
             history_days: history_days,
             read_before: Some(now - (30 * 24).hours()),

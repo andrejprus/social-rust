@@ -67,6 +67,9 @@ pub struct FeedPreference {
     pub last_visit_at: Option<Timestamp>,
     pub previous_visit_at: Option<Timestamp>,
     pub last_post_id: Option<u64>,
+    /// The card the reader was at in each feed, as JSON.
+    #[default]
+    pub last_posts: String,
     /// Nothing is noted of what the reader sees.
     #[default]
     pub history_private: bool,

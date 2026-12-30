@@ -243,12 +243,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.03**
+**Current version 05.04**
 
 ### 2026-12-30
 
 #### Feed
 
+- **05.04** · Each feed tab now remembers its own place to continue from
 - **05.03** · Show more stays on the tab you are reading, even after another tab was chosen elsewhere
 - **05.02** · Show more no longer skips or repeats posts after your rules, mutes, favourites or close friends change, and jumping to a day stays within the posts you are reading
 - **04.68** · Finding the reader's place in the feed is kept apart from drawing the page; the feed behaves as before
