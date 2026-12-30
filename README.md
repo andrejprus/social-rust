@@ -239,9 +239,21 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.95**
+**Current version 04.96**
 
 ### 2026-12-30
+
+#### Posts
+
+- **04.96** · A picture still uploading when its post goes out is no longer added to the published post, and two first pictures at once make one draft
+- **04.92** · The date filter of your posts now finds scheduled posts by the day they go out
+- **04.67** · A publication that is asked to be announced twice is logged for feeds only once
+- **04.64** · Who may open a post and its pictures is decided in one place for posts, link cards and earlier versions
+- **04.12** · A message about an earlier action no longer stays on screen through later filter changes
+- **04.11** · Deleting a draft or freeing unused pictures keeps the filters of the list
+- **04.10** · Sending a picture again after a lost answer no longer adds it twice or blocks saving the draft
+- **03.99** · The post editor opens again: writing and correcting a post failed on loading
+- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 #### Comments
 
@@ -269,17 +281,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **04.75** · Profile photos are re-encoded on upload, so no location or camera data is stored with them
 - **04.19** · The list of excluded people shows a placeholder whenever it is being read again
 - **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
-
-#### Posts
-
-- **04.92** · The date filter of your posts now finds scheduled posts by the day they go out
-- **04.67** · A publication that is asked to be announced twice is logged for feeds only once
-- **04.64** · Who may open a post and its pictures is decided in one place for posts, link cards and earlier versions
-- **04.12** · A message about an earlier action no longer stays on screen through later filter changes
-- **04.11** · Deleting a draft or freeing unused pictures keeps the filters of the list
-- **04.10** · Sending a picture again after a lost answer no longer adds it twice or blocks saving the draft
-- **03.99** · The post editor opens again: writing and correcting a post failed on loading
-- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 #### Friends
 

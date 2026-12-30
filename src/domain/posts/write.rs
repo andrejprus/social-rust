@@ -505,11 +505,8 @@ pub async fn add_picture(
         None => Post::first_where(Post::author_id.eq(author) & Post::client_id.eq(client_id)).await?,
     };
     if let Some(post) = &existing {
-        if post.stage == PostStage::Scheduled {
-            return Ok(Uploaded::Scheduled);
-        }
-        if !matches!(post.stage, PostStage::Draft | PostStage::Shelved) {
-            return Ok(Uploaded::Published);
+        if let Some(refused) = closed_to_pictures(post.stage) {
+            return Ok(refused);
         }
         // Sent again because the answer was lost: the picture is here already.
         if !replaces && under(post.id, block_key).await? {
@@ -529,55 +526,93 @@ pub async fn add_picture(
         return Ok(Uploaded::Unreadable);
     };
     let asset_id = asset.id;
-    let written = db::transaction(async |_| {
-        let post = match existing {
-            Some(post) => post,
-            None => {
-                let mut post = new_post(author, client_id).await?;
-                let choice = audience::default_choice(author).await?;
-                audience::store(&mut post, &choice).await?;
-                post
-            }
-        };
-        let rows = PostAttachment::query()
-            .filter(PostAttachment::post_id.eq(post.id))
-            .get()
-            .await?;
-        let mut position = 0_i64;
-        let mut replaced = Vec::new();
-        for row in rows.into_iter() {
-            if row.block_key != block_key {
-                position += 1;
-            } else if replaces {
-                replaced.push(row.media_asset_id);
-                row.delete().await?;
-            } else {
-                // The same upload arrived twice at once: the first one stays.
-                return Ok((post.public_id.clone(), false));
-            }
-        }
-        media::mark_loose(&replaced, Some(now())).await?;
-        create!(PostAttachment {
-            post_id: post.id,
-            media_asset_id: asset_id,
-            block_key: block_key,
-            position: position,
-            alt: "",
-        })
-        .await?;
-
-        Ok((post.public_id.clone(), true))
-    })
-    .await;
+    let existing = existing.map(|post| post.id);
+    let attempt = || db::transaction(async |_| attach_picture(author, client_id, existing, block_key, asset_id).await);
+    let mut written = attempt().await;
+    // Two first pictures at once make one draft: the second finds it.
+    if matches!(&written, Err(error) if db::is_unique_violation(error)) {
+        written = attempt().await;
+    }
     match written {
-        Ok((public_id, true)) => Ok(Uploaded::Done(public_id)),
+        Ok(Ok((public_id, true))) => Ok(Uploaded::Done(public_id)),
         unused => {
             let path = asset.path.clone();
             asset.delete().await?;
             media::delete_files([path]).await?;
-            unused.map(|(public_id, _)| Uploaded::Done(public_id))
+            unused.map(|outcome| match outcome {
+                Ok((public_id, _)) => Uploaded::Done(public_id),
+                Err(refused) => refused,
+            })
         }
     }
+}
+
+fn closed_to_pictures(stage: PostStage) -> Option<Uploaded> {
+    match stage {
+        PostStage::Draft | PostStage::Shelved => None,
+        PostStage::Scheduled => Some(Uploaded::Scheduled),
+        _ => Some(Uploaded::Published),
+    }
+}
+
+/// Puts a stored picture on the draft, as the draft stands now. Returns the post and whether
+/// the picture was taken.
+async fn attach_picture(
+    author: u64,
+    client_id: &str,
+    existing: Option<u64>,
+    block_key: &str,
+    asset: u64,
+) -> laravel::Result<Result<(String, bool), Uploaded>> {
+    let found = match existing {
+        Some(id) => match Post::find(id).await? {
+            Some(post) => Some(post),
+            None => return Ok(Err(Uploaded::NotFound)),
+        },
+        None => Post::first_where(Post::author_id.eq(author) & Post::client_id.eq(client_id)).await?,
+    };
+    let post = match found {
+        // It may have gone out while the file was being written.
+        Some(post) => match closed_to_pictures(post.stage) {
+            Some(refused) => return Ok(Err(refused)),
+            None => post,
+        },
+        None => {
+            let mut post = new_post(author, client_id).await?;
+            let choice = audience::default_choice(author).await?;
+            audience::store(&mut post, &choice).await?;
+            post
+        }
+    };
+    let replaces = block_key.starts_with(ANSWER_KEY);
+    let rows = PostAttachment::query()
+        .filter(PostAttachment::post_id.eq(post.id))
+        .get()
+        .await?;
+    let mut position = 0_i64;
+    let mut replaced = Vec::new();
+    for row in rows.into_iter() {
+        if row.block_key != block_key {
+            position += 1;
+        } else if replaces {
+            replaced.push(row.media_asset_id);
+            row.delete().await?;
+        } else {
+            // The same upload arrived twice at once: the first one stays.
+            return Ok(Ok((post.public_id.clone(), false)));
+        }
+    }
+    media::mark_loose(&replaced, Some(now())).await?;
+    create!(PostAttachment {
+        post_id: post.id,
+        media_asset_id: asset,
+        block_key: block_key,
+        position: position,
+        alt: "",
+    })
+    .await?;
+
+    Ok(Ok((post.public_id.clone(), true)))
 }
 
 /// Whether a picture of the post was uploaded under this block's name.
