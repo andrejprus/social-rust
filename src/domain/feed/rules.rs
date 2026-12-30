@@ -1015,8 +1015,8 @@ pub struct Trial {
     pub samples: Vec<Sample>,
 }
 
-/// Tries a rule on the newest posts the reader's feed holds without any rule. Nothing is
-/// saved.
+/// Tries a rule on the newest posts the reader's feed holds without any rule. What a rule in
+/// force keeps is left out of what a hiding rule fits. Nothing is saved.
 pub async fn try_out(reader: u64, draft: Draft) -> laravel::Result<Result<Trial, Refused>> {
     // A rule being changed may spare somebody no longer followed.
     let spared = match draft.except_author {
@@ -1029,6 +1029,10 @@ pub async fn try_out(reader: u64, draft: Draft) -> laravel::Result<Result<Trial,
     let rule = match check(reader, draft, spared).await? {
         Ok(checked) => checked.rule(),
         Err(refused) => return Ok(Err(refused)),
+    };
+    let keeping: Vec<Rule> = match rule.keep {
+        true => Vec::new(),
+        false => active(reader).await?.into_iter().filter(|rule| rule.keep).collect(),
     };
     let scope = super::scope::Scope::with_rules(reader, false).await?;
     let posts: Vec<Post> = Post::query()
@@ -1048,7 +1052,7 @@ pub async fn try_out(reader: u64, draft: Draft) -> laravel::Result<Result<Trial,
     let mut count = 0;
     let mut samples = Vec::new();
     for (post, subject) in posts.iter().zip(subjects(reader, &posts).await?) {
-        if rule.except == Some(subject.author) {
+        if rule.except == Some(subject.author) || decide(&keeping, Tab::All, &subject).is_some() {
             continue;
         }
         let Some(fragment) = fit(&rule, &subject) else {
