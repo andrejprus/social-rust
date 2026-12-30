@@ -6,6 +6,8 @@ use std::time::UNIX_EPOCH;
 use serde_json::Value;
 
 /// The interface languages on offer, each code with its own name, from `lang/locales.json`.
+/// Values stay plain text: the framework reads every JSON file of `lang` as translations and
+/// does not start on an object that is not a set of plural forms.
 pub fn locales() -> laravel::Result<BTreeMap<String, String>> {
     Ok(serde_json::from_slice(&std::fs::read("lang/locales.json")?)?)
 }

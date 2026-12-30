@@ -235,12 +235,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.77**
+**Current version 04.78**
 
 ### 2026-12-30
 
 #### Localization
 
+- **04.78** · A language that is not on offer falls back to English in messages and email too, not only on the pages
 - **04.77** · Interface languages are listed in one place, and the build stops when a listed language misses a text
 
 #### Privacy

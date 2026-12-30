@@ -15,8 +15,8 @@ impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user: Option<User> = request.user().await?;
         let config = laravel::config();
+        let locale = config.app.locale.to_string();
         let fallback = config.app.fallback_locale.to_string();
-        let locale = translations::offered(&config.app.locale.to_string(), &fallback)?;
         let account = match &user {
             Some(user) => Some(profiles::account(user).await?),
             None => None,

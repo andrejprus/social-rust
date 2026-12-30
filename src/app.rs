@@ -21,7 +21,7 @@ use crate::config::verification::VerificationConfig;
 use crate::http::middleware::{HandleInertiaRequests, guard_sessions, refresh_own_choices};
 use crate::mail::smtp::{SmtpConfig, SmtpTransport};
 use crate::models::User;
-use crate::routes;
+use crate::{routes, translations};
 
 /// How soon a refused request is worth repeating while a service is away.
 const RETRY_AFTER_SECONDS: &str = "5";
@@ -33,6 +33,9 @@ pub fn configure() -> ApplicationBuilder {
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
         .with_config(|config, env| {
+            // Set here so that pages, validation, messages and mail all follow one choice.
+            config.app.locale = translations::offered(&config.app.locale, &config.app.fallback_locale)
+                .expect("lang/locales.json lists the interface languages");
             config.set(SmtpConfig {
                 host: env.get("SMTP_HOST").unwrap_or_else(|| "127.0.0.1".to_owned()),
                 port: env.get("SMTP_PORT").unwrap_or(1025),
