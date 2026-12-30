@@ -11,7 +11,7 @@ use crate::http::handlers::{
     account, alert_rules, auth, avatar, blocks, circles, comment_marks, comments, confirmation, consent, discussions,
     feed, feed_choices, feed_reads, feed_rules, feed_set_parts, feed_set_sharing, feed_sets, feed_settings,
     feed_sources, follows, friend_requests, friend_settings, friends, handle, introductions, name,
-    navigation_preferences, notification_decision, notification_pin, notification_read, notification_settings,
+    navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read, notification_settings,
     notification_snooze, notifications, onboarding, pages, passwords, placeholders, post_audience, post_coauthors,
     post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls, post_schedule, posts, privacy,
     privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile, promotions, reaction_items,
@@ -435,6 +435,10 @@ fn notification_pages(route: &mut Router) {
 
 fn alert_pages(route: &mut Router) {
     route.get("/settings/notifications", notification_settings::edit);
+    route.get("/settings/notifications/deliveries", notification_deliveries::index);
+    route
+        .get("/settings/notifications/deliveries/count", notification_deliveries::count)
+        .middleware(Throttle::per_minute(60).bucket("delivery-count"));
     let changes = || Throttle::per_minute(60).bucket("alert-settings");
     route
         .put("/settings/notifications", notification_settings::update)

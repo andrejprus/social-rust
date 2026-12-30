@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 04.82**
+**Current version 04.83**
 
 ## 2026-12-30
 
 ### Notifications
 
+- **04.83** · A new settings screen shows what was sent about your events, its state and the delay of each step
 - **04.82** · Alerts that no longer matter are dropped before they are sent
 - **04.81** · Alerts can be sent by email once mail sending is turned on, with retries, limits and one summary for what quiet hours held back
 - **04.80** · An alert that reaches you only outside the list can still be opened from its link

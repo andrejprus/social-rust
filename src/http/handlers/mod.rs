@@ -29,6 +29,7 @@ pub mod landing;
 pub mod name;
 pub mod navigation_preferences;
 pub mod notification_decision;
+pub mod notification_deliveries;
 pub mod notification_pin;
 pub mod notification_read;
 pub mod notification_settings;

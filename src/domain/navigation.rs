@@ -548,6 +548,11 @@ const PERSONAL_SETTINGS: &[Link] = &[
         icon: "bell-cog",
     },
     Link {
+        key: "deliveries",
+        path: "/settings/notifications/deliveries",
+        icon: "mail-fast",
+    },
+    Link {
         key: "reactions",
         path: "/settings/reactions",
         icon: "react",

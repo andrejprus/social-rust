@@ -2,14 +2,15 @@
 //! no words and no address. Everything is asked again at the moment of sending, and SQLite
 //! decides who sends: a row is claimed before it leaves, so it never leaves twice.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use laravel::db::{self, col};
+use laravel::db::{self, Condition, col};
 use laravel::model::{create, update};
 use laravel::queue::{Queueable, job};
 use laravel::rate_limit::{self, Limit};
 use laravel::time::{Timestamp, ToSpan};
 use laravel::{mail, str};
+use serde::Serialize;
 
 use super::preferences::{self, Channels};
 use super::schedule::{self, Who};
@@ -17,6 +18,7 @@ use super::settings::{self, Settings};
 use super::transport::{self, Response};
 use super::{Kind, Topic, access, inbox, is_work, push};
 use crate::config::notifications::NotificationsConfig;
+use crate::domain::scroll::Scrolled;
 use crate::domain::{accounts, blocking, friends, shared};
 use crate::mail::notification::NotificationEmail;
 use crate::mail::smtp::SendError;
@@ -700,6 +702,126 @@ pub async fn confirm(user: u64, receipt: &str) -> laravel::Result<bool> {
     .await?;
 
     Ok(true)
+}
+
+const HISTORY_PAGE: u64 = 20;
+/// What a sending can have ended on, as the filter offers it.
+pub const ERRORS: [&str; 4] = ["temporary", "permanent", "unknown", "gone"];
+
+/// What to show of the history. A value nobody offers matches nothing.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct HistoryFilters {
+    pub channel: String,
+    pub state: String,
+    pub error: String,
+}
+
+/// One sending as its reader sees it: the stages it passed and nothing of what it said.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Sending {
+    pub id: u64,
+    pub event: u64,
+    /// The topic of the event, where it is still in the reader's list.
+    pub topic: Option<String>,
+    pub channel: String,
+    pub state: String,
+    pub error_kind: Option<String>,
+    pub attempts: i64,
+    pub created_at: Timestamp,
+    pub queued_at: Option<Timestamp>,
+    pub sent_at: Option<Timestamp>,
+    pub confirmed_at: Option<Timestamp>,
+    /// When it is next tried, while it waits.
+    pub waits_until: Option<Timestamp>,
+    /// Seconds from one stage to the next.
+    pub queued_after: Option<i64>,
+    pub sent_after: Option<i64>,
+    pub confirmed_after: Option<i64>,
+}
+
+fn history_of(user: u64, filters: &HistoryFilters) -> Condition {
+    let nothing = || col("notification_deliveries.id").is_null();
+    let mut wanted = col("notification_deliveries.user_id").eq(user);
+    let choices: [(&str, &str, &[&str]); 3] = [
+        ("notification_deliveries.channel", &filters.channel, &[MAIL, PUSH]),
+        ("notification_deliveries.state", &filters.state, &STATES),
+        ("notification_deliveries.error_kind", &filters.error, &ERRORS),
+    ];
+    for (column, value, known) in choices {
+        if value.is_empty() {
+            continue;
+        }
+        wanted = if known.contains(&value) {
+            wanted & col(column).eq(value)
+        } else {
+            wanted & nothing()
+        };
+    }
+
+    wanted
+}
+
+pub async fn history_count(user: u64, filters: &HistoryFilters) -> laravel::Result<u64> {
+    NotificationDelivery::query()
+        .filter(history_of(user, filters))
+        .count()
+        .await
+}
+
+fn between(from: Option<Timestamp>, to: Option<Timestamp>) -> Option<i64> {
+    from.zip(to).map(|(from, to)| (to.as_second() - from.as_second()).max(0))
+}
+
+/// The reader's own sendings, newest first.
+pub async fn history(
+    user: u64,
+    filters: &HistoryFilters,
+    cursor: Option<String>,
+) -> laravel::Result<Scrolled<Sending>> {
+    let rows = NotificationDelivery::query()
+        .filter(history_of(user, filters))
+        .order_by(NotificationDelivery::id.desc())
+        .cursor_paginate(HISTORY_PAGE)
+        .cursor(cursor.as_deref())
+        .await?;
+    let next = rows.next_cursor();
+    let rows: Vec<NotificationDelivery> = rows.into_items().into_iter().collect();
+    let events: Vec<u64> = rows.iter().map(|row| row.notification_id).collect();
+    let topics: HashMap<u64, String> = Notification::query()
+        .filter(Notification::user_id.eq(user) & Notification::id.is_in(events))
+        .filter(col("notifications.deleted_at").is_null())
+        .get()
+        .await?
+        .into_iter()
+        .map(|event| (event.id, event.topic))
+        .collect();
+    let data = rows
+        .into_iter()
+        .map(|row| Sending {
+            id: row.id,
+            event: row.notification_id,
+            topic: topics.get(&row.notification_id).cloned(),
+            queued_after: between(Some(row.created_at), row.queued_at),
+            sent_after: between(row.queued_at.or(Some(row.created_at)), row.sent_at),
+            confirmed_after: between(row.sent_at, row.confirmed_at),
+            waits_until: Some(row.available_at).filter(|at| WAITING.contains(&row.state.as_str()) && *at > now()),
+            channel: row.channel,
+            state: row.state,
+            error_kind: row.error_kind,
+            attempts: row.attempts,
+            created_at: row.created_at,
+            queued_at: row.queued_at,
+            sent_at: row.sent_at,
+            confirmed_at: row.confirmed_at,
+        })
+        .collect();
+
+    Ok(Scrolled {
+        data,
+        current: cursor,
+        next,
+    })
 }
 
 /// Deletes finished rows older than they are kept.
