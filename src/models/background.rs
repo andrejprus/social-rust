@@ -2,6 +2,7 @@
 
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+use laravel::time::civil::Date;
 
 use crate::models::User;
 
@@ -117,6 +118,34 @@ impl UserLanguageFactory {
         create!(UserLanguage {
             user: User::factory(),
             code: "en",
+        })
+    }
+}
+
+/// Two people neither of whom is suggested to the other before `until`.
+#[model]
+pub struct SuggestionPause {
+    pub id: u64,
+    pub min_user_id: u64,
+    #[belongs_to]
+    pub min_user: BelongsTo<User>,
+    pub max_user_id: u64,
+    #[belongs_to]
+    pub max_user: BelongsTo<User>,
+    pub until: Date,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(SuggestionPause)]
+pub struct SuggestionPauseFactory;
+
+impl SuggestionPauseFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<SuggestionPause> {
+        create!(SuggestionPause {
+            min_user: User::factory(),
+            max_user: User::factory(),
+            until: laravel::now().in_tz("UTC").expect("UTC always exists").date(),
         })
     }
 }

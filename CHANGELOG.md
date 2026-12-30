@@ -1,8 +1,15 @@
 # Changelog
 
-**Current version 05.18**
+**Current version 05.20**
 
 ## 2026-12-30
+
+### People
+
+- **05.20** · Hide a suggestion, or keep somebody and yourself apart for a year.
+- **05.19** · Suggestions of people you may know, each with its reason, with a different selection on request.
+- **05.17** · Open a profile from a pasted address.
+- **05.16** · Find people by name or handle, with filters for city, study, native language, circle and friends of friends.
 
 ### Setup
 
@@ -25,11 +32,6 @@
 - **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health
 - **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
 - **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
-
-### People
-
-- **05.17** · Open a profile from a pasted address.
-- **05.16** · Find people by name or handle, with filters for city, study, native language, circle and friends of friends.
 
 ### Profile
 

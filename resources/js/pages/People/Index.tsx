@@ -3,6 +3,7 @@ import { useId } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { CopyLink } from '../../components/CopyLink';
+import { DeferredBlock } from '../../components/DeferredBlock';
 import { FilterPanel, type FilterField, type FilterValues } from '../../components/FilterPanel';
 import { FormCard } from '../../components/Form';
 import { GrowingList } from '../../components/GrowingList';
@@ -15,6 +16,14 @@ import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 import { useLatched } from '../../lib/loading';
 import type { CircleSummary, PersonSummary } from '../../types';
+
+interface Reason {
+    kind: 'mutual' | 'city' | 'institution' | 'work' | 'interests' | 'language' | 'profession';
+    count: number;
+    values: string[];
+}
+
+type Suggestion = PersonSummary & { reasons: Reason[] };
 
 interface Filters {
     q: string;
@@ -39,7 +48,11 @@ export default function PeopleIndex({
     circles,
     languages,
     handle,
+    suggestions,
+    suggestionsPossible,
 }: {
+    suggestions?: { data: Suggestion[] };
+    suggestionsPossible: boolean;
     /** Absent where reading it failed. */
     results?: { data: PersonSummary[] };
     found: { count: number; few: boolean };
@@ -215,6 +228,8 @@ export default function PeopleIndex({
                 )}
             </section>
 
+            <Suggested suggestions={suggestions} possible={suggestionsPossible} />
+
             <FormCard
                 title={t('people.open_title')}
                 intro={<p className="muted">{t('people.open_text')}</p>}
@@ -235,6 +250,119 @@ export default function PeopleIndex({
                 </Button>
             </FormCard>
         </>
+    );
+}
+
+const reasonIcons = {
+    mutual: 'friends',
+    city: 'map-pin',
+    institution: 'school',
+    work: 'briefcase',
+    interests: 'tags',
+    language: 'language',
+    profession: 'briefcase',
+} as const;
+
+function Suggested({ suggestions, possible }: { suggestions?: { data: Suggestion[] }; possible: boolean }) {
+    const t = useT();
+    const id = useId();
+    const action = useAction<string>();
+    const again = { only: ['suggestions'], reset: ['suggestions'], preserveScroll: true, preserveState: true };
+    const detail = ({ kind, count, values }: Reason) => {
+        if (kind === 'mutual') return t('people.reason_mutual', { count });
+        if (kind === 'profession') return t('people.reason_profession');
+        const named =
+            kind === 'interests'
+                ? values.map((key) => t(`interest.${key}` as Key))
+                : kind === 'language'
+                  ? values.map((code) => t(`language.${code}` as Key))
+                  : values;
+
+        return t(`people.reason_${kind}` as Key, { names: named.join(', ') });
+    };
+
+    return (
+        <section className="card-body form-stack" aria-labelledby={id}>
+            <h2 id={id} className="title-card label-icon">
+                <AppIcon name="user-plus" />
+                {t('people.suggestions_title')}
+            </h2>
+            {!possible ? (
+                <p className="muted">{t('people.suggestions_no_birth_date')}</p>
+            ) : (
+                <>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        icon="refresh"
+                        busy={action.running === 'refresh'}
+                        onClick={() => router.post('/people/suggestions', {}, action.track('refresh', again))}
+                    >
+                        {t('people.suggestions_refresh')}
+                    </Button>
+                    <DeferredBlock name="suggestions">
+                        {() =>
+                            action.running === 'refresh' ? (
+                                <Skeleton shape="list" />
+                            ) : (
+                                <GrowingList
+                                    name="suggestions"
+                                    items={suggestions?.data}
+                                    empty={
+                                        <EmptyState
+                                            icon="user-plus"
+                                            title={t('people.suggestions_empty_title')}
+                                            text={t('people.suggestions_empty_text')}
+                                        />
+                                    }
+                                >
+                                    {(people) => (
+                                        <ul className="rows">
+                                            {people.map((person) => (
+                                                <PersonRow
+                                                    key={person.id}
+                                                    person={person}
+                                                    actions={(['hide', 'pause'] as const).map((choice) => (
+                                                        <Button
+                                                            key={choice}
+                                                            type="button"
+                                                            variant="secondary"
+                                                            icon={choice === 'hide' ? 'hide' : 'calendar'}
+                                                            busy={action.running === `${choice}:${person.id}`}
+                                                            aria-label={t(`people.${choice}_label`, {
+                                                                name: person.name,
+                                                            })}
+                                                            onClick={() =>
+                                                                router.put(
+                                                                    `/people/suggestions/${person.id}/${choice}`,
+                                                                    {},
+                                                                    action.track(`${choice}:${person.id}`, again),
+                                                                )
+                                                            }
+                                                        >
+                                                            {t(`people.${choice}`)}
+                                                        </Button>
+                                                    ))}
+                                                >
+                                                    <ul className="muted">
+                                                        {person.reasons.map((reason) => (
+                                                            <li key={reason.kind} className="label-icon">
+                                                                <AppIcon name={reasonIcons[reason.kind]} />
+                                                                <span className="break-words">{detail(reason)}</span>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                </PersonRow>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </GrowingList>
+                            )
+                        }
+                    </DeferredBlock>
+                </>
+            )}
+        </section>
     );
 }
 

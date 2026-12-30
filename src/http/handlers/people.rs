@@ -5,8 +5,8 @@ use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
-use crate::domain::discovery::link;
 use crate::domain::discovery::search::{self, Filters, Found};
+use crate::domain::discovery::{link, suggest};
 use crate::domain::posts::LANGUAGES;
 use crate::domain::{circles, navigation, profiles};
 use crate::models::User;
@@ -30,6 +30,8 @@ pub struct Chosen {
     friends: Option<String>,
     /// Where the next stretch of the list begins.
     cursor: Option<String>,
+    /// The same for the suggestions.
+    suggested: Option<String>,
 }
 
 impl Chosen {
@@ -60,9 +62,27 @@ fn ensure_enabled() -> laravel::Result<()> {
     Ok(())
 }
 
-pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Query<Chosen>) -> laravel::Result<Page> {
+/// Where the session keeps what its suggestions are shuffled by.
+const SEED: &str = "people.seed";
+
+fn seed(session: &Session) -> String {
+    session.get::<String>(SEED).unwrap_or_else(|| {
+        let seed = laravel::str::random(16);
+        session.put(SEED, seed.clone());
+        seed
+    })
+}
+
+pub async fn index(
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+    Query(chosen): Query<Chosen>,
+) -> laravel::Result<Page> {
     ensure_enabled()?;
     let cursor = chosen.cursor.clone();
+    let suggested = chosen.suggested.clone();
+    let seed = seed(&session);
+    let born = user.birth_date;
     let filters = chosen.filters();
     let (viewer, asked) = (user.id, filters.clone());
     let found = search::count(user.id, &filters).await?;
@@ -73,6 +93,11 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(chosen): Quer
             results => inertia::scroll_with(async move || search::page(viewer, &asked, cursor).await)
                 .match_on("data.id")
                 .rescue(),
+            suggestions => inertia::scroll_with(async move || suggest::page(viewer, born, &seed, suggested).await)
+                .deferred()
+                .match_on("data.id")
+                .rescue(),
+            "suggestionsPossible" => suggest::possible(born),
             "found" => found,
             "searched" => !filters.is_empty(),
             "latin" => search::latin_variant(&filters.q),
@@ -115,4 +140,30 @@ pub async fn open(
             Err(errors.into())
         }
     }
+}
+
+/// Shuffles the suggestions of equal standing anew.
+pub async fn refresh(Authenticated(_user): Authenticated<User>, session: Session) -> laravel::Result<Redirect> {
+    ensure_enabled()?;
+    session.put(SEED, laravel::str::random(16));
+
+    Ok(Redirect::back())
+}
+
+pub async fn hide(Authenticated(user): Authenticated<User>, Params(other): Params<u64>) -> laravel::Result<Redirect> {
+    ensure_enabled()?;
+    if !suggest::hide(user.id, other).await? {
+        laravel::abort!(404);
+    }
+
+    Ok(Redirect::back())
+}
+
+pub async fn pause(Authenticated(user): Authenticated<User>, Params(other): Params<u64>) -> laravel::Result<Redirect> {
+    ensure_enabled()?;
+    if !suggest::pause(user.id, other).await? {
+        laravel::abort!(404);
+    }
+
+    Ok(Redirect::back())
 }

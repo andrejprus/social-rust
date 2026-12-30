@@ -21,8 +21,8 @@ mod reaction;
 mod user;
 
 pub use background::{
-    Employment, EmploymentFactory, Residence, ResidenceFactory, StudyPeriod, StudyPeriodFactory, UserLanguage,
-    UserLanguageFactory,
+    Employment, EmploymentFactory, Residence, ResidenceFactory, StudyPeriod, StudyPeriodFactory, SuggestionPause,
+    SuggestionPauseFactory, UserLanguage, UserLanguageFactory,
 };
 pub use block::{BlockMode, UserBlock, UserBlockFactory};
 pub use circle::{

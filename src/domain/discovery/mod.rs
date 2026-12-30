@@ -4,4 +4,5 @@ pub mod graph;
 pub mod index;
 pub mod link;
 pub mod search;
+pub mod suggest;
 pub mod words;

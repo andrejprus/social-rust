@@ -243,6 +243,15 @@ fn finding_people(route: &mut Router) {
         .get("/people/count", people::count)
         .middleware(Throttle::per_minute(60).bucket("people-search"));
     route
+        .post("/people/suggestions", people::refresh)
+        .middleware(Throttle::per_minute(60).bucket("people-search"));
+    route
+        .put("/people/suggestions/{user}/hide", people::hide)
+        .middleware(Throttle::per_minute(60).bucket("people-search"));
+    route
+        .put("/people/suggestions/{user}/pause", people::pause)
+        .middleware(Throttle::per_minute(60).bucket("people-search"));
+    route
         .post("/people/link", people::open)
         .middleware(Throttle::per_minute(60).bucket("people-search"));
 }

@@ -1,11 +1,13 @@
 //! Where the demo accounts live, studied and worked, so that people search and suggestions
 //! have something to show: shared cities, schools and workplaces, open and closed details.
 
-use laravel::model::update;
+use laravel::model::{create, update};
+use laravel::time::ToSpan;
 
 use crate::domain::background::{self, New};
 use crate::domain::discovery::words::fold;
-use crate::models::{Audience, Employment, Profile, Residence, StudyPeriod, User, UserLanguage};
+use crate::domain::friends::{self, requests};
+use crate::models::{Audience, Employment, Profile, Residence, StudyPeriod, SuggestionPause, User, UserLanguage};
 
 use super::Demo;
 
@@ -99,6 +101,7 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
         };
         fill(user.id, life).await?;
     }
+    pause().await?;
 
     Ok(())
 }
@@ -181,6 +184,30 @@ async fn fill(user: u64, life: &Life) -> laravel::Result<()> {
         })
         .await?;
     }
+
+    Ok(())
+}
+
+/// One pair that stays out of each other's suggestions, so that the table is not empty.
+async fn pause() -> laravel::Result<()> {
+    let first = User::first_where(User::email.eq("user2@example.com")).await?;
+    let second = User::first_where(User::email.eq("user7@example.com")).await?;
+    let (Some(first), Some(second)) = (first, second) else {
+        return Ok(());
+    };
+    let (min, max) = friends::pair(first.id, second.id);
+    let until = requests::today()
+        .checked_add(1_i64.year())
+        .unwrap_or_else(|_| requests::today());
+    SuggestionPause::first_or_create(
+        SuggestionPause::min_user_id.eq(min) & SuggestionPause::max_user_id.eq(max),
+        create!(SuggestionPause {
+            min_user_id: min,
+            max_user_id: max,
+            until: until,
+        }),
+    )
+    .await?;
 
     Ok(())
 }

@@ -3565,5 +3565,21 @@
     "people.filter_reach": "How close",
     "people.reach_second": "Friends of friends",
     "people.filter_friends": "My friends",
-    "people.friends_hide": "Leave my friends out"
+    "people.friends_hide": "Leave my friends out",
+    "people.suggestions_title": "People you may know",
+    "people.suggestions_refresh": "Show a different selection",
+    "people.suggestions_empty_title": "No suggestions right now",
+    "people.suggestions_empty_text": "Suggestions come from friends, places, study, work, interests and languages you have in common. Add some to your profile.",
+    "people.suggestions_no_birth_date": "Add your date of birth to get suggestions.",
+    "people.reason_mutual": "Mutual friends: :count",
+    "people.reason_city": "Lives in the same city: :names",
+    "people.reason_institution": "Studied at: :names",
+    "people.reason_work": "Worked at: :names",
+    "people.reason_interests": "Shared interests: :names",
+    "people.reason_language": "Same native language: :names",
+    "people.reason_profession": "Same profession",
+    "people.hide": "Hide",
+    "people.hide_label": "Stop suggesting :name",
+    "people.pause": "Not for a year",
+    "people.pause_label": "Do not suggest :name and me to each other for a year"
 }

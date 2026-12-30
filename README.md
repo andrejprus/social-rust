@@ -107,7 +107,7 @@ Under Settings, Privacy (`/settings/privacy`) lists who sees each part of the pr
 
 Under Settings, Places, study and work (`/settings/profile/background`) a member adds cities, schools and universities with faculty and years, jobs, a profession, languages with the native one marked, and interests. Each kind has its own audience, starts visible to its owner only and obeys exclusions, limited mode and blocks like the other parts. The friend list can be narrowed by city and former workplace, and a circle by school, using only what each friend shares.
 
-`/people` finds members by the start of a name in either order, without accents or in Latin letters, or by exact handle, with filters by city, region, school or university, faculty and years of study, native language, circle, friends of friends and leaving friends out. Only people who show their card are found, a filter matches only what they share with the reader, blocks apply both ways, and a number below five found by such a detail is not told. A pasted profile address of this site opens the profile; nothing is fetched from elsewhere. The list, its count and opening an address share a limit of 60 requests a minute.
+`/people` finds members by the start of a name in either order, without accents or in Latin letters, or by exact handle, with filters by city, region, school or university, faculty and years of study, native language, circle, friends of friends and leaving friends out. Only people who show their card are found, a filter matches only what they share with the reader, blocks apply both ways, and a number below five found by such a detail is not told. A pasted profile address of this site opens the profile; nothing is fetched from elsewhere. The list, its count and opening an address share a limit of 60 requests a minute. The page also suggests people from shared friends, city, school, workplace, interests, native language and profession, showing the reason, using only what each shares; somebody can be hidden for good or kept apart from the reader for a year, and adults and minors are never suggested to each other.
 
 ## Posts
 
@@ -247,9 +247,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.18**
+**Current version 05.20**
 
 ### 2026-12-30
+
+#### People
+
+- **05.20** · Hide a suggestion, or keep somebody and yourself apart for a year.
+- **05.19** · Suggestions of people you may know, each with its reason, with a different selection on request.
+- **05.17** · Open a profile from a pasted address.
+- **05.16** · Find people by name or handle, with filters for city, study, native language, circle and friends of friends.
 
 #### Setup
 
@@ -272,11 +279,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health
 - **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
 - **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
-
-#### People
-
-- **05.17** · Open a profile from a pasted address.
-- **05.16** · Find people by name or handle, with filters for city, study, native language, circle and friends of friends.
 
 #### Profile
 
