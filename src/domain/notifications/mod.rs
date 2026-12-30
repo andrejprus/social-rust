@@ -141,7 +141,8 @@ pub async fn record(event: Event<'_>) -> laravel::Result<bool> {
     if !decision.channels.any() {
         return Ok(false);
     }
-    let who = match event.by {
+    // From who is named: a raised priority or a send time would give away an unsigned writer.
+    let who = match told {
         Some(by) => schedule::Who {
             close: friends::is_close(event.to, by).await?,
             work: is_work(event.to, by).await?,

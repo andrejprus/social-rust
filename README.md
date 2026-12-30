@@ -227,12 +227,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.59**
+**Current version 04.60**
 
 ### 2026-12-30
 
 #### Notifications
 
+- **04.60** · A reply or reaction without a name is no longer raised in priority because of who sent it.
 - **04.59** · Settings for work contacts and word rules stay usable while the list of friends loads or fails to load.
 - **04.58** · Muting a person now replaces an earlier rule about them, presets that ask for less also stop news by email, and a friendship made by introduction is announced.
 - **04.57** · A person can be muted straight from a notification, and a noisy type can be switched off when offered.
