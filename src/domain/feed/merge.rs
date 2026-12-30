@@ -463,62 +463,65 @@ pub(super) async fn told(scope: &Scope, stack: &Stack) -> laravel::Result<Option
 /// Makes or, with `on` false, takes back one decision about the stack `public_id` is in.
 /// `false` where there is no such post for this reader, or it can be no repeat of anything.
 pub async fn choose(viewer: u64, kind: &str, public_id: &str, on: bool) -> laravel::Result<bool> {
-    if !KINDS.contains(&kind) || window::linked(viewer, public_id).await?.is_none() {
-        return Ok(false);
-    }
-    let Some(post) = posts::find(public_id).await? else {
-        return Ok(false);
-    };
-    let key = match kind {
-        ALLOW_COPIES => format!("author:{}", post.author_id),
-        _ => match keys(std::slice::from_ref(&post)).await?.remove(&post.id) {
-            Some(key) => key,
-            None => return Ok(false),
-        },
-    };
-    // Nobody hides or releases their own: it is never folded away.
-    if post.author_id == viewer && matches!(kind, ALLOW_COPIES | HIDE_SHELL) {
-        return Ok(false);
-    }
-    db::transaction(async |_| {
-        let held = || {
-            FeedChoice::query()
-                .filter(FeedChoice::user_id.eq(viewer))
-                .filter(col("feed_choices.kind").eq(kind.to_owned()))
-                .filter(col("feed_choices.cluster_key").eq(key.clone()))
+    shared::then_changed(Source::Own(viewer), async {
+        if !KINDS.contains(&kind) || window::linked(viewer, public_id).await?.is_none() {
+            return Ok(false);
+        }
+        let Some(post) = posts::find(public_id).await? else {
+            return Ok(false);
         };
-        match (on, kind) {
-            // One holds for the whole stack, whichever copy it is said on.
-            (false, PREFER | EXPANDED | ALLOW_COPIES) => _ = held().delete().await?,
-            (false, _) => {
-                _ = held().filter(FeedChoice::post_id.eq(post.id)).delete().await?;
-            }
-            (true, _) => {
-                if matches!(kind, PREFER | EXPANDED | ALLOW_COPIES) {
-                    held().filter(FeedChoice::post_id.ne(post.id)).delete().await?;
+        let key = match kind {
+            ALLOW_COPIES => format!("author:{}", post.author_id),
+            _ => match keys(std::slice::from_ref(&post)).await?.remove(&post.id) {
+                Some(key) => key,
+                None => return Ok(false),
+            },
+        };
+        // Nobody hides or releases their own: it is never folded away.
+        if post.author_id == viewer && matches!(kind, ALLOW_COPIES | HIDE_SHELL) {
+            return Ok(false);
+        }
+        db::transaction(async |_| {
+            let held = || {
+                FeedChoice::query()
+                    .filter(FeedChoice::user_id.eq(viewer))
+                    .filter(col("feed_choices.kind").eq(kind.to_owned()))
+                    .filter(col("feed_choices.cluster_key").eq(key.clone()))
+            };
+            match (on, kind) {
+                // One holds for the whole stack, whichever copy it is said on.
+                (false, PREFER | EXPANDED | ALLOW_COPIES) => _ = held().delete().await?,
+                (false, _) => {
+                    _ = held().filter(FeedChoice::post_id.eq(post.id)).delete().await?;
                 }
-                FeedChoice::first_or_create(
-                    FeedChoice::user_id.eq(viewer)
-                        & col("feed_choices.kind").eq(kind.to_owned())
-                        & col("feed_choices.cluster_key").eq(key.clone())
-                        & FeedChoice::post_id.eq(post.id),
-                    create!(FeedChoice {
-                        user_id: viewer,
-                        kind: kind.to_owned(),
-                        cluster_key: key.clone(),
-                        post_id: post.id,
-                    }),
-                )
-                .await?;
+                (true, _) => {
+                    if matches!(kind, PREFER | EXPANDED | ALLOW_COPIES) {
+                        held().filter(FeedChoice::post_id.ne(post.id)).delete().await?;
+                    }
+                    FeedChoice::first_or_create(
+                        FeedChoice::user_id.eq(viewer)
+                            & col("feed_choices.kind").eq(kind.to_owned())
+                            & col("feed_choices.cluster_key").eq(key.clone())
+                            & FeedChoice::post_id.eq(post.id),
+                        create!(FeedChoice {
+                            user_id: viewer,
+                            kind: kind.to_owned(),
+                            cluster_key: key.clone(),
+                            post_id: post.id,
+                        }),
+                    )
+                    .await?;
+                }
             }
-        }
 
-        // An order kept from before the choice does not hold the posts it releases.
-        if kind != EXPANDED {
-            forget_orders(viewer).await?;
-        }
+            // An order kept from before the choice does not hold the posts it releases.
+            if kind != EXPANDED {
+                forget_orders(viewer).await?;
+            }
 
-        Ok(true)
+            Ok(true)
+        })
+        .await
     })
     .await
 }
@@ -580,12 +583,15 @@ pub async fn decisions(viewer: u64) -> laravel::Result<Vec<Listed>> {
 
 /// Takes one of the reader's decisions back; `false` if it is not theirs.
 pub async fn forget(viewer: u64, id: u64) -> laravel::Result<bool> {
-    let row = FeedChoice::first_where(FeedChoice::id.eq(id) & FeedChoice::user_id.eq(viewer)).await?;
-    let Some(row) = row else {
-        return Ok(false);
-    };
-    row.delete().await?;
-    forget_orders(viewer).await?;
+    shared::then_changed(Source::Own(viewer), async {
+        let row = FeedChoice::first_where(FeedChoice::id.eq(id) & FeedChoice::user_id.eq(viewer)).await?;
+        let Some(row) = row else {
+            return Ok(false);
+        };
+        row.delete().await?;
+        forget_orders(viewer).await?;
 
-    Ok(true)
+        Ok(true)
+    })
+    .await
 }

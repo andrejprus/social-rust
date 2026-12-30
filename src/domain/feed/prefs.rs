@@ -127,26 +127,29 @@ pub async fn cached_settings(user: u64) -> laravel::Result<Settings> {
 
 /// Stores the choices; `false` where one of them is not offered.
 pub async fn save(user: u64, chosen: Settings) -> laravel::Result<bool> {
-    if !chosen.offered() {
-        return Ok(false);
-    }
-    db::transaction(async |_| {
-        let mut row = row(user).await?;
-        update!(row {
-            tab: chosen.tab.clone(),
-            open_at: chosen.open_at.clone(),
-            remember_tab: chosen.remember_tab,
-            auto_refresh: chosen.auto_refresh,
-            order_by: chosen.order_by.clone(),
-            fave_share: chosen.fave_share,
-            session_limit: chosen.session_limit,
-            history_private: chosen.history_private,
-            history_days: chosen.history_days,
-            keys: chosen.keys,
-        })
-        .await?;
+    shared::then_changed(Source::Own(user), async {
+        if !chosen.offered() {
+            return Ok(false);
+        }
+        db::transaction(async |_| {
+            let mut row = row(user).await?;
+            update!(row {
+                tab: chosen.tab.clone(),
+                open_at: chosen.open_at.clone(),
+                remember_tab: chosen.remember_tab,
+                auto_refresh: chosen.auto_refresh,
+                order_by: chosen.order_by.clone(),
+                fave_share: chosen.fave_share,
+                session_limit: chosen.session_limit,
+                history_private: chosen.history_private,
+                history_days: chosen.history_days,
+                keys: chosen.keys,
+            })
+            .await?;
 
-        Ok(true)
+            Ok(true)
+        })
+        .await
     })
     .await
 }
@@ -234,59 +237,68 @@ pub async fn cached_priorities(user: u64) -> laravel::Result<Priorities> {
 
 /// Saves new priorities, keeping the ones they replace. `false` where a value is not offered.
 pub async fn prioritise(user: u64, chosen: Ranking) -> laravel::Result<bool> {
-    if !chosen.offered() {
-        return Ok(false);
-    }
-    db::transaction(async |_| {
-        let mut row = row(user).await?;
-        if read(&row.ranking) == chosen {
-            return Ok(true);
+    shared::then_changed(Source::Own(user), async {
+        if !chosen.offered() {
+            return Ok(false);
         }
-        let held = row.ranking.clone();
-        let chosen = serde_json::to_string(&chosen)?;
-        update!(row {
-            ranking: chosen,
-            ranking_previous: Some(held),
-        })
-        .await?;
+        db::transaction(async |_| {
+            let mut row = row(user).await?;
+            if read(&row.ranking) == chosen {
+                return Ok(true);
+            }
+            let held = row.ranking.clone();
+            let chosen = serde_json::to_string(&chosen)?;
+            update!(row {
+                ranking: chosen,
+                ranking_previous: Some(held),
+            })
+            .await?;
 
-        Ok(true)
+            Ok(true)
+        })
+        .await
     })
     .await
 }
 
 /// Takes the last change back, once. `false` where there is none to take back.
 pub async fn undo_priorities(user: u64) -> laravel::Result<bool> {
-    db::transaction(async |_| {
-        let mut row = row(user).await?;
-        let Some(previous) = row.ranking_previous.clone() else {
-            return Ok(false);
-        };
-        update!(row {
-            ranking: previous,
-            ranking_previous: None,
-        })
-        .await?;
+    shared::then_changed(Source::Own(user), async {
+        db::transaction(async |_| {
+            let mut row = row(user).await?;
+            let Some(previous) = row.ranking_previous.clone() else {
+                return Ok(false);
+            };
+            update!(row {
+                ranking: previous,
+                ranking_previous: None,
+            })
+            .await?;
 
-        Ok(true)
+            Ok(true)
+        })
+        .await
     })
     .await
 }
 
 /// Keeps a second set of priorities to compare the saved one with.
 pub async fn keep_alternative(user: u64, chosen: Ranking) -> laravel::Result<bool> {
-    if !chosen.offered() {
-        return Ok(false);
-    }
-    db::transaction(async |_| {
-        let mut row = row(user).await?;
-        let chosen = serde_json::to_string(&chosen)?;
-        update!(row {
-            ranking_alt: Some(chosen)
-        })
-        .await?;
+    shared::then_changed(Source::Own(user), async {
+        if !chosen.offered() {
+            return Ok(false);
+        }
+        db::transaction(async |_| {
+            let mut row = row(user).await?;
+            let chosen = serde_json::to_string(&chosen)?;
+            update!(row {
+                ranking_alt: Some(chosen)
+            })
+            .await?;
 
-        Ok(true)
+            Ok(true)
+        })
+        .await
     })
     .await
 }

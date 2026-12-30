@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::profile::{Exceptions, ProfilePart, ProfileRules, stored};
 use super::reach::{self, Reach, Widening};
 use super::{Reason, lists, policy, relation};
+use crate::domain::shared::{self, Source};
 use crate::domain::{accounts, blocking, circles, profiles};
 use crate::models::{Audience, AudienceMemberEntry, AudienceRule, OfferedAudience, PrivacySetting, Profile, User};
 
@@ -637,18 +638,21 @@ pub async fn set_post_defaults(
     shareable: bool,
     confirmed: bool,
 ) -> laravel::Result<Outcome> {
-    db::transaction(async |_| {
-        let now = post_defaults(owner).await?;
-        let opens = breadth(view) > breadth(now.view)
-            || breadth(comment) > breadth(now.comment)
-            || (shareable && !now.shareable);
-        if opens && !confirmed {
-            return Ok(Outcome::Widens(Widening::default()));
-        }
-        store_default(owner, "view", view, shareable).await?;
-        store_default(owner, "comment", comment, shareable).await?;
+    shared::then_changed(Source::Own(owner), async {
+        db::transaction(async |_| {
+            let now = post_defaults(owner).await?;
+            let opens = breadth(view) > breadth(now.view)
+                || breadth(comment) > breadth(now.comment)
+                || (shareable && !now.shareable);
+            if opens && !confirmed {
+                return Ok(Outcome::Widens(Widening::default()));
+            }
+            store_default(owner, "view", view, shareable).await?;
+            store_default(owner, "comment", comment, shareable).await?;
 
-        Ok(Outcome::Done)
+            Ok(Outcome::Done)
+        })
+        .await
     })
     .await
 }

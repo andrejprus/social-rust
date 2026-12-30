@@ -270,18 +270,21 @@ pub enum Outcome {
 
 /// Restricts somebody. Repeating it never adds a second row and never shortens the first.
 pub async fn block(actor: u64, target: Target<'_>, new: NewBlock) -> laravel::Result<Outcome> {
-    let person = match find(actor, target).await? {
-        Found::Person(person) => person,
-        Found::Unknown => return Ok(Outcome::Unknown),
-        Found::Yourself => return Ok(Outcome::Yourself),
-    };
-    let saved = db::transaction(async |_| save(actor, person, new).await).await;
+    shared::then_changed(Source::Graph, async {
+        let person = match find(actor, target).await? {
+            Found::Person(person) => person,
+            Found::Unknown => return Ok(Outcome::Unknown),
+            Found::Yourself => return Ok(Outcome::Yourself),
+        };
+        let saved = db::transaction(async |_| save(actor, person, new).await).await;
 
-    match saved {
-        // The same request arrived twice at once, and the other one stored it.
-        Err(error) if db::is_unique_violation(&error) => Ok(Outcome::Done),
-        other => other,
-    }
+        match saved {
+            // The same request arrived twice at once, and the other one stored it.
+            Err(error) if db::is_unique_violation(&error) => Ok(Outcome::Done),
+            other => other,
+        }
+    })
+    .await
 }
 
 async fn save(actor: u64, person: Candidate, new: NewBlock) -> laravel::Result<Outcome> {
@@ -369,43 +372,46 @@ pub enum Extension {
 
 /// Adds time to a running temporary restriction with one write, so it is never lifted between.
 pub async fn extend(actor: u64, id: u64, duration: Duration, version: i64) -> laravel::Result<Extension> {
-    let Some(found) = row(actor, id).await? else {
-        return Ok(Extension::NotFound);
-    };
-    if found.version != version {
-        return Ok(Extension::Stale);
-    }
-    if !is_active(&found) {
-        return Ok(Extension::Ended);
-    }
-    let Some(end) = found.expires_at else {
-        return Ok(Extension::Stale);
-    };
-    let ends = duration.hours().map(|hours| end + hours.hours());
-    let pause = match found.mode {
-        BlockMode::Block => ends.map(paused_after),
-        BlockMode::Quiet => found.request_pause_until,
-    };
-    let next = version + 1;
-    let changed = update!(
-        UserBlock::query()
-            .filter(UserBlock::id.eq(id) & UserBlock::blocker_id.eq(actor) & UserBlock::version.eq(version))
-            .filter(active()) {
-            expires_at: ends,
-            request_pause_until: pause,
-            version: next,
+    shared::then_changed(Source::Graph, async {
+        let Some(found) = row(actor, id).await? else {
+            return Ok(Extension::NotFound);
+        };
+        if found.version != version {
+            return Ok(Extension::Stale);
         }
-    )
-    .await?;
-    if changed > 0 {
-        return Ok(Extension::Done);
-    }
+        if !is_active(&found) {
+            return Ok(Extension::Ended);
+        }
+        let Some(end) = found.expires_at else {
+            return Ok(Extension::Stale);
+        };
+        let ends = duration.hours().map(|hours| end + hours.hours());
+        let pause = match found.mode {
+            BlockMode::Block => ends.map(paused_after),
+            BlockMode::Quiet => found.request_pause_until,
+        };
+        let next = version + 1;
+        let changed = update!(
+            UserBlock::query()
+                .filter(UserBlock::id.eq(id) & UserBlock::blocker_id.eq(actor) & UserBlock::version.eq(version))
+                .filter(active()) {
+                expires_at: ends,
+                request_pause_until: pause,
+                version: next,
+            }
+        )
+        .await?;
+        if changed > 0 {
+            return Ok(Extension::Done);
+        }
 
-    Ok(match row(actor, id).await? {
-        Some(now) if now.version == version => Extension::Ended,
-        Some(_) => Extension::Stale,
-        None => Extension::NotFound,
+        Ok(match row(actor, id).await? {
+            Some(now) if now.version == version => Extension::Ended,
+            Some(_) => Extension::Stale,
+            None => Extension::NotFound,
+        })
     })
+    .await
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -420,32 +426,35 @@ pub enum Lift {
 
 /// Lifts a restriction early. Nothing it ended comes back, and after a block the pause starts.
 pub async fn lift(actor: u64, id: u64, confirmed: bool) -> laravel::Result<Lift> {
-    let Some(found) = row(actor, id).await? else {
-        return Ok(Lift::NotFound);
-    };
-    if !is_active(&found) {
-        return Ok(Lift::Ended);
-    }
-    if found.mode == BlockMode::Block && !confirmed {
-        return Ok(Lift::NeedsConfirmation);
-    }
-    let pause = match found.mode {
-        BlockMode::Block => Some(paused_after(now())),
-        BlockMode::Quiet => found.request_pause_until,
-    };
-    let next = found.version + 1;
-    update!(
-        UserBlock::query()
-            .filter(UserBlock::id.eq(id) & UserBlock::blocker_id.eq(actor))
-            .filter(col("user_blocks.lifted_at").is_null()) {
-            lifted_at: Some(now()),
-            request_pause_until: pause,
-            version: next,
+    shared::then_changed(Source::Graph, async {
+        let Some(found) = row(actor, id).await? else {
+            return Ok(Lift::NotFound);
+        };
+        if !is_active(&found) {
+            return Ok(Lift::Ended);
         }
-    )
-    .await?;
+        if found.mode == BlockMode::Block && !confirmed {
+            return Ok(Lift::NeedsConfirmation);
+        }
+        let pause = match found.mode {
+            BlockMode::Block => Some(paused_after(now())),
+            BlockMode::Quiet => found.request_pause_until,
+        };
+        let next = found.version + 1;
+        update!(
+            UserBlock::query()
+                .filter(UserBlock::id.eq(id) & UserBlock::blocker_id.eq(actor))
+                .filter(col("user_blocks.lifted_at").is_null()) {
+                lifted_at: Some(now()),
+                request_pause_until: pause,
+                version: next,
+            }
+        )
+        .await?;
 
-    Ok(Lift::Done)
+        Ok(Lift::Done)
+    })
+    .await
 }
 
 /// What to show of the owner's list. A value nobody offers matches nothing.

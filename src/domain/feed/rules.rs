@@ -719,99 +719,111 @@ async fn write(row: &mut FeedRule, checked: &Checked) -> laravel::Result<()> {
 /// Adds a rule below the others. The same words for the same thing are one rule: sent again,
 /// it takes the new options and keeps its place.
 pub async fn add(reader: u64, draft: Draft) -> laravel::Result<Result<(), Refused>> {
-    let checked = match check(reader, draft, None).await? {
-        Ok(checked) => checked,
-        Err(refused) => return Ok(Err(refused)),
-    };
-    let done = db::transaction(async |_| {
-        if let Some(mut same) = FeedRule::first_where(matching(reader, &checked)).await? {
-            write(&mut same, &checked).await?;
-            return Ok(Ok(()));
-        }
-        let rules = stored(reader).await?;
-        if rules.len() as u64 >= MAX_RULES {
-            return Ok(Err(Refused::TooMany));
-        }
-        create!(FeedRule {
-            user_id: reader,
-            kind: checked.kind.clone(),
-            value: checked.value.clone(),
-            action: checked.action.clone(),
-            field: checked.field.clone(),
-            case_sensitive: checked.case_sensitive,
-            whole_word: checked.whole_word,
-            include_quotes: checked.include_quotes,
-            except_author_id: checked.except_author,
-            active_until: checked.until,
-            position: rules.last().map_or(1, |rule| rule.position + 1),
-            paused_tabs: checked.paused_tabs.clone(),
-            enabled: checked.enabled,
-        })
-        .await?;
+    shared::then_changed(Source::Own(reader), async {
+        let checked = match check(reader, draft, None).await? {
+            Ok(checked) => checked,
+            Err(refused) => return Ok(Err(refused)),
+        };
+        let done = db::transaction(async |_| {
+            if let Some(mut same) = FeedRule::first_where(matching(reader, &checked)).await? {
+                write(&mut same, &checked).await?;
+                return Ok(Ok(()));
+            }
+            let rules = stored(reader).await?;
+            if rules.len() as u64 >= MAX_RULES {
+                return Ok(Err(Refused::TooMany));
+            }
+            create!(FeedRule {
+                user_id: reader,
+                kind: checked.kind.clone(),
+                value: checked.value.clone(),
+                action: checked.action.clone(),
+                field: checked.field.clone(),
+                case_sensitive: checked.case_sensitive,
+                whole_word: checked.whole_word,
+                include_quotes: checked.include_quotes,
+                except_author_id: checked.except_author,
+                active_until: checked.until,
+                position: rules.last().map_or(1, |rule| rule.position + 1),
+                paused_tabs: checked.paused_tabs.clone(),
+                enabled: checked.enabled,
+            })
+            .await?;
 
-        Ok(Ok(()))
+            Ok(Ok(()))
+        })
+        .await;
+        match done {
+            // The same button pressed twice at once.
+            Err(error) if db::is_unique_violation(&error) => Ok(Ok(())),
+            other => other,
+        }
     })
-    .await;
-    match done {
-        // The same button pressed twice at once.
-        Err(error) if db::is_unique_violation(&error) => Ok(Ok(())),
-        other => other,
-    }
+    .await
 }
 
 /// Changes one rule. `None` where the reader has no such rule.
 pub async fn change(reader: u64, id: u64, draft: Draft) -> laravel::Result<Option<Result<(), Refused>>> {
-    let Some(held) = own(reader, id).await? else {
-        return Ok(None);
-    };
-    let checked = match check(reader, draft, held.except_author_id).await? {
-        Ok(checked) => checked,
-        Err(refused) => return Ok(Some(Err(refused))),
-    };
-    db::transaction(async |_| {
-        let Some(mut row) = own(reader, id).await? else {
+    shared::then_changed(Source::Own(reader), async {
+        let Some(held) = own(reader, id).await? else {
             return Ok(None);
         };
-        // Changed into another of the reader's rules: the two are one.
-        if let Some(same) = FeedRule::first_where(matching(reader, &checked)).await?
-            && same.id != id
-        {
-            same.delete().await?;
-        }
-        write(&mut row, &checked).await?;
+        let checked = match check(reader, draft, held.except_author_id).await? {
+            Ok(checked) => checked,
+            Err(refused) => return Ok(Some(Err(refused))),
+        };
+        db::transaction(async |_| {
+            let Some(mut row) = own(reader, id).await? else {
+                return Ok(None);
+            };
+            // Changed into another of the reader's rules: the two are one.
+            if let Some(same) = FeedRule::first_where(matching(reader, &checked)).await?
+                && same.id != id
+            {
+                same.delete().await?;
+            }
+            write(&mut row, &checked).await?;
 
-        Ok(Some(Ok(())))
+            Ok(Some(Ok(())))
+        })
+        .await
     })
     .await
 }
 
 /// `false` where the reader has no such rule.
 pub async fn remove(reader: u64, id: u64) -> laravel::Result<bool> {
-    let Some(row) = own(reader, id).await? else {
-        return Ok(false);
-    };
-    row.delete().await?;
+    shared::then_changed(Source::Own(reader), async {
+        let Some(row) = own(reader, id).await? else {
+            return Ok(false);
+        };
+        row.delete().await?;
 
-    Ok(true)
+        Ok(true)
+    })
+    .await
 }
 
 /// Puts the rules in this order. `false`, and nothing changed, unless these are the reader's
 /// rules, each once.
 pub async fn reorder(reader: u64, ids: &[u64]) -> laravel::Result<bool> {
-    db::transaction(async |_| {
-        let rules = stored(reader).await?;
-        let complete = ids.len() == rules.len() && rules.iter().all(|rule| ids.contains(&rule.id));
-        if !complete {
-            return Ok(false);
-        }
-        for mut rule in rules {
-            let at = ids.iter().position(|id| *id == rule.id).map_or(0, |at| at as i64 + 1);
-            if rule.position != at {
-                update!(rule { position: at }).await?;
+    shared::then_changed(Source::Own(reader), async {
+        db::transaction(async |_| {
+            let rules = stored(reader).await?;
+            let complete = ids.len() == rules.len() && rules.iter().all(|rule| ids.contains(&rule.id));
+            if !complete {
+                return Ok(false);
             }
-        }
+            for mut rule in rules {
+                let at = ids.iter().position(|id| *id == rule.id).map_or(0, |at| at as i64 + 1);
+                if rule.position != at {
+                    update!(rule { position: at }).await?;
+                }
+            }
 
-        Ok(true)
+            Ok(true)
+        })
+        .await
     })
     .await
 }
@@ -878,28 +890,31 @@ pub fn mergeable(rules: &[FeedRule]) -> Vec<Vec<u64>> {
 /// Makes one rule of these, in the place of the first. `false` where they are not the
 /// reader's word rules of one kind.
 pub async fn merge(reader: u64, ids: &[u64]) -> laravel::Result<bool> {
-    db::transaction(async |_| {
-        let rules = stored(reader).await?;
-        // Only what is offered: rules with one of the opposite action between them stay apart.
-        let offered = mergeable(&rules)
-            .iter()
-            .any(|group| ids.iter().all(|id| group.contains(id)));
-        let chosen: Vec<FeedRule> = rules.into_iter().filter(|rule| ids.contains(&rule.id)).collect();
-        let same = offered && chosen.len() > 1 && chosen.len() == ids.len();
-        let words: Vec<&str> = chosen.iter().map(|rule| rule.value.as_str()).collect();
-        let Some(value) = terms(&words.join("\n")).filter(|_| same) else {
-            return Ok(false);
-        };
-        let mut chosen = chosen.into_iter();
-        let Some(mut first) = chosen.next() else {
-            return Ok(false);
-        };
-        for rule in chosen {
-            rule.delete().await?;
-        }
-        update!(first { value: value }).await?;
+    shared::then_changed(Source::Own(reader), async {
+        db::transaction(async |_| {
+            let rules = stored(reader).await?;
+            // Only what is offered: rules with one of the opposite action between them stay apart.
+            let offered = mergeable(&rules)
+                .iter()
+                .any(|group| ids.iter().all(|id| group.contains(id)));
+            let chosen: Vec<FeedRule> = rules.into_iter().filter(|rule| ids.contains(&rule.id)).collect();
+            let same = offered && chosen.len() > 1 && chosen.len() == ids.len();
+            let words: Vec<&str> = chosen.iter().map(|rule| rule.value.as_str()).collect();
+            let Some(value) = terms(&words.join("\n")).filter(|_| same) else {
+                return Ok(false);
+            };
+            let mut chosen = chosen.into_iter();
+            let Some(mut first) = chosen.next() else {
+                return Ok(false);
+            };
+            for rule in chosen {
+                rule.delete().await?;
+            }
+            update!(first { value: value }).await?;
 
-        Ok(true)
+            Ok(true)
+        })
+        .await
     })
     .await
 }

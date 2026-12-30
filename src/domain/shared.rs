@@ -56,6 +56,15 @@ pub async fn changed(source: Source) -> laravel::Result<()> {
     db::after_commit(move || async move { cache::put(&source.key(), str::random(8), STAMP_HOURS.hours()).await }).await
 }
 
+/// Runs a write and then says its source changed, whatever came of it: a refused one may
+/// have stored a part.
+pub async fn then_changed<T>(source: Source, write: impl Future<Output = laravel::Result<T>>) -> laravel::Result<T> {
+    let done = write.await;
+    changed(source).await?;
+
+    done
+}
+
 /// The value `what` as `viewer` reads it, from the cache while its sources stand. Not to be
 /// called inside a transaction, which must not wait on the network.
 pub async fn remember<T, F, Fut>(

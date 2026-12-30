@@ -369,30 +369,33 @@ pub enum Saved {
 }
 
 pub async fn keep(owner: u64, other: u64, kept: Kept) -> laravel::Result<Saved> {
-    if !friends::are_friends(owner, other).await? {
-        return Ok(Saved::NotFriend);
-    }
-    let filled = |text: Option<String>| text.map(|text| text.trim().to_owned()).filter(|text| !text.is_empty());
-    db::transaction(async |_| {
-        let mut row = pref_row(owner, other).await?;
-        if let Some(day) = kept.remind_on
-            && row.remind_on != Some(day)
-            && day < requests::today()
-        {
-            return Ok(Saved::PastReminder);
+    shared::then_changed(Source::Graph, async {
+        if !friends::are_friends(owner, other).await? {
+            return Ok(Saved::NotFriend);
         }
-        let (alias, note) = (filled(kept.alias), filled(kept.note));
-        update!(row {
-            alias: alias,
-            note: note,
-            pinned: kept.pinned,
-            posts_muted: kept.posts_muted,
-            remind_on: kept.remind_on,
-            hide_anniversary: kept.hide_anniversary,
-        })
-        .await?;
+        let filled = |text: Option<String>| text.map(|text| text.trim().to_owned()).filter(|text| !text.is_empty());
+        db::transaction(async |_| {
+            let mut row = pref_row(owner, other).await?;
+            if let Some(day) = kept.remind_on
+                && row.remind_on != Some(day)
+                && day < requests::today()
+            {
+                return Ok(Saved::PastReminder);
+            }
+            let (alias, note) = (filled(kept.alias), filled(kept.note));
+            update!(row {
+                alias: alias,
+                note: note,
+                pinned: kept.pinned,
+                posts_muted: kept.posts_muted,
+                remind_on: kept.remind_on,
+                hide_anniversary: kept.hide_anniversary,
+            })
+            .await?;
 
-        Ok(Saved::Done)
+            Ok(Saved::Done)
+        })
+        .await
     })
     .await
 }

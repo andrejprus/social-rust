@@ -96,23 +96,29 @@ pub async fn cached(user: u64) -> laravel::Result<Display> {
 
 /// Stores the layout; `false` where a value is not offered.
 pub async fn save(user: u64, chosen: Display) -> laravel::Result<bool> {
-    if !chosen.offered() {
-        return Ok(false);
-    }
-    db::transaction(async |_| {
-        let mut row = prefs::row(user).await?;
-        let view = serde_json::to_string(&chosen)?;
-        update!(row { view: view }).await?;
+    shared::then_changed(Source::Own(user), async {
+        if !chosen.offered() {
+            return Ok(false);
+        }
+        db::transaction(async |_| {
+            let mut row = prefs::row(user).await?;
+            let view = serde_json::to_string(&chosen)?;
+            update!(row { view: view }).await?;
 
-        Ok(true)
+            Ok(true)
+        })
+        .await
     })
     .await
 }
 
 /// The reader view remembers the line width chosen in it.
 pub async fn set_reader_width(user: u64, width: &str) -> laravel::Result<bool> {
-    let mut chosen = of(user).await?;
-    width.clone_into(&mut chosen.reader_width);
+    shared::then_changed(Source::Own(user), async {
+        let mut chosen = of(user).await?;
+        width.clone_into(&mut chosen.reader_width);
 
-    save(user, chosen).await
+        save(user, chosen).await
+    })
+    .await
 }

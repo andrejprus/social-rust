@@ -366,65 +366,71 @@ async fn next_position(owner: u64) -> laravel::Result<i64> {
 
 /// A new set. The same name sent twice is one set.
 pub async fn create(owner: u64, mut draft: Draft) -> laravel::Result<Result<u64, Refused>> {
-    if let Err(refused) = checked(&mut draft) {
-        return Ok(Err(refused));
-    }
-    db::transaction(async |_| {
-        let same =
-            FeedSet::first_where(FeedSet::user_id.eq(owner) & col("feed_sets.name").eq(draft.name.clone())).await?;
-        if let Some(same) = same {
-            return Ok(Ok(same.id));
+    shared::then_changed(Source::Own(owner), async {
+        if let Err(refused) = checked(&mut draft) {
+            return Ok(Err(refused));
         }
-        if count_of(owner).await? >= MAX_SETS {
-            return Ok(Err(Refused::TooMany));
-        }
-        let set = create!(FeedSet {
-            user_id: owner,
-            name: draft.name.clone(),
-            description: draft.description.clone(),
-            cover: draft.cover.clone(),
-            match_all: draft.match_all,
-            window_days: draft.window_days,
-            follow_updates: false,
-            inherit_criteria: true,
-            origin_revision: 0_i64,
-            position: next_position(owner).await?,
-        })
-        .await?;
+        db::transaction(async |_| {
+            let same =
+                FeedSet::first_where(FeedSet::user_id.eq(owner) & col("feed_sets.name").eq(draft.name.clone())).await?;
+            if let Some(same) = same {
+                return Ok(Ok(same.id));
+            }
+            if count_of(owner).await? >= MAX_SETS {
+                return Ok(Err(Refused::TooMany));
+            }
+            let set = create!(FeedSet {
+                user_id: owner,
+                name: draft.name.clone(),
+                description: draft.description.clone(),
+                cover: draft.cover.clone(),
+                match_all: draft.match_all,
+                window_days: draft.window_days,
+                follow_updates: false,
+                inherit_criteria: true,
+                origin_revision: 0_i64,
+                position: next_position(owner).await?,
+            })
+            .await?;
 
-        Ok(Ok(set.id))
+            Ok(Ok(set.id))
+        })
+        .await
     })
     .await
 }
 
 /// `None` where the reader has no such set.
 pub async fn change(owner: u64, id: u64, mut draft: Draft) -> laravel::Result<Option<Result<(), Refused>>> {
-    if own(owner, id).await?.is_none() {
-        return Ok(None);
-    }
-    if let Err(refused) = checked(&mut draft) {
-        return Ok(Some(Err(refused)));
-    }
-    db::transaction(async |_| {
-        let Some(mut set) = own(owner, id).await? else {
+    shared::then_changed(Source::Own(owner), async {
+        if own(owner, id).await?.is_none() {
             return Ok(None);
-        };
-        // Those who copied it are offered the change where it is one of what is chosen.
-        let chosen = set.match_all != draft.match_all || set.window_days != draft.window_days;
-        let revision = set.revision + i64::from(chosen);
-        update!(set {
-            name: draft.name.clone(),
-            description: draft.description.clone(),
-            cover: draft.cover.clone(),
-            match_all: draft.match_all,
-            window_days: draft.window_days,
-            follow_updates: draft.follow_updates,
-            inherit_criteria: draft.inherit_criteria,
-            revision: revision,
-        })
-        .await?;
+        }
+        if let Err(refused) = checked(&mut draft) {
+            return Ok(Some(Err(refused)));
+        }
+        db::transaction(async |_| {
+            let Some(mut set) = own(owner, id).await? else {
+                return Ok(None);
+            };
+            // Those who copied it are offered the change where it is one of what is chosen.
+            let chosen = set.match_all != draft.match_all || set.window_days != draft.window_days;
+            let revision = set.revision + i64::from(chosen);
+            update!(set {
+                name: draft.name.clone(),
+                description: draft.description.clone(),
+                cover: draft.cover.clone(),
+                match_all: draft.match_all,
+                window_days: draft.window_days,
+                follow_updates: draft.follow_updates,
+                inherit_criteria: draft.inherit_criteria,
+                revision: revision,
+            })
+            .await?;
 
-        Ok(Some(Ok(())))
+            Ok(Some(Ok(())))
+        })
+        .await
     })
     .await
 }
@@ -440,50 +446,53 @@ pub struct Reach {
 }
 
 pub async fn reach(owner: u64, id: u64, reach: Reach) -> laravel::Result<Option<Result<(), Refused>>> {
-    let Some(held) = own(owner, id).await? else {
-        return Ok(None);
-    };
-    if reach.hotkey.is_some_and(|key| !(1..=9).contains(&key)) {
-        return Ok(Some(Err(Refused::Hotkey)));
-    }
-    let until = match reach.hidden_until.trim() {
-        "" => None,
-        // A day already set stays, past or not; a new one lies ahead.
-        text => match text.parse::<Date>() {
-            Ok(until) if held.hidden_until == Some(until) || until > rules::today(owner).await? => Some(until),
-            _ => return Ok(Some(Err(Refused::Until))),
-        },
-    };
-    db::transaction(async |_| {
-        let Some(mut set) = own(owner, id).await? else {
+    shared::then_changed(Source::Own(owner), async {
+        let Some(held) = own(owner, id).await? else {
             return Ok(None);
         };
-        if let Some(key) = reach.hotkey
-            && FeedSet::query()
-                .filter(FeedSet::user_id.eq(owner) & FeedSet::id.ne(id) & col("feed_sets.hotkey").eq(key))
-                .exists()
-                .await?
-        {
+        if reach.hotkey.is_some_and(|key| !(1..=9).contains(&key)) {
             return Ok(Some(Err(Refused::Hotkey)));
         }
-        if reach.starts_home {
-            let others = FeedSet::query()
-                .filter(FeedSet::user_id.eq(owner) & FeedSet::id.ne(id) & col("feed_sets.starts_home").eq(true))
-                .get()
-                .await?;
-            for mut other in others {
-                update!(other { starts_home: false }).await?;
+        let until = match reach.hidden_until.trim() {
+            "" => None,
+            // A day already set stays, past or not; a new one lies ahead.
+            text => match text.parse::<Date>() {
+                Ok(until) if held.hidden_until == Some(until) || until > rules::today(owner).await? => Some(until),
+                _ => return Ok(Some(Err(Refused::Until))),
+            },
+        };
+        db::transaction(async |_| {
+            let Some(mut set) = own(owner, id).await? else {
+                return Ok(None);
+            };
+            if let Some(key) = reach.hotkey
+                && FeedSet::query()
+                    .filter(FeedSet::user_id.eq(owner) & FeedSet::id.ne(id) & col("feed_sets.hotkey").eq(key))
+                    .exists()
+                    .await?
+            {
+                return Ok(Some(Err(Refused::Hotkey)));
             }
-        }
-        update!(set {
-            hotkey: reach.hotkey,
-            on_home: reach.on_home || reach.starts_home,
-            starts_home: reach.starts_home,
-            hidden_until: until,
-        })
-        .await?;
+            if reach.starts_home {
+                let others = FeedSet::query()
+                    .filter(FeedSet::user_id.eq(owner) & FeedSet::id.ne(id) & col("feed_sets.starts_home").eq(true))
+                    .get()
+                    .await?;
+                for mut other in others {
+                    update!(other { starts_home: false }).await?;
+                }
+            }
+            update!(set {
+                hotkey: reach.hotkey,
+                on_home: reach.on_home || reach.starts_home,
+                starts_home: reach.starts_home,
+                hidden_until: until,
+            })
+            .await?;
 
-        Ok(Some(Ok(())))
+            Ok(Some(Ok(())))
+        })
+        .await
     })
     .await
 }
@@ -491,19 +500,22 @@ pub async fn reach(owner: u64, id: u64, reach: Reach) -> laravel::Result<Option<
 /// Puts the sets in this order. `false`, and nothing changed, unless these are the reader's
 /// sets, each once.
 pub async fn reorder(owner: u64, ids: &[u64]) -> laravel::Result<bool> {
-    db::transaction(async |_| {
-        let sets = Library::of(owner).await?.sets;
-        if ids.len() != sets.len() || !sets.iter().all(|set| ids.contains(&set.id)) {
-            return Ok(false);
-        }
-        for mut set in sets {
-            let at = ids.iter().position(|id| *id == set.id).map_or(0, |at| at as i64 + 1);
-            if set.position != at {
-                update!(set { position: at }).await?;
+    shared::then_changed(Source::Own(owner), async {
+        db::transaction(async |_| {
+            let sets = Library::of(owner).await?.sets;
+            if ids.len() != sets.len() || !sets.iter().all(|set| ids.contains(&set.id)) {
+                return Ok(false);
             }
-        }
+            for mut set in sets {
+                let at = ids.iter().position(|id| *id == set.id).map_or(0, |at| at as i64 + 1);
+                if set.position != at {
+                    update!(set { position: at }).await?;
+                }
+            }
 
-        Ok(true)
+            Ok(true)
+        })
+        .await
     })
     .await
 }
@@ -519,23 +531,26 @@ async fn bump(set: u64) -> laravel::Result<()> {
 
 /// Takes a set away, out of every set that held it too.
 pub async fn remove(owner: u64, id: u64) -> laravel::Result<bool> {
-    db::transaction(async |_| {
-        let library = Library::of(owner).await?;
-        let Some(set) = library.set(id).cloned() else {
-            return Ok(false);
-        };
-        let holding = library
-            .sources
-            .iter()
-            .filter(|source| source.kind == "set" && source.key == id.to_string());
-        for source in holding.cloned() {
-            let parent = source.feed_set_id;
-            source.delete().await?;
-            bump(parent).await?;
-        }
-        set.delete().await?;
+    shared::then_changed(Source::Own(owner), async {
+        db::transaction(async |_| {
+            let library = Library::of(owner).await?;
+            let Some(set) = library.set(id).cloned() else {
+                return Ok(false);
+            };
+            let holding = library
+                .sources
+                .iter()
+                .filter(|source| source.kind == "set" && source.key == id.to_string());
+            for source in holding.cloned() {
+                let parent = source.feed_set_id;
+                source.delete().await?;
+                bump(parent).await?;
+            }
+            set.delete().await?;
 
-        Ok(true)
+            Ok(true)
+        })
+        .await
     })
     .await
 }
@@ -573,47 +588,50 @@ async fn put(
 
 /// A personal branch of one's own set, to change without touching it.
 pub async fn fork(owner: u64, id: u64, name: String) -> laravel::Result<Option<Result<u64, Refused>>> {
-    db::transaction(async |_| {
-        let library = Library::of(owner).await?;
-        let Some(set) = library.set(id) else {
-            return Ok(None);
-        };
-        let name: String = name.chars().take(NAME_MAX).collect();
-        let same = library
-            .sets
-            .iter()
-            .find(|one| one.forked_from_id == Some(id) && one.name == name);
-        if let Some(same) = same {
-            return Ok(Some(Ok(same.id)));
-        }
-        if library.sets.len() as u64 >= MAX_SETS {
-            return Ok(Some(Err(Refused::TooMany)));
-        }
-        let copy = create!(FeedSet {
-            user_id: owner,
-            name: name.clone(),
-            description: set.description.clone(),
-            cover: set.cover.clone(),
-            match_all: set.match_all,
-            window_days: set.window_days,
-            forked_from_id: Some(id),
-            follow_updates: false,
-            inherit_criteria: true,
-            origin_revision: set.revision,
-            position: next_position(owner).await?,
-        })
-        .await?;
-        let sources: Vec<_> = library
-            .sources_of(id)
-            .map(|row| (row.kind.clone(), row.key.clone(), row.private))
-            .collect();
-        let criteria: Vec<_> = library
-            .criteria_of(id)
-            .map(|row| (row.group_no, row.field.clone(), row.value.clone()))
-            .collect();
-        put(copy.id, &sources, &criteria, false).await?;
+    shared::then_changed(Source::Own(owner), async {
+        db::transaction(async |_| {
+            let library = Library::of(owner).await?;
+            let Some(set) = library.set(id) else {
+                return Ok(None);
+            };
+            let name: String = name.chars().take(NAME_MAX).collect();
+            let same = library
+                .sets
+                .iter()
+                .find(|one| one.forked_from_id == Some(id) && one.name == name);
+            if let Some(same) = same {
+                return Ok(Some(Ok(same.id)));
+            }
+            if library.sets.len() as u64 >= MAX_SETS {
+                return Ok(Some(Err(Refused::TooMany)));
+            }
+            let copy = create!(FeedSet {
+                user_id: owner,
+                name: name.clone(),
+                description: set.description.clone(),
+                cover: set.cover.clone(),
+                match_all: set.match_all,
+                window_days: set.window_days,
+                forked_from_id: Some(id),
+                follow_updates: false,
+                inherit_criteria: true,
+                origin_revision: set.revision,
+                position: next_position(owner).await?,
+            })
+            .await?;
+            let sources: Vec<_> = library
+                .sources_of(id)
+                .map(|row| (row.kind.clone(), row.key.clone(), row.private))
+                .collect();
+            let criteria: Vec<_> = library
+                .criteria_of(id)
+                .map(|row| (row.group_no, row.field.clone(), row.value.clone()))
+                .collect();
+            put(copy.id, &sources, &criteria, false).await?;
 
-        Ok(Some(Ok(copy.id)))
+            Ok(Some(Ok(copy.id)))
+        })
+        .await
     })
     .await
 }
@@ -646,50 +664,53 @@ pub async fn add_source(
     key: &str,
     private: bool,
 ) -> laravel::Result<Option<Result<(), Refused>>> {
-    if own(owner, id).await?.is_none() {
-        return Ok(None);
-    }
-    let known = match (kind, key.parse::<u64>()) {
-        ("author", Ok(author)) => candidates(owner).await?.iter().any(|person| person.id == author),
-        ("topic", _) => onboarding::offered_interests().iter().any(|topic| topic == key),
-        ("set", Ok(child)) => own(owner, child).await?.is_some(),
-        _ => false,
-    };
-    if !known {
-        return Ok(Some(Err(Refused::Source)));
-    }
-    db::transaction(async |_| {
-        let library = Library::of(owner).await?;
-        if kind == "set"
-            && let Ok(child) = key.parse()
-            && !library.may_hold(id, child)
-        {
-            return Ok(Some(Err(Refused::Cycle)));
+    shared::then_changed(Source::Own(owner), async {
+        if own(owner, id).await?.is_none() {
+            return Ok(None);
         }
-        let held = library
-            .sources
-            .iter()
-            .find(|source| source.feed_set_id == id && source.kind == kind && source.key == key);
-        match held {
-            Some(source) if !source.dropped => return Ok(Some(Ok(()))),
-            Some(source) => {
-                let mut source = source.clone();
-                update!(source {
-                    dropped: false,
-                    private: private,
-                })
-                .await?;
+        let known = match (kind, key.parse::<u64>()) {
+            ("author", Ok(author)) => candidates(owner).await?.iter().any(|person| person.id == author),
+            ("topic", _) => onboarding::offered_interests().iter().any(|topic| topic == key),
+            ("set", Ok(child)) => own(owner, child).await?.is_some(),
+            _ => false,
+        };
+        if !known {
+            return Ok(Some(Err(Refused::Source)));
+        }
+        db::transaction(async |_| {
+            let library = Library::of(owner).await?;
+            if kind == "set"
+                && let Ok(child) = key.parse()
+                && !library.may_hold(id, child)
+            {
+                return Ok(Some(Err(Refused::Cycle)));
             }
-            None => {
-                if library.sources_of(id).count() as u64 >= MAX_SOURCES {
-                    return Ok(Some(Err(Refused::TooMany)));
+            let held = library
+                .sources
+                .iter()
+                .find(|source| source.feed_set_id == id && source.kind == kind && source.key == key);
+            match held {
+                Some(source) if !source.dropped => return Ok(Some(Ok(()))),
+                Some(source) => {
+                    let mut source = source.clone();
+                    update!(source {
+                        dropped: false,
+                        private: private,
+                    })
+                    .await?;
                 }
-                put(id, &[(kind.to_owned(), key.to_owned(), private)], &[], false).await?;
+                None => {
+                    if library.sources_of(id).count() as u64 >= MAX_SOURCES {
+                        return Ok(Some(Err(Refused::TooMany)));
+                    }
+                    put(id, &[(kind.to_owned(), key.to_owned(), private)], &[], false).await?;
+                }
             }
-        }
-        bump(id).await?;
+            bump(id).await?;
 
-        Ok(Some(Ok(())))
+            Ok(Some(Ok(())))
+        })
+        .await
     })
     .await
 }
@@ -704,30 +725,36 @@ async fn own_source(owner: u64, id: u64, source: u64) -> laravel::Result<Option<
 
 /// Keeps a source out of what is shared, or puts it back.
 pub async fn keep_private(owner: u64, id: u64, source: u64, private: bool) -> laravel::Result<bool> {
-    let Some(mut source) = own_source(owner, id, source).await? else {
-        return Ok(false);
-    };
-    if source.private != private {
-        update!(source { private: private }).await?;
-        bump(id).await?;
-    }
+    shared::then_changed(Source::Own(owner), async {
+        let Some(mut source) = own_source(owner, id, source).await? else {
+            return Ok(false);
+        };
+        if source.private != private {
+            update!(source { private: private }).await?;
+            bump(id).await?;
+        }
 
-    Ok(true)
+        Ok(true)
+    })
+    .await
 }
 
 pub async fn remove_source(owner: u64, id: u64, source: u64) -> laravel::Result<bool> {
-    let Some(mut source) = own_source(owner, id, source).await? else {
-        return Ok(false);
-    };
-    // One that came with a copy is remembered as taken off, or an update would bring it back.
-    if source.inherited {
-        update!(source { dropped: true }).await?;
-    } else {
-        source.delete().await?;
-    }
-    bump(id).await?;
+    shared::then_changed(Source::Own(owner), async {
+        let Some(mut source) = own_source(owner, id, source).await? else {
+            return Ok(false);
+        };
+        // One that came with a copy is remembered as taken off, or an update would bring it back.
+        if source.inherited {
+            update!(source { dropped: true }).await?;
+        } else {
+            source.delete().await?;
+        }
+        bump(id).await?;
 
-    Ok(true)
+        Ok(true)
+    })
+    .await
 }
 
 fn known_value(field: &str, value: &str) -> bool {
@@ -747,64 +774,69 @@ pub async fn add_criterion(
     field: &str,
     value: &str,
 ) -> laravel::Result<Option<Result<(), Refused>>> {
-    if own(owner, id).await?.is_none() {
-        return Ok(None);
-    }
-    if !(1..=MAX_GROUPS).contains(&group_no) {
-        return Ok(Some(Err(Refused::Group)));
-    }
-    let known = match field {
-        "author" => match value.parse::<u64>() {
-            Ok(author) => candidates(owner).await?.iter().any(|person| person.id == author),
-            Err(_) => false,
-        },
-        _ => known_value(field, value),
-    };
-    if !known {
-        return Ok(Some(Err(Refused::Criterion)));
-    }
-    db::transaction(async |_| {
-        let library = Library::of(owner).await?;
-        let held = library
-            .criteria
-            .iter()
-            .find(|row| row.feed_set_id == id && row.group_no == group_no && row.field == field && row.value == value);
-        match held {
-            Some(row) if !row.dropped => return Ok(Some(Ok(()))),
-            Some(row) => {
-                let mut row = row.clone();
-                update!(row { dropped: false }).await?;
-            }
-            None => {
-                if library.criteria_of(id).count() as u64 >= MAX_CRITERIA {
-                    return Ok(Some(Err(Refused::TooMany)));
-                }
-                put(id, &[], &[(group_no, field.to_owned(), value.to_owned())], false).await?;
-            }
+    shared::then_changed(Source::Own(owner), async {
+        if own(owner, id).await?.is_none() {
+            return Ok(None);
         }
-        bump(id).await?;
+        if !(1..=MAX_GROUPS).contains(&group_no) {
+            return Ok(Some(Err(Refused::Group)));
+        }
+        let known = match field {
+            "author" => match value.parse::<u64>() {
+                Ok(author) => candidates(owner).await?.iter().any(|person| person.id == author),
+                Err(_) => false,
+            },
+            _ => known_value(field, value),
+        };
+        if !known {
+            return Ok(Some(Err(Refused::Criterion)));
+        }
+        db::transaction(async |_| {
+            let library = Library::of(owner).await?;
+            let held = library.criteria.iter().find(|row| {
+                row.feed_set_id == id && row.group_no == group_no && row.field == field && row.value == value
+            });
+            match held {
+                Some(row) if !row.dropped => return Ok(Some(Ok(()))),
+                Some(row) => {
+                    let mut row = row.clone();
+                    update!(row { dropped: false }).await?;
+                }
+                None => {
+                    if library.criteria_of(id).count() as u64 >= MAX_CRITERIA {
+                        return Ok(Some(Err(Refused::TooMany)));
+                    }
+                    put(id, &[], &[(group_no, field.to_owned(), value.to_owned())], false).await?;
+                }
+            }
+            bump(id).await?;
 
-        Ok(Some(Ok(())))
+            Ok(Some(Ok(())))
+        })
+        .await
     })
     .await
 }
 
 pub async fn remove_criterion(owner: u64, id: u64, criterion: u64) -> laravel::Result<bool> {
-    if own(owner, id).await?.is_none() {
-        return Ok(false);
-    }
-    let wanted = FeedSetCriterion::id.eq(criterion) & FeedSetCriterion::feed_set_id.eq(id);
-    let Some(mut row) = FeedSetCriterion::first_where(wanted).await? else {
-        return Ok(false);
-    };
-    if row.inherited {
-        update!(row { dropped: true }).await?;
-    } else {
-        row.delete().await?;
-    }
-    bump(id).await?;
+    shared::then_changed(Source::Own(owner), async {
+        if own(owner, id).await?.is_none() {
+            return Ok(false);
+        }
+        let wanted = FeedSetCriterion::id.eq(criterion) & FeedSetCriterion::feed_set_id.eq(id);
+        let Some(mut row) = FeedSetCriterion::first_where(wanted).await? else {
+            return Ok(false);
+        };
+        if row.inherited {
+            update!(row { dropped: true }).await?;
+        } else {
+            row.delete().await?;
+        }
+        bump(id).await?;
 
-    Ok(true)
+        Ok(true)
+    })
+    .await
 }
 
 /// A source or a condition with what it is called, where it has a name the reader may see.
@@ -966,15 +998,18 @@ fn window_of(days: i64, slice: Timestamp) -> Condition {
 
 /// Gives a set a link by which its composition can be copied, or takes the link back.
 pub async fn publish(owner: u64, id: u64, shared: bool) -> laravel::Result<bool> {
-    let Some(mut set) = own(owner, id).await? else {
-        return Ok(false);
-    };
-    if shared != set.share_token.is_some() {
-        let token = shared.then(|| laravel::str::random(32));
-        update!(set { share_token: token }).await?;
-    }
+    shared::then_changed(Source::Own(owner), async {
+        let Some(mut set) = own(owner, id).await? else {
+            return Ok(false);
+        };
+        if shared != set.share_token.is_some() {
+            let token = shared.then(|| laravel::str::random(32));
+            update!(set { share_token: token }).await?;
+        }
 
-    Ok(true)
+        Ok(true)
+    })
+    .await
 }
 
 /// The set behind a link, unless a block stands between its owner and the viewer or the owner
@@ -1043,35 +1078,39 @@ pub async fn public_part(viewer: u64, set: &FeedSet) -> laravel::Result<Public> 
 
 /// Makes the viewer's own set from a shared one. Asked twice, it gives the same copy.
 pub async fn copy(viewer: u64, token: &str, follow_updates: bool) -> laravel::Result<Option<Result<u64, Refused>>> {
-    let Some(origin) = shared(viewer, token).await? else {
-        return Ok(None);
-    };
-    let public = public_part(viewer, &origin).await?;
-    db::transaction(async |_| {
-        let held = FeedSet::first_where(FeedSet::user_id.eq(viewer) & col("feed_sets.forked_from_id").eq(origin.id));
-        if let Some(held) = held.await? {
-            return Ok(Some(Ok(held.id)));
-        }
-        if count_of(viewer).await? >= MAX_SETS {
-            return Ok(Some(Err(Refused::TooMany)));
-        }
-        let set = create!(FeedSet {
-            user_id: viewer,
-            name: origin.name.clone(),
-            description: origin.description.clone(),
-            cover: origin.cover.clone(),
-            match_all: origin.match_all,
-            window_days: origin.window_days,
-            forked_from_id: Some(origin.id),
-            follow_updates: follow_updates,
-            inherit_criteria: true,
-            origin_revision: origin.revision,
-            position: next_position(viewer).await?,
-        })
-        .await?;
-        put(set.id, &public.sources(), &public.criteria, true).await?;
+    shared::then_changed(Source::Own(viewer), async {
+        let Some(origin) = shared(viewer, token).await? else {
+            return Ok(None);
+        };
+        let public = public_part(viewer, &origin).await?;
+        db::transaction(async |_| {
+            let held =
+                FeedSet::first_where(FeedSet::user_id.eq(viewer) & col("feed_sets.forked_from_id").eq(origin.id));
+            if let Some(held) = held.await? {
+                return Ok(Some(Ok(held.id)));
+            }
+            if count_of(viewer).await? >= MAX_SETS {
+                return Ok(Some(Err(Refused::TooMany)));
+            }
+            let set = create!(FeedSet {
+                user_id: viewer,
+                name: origin.name.clone(),
+                description: origin.description.clone(),
+                cover: origin.cover.clone(),
+                match_all: origin.match_all,
+                window_days: origin.window_days,
+                forked_from_id: Some(origin.id),
+                follow_updates: follow_updates,
+                inherit_criteria: true,
+                origin_revision: origin.revision,
+                position: next_position(viewer).await?,
+            })
+            .await?;
+            put(set.id, &public.sources(), &public.criteria, true).await?;
 
-        Ok(Some(Ok(set.id)))
+            Ok(Some(Ok(set.id)))
+        })
+        .await
     })
     .await
 }
@@ -1105,69 +1144,73 @@ pub async fn update_waits(viewer: u64, set: &FeedSet) -> laravel::Result<bool> {
 /// stays off, and conditions are left alone where they are not inherited. `false` where
 /// nothing waits.
 pub async fn apply_update(viewer: u64, id: u64) -> laravel::Result<Option<bool>> {
-    let Some(set) = own(viewer, id).await? else {
-        return Ok(None);
-    };
-    if !update_waits(viewer, &set).await? {
-        return Ok(Some(false));
-    }
-    let Some(from) = origin(viewer, &set).await? else {
-        return Ok(Some(false));
-    };
-    let public = public_part(viewer, &from).await?;
-    let sources = public.sources();
-    db::transaction(async |_| {
-        let Some(mut set) = own(viewer, id).await? else {
+    shared::then_changed(Source::Own(viewer), async {
+        let Some(set) = own(viewer, id).await? else {
             return Ok(None);
         };
-        let library = Library::of(viewer).await?;
-        let held: Vec<&FeedSetSource> = library.sources.iter().filter(|row| row.feed_set_id == id).collect();
-        let offers = |row: &FeedSetSource| {
-            sources
-                .iter()
-                .any(|(kind, key, _)| *kind == row.kind && *key == row.key)
-        };
-        for row in held.iter().filter(|row| row.inherited && !row.dropped && !offers(row)) {
-            (*row).clone().delete().await?;
+        if !update_waits(viewer, &set).await? {
+            return Ok(Some(false));
         }
-        let new: Vec<_> = sources
-            .iter()
-            .filter(|(kind, key, _)| !held.iter().any(|row| row.kind == *kind && row.key == *key))
-            .cloned()
-            .collect();
-        put(id, &new, &[], true).await?;
-        if set.inherit_criteria {
-            let held: Vec<&FeedSetCriterion> = library.criteria.iter().filter(|row| row.feed_set_id == id).collect();
-            let same = |row: &FeedSetCriterion, (group, field, value): &(i64, String, String)| {
-                row.group_no == *group && row.field == *field && row.value == *value
+        let Some(from) = origin(viewer, &set).await? else {
+            return Ok(Some(false));
+        };
+        let public = public_part(viewer, &from).await?;
+        let sources = public.sources();
+        db::transaction(async |_| {
+            let Some(mut set) = own(viewer, id).await? else {
+                return Ok(None);
             };
-            for row in held
-                .iter()
-                .filter(|row| row.inherited && !row.dropped && !public.criteria.iter().any(|new| same(row, new)))
-            {
+            let library = Library::of(viewer).await?;
+            let held: Vec<&FeedSetSource> = library.sources.iter().filter(|row| row.feed_set_id == id).collect();
+            let offers = |row: &FeedSetSource| {
+                sources
+                    .iter()
+                    .any(|(kind, key, _)| *kind == row.kind && *key == row.key)
+            };
+            for row in held.iter().filter(|row| row.inherited && !row.dropped && !offers(row)) {
                 (*row).clone().delete().await?;
             }
-            let new: Vec<_> = public
-                .criteria
+            let new: Vec<_> = sources
                 .iter()
-                .filter(|new| !held.iter().any(|row| same(row, new)))
+                .filter(|(kind, key, _)| !held.iter().any(|row| row.kind == *kind && row.key == *key))
                 .cloned()
                 .collect();
-            put(id, &[], &new, true).await?;
+            put(id, &new, &[], true).await?;
+            if set.inherit_criteria {
+                let held: Vec<&FeedSetCriterion> =
+                    library.criteria.iter().filter(|row| row.feed_set_id == id).collect();
+                let same = |row: &FeedSetCriterion, (group, field, value): &(i64, String, String)| {
+                    row.group_no == *group && row.field == *field && row.value == *value
+                };
+                for row in held
+                    .iter()
+                    .filter(|row| row.inherited && !row.dropped && !public.criteria.iter().any(|new| same(row, new)))
+                {
+                    (*row).clone().delete().await?;
+                }
+                let new: Vec<_> = public
+                    .criteria
+                    .iter()
+                    .filter(|new| !held.iter().any(|row| same(row, new)))
+                    .cloned()
+                    .collect();
+                put(id, &[], &new, true).await?;
+                update!(set {
+                    match_all: from.match_all,
+                    window_days: from.window_days,
+                })
+                .await?;
+            }
+            let revision = set.revision + 1;
             update!(set {
-                match_all: from.match_all,
-                window_days: from.window_days,
+                origin_revision: from.revision,
+                revision: revision,
             })
             .await?;
-        }
-        let revision = set.revision + 1;
-        update!(set {
-            origin_revision: from.revision,
-            revision: revision,
-        })
-        .await?;
 
-        Ok(Some(true))
+            Ok(Some(true))
+        })
+        .await
     })
     .await
 }

@@ -377,49 +377,55 @@ async fn insert_circle(owner: u64, details: Details) -> laravel::Result<Circle> 
 }
 
 pub async fn create(owner: u64, details: Details) -> laravel::Result<Outcome> {
-    let created = db::transaction(async |_| {
-        if let Some(refused) = room(owner, details.name.trim()).await? {
-            return Ok(refused);
-        }
+    shared::then_changed(Source::Graph, async {
+        let created = db::transaction(async |_| {
+            if let Some(refused) = room(owner, details.name.trim()).await? {
+                return Ok(refused);
+            }
 
-        Ok(Outcome::Done(insert_circle(owner, details).await?.id))
+            Ok(Outcome::Done(insert_circle(owner, details).await?.id))
+        })
+        .await;
+
+        taken_on_race(created)
     })
-    .await;
-
-    taken_on_race(created)
+    .await
 }
 
 pub async fn update(owner: u64, id: u64, details: Details, confirmed: bool) -> laravel::Result<Outcome> {
-    let updated = db::transaction(async |_| {
-        let Some(mut circle) = find(owner, id).await? else {
-            return Ok(Outcome::NotFound);
-        };
-        if name_taken(owner, details.name.trim(), Some(id)).await? {
-            return Ok(Outcome::NameTaken);
-        }
-        if !confirmed {
-            if circle.restricted && !details.restricted && !members(owner, id).await?.is_empty() {
-                return Ok(Outcome::Needs(Warning::Unrestricts));
+    shared::then_changed(Source::Graph, async {
+        let updated = db::transaction(async |_| {
+            let Some(mut circle) = find(owner, id).await? else {
+                return Ok(Outcome::NotFound);
+            };
+            if name_taken(owner, details.name.trim(), Some(id)).await? {
+                return Ok(Outcome::NameTaken);
             }
-            if details.include_new_friends && !circle.include_new_friends && !details.restricted {
-                return Ok(Outcome::Needs(Warning::Newcomers));
+            if !confirmed {
+                if circle.restricted && !details.restricted && !members(owner, id).await?.is_empty() {
+                    return Ok(Outcome::Needs(Warning::Unrestricts));
+                }
+                if details.include_new_friends && !circle.include_new_friends && !details.restricted {
+                    return Ok(Outcome::Needs(Warning::Newcomers));
+                }
             }
-        }
-        update!(circle {
-            name: details.name.trim().to_owned(),
-            color: details.color,
-            symbol: details.symbol,
-            restricted: details.restricted,
-            include_new_friends: details.include_new_friends,
-            pinned: details.pinned,
+            update!(circle {
+                name: details.name.trim().to_owned(),
+                color: details.color,
+                symbol: details.symbol,
+                restricted: details.restricted,
+                include_new_friends: details.include_new_friends,
+                pinned: details.pinned,
+            })
+            .await?;
+
+            Ok(Outcome::Done(id))
         })
-        .await?;
+        .await;
 
-        Ok(Outcome::Done(id))
+        taken_on_race(updated)
     })
-    .await;
-
-    taken_on_race(updated)
+    .await
 }
 
 fn batch() -> String {
@@ -515,69 +521,78 @@ async fn absent(circle: u64, ids: Vec<u64>) -> laravel::Result<Vec<u64>> {
 
 /// Adds several friends at once. Anybody who is not a friend is left out.
 pub async fn add(owner: u64, id: u64, ids: &[u64], confirmed: bool) -> laravel::Result<Outcome> {
-    db::transaction(async |_| {
-        let Some(circle) = find(owner, id).await? else {
-            return Ok(Outcome::NotFound);
-        };
-        let newcomers = absent(id, friends_among(owner, ids).await?).await?;
-        if !newcomers.is_empty() && !circle.restricted && !confirmed {
-            return Ok(Outcome::Needs(Warning::Newcomers));
-        }
-        let batch = batch();
-        for member in &newcomers {
-            put(id, *member, &batch, false).await?;
-        }
+    shared::then_changed(Source::Graph, async {
+        db::transaction(async |_| {
+            let Some(circle) = find(owner, id).await? else {
+                return Ok(Outcome::NotFound);
+            };
+            let newcomers = absent(id, friends_among(owner, ids).await?).await?;
+            if !newcomers.is_empty() && !circle.restricted && !confirmed {
+                return Ok(Outcome::Needs(Warning::Newcomers));
+            }
+            let batch = batch();
+            for member in &newcomers {
+                put(id, *member, &batch, false).await?;
+            }
 
-        Ok(Outcome::Done(id))
+            Ok(Outcome::Done(id))
+        })
+        .await
     })
     .await
 }
 
 pub async fn remove(owner: u64, id: u64, ids: &[u64], confirmed: bool) -> laravel::Result<Outcome> {
-    db::transaction(async |_| {
-        let Some(circle) = find(owner, id).await? else {
-            return Ok(Outcome::NotFound);
-        };
-        let leaving = present(id, ids).await?;
-        if circle.restricted && !leaving.is_empty() && !confirmed {
-            return Ok(Outcome::Needs(Warning::Unrestricts));
-        }
-        let batch = batch();
-        for member in &leaving {
-            take(&circle, *member, &batch, false).await?;
-        }
+    shared::then_changed(Source::Graph, async {
+        db::transaction(async |_| {
+            let Some(circle) = find(owner, id).await? else {
+                return Ok(Outcome::NotFound);
+            };
+            let leaving = present(id, ids).await?;
+            if circle.restricted && !leaving.is_empty() && !confirmed {
+                return Ok(Outcome::Needs(Warning::Unrestricts));
+            }
+            let batch = batch();
+            for member in &leaving {
+                take(&circle, *member, &batch, false).await?;
+            }
 
-        Ok(Outcome::Done(id))
+            Ok(Outcome::Done(id))
+        })
+        .await
     })
     .await
 }
 
 /// Moves members from one circle to another, as one action.
 pub async fn transfer(owner: u64, from: u64, to: u64, ids: &[u64], confirmed: bool) -> laravel::Result<Outcome> {
-    db::transaction(async |_| {
-        let (Some(source), Some(target)) = (find(owner, from).await?, find(owner, to).await?) else {
-            return Ok(Outcome::NotFound);
-        };
-        if from == to {
-            return Ok(Outcome::Done(to));
-        }
-        let moving = present(from, ids).await?;
-        if !confirmed && !moving.is_empty() && !target.restricted {
-            if source.restricted {
-                return Ok(Outcome::Needs(Warning::Unrestricts));
+    shared::then_changed(Source::Graph, async {
+        db::transaction(async |_| {
+            let (Some(source), Some(target)) = (find(owner, from).await?, find(owner, to).await?) else {
+                return Ok(Outcome::NotFound);
+            };
+            if from == to {
+                return Ok(Outcome::Done(to));
             }
-            if !absent(to, moving.clone()).await?.is_empty() {
-                return Ok(Outcome::Needs(Warning::Newcomers));
+            let moving = present(from, ids).await?;
+            if !confirmed && !moving.is_empty() && !target.restricted {
+                if source.restricted {
+                    return Ok(Outcome::Needs(Warning::Unrestricts));
+                }
+                if !absent(to, moving.clone()).await?.is_empty() {
+                    return Ok(Outcome::Needs(Warning::Newcomers));
+                }
             }
-        }
-        let batch = batch();
-        for member in &moving {
-            // Joining first, so that somebody kept restricted is never free in between.
-            put(to, *member, &batch, false).await?;
-            take(&source, *member, &batch, false).await?;
-        }
+            let batch = batch();
+            for member in &moving {
+                // Joining first, so that somebody kept restricted is never free in between.
+                put(to, *member, &batch, false).await?;
+                take(&source, *member, &batch, false).await?;
+            }
 
-        Ok(Outcome::Done(to))
+            Ok(Outcome::Done(to))
+        })
+        .await
     })
     .await
 }
@@ -602,50 +617,53 @@ pub async fn combine(
     second: Option<u64>,
     name: &str,
 ) -> laravel::Result<Outcome> {
-    let made = db::transaction(async |_| {
-        let Some(source) = find(owner, first).await? else {
-            return Ok(Outcome::NotFound);
-        };
-        let mut chosen = snapshot(owner, first).await?.unwrap_or_default();
-        if how != Combine::Copy {
-            let Some(second) = second else {
+    shared::then_changed(Source::Graph, async {
+        let made = db::transaction(async |_| {
+            let Some(source) = find(owner, first).await? else {
                 return Ok(Outcome::NotFound);
             };
-            let Some(other) = snapshot(owner, second).await? else {
-                return Ok(Outcome::NotFound);
-            };
-            match how {
-                Combine::Union => chosen.extend(other),
-                _ => chosen.retain(|id| !other.contains(id)),
+            let mut chosen = snapshot(owner, first).await?.unwrap_or_default();
+            if how != Combine::Copy {
+                let Some(second) = second else {
+                    return Ok(Outcome::NotFound);
+                };
+                let Some(other) = snapshot(owner, second).await? else {
+                    return Ok(Outcome::NotFound);
+                };
+                match how {
+                    Combine::Union => chosen.extend(other),
+                    _ => chosen.retain(|id| !other.contains(id)),
+                }
             }
-        }
-        chosen.sort_unstable();
-        chosen.dedup();
-        if let Some(refused) = room(owner, name.trim()).await? {
-            return Ok(refused);
-        }
-        let circle = insert_circle(
-            owner,
-            Details {
-                name: name.to_owned(),
-                color: source.color,
-                symbol: source.symbol,
-                restricted: false,
-                include_new_friends: false,
-                pinned: false,
-            },
-        )
-        .await?;
-        let batch = batch();
-        for member in chosen {
-            put(circle.id, member, &batch, false).await?;
-        }
+            chosen.sort_unstable();
+            chosen.dedup();
+            if let Some(refused) = room(owner, name.trim()).await? {
+                return Ok(refused);
+            }
+            let circle = insert_circle(
+                owner,
+                Details {
+                    name: name.to_owned(),
+                    color: source.color,
+                    symbol: source.symbol,
+                    restricted: false,
+                    include_new_friends: false,
+                    pinned: false,
+                },
+            )
+            .await?;
+            let batch = batch();
+            for member in chosen {
+                put(circle.id, member, &batch, false).await?;
+            }
 
-        Ok(Outcome::Done(circle.id))
+            Ok(Outcome::Done(circle.id))
+        })
+        .await;
+
+        taken_on_race(made)
     })
-    .await;
-
-    taken_on_race(made)
+    .await
 }
 
 #[derive(Debug, Serialize)]
@@ -744,61 +762,64 @@ pub async fn undoable(circle: u64) -> laravel::Result<Option<String>> {
 /// Takes back the last action on a circle, in every circle it touched. `asked` names it, so
 /// that asking twice never takes back the one before. Friendships that ended stay ended.
 pub async fn reverse(owner: u64, id: u64, asked: &str, confirmed: bool) -> laravel::Result<Outcome> {
-    db::transaction(async |_| {
-        if find(owner, id).await?.is_none() {
-            return Ok(Outcome::NotFound);
-        }
-        if undoable(id).await?.as_deref() != Some(asked) {
-            return Ok(Outcome::Done(id));
-        }
-        let changes = CircleChange::query()
-            .filter(CircleChange::batch.eq(asked))
-            .filter(CircleChange::reverted.eq(false))
-            .order_by(CircleChange::id.desc())
-            .get()
+    shared::then_changed(Source::Graph, async {
+        db::transaction(async |_| {
+            if find(owner, id).await?.is_none() {
+                return Ok(Outcome::NotFound);
+            }
+            if undoable(id).await?.as_deref() != Some(asked) {
+                return Ok(Outcome::Done(id));
+            }
+            let changes = CircleChange::query()
+                .filter(CircleChange::batch.eq(asked))
+                .filter(CircleChange::reverted.eq(false))
+                .order_by(CircleChange::id.desc())
+                .get()
+                .await?;
+            let owned = of(owner).await?;
+            let circle_of = |id: u64| owned.iter().find(|circle| circle.id == id);
+            if !confirmed {
+                for change in changes.iter() {
+                    let Some(circle) = circle_of(change.circle_id) else {
+                        continue;
+                    };
+                    match change.action {
+                        CircleAction::Added if circle.restricted => {
+                            return Ok(Outcome::Needs(Warning::Unrestricts));
+                        }
+                        CircleAction::Removed if !circle.restricted => {
+                            return Ok(Outcome::Needs(Warning::Newcomers));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            let batch = batch();
+            // Members are put back before they are taken off, so that a move back through a
+            // restricted circle frees nobody in between.
+            for action in [CircleAction::Removed, CircleAction::Added] {
+                for change in changes.iter().filter(|change| change.action == action) {
+                    let Some(circle) = circle_of(change.circle_id) else {
+                        continue;
+                    };
+                    if action == CircleAction::Removed {
+                        if !friends_among(owner, &[change.member_id]).await?.is_empty() {
+                            put(circle.id, change.member_id, &batch, false).await?;
+                        }
+                    } else {
+                        take(circle, change.member_id, &batch, false).await?;
+                    }
+                }
+            }
+            // Neither the action nor its undoing is offered again.
+            update!(CircleChange::query().filter(CircleChange::batch.is_in([asked.to_owned(), batch])) {
+                reverted: true,
+            })
             .await?;
-        let owned = of(owner).await?;
-        let circle_of = |id: u64| owned.iter().find(|circle| circle.id == id);
-        if !confirmed {
-            for change in changes.iter() {
-                let Some(circle) = circle_of(change.circle_id) else {
-                    continue;
-                };
-                match change.action {
-                    CircleAction::Added if circle.restricted => {
-                        return Ok(Outcome::Needs(Warning::Unrestricts));
-                    }
-                    CircleAction::Removed if !circle.restricted => {
-                        return Ok(Outcome::Needs(Warning::Newcomers));
-                    }
-                    _ => {}
-                }
-            }
-        }
-        let batch = batch();
-        // Members are put back before they are taken off, so that a move back through a
-        // restricted circle frees nobody in between.
-        for action in [CircleAction::Removed, CircleAction::Added] {
-            for change in changes.iter().filter(|change| change.action == action) {
-                let Some(circle) = circle_of(change.circle_id) else {
-                    continue;
-                };
-                if action == CircleAction::Removed {
-                    if !friends_among(owner, &[change.member_id]).await?.is_empty() {
-                        put(circle.id, change.member_id, &batch, false).await?;
-                    }
-                } else {
-                    take(circle, change.member_id, &batch, false).await?;
-                }
-            }
-        }
-        // Neither the action nor its undoing is offered again.
-        update!(CircleChange::query().filter(CircleChange::batch.is_in([asked.to_owned(), batch])) {
-            reverted: true,
-        })
-        .await?;
 
-        Ok(Outcome::Done(id))
+            Ok(Outcome::Done(id))
+        })
+        .await
     })
     .await
 }
@@ -827,36 +848,39 @@ pub async fn usage(owner: u64, circle: &Circle) -> laravel::Result<Vec<&'static 
 /// Deletes a circle. Rules that name it take `replacement` instead, or lose the permission it
 /// gave while keeping its exclusions.
 pub async fn delete(owner: u64, id: u64, replacement: Option<u64>, confirmed: bool) -> laravel::Result<Outcome> {
-    db::transaction(async |_| {
-        let Some(circle) = find(owner, id).await? else {
-            return Ok(Outcome::NotFound);
-        };
-        if let Some(other) = replacement
-            && (other == id || find(owner, other).await?.is_none())
-        {
-            return Ok(Outcome::NotFound);
-        }
-        if !confirmed {
-            if circle.restricted && !members(owner, id).await?.is_empty() {
-                return Ok(Outcome::Needs(Warning::Unrestricts));
-            }
-            // Whoever only the replacement holds gets what this circle was given.
+    shared::then_changed(Source::Graph, async {
+        db::transaction(async |_| {
+            let Some(circle) = find(owner, id).await? else {
+                return Ok(Outcome::NotFound);
+            };
             if let Some(other) = replacement
-                && !lists::used_in(owner, id).await?.is_empty()
-                && !people(
-                    owner,
-                    col("users.id").is_in(members_of(other)) & !col("users.id").is_in(members_of(id)),
-                )
-                .await?
-                .is_empty()
+                && (other == id || find(owner, other).await?.is_none())
             {
-                return Ok(Outcome::Needs(Warning::Newcomers));
+                return Ok(Outcome::NotFound);
             }
-        }
-        lists::on_list_deleted(owner, id, replacement).await?;
-        circle.delete().await?;
+            if !confirmed {
+                if circle.restricted && !members(owner, id).await?.is_empty() {
+                    return Ok(Outcome::Needs(Warning::Unrestricts));
+                }
+                // Whoever only the replacement holds gets what this circle was given.
+                if let Some(other) = replacement
+                    && !lists::used_in(owner, id).await?.is_empty()
+                    && !people(
+                        owner,
+                        col("users.id").is_in(members_of(other)) & !col("users.id").is_in(members_of(id)),
+                    )
+                    .await?
+                    .is_empty()
+                {
+                    return Ok(Outcome::Needs(Warning::Newcomers));
+                }
+            }
+            lists::on_list_deleted(owner, id, replacement).await?;
+            circle.delete().await?;
 
-        Ok(Outcome::Done(id))
+            Ok(Outcome::Done(id))
+        })
+        .await
     })
     .await
 }

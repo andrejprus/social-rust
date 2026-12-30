@@ -147,58 +147,61 @@ async fn obstacle(sender: u64, recipient: u64) -> laravel::Result<Option<Sent>> 
 }
 
 pub async fn send(sender: &User, recipient: u64, intro: Option<String>) -> laravel::Result<Sent> {
-    if sender.id == recipient {
-        return Ok(Sent::Yourself);
-    }
-    let (Some(user), Some(profile)) = (User::find(recipient).await?, profiles::find(recipient).await?) else {
-        return Ok(Sent::NotFound);
-    };
-    if profiles::card_for(&user, &profile, Some(sender.id)).await?.is_none() {
-        return Ok(Sent::NotFound);
-    }
-    if !accounts::is_visible(sender) {
-        return Ok(Sent::Unavailable);
-    }
-    let found = obstacle(sender.id, recipient).await?;
-    if matches!(found, Some(Sent::AlreadyFriends | Sent::AlreadyAsked | Sent::TheyAsked)) {
-        return Ok(found.expect("matched above"));
-    }
-    // Every further attempt counts, refused ones too: rows are reused and would not.
-    let limit = Limit::per(
-        laravel::config().section::<FriendsConfig>().burst_per_hour,
-        60.minutes(),
-    );
-    if rate_limit::attempt(&format!("friend-requests:{}", sender.id), limit)
-        .await?
-        .is_err()
-    {
-        tracing::warn!(user = sender.id, "friend requests sent unusually fast");
-        MassFriendRequests { user: sender.id }.dispatch().await?;
-
-        return Ok(Sent::TooFast);
-    }
-    if let Some(found) = found {
-        return Ok(found);
-    }
-    let waiting = FriendRequest::query()
-        .filter(FriendRequest::requester_id.eq(sender.id))
-        .filter(open())
-        .count()
-        .await?;
-    if waiting >= laravel::config().section::<FriendsConfig>().pending_limit {
-        return Ok(Sent::TooManyPending);
-    }
-    let sender = sender.id;
-    let intro = intro.map(|text| text.trim().to_owned()).filter(|text| !text.is_empty());
-    let written = db::transaction(async |_| write(sender, recipient, intro).await).await;
-
-    match written {
-        // Both asked in the same moment; whoever came second finds the other's request.
-        Err(error) if db::is_unique_violation(&error) => {
-            Ok(obstacle(sender, recipient).await?.unwrap_or(Sent::Unavailable))
+    shared::then_changed(Source::Graph, async {
+        if sender.id == recipient {
+            return Ok(Sent::Yourself);
         }
-        other => other,
-    }
+        let (Some(user), Some(profile)) = (User::find(recipient).await?, profiles::find(recipient).await?) else {
+            return Ok(Sent::NotFound);
+        };
+        if profiles::card_for(&user, &profile, Some(sender.id)).await?.is_none() {
+            return Ok(Sent::NotFound);
+        }
+        if !accounts::is_visible(sender) {
+            return Ok(Sent::Unavailable);
+        }
+        let found = obstacle(sender.id, recipient).await?;
+        if matches!(found, Some(Sent::AlreadyFriends | Sent::AlreadyAsked | Sent::TheyAsked)) {
+            return Ok(found.expect("matched above"));
+        }
+        // Every further attempt counts, refused ones too: rows are reused and would not.
+        let limit = Limit::per(
+            laravel::config().section::<FriendsConfig>().burst_per_hour,
+            60.minutes(),
+        );
+        if rate_limit::attempt(&format!("friend-requests:{}", sender.id), limit)
+            .await?
+            .is_err()
+        {
+            tracing::warn!(user = sender.id, "friend requests sent unusually fast");
+            MassFriendRequests { user: sender.id }.dispatch().await?;
+
+            return Ok(Sent::TooFast);
+        }
+        if let Some(found) = found {
+            return Ok(found);
+        }
+        let waiting = FriendRequest::query()
+            .filter(FriendRequest::requester_id.eq(sender.id))
+            .filter(open())
+            .count()
+            .await?;
+        if waiting >= laravel::config().section::<FriendsConfig>().pending_limit {
+            return Ok(Sent::TooManyPending);
+        }
+        let sender = sender.id;
+        let intro = intro.map(|text| text.trim().to_owned()).filter(|text| !text.is_empty());
+        let written = db::transaction(async |_| write(sender, recipient, intro).await).await;
+
+        match written {
+            // Both asked in the same moment; whoever came second finds the other's request.
+            Err(error) if db::is_unique_violation(&error) => {
+                Ok(obstacle(sender, recipient).await?.unwrap_or(Sent::Unavailable))
+            }
+            other => other,
+        }
+    })
+    .await
 }
 
 async fn write(sender: u64, recipient: u64, intro: Option<String>) -> laravel::Result<Sent> {
@@ -261,77 +264,84 @@ async fn incoming_row(recipient: u64, id: u64) -> laravel::Result<Option<FriendR
 
 /// Accepts, after asking again whether the two may still be friends.
 pub async fn accept(user: &User, id: u64) -> laravel::Result<Answer> {
-    let outcome = db::transaction(async |_| {
-        let Some(row) = incoming_row(user.id, id).await? else {
-            return Ok(Answer::NotFound);
-        };
-        // Sent twice.
-        if row.status == RequestStatus::Accepted && friends::are_friends(user.id, row.requester_id).await? {
-            return Ok(Answer::Done);
-        }
-        if !is_open(&row) {
-            return Ok(Answer::Gone);
-        }
-        let other = User::find(row.requester_id).await?;
-        let allowed = accounts::is_visible(user)
-            && other.as_ref().is_some_and(accounts::is_visible)
-            && !blocking::between(user.id, row.requester_id).await?;
-        if !allowed {
-            return Ok(Answer::Gone);
-        }
-        let source = if mutual_count(user.id, row.requester_id).await? > 0 {
-            FriendshipSource::MutualFriends
-        } else {
-            FriendshipSource::Profile
-        };
-        let changed = update!(
-            FriendRequest::query()
-                .filter(FriendRequest::id.eq(id) & FriendRequest::recipient_id.eq(user.id))
-                .filter(open()) {
-                status: RequestStatus::Accepted,
-                decided_at: Some(now()),
-                snoozed_until: None::<Date>,
+    shared::then_changed(Source::Graph, async {
+        let outcome = db::transaction(async |_| {
+            let Some(row) = incoming_row(user.id, id).await? else {
+                return Ok(Answer::NotFound);
+            };
+            // Sent twice.
+            if row.status == RequestStatus::Accepted && friends::are_friends(user.id, row.requester_id).await? {
+                return Ok(Answer::Done);
             }
-        )
-        .await?;
-        if changed == 0 {
-            return Ok(Answer::Gone);
+            if !is_open(&row) {
+                return Ok(Answer::Gone);
+            }
+            let other = User::find(row.requester_id).await?;
+            let allowed = accounts::is_visible(user)
+                && other.as_ref().is_some_and(accounts::is_visible)
+                && !blocking::between(user.id, row.requester_id).await?;
+            if !allowed {
+                return Ok(Answer::Gone);
+            }
+            let source = if mutual_count(user.id, row.requester_id).await? > 0 {
+                FriendshipSource::MutualFriends
+            } else {
+                FriendshipSource::Profile
+            };
+            let changed = update!(
+                FriendRequest::query()
+                    .filter(FriendRequest::id.eq(id) & FriendRequest::recipient_id.eq(user.id))
+                    .filter(open()) {
+                    status: RequestStatus::Accepted,
+                    decided_at: Some(now()),
+                    snoozed_until: None::<Date>,
+                }
+            )
+            .await?;
+            if changed == 0 {
+                return Ok(Answer::Gone);
+            }
+            befriend(row.requester_id, user.id, source).await?;
+
+            Ok(Answer::Done)
+        })
+        .await;
+
+        match outcome {
+            Err(error) if db::is_unique_violation(&error) => Ok(Answer::Done),
+            other => other,
         }
-        befriend(row.requester_id, user.id, source).await?;
-
-        Ok(Answer::Done)
     })
-    .await;
-
-    match outcome {
-        Err(error) if db::is_unique_violation(&error) => Ok(Answer::Done),
-        other => other,
-    }
+    .await
 }
 
 /// Declines without telling and without counting anything against the sender. With `forbid`
 /// they cannot ask again until the owner takes that back.
 pub async fn decline(user: u64, id: u64, forbid: bool) -> laravel::Result<Answer> {
-    db::transaction(async |_| {
-        let Some(mut row) = incoming_row(user, id).await? else {
-            return Ok(Answer::NotFound);
-        };
-        if forbid {
-            let mut pref = friends::pref_row(user, row.requester_id).await?;
-            update!(pref { refuses_requests: true }).await?;
-        }
-        if is_open(&row) {
-            let pause = now() + (i64::from(laravel::config().section::<FriendsConfig>().cooldown_days) * 24).hours();
-            update!(row {
-                status: RequestStatus::Declined,
-                decided_at: Some(now()),
-                snoozed_until: None::<Date>,
-                cooldown_until: Some(pause),
-            })
-            .await?;
-        }
+    shared::then_changed(Source::Graph, async {
+        db::transaction(async |_| {
+            let Some(mut row) = incoming_row(user, id).await? else {
+                return Ok(Answer::NotFound);
+            };
+            if forbid {
+                let mut pref = friends::pref_row(user, row.requester_id).await?;
+                update!(pref { refuses_requests: true }).await?;
+            }
+            if is_open(&row) {
+                let pause =
+                    now() + (i64::from(laravel::config().section::<FriendsConfig>().cooldown_days) * 24).hours();
+                update!(row {
+                    status: RequestStatus::Declined,
+                    decided_at: Some(now()),
+                    snoozed_until: None::<Date>,
+                    cooldown_until: Some(pause),
+                })
+                .await?;
+            }
 
-        Ok(Answer::Done)
+            Ok(Answer::Done)
+        })
+        .await
     })
     .await
 }
@@ -339,25 +349,28 @@ pub async fn decline(user: u64, id: u64, forbid: bool) -> laravel::Result<Answer
 /// Takes back one's own request. Answered the same whatever became of it, so that asking to
 /// cancel tells nothing about a decline.
 pub async fn cancel(user: u64, id: u64) -> laravel::Result<Answer> {
-    let row = FriendRequest::query()
-        .filter(FriendRequest::id.eq(id) & FriendRequest::requester_id.eq(user))
-        .first()
+    shared::then_changed(Source::Graph, async {
+        let row = FriendRequest::query()
+            .filter(FriendRequest::id.eq(id) & FriendRequest::requester_id.eq(user))
+            .first()
+            .await?;
+        let Some(row) = row else {
+            return Ok(Answer::NotFound);
+        };
+        update!(
+            FriendRequest::query()
+                .filter(FriendRequest::id.eq(row.id) & FriendRequest::requester_id.eq(user))
+                .filter(col("friend_requests.status").eq("pending")) {
+                status: RequestStatus::Cancelled,
+                decided_at: Some(now()),
+                snoozed_until: None::<Date>,
+            }
+        )
         .await?;
-    let Some(row) = row else {
-        return Ok(Answer::NotFound);
-    };
-    update!(
-        FriendRequest::query()
-            .filter(FriendRequest::id.eq(row.id) & FriendRequest::requester_id.eq(user))
-            .filter(col("friend_requests.status").eq("pending")) {
-            status: RequestStatus::Cancelled,
-            decided_at: Some(now()),
-            snoozed_until: None::<Date>,
-        }
-    )
-    .await?;
 
-    Ok(Answer::Done)
+        Ok(Answer::Done)
+    })
+    .await
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -370,18 +383,21 @@ pub enum Snooze {
 
 /// Puts the decision off until a day, or with `None` brings the request back.
 pub async fn snooze(user: u64, id: u64, until: Option<Date>) -> laravel::Result<Snooze> {
-    let Some(mut row) = incoming_row(user, id).await?.filter(is_open) else {
-        return Ok(Snooze::NotFound);
-    };
-    if let Some(day) = until {
-        let last = row.expires_at.in_tz("UTC")?.date();
-        if day <= today() || day > last {
-            return Ok(Snooze::BadDate);
+    shared::then_changed(Source::Graph, async {
+        let Some(mut row) = incoming_row(user, id).await?.filter(is_open) else {
+            return Ok(Snooze::NotFound);
+        };
+        if let Some(day) = until {
+            let last = row.expires_at.in_tz("UTC")?.date();
+            if day <= today() || day > last {
+                return Ok(Snooze::BadDate);
+            }
         }
-    }
-    update!(row { snoozed_until: until }).await?;
+        update!(row { snoozed_until: until }).await?;
 
-    Ok(Snooze::Done)
+        Ok(Snooze::Done)
+    })
+    .await
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -651,13 +667,16 @@ pub async fn relationship(viewer: u64, owner: u64) -> laravel::Result<Relationsh
 
 /// Marks what has lapsed. Lists and answers already ignore it, so this is only tidying.
 pub async fn expire() -> laravel::Result<u64> {
-    update!(
-        FriendRequest::query()
-            .filter(col("friend_requests.status").eq("pending"))
-            .filter(col("friend_requests.expires_at").le(now())) {
-            status: RequestStatus::Expired,
-            snoozed_until: None::<Date>,
-        }
-    )
+    shared::then_changed(Source::Graph, async {
+        update!(
+            FriendRequest::query()
+                .filter(col("friend_requests.status").eq("pending"))
+                .filter(col("friend_requests.expires_at").le(now())) {
+                status: RequestStatus::Expired,
+                snoozed_until: None::<Date>,
+            }
+        )
+        .await
+    })
     .await
 }

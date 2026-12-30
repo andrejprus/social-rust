@@ -21,7 +21,7 @@ fn changes_something(request: &Request) -> bool {
 /// whatever the outcome: a refused request may have changed a part.
 #[middleware]
 pub async fn refresh_own_choices(guard: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
-    let passing = PASSING.iter().any(|path| request.path().starts_with(path));
+    let passing = PASSING.contains(&request.path());
     let user = match changes_something(&request) && !passing {
         true => guard.user().await?.map(|user| user.id),
         false => None,

@@ -199,12 +199,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.08**
+**Current version 04.09**
 
 ### 2026-12-30
 
 #### Setup
 
+- **04.09** · Counts of your own feed sets follow at once after marking posts as read
 - **04.08** · Changes of blocks, friend requests and friendships are limited per minute
 - **04.07** · Sending the same privacy, post, draft, schedule or vote form twice at once runs one after the other
 - **04.06** · Pages that show counts, feed choices, reaction and poll numbers and link cards load them from a short-lived cache that follows every change

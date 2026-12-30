@@ -11,6 +11,7 @@ use super::{PersonSummary, are_friends, befriend, pair, summary};
 use crate::config::friends::FriendsConfig;
 use crate::domain::privacy::policy;
 use crate::domain::privacy::profile::may_see_card;
+use crate::domain::shared::{self, Source};
 use crate::domain::{accounts, blocking};
 use crate::models::{
     FriendRequest, FriendshipSource, Introduction, IntroductionStatus, RequestStatus, User, WhoCanRequest,
@@ -74,79 +75,82 @@ async fn open_to(one: u64, other: u64) -> laravel::Result<bool> {
 }
 
 pub async fn introduce(introducer: u64, one: u64, other: u64) -> laravel::Result<Introduced> {
-    if one == other || !are_friends(introducer, one).await? || !are_friends(introducer, other).await? {
-        return Ok(Introduced::NotFriends);
-    }
-    if are_friends(one, other).await? {
-        // Said only to somebody who could read it off a friend list anyway.
-        let shown = policy::may_see_friend_list(one, Some(introducer)).await?
-            || policy::may_see_friend_list(other, Some(introducer)).await?;
-        return Ok(if shown {
-            Introduced::AlreadyFriends
-        } else {
-            Introduced::Unavailable
-        });
-    }
-    let allowed = available(one).await?
-        && available(other).await?
-        && acquainted(one, other).await?
-        && blocking::request_allowed(one, other).await?
-        && open_to(one, other).await?
-        && open_to(other, one).await?;
-    if !allowed {
-        return Ok(Introduced::Unavailable);
-    }
-    let limit = Limit::per(PER_HOUR, 60.minutes());
-    if rate_limit::attempt(&format!("introductions:{introducer}"), limit)
-        .await?
-        .is_err()
-    {
-        return Ok(Introduced::Unavailable);
-    }
-    let days = laravel::config().section::<FriendsConfig>().introduction_days;
-    let cooldown = laravel::config().section::<FriendsConfig>().cooldown_days;
-    let expires = now() + (i64::from(days) * 24).hours();
-    let pause = (i64::from(cooldown) * 24).hours();
-    let written = db::transaction(async |_| {
-        let (first, second) = pair(one, other);
-        match of_pair(one, other).await? {
-            // Already on its way.
-            Some(row) if is_open(&row) => Ok(Introduced::Done),
-            Some(row) if row.status == IntroductionStatus::Declined && row.updated_at + pause > now() => {
-                Ok(Introduced::Unavailable)
-            }
-            Some(mut row) => {
-                update!(row {
-                    introducer_id: introducer,
-                    first_answer: None::<bool>,
-                    second_answer: None::<bool>,
-                    status: IntroductionStatus::Open,
-                    expires_at: expires,
-                })
-                .await?;
+    shared::then_changed(Source::Graph, async {
+        if one == other || !are_friends(introducer, one).await? || !are_friends(introducer, other).await? {
+            return Ok(Introduced::NotFriends);
+        }
+        if are_friends(one, other).await? {
+            // Said only to somebody who could read it off a friend list anyway.
+            let shown = policy::may_see_friend_list(one, Some(introducer)).await?
+                || policy::may_see_friend_list(other, Some(introducer)).await?;
+            return Ok(if shown {
+                Introduced::AlreadyFriends
+            } else {
+                Introduced::Unavailable
+            });
+        }
+        let allowed = available(one).await?
+            && available(other).await?
+            && acquainted(one, other).await?
+            && blocking::request_allowed(one, other).await?
+            && open_to(one, other).await?
+            && open_to(other, one).await?;
+        if !allowed {
+            return Ok(Introduced::Unavailable);
+        }
+        let limit = Limit::per(PER_HOUR, 60.minutes());
+        if rate_limit::attempt(&format!("introductions:{introducer}"), limit)
+            .await?
+            .is_err()
+        {
+            return Ok(Introduced::Unavailable);
+        }
+        let days = laravel::config().section::<FriendsConfig>().introduction_days;
+        let cooldown = laravel::config().section::<FriendsConfig>().cooldown_days;
+        let expires = now() + (i64::from(days) * 24).hours();
+        let pause = (i64::from(cooldown) * 24).hours();
+        let written = db::transaction(async |_| {
+            let (first, second) = pair(one, other);
+            match of_pair(one, other).await? {
+                // Already on its way.
+                Some(row) if is_open(&row) => Ok(Introduced::Done),
+                Some(row) if row.status == IntroductionStatus::Declined && row.updated_at + pause > now() => {
+                    Ok(Introduced::Unavailable)
+                }
+                Some(mut row) => {
+                    update!(row {
+                        introducer_id: introducer,
+                        first_answer: None::<bool>,
+                        second_answer: None::<bool>,
+                        status: IntroductionStatus::Open,
+                        expires_at: expires,
+                    })
+                    .await?;
 
-                Ok(Introduced::Done)
-            }
-            None => {
-                create!(Introduction {
-                    introducer_id: introducer,
-                    first_id: first,
-                    second_id: second,
-                    status: IntroductionStatus::Open,
-                    expires_at: expires,
-                })
-                .await?;
+                    Ok(Introduced::Done)
+                }
+                None => {
+                    create!(Introduction {
+                        introducer_id: introducer,
+                        first_id: first,
+                        second_id: second,
+                        status: IntroductionStatus::Open,
+                        expires_at: expires,
+                    })
+                    .await?;
 
-                Ok(Introduced::Done)
+                    Ok(Introduced::Done)
+                }
             }
+        })
+        .await;
+
+        match written {
+            Err(error) if db::is_unique_violation(&error) => Ok(Introduced::Done),
+            other => other,
         }
     })
-    .await;
-
-    match written {
-        Err(error) if db::is_unique_violation(&error) => Ok(Introduced::Done),
-        other => other,
-    }
+    .await
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,62 +164,65 @@ pub enum Answered {
 
 /// One of the two says yes or no. The friendship starts with the second yes.
 pub async fn answer(user: u64, id: u64, yes: bool) -> laravel::Result<Answered> {
-    db::transaction(async |_| {
-        let row = Introduction::query()
-            .filter(Introduction::id.eq(id))
-            .filter(col("introductions.first_id").eq(user) | col("introductions.second_id").eq(user))
-            .first()
-            .await?;
-        let Some(mut row) = row else {
-            return Ok(Answered::NotFound);
-        };
-        let first = row.first_id == user;
-        let mine = if first { row.first_answer } else { row.second_answer };
-        // Sent twice.
-        if mine == Some(yes) {
-            return Ok(Answered::Done);
-        }
-        if !is_open(&row) {
-            return Ok(Answered::Gone);
-        }
-        let other = if first { row.second_id } else { row.first_id };
-        let theirs = if first { row.second_answer } else { row.first_answer };
-        if first {
+    shared::then_changed(Source::Graph, async {
+        db::transaction(async |_| {
+            let row = Introduction::query()
+                .filter(Introduction::id.eq(id))
+                .filter(col("introductions.first_id").eq(user) | col("introductions.second_id").eq(user))
+                .first()
+                .await?;
+            let Some(mut row) = row else {
+                return Ok(Answered::NotFound);
+            };
+            let first = row.first_id == user;
+            let mine = if first { row.first_answer } else { row.second_answer };
+            // Sent twice.
+            if mine == Some(yes) {
+                return Ok(Answered::Done);
+            }
+            if !is_open(&row) {
+                return Ok(Answered::Gone);
+            }
+            let other = if first { row.second_id } else { row.first_id };
+            let theirs = if first { row.second_answer } else { row.first_answer };
+            if first {
+                update!(row {
+                    first_answer: Some(yes)
+                })
+                .await?;
+            } else {
+                update!(row {
+                    second_answer: Some(yes)
+                })
+                .await?;
+            }
+            if !yes {
+                update!(row {
+                    status: IntroductionStatus::Declined
+                })
+                .await?;
+                return Ok(Answered::Done);
+            }
+            if theirs != Some(true) {
+                return Ok(Answered::Done);
+            }
+            if !available(user).await? || !available(other).await? || blocking::between(user, other).await? {
+                update!(row {
+                    status: IntroductionStatus::Cancelled
+                })
+                .await?;
+                return Ok(Answered::Gone);
+            }
             update!(row {
-                first_answer: Some(yes)
+                status: IntroductionStatus::Accepted
             })
             .await?;
-        } else {
-            update!(row {
-                second_answer: Some(yes)
-            })
-            .await?;
-        }
-        if !yes {
-            update!(row {
-                status: IntroductionStatus::Declined
-            })
-            .await?;
-            return Ok(Answered::Done);
-        }
-        if theirs != Some(true) {
-            return Ok(Answered::Done);
-        }
-        if !available(user).await? || !available(other).await? || blocking::between(user, other).await? {
-            update!(row {
-                status: IntroductionStatus::Cancelled
-            })
-            .await?;
-            return Ok(Answered::Gone);
-        }
-        update!(row {
-            status: IntroductionStatus::Accepted
-        })
-        .await?;
-        settle_request(user, other).await?;
-        befriend(user, other, FriendshipSource::Introduction).await?;
+            settle_request(user, other).await?;
+            befriend(user, other, FriendshipSource::Introduction).await?;
 
-        Ok(Answered::Done)
+            Ok(Answered::Done)
+        })
+        .await
     })
     .await
 }
