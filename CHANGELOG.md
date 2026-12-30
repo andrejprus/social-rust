@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 05.04**
+**Current version 05.05**
 
 ## 2026-12-30
 
 ### Feed
 
+- **05.05** · Why is it here now works for a post that has just counted as read, and tells its place as of the page you are looking at
 - **05.04** · Each feed tab now remembers its own place to continue from
 - **05.03** · Show more stays on the tab you are reading, even after another tab was chosen elsewhere
 - **05.02** · Show more no longer skips or repeats posts after your rules, mutes, favourites or close friends change, and jumping to a day stays within the posts you are reading

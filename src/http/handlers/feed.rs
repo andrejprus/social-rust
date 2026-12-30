@@ -56,6 +56,8 @@ pub struct Reading {
     fresh: Option<String>,
     /// The kept list an explanation is asked about.
     window: Option<String>,
+    /// The moment the page an explanation is asked from was read at, in microseconds.
+    slice: Option<String>,
 }
 
 impl Reading {
@@ -477,7 +479,9 @@ pub async fn explain(
     Params(post): Params<String>,
     Query(reading): Query<Reading>,
 ) -> laravel::Result<Json<Value>> {
-    let filters = reading.filters();
+    let mut filters = reading.filters();
+    // The card being asked about counts as read by now, and it is still on the page.
+    filters.read.clear();
     let set = chosen(user.id, &filters.set).await?;
     let tab = asked_tab(reading.tab.as_deref(), set.as_ref());
     let settings = prefs::cached_settings(user.id).await?;
@@ -490,7 +494,20 @@ pub async fn explain(
         Tab::Set => "newest",
         _ => &settings.order_by,
     };
-    let scope = Scope::reading(user.id, rules_apply(&session), set).await?;
+    let mut scope = Scope::reading(user.id, rules_apply(&session), set).await?;
+    // The places are those of the page's own moment, never of a later one.
+    let read_at = match &window {
+        Some(window) => Some(window.slice_at),
+        None => reading
+            .slice
+            .as_deref()
+            .and_then(|slice| slice.parse().ok())
+            .and_then(|slice| laravel::time::Timestamp::from_microsecond(slice).ok())
+            .map(|slice| slice.min(scope.as_of)),
+    };
+    if let Some(slice) = read_at {
+        scope.read_at(slice).await?;
+    }
     let found = ranked::explain(&scope, tab, &filters, &post, order, setup, window.as_ref()).await?;
     let Some(found) = found else {
         laravel::abort!(404);

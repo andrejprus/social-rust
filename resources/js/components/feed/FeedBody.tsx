@@ -170,7 +170,7 @@ export function FeedBody({
                     explainQuery={new URLSearchParams({
                         tab,
                         ...filled({ ...filters }),
-                        ...(slice.list ? { window: slice.list } : {}),
+                        ...(slice.list ? { window: slice.list } : { slice: slice.slice }),
                     }).toString()}
                 />
             )}
