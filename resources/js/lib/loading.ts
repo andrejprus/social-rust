@@ -35,7 +35,7 @@ export function useLatched(busy: boolean) {
     return shown;
 }
 
-export type Shape = 'form' | 'list' | 'post' | 'profile' | 'thread';
+export type Shape = 'form' | 'list' | 'post' | 'profile' | 'thread' | 'codes';
 
 /** The layout of the page at `path`, for the placeholder shown while it loads. */
 export function shapeOf(path: string): Shape {

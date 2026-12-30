@@ -59,13 +59,16 @@ pub async fn show(user: Authenticated<User>, two_factor: TwoFactor<User>) -> lar
         None => None,
     };
 
-    let recovery_codes = user.two_factor.as_ref().map(|credentials| credentials.recovery_codes());
+    let credentials = user.two_factor.clone();
 
     Ok(inertia::render(
         "Settings/TwoFactor",
         props! {
             setup => setup,
-            recoveryCodes => recovery_codes,
+            // Only when the page asks for them by name, so no ordinary visit carries them.
+            "recoveryCodes" => inertia::optional(async move || {
+                credentials.map(|credentials| credentials.recovery_codes().to_vec())
+            }),
         },
     ))
 }

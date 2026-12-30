@@ -199,12 +199,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.29**
+**Current version 04.31**
 
 ### 2026-12-30
 
 #### Authentication
 
+- **04.31** · The second step at log in has its own recovery code mode and opens a number keyboard for app codes
+- **04.30** · Recovery codes are only sent to the page when you ask to see them, and can be copied or downloaded
 - **04.29** · You are now mailed when your password is changed, two-factor authentication is turned on or off, new recovery codes are made or a recovery code is used
 - **04.28** · Setting a new password from a reset link no longer holds up other writes while the password is hashed
 - **04.27** · Opening a password reset link while signed in now says who you are signed in as and lets you log out and carry on, instead of silently moving you away

@@ -1,8 +1,10 @@
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
+import { AppIcon } from '../../components/AppIcon';
 import { ConfirmDialog } from '../../components/Dialog';
 import { Form } from '../../components/Form';
+import { Skeleton } from '../../components/Loading';
 import { Button, Field } from '../../components/ui';
 import { useAction } from '../../lib/action';
 import { useT } from '../../lib/i18n';
@@ -10,7 +12,53 @@ import { inSettings } from '../../layouts/frames';
 
 interface Props {
     setup: { qrCode: string; key: string } | null;
-    recoveryCodes: string[] | null;
+    /** Sent only when asked for. */
+    recoveryCodes?: string[] | null;
+}
+
+/** The codes, with ways to keep them that stay on this device. */
+function RecoveryCodes({ codes }: { codes: string[] }) {
+    const t = useT();
+    const [result, setResult] = useState<'two_factor.codes_copied' | 'two_factor.codes_copy_failed' | null>(null);
+    const text = `${codes.join('\n')}\n`;
+
+    const copy = () =>
+        Promise.resolve()
+            .then(() => navigator.clipboard.writeText(text))
+            .then(
+                () => setResult('two_factor.codes_copied'),
+                () => setResult('two_factor.codes_copy_failed'),
+            );
+    const download = () => {
+        const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'recovery-codes.txt';
+        link.click();
+        URL.revokeObjectURL(url);
+    };
+
+    return (
+        <>
+            <p className="text-sm">{t('two_factor.codes_hint')}</p>
+            <ul className="codes">
+                {codes.map((code) => (
+                    <li key={code}>{code}</li>
+                ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="secondary" icon="copy" onClick={copy}>
+                    {t('two_factor.codes_copy')}
+                </Button>
+                <Button type="button" variant="secondary" icon="download" onClick={download}>
+                    {t('two_factor.codes_download')}
+                </Button>
+            </div>
+            <p role="status" className="muted">
+                {result && t(result)}
+            </p>
+        </>
+    );
 }
 
 export default function TwoFactor({ setup, recoveryCodes }: Props) {
@@ -21,6 +69,21 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
     const [disabling, setDisabling] = useState(false);
     const action = useAction<'enable' | 'cancel' | 'codes' | 'disable'>();
     const options = { preserveScroll: true };
+    const [loading, setLoading] = useState(false);
+
+    const load = () => {
+        setShowCodes(true);
+        router.reload({
+            only: ['recoveryCodes'],
+            onStart: () => setLoading(true),
+            onFinish: () => setLoading(false),
+        });
+    };
+    const hide = () => {
+        setShowCodes(false);
+        // Taken off the page and out of its history entry.
+        router.replaceProp('recoveryCodes', undefined);
+    };
 
     return (
         <>
@@ -56,7 +119,7 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                             onSubmit={() => {
                                 form.post('/settings/two-factor/confirm', {
                                     ...options,
-                                    onSuccess: () => setShowCodes(true),
+                                    onSuccess: load,
                                 });
                             }}
                         >
@@ -93,23 +156,22 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
 
                 {user.twoFactor && (
                     <>
-                        {showCodes && recoveryCodes && (
-                            <>
-                                <p className="text-sm">{t('two_factor.codes_hint')}</p>
-                                <ul className="codes">
-                                    {recoveryCodes.map((code) => (
-                                        <li key={code}>{code}</li>
-                                    ))}
-                                </ul>
-                            </>
-                        )}
+                        {showCodes &&
+                            (loading ? (
+                                <Skeleton shape="codes" />
+                            ) : recoveryCodes ? (
+                                <RecoveryCodes codes={recoveryCodes} />
+                            ) : (
+                                <div role="alert" className="pending field-error">
+                                    <AppIcon name="error" />
+                                    <span>{t('two_factor.codes_failed')}</span>
+                                    <Button type="button" variant="link" icon="refresh" onClick={load}>
+                                        {t('state.retry')}
+                                    </Button>
+                                </div>
+                            ))}
                         <div className="flex flex-wrap gap-2">
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                icon="key"
-                                onClick={() => setShowCodes(!showCodes)}
-                            >
+                            <Button type="button" variant="secondary" icon="key" onClick={showCodes ? hide : load}>
                                 {showCodes ? t('two_factor.hide_codes') : t('two_factor.show_codes')}
                             </Button>
                             <Button
@@ -121,7 +183,8 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                                     router.post(
                                         '/settings/two-factor/recovery-codes',
                                         {},
-                                        action.track('codes', options),
+                                        // The answer carries no codes, so the open list asks for the new ones.
+                                        action.track('codes', { ...options, onSuccess: () => showCodes && load() }),
                                     )
                                 }
                             >
