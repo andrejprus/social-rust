@@ -13,5 +13,5 @@ pub use handle_inertia_requests::HandleInertiaRequests;
 pub use live::{throttle_live_checks, throttle_registration};
 pub use modules::require_friends_module;
 pub use onboarded::require_onboarded;
-pub use sessions::guard_sessions;
+pub use sessions::{guard_sessions, leaving};
 pub use shared::{changes_relations, one_at_a_time, refresh_own_choices};

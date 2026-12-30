@@ -18,14 +18,14 @@ export const presenceIcons: Record<PresenceState, IconName> = {
 export function PresenceMark({ id, initial }: { id: number; initial?: PresenceStatus | null }) {
     const t = useT();
     const online = useOnline();
-    const element = useRef<HTMLParagraphElement>(null);
+    const element = useRef<HTMLDivElement>(null);
     const live = usePresence(id, element);
     const status = live.status ?? initial;
     // Without a connection the last word is not shown as if it were current.
     const stale = !online || live.failed;
 
     return (
-        <p ref={element} className="presence-mark" data-state={stale ? 'unknown' : status?.state}>
+        <div ref={element} className="presence-mark" data-state={stale ? 'unknown' : status?.state}>
             {stale ? (
                 <>
                     <AppIcon name="offline" />
@@ -47,6 +47,6 @@ export function PresenceMark({ id, initial }: { id: number; initial?: PresenceSt
                     {status.seen && ` · ${t(`presence.seen_${status.seen}` as Key)}`}
                 </>
             )}
-        </p>
+        </div>
     );
 }

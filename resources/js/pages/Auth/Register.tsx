@@ -101,10 +101,9 @@ export default function Register({
                 />
                 {meant && (
                     <p role="status">
-                        <button type="button" className="link" onClick={() => form.setData('email', meant)}>
-                            <AppIcon name="mail" />
+                        <Button type="button" variant="link" icon="mail" onClick={() => form.setData('email', meant)}>
                             {t('auth.email_did_you_mean', { email: meant })}
-                        </button>
+                        </Button>
                     </p>
                 )}
                 <PasswordField

@@ -1,13 +1,13 @@
 //! The two mails of an invitation: the one the sender asked for, after seeing it, and one
 //! reminder. A job carries only ids, never the code.
 
+use laravel::db::{self, col};
+use laravel::lang;
 use laravel::mail::{self, Mailable, Message};
 use laravel::model::update;
 use laravel::queue::job;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::ToSpan;
-use laravel::db::{self, col};
-use laravel::lang;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -115,9 +115,7 @@ pub async fn request(sender: &User, id: u64, digest: &str) -> laravel::Result<Re
     let Some(row) = of(sender.id, id).await? else {
         return Ok(Requested::NotSendable);
     };
-    if row.channel != "email"
-        || !matches!(state(&row), State::Draft | State::Waiting)
-        || !accounts::may_invite(sender)
+    if row.channel != "email" || !matches!(state(&row), State::Draft | State::Waiting) || !accounts::may_invite(sender)
     {
         return Ok(Requested::NotSendable);
     }
@@ -202,7 +200,12 @@ pub async fn deliver(id: u64, seq: i64, reminder: bool) -> laravel::Result<()> {
     }
     mail::to(address.as_str())
         .locale(row.locale.clone())
-        .send(words(&row, &sender, &mailbox_proof(row.id, row.code_version)?, reminder)?)
+        .send(words(
+            &row,
+            &sender,
+            &mailbox_proof(row.id, row.code_version)?,
+            reminder,
+        )?)
         .await?;
 
     Ok(())

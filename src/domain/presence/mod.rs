@@ -431,7 +431,10 @@ pub async fn hide_device(user: u64, session: &str, hidden: bool) -> laravel::Res
         }),
     )
     .await?;
-    update!(device { presence_hidden: hidden }).await?;
+    update!(device {
+        presence_hidden: hidden
+    })
+    .await?;
     if hidden {
         forget(user, session).await?;
     }

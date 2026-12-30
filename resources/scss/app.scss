@@ -586,7 +586,7 @@
     }
 
     .link-card {
-        @apply flex min-w-0 flex-col gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700;
+        @apply flex min-w-0 flex-col gap-3 rounded-lg border border-line p-3;
     }
 
     .link-card-narrow {
@@ -994,12 +994,8 @@
         @apply size-2 shrink-0 rounded-full bg-accent;
     }
 
-    .feed-welcome > summary {
-        @apply min-h-11 cursor-pointer list-none;
-
-        &::-webkit-details-marker {
-            display: none;
-        }
+    .feed-welcome h2 button {
+        @apply flex min-h-11 w-full cursor-pointer items-center gap-2 text-left;
     }
 
     /* The reader's own layout of the feed. */
@@ -1562,7 +1558,7 @@
     }
 
     .guest-action {
-        @apply flex-1 px-3 aria-[current]:font-bold aria-[current]:underline sm:flex-none sm:px-4;
+        @apply flex-auto px-3 aria-[current]:font-bold aria-[current]:underline sm:flex-none sm:px-4;
     }
 
     /* Beside the account buttons from 40rem; alone at the end of the first row below it. */
@@ -1850,7 +1846,12 @@
     }
 
     .profile-head {
-        @apply flex flex-col items-center gap-3 px-4 sm:flex-row sm:items-end;
+        @apply flex flex-col items-center gap-3 px-4 sm:flex-row sm:flex-wrap sm:items-end;
+    }
+
+    // The buttons move as one group, so none is left alone on a line of its own.
+    .profile-actions {
+        @apply flex flex-wrap justify-center gap-2 sm:ml-auto sm:justify-end;
     }
 
     .tabs {

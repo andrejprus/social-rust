@@ -142,7 +142,10 @@ export function cleanHtml(html: string): { html: string; lost: Lost[] } {
         }
     }
     for (const link of Array.from(body.querySelectorAll('a[href]'))) {
-        if (!safeHref(link.getAttribute('href'))) lost.add('links');
+        if (!safeHref(link.getAttribute('href'))) {
+            lost.add('links');
+            link.removeAttribute('href');
+        }
     }
     for (const table of Array.from(body.querySelectorAll('table'))) {
         lost.add('tables');

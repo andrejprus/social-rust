@@ -45,10 +45,7 @@ pub struct Asked {
     ids: Option<String>,
 }
 
-pub async fn status(
-    Authenticated(user): Authenticated<User>,
-    Query(asked): Query<Asked>,
-) -> laravel::Result<Response> {
+pub async fn status(Authenticated(user): Authenticated<User>, Query(asked): Query<Asked>) -> laravel::Result<Response> {
     let ids: Vec<u64> = asked
         .ids
         .unwrap_or_default()
@@ -97,9 +94,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(shown): Query
         .filter(|person| wanted.is_empty() || key(state_of(person.id)) == wanted)
         .collect();
     let pages = matching.len().div_ceil(PER_PAGE).max(1);
-    let page = usize::try_from(shown.page.unwrap_or(1))
-        .unwrap_or(1)
-        .clamp(1, pages);
+    let page = usize::try_from(shown.page.unwrap_or(1)).unwrap_or(1).clamp(1, pages);
     let items: Vec<Value> = matching
         .into_iter()
         .skip((page - 1) * PER_PAGE)
@@ -210,7 +205,10 @@ pub struct Settings {
     timezone: Option<String>,
 }
 
-pub async fn update(Authenticated(user): Authenticated<User>, Valid(form): Valid<Settings>) -> laravel::Result<Redirect> {
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<Settings>,
+) -> laravel::Result<Redirect> {
     if !presence::AUDIENCES.contains(&form.audience.as_str()) {
         return Err(invalid("audience", lang::get!("presence.bad_choice")));
     }

@@ -72,13 +72,17 @@ impl SmtpTransport {
     }
 }
 
+/// Carries the `Message-ID` a sender chose: the framework keeps that header's own name to
+/// itself, so the transport puts the value where it belongs.
+pub const SENDING_ID: &str = "X-Sending-Id";
+
 impl Transport for SmtpTransport {
     async fn send(&self, email: &Email) -> laravel::Result<SentMessage> {
         let to: Vec<String> = email.to().iter().map(ToString::to_string).collect();
         let id = email
             .headers()
             .iter()
-            .find(|(name, _)| name.eq_ignore_ascii_case("message-id"))
+            .find(|(name, _)| name.eq_ignore_ascii_case(SENDING_ID))
             .map(|(_, value)| value.as_str());
         let message = compose_identified(
             &email.from().to_string(),

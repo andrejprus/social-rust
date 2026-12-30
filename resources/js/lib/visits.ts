@@ -100,3 +100,6 @@ export function createProgress(shown: (on: boolean) => void, delay = 250) {
         },
     };
 }
+
+/** The line at the top of the page, one for everything that asks for it. */
+export const pageProgress = createProgress((on) => document.documentElement.classList.toggle('is-loading', on));

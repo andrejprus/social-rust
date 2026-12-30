@@ -99,7 +99,10 @@ pub fn mailbox_proof(id: u64, version: i64) -> laravel::Result<String> {
 pub fn link(invitation: &Invitation) -> laravel::Result<String> {
     let origin = laravel::config().app.url.clone();
 
-    Ok(format!("{origin}/invite/{}", code_of(invitation.id, invitation.code_version)?))
+    Ok(format!(
+        "{origin}/invite/{}",
+        code_of(invitation.id, invitation.code_version)?
+    ))
 }
 
 fn domain_of(email: &str) -> &str {
@@ -111,7 +114,9 @@ pub fn domain_problem(sender: &User, domain: &str) -> Option<String> {
     let well_formed = domain.contains('.')
         && !domain.starts_with('.')
         && !domain.ends_with('.')
-        && domain.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
+        && domain
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
     if !well_formed {
         return Some(lang::get!("invite.domain_invalid"));
     }
@@ -395,7 +400,10 @@ pub async fn decline(row: &Invitation) -> laravel::Result<()> {
 /// request came with the mail itself.
 pub async fn opt_out(email: &str, sender: Option<u64>) -> laravel::Result<()> {
     let address_hash = address_hash(email, sender)?;
-    let stored = create!(InvitationOptOut { address_hash: address_hash }).await;
+    let stored = create!(InvitationOptOut {
+        address_hash: address_hash
+    })
+    .await;
 
     match stored {
         Err(error) if !db::is_unique_violation(&error) => Err(error),
@@ -441,11 +449,10 @@ pub async fn claimed(user: u64) -> laravel::Result<Option<(u64, i64)>> {
         return Ok(None);
     };
 
-    Ok(matches!(
-        held(claim.invitation_id, claim.code_version).await?,
-        Held::Usable(_)
+    Ok(
+        matches!(held(claim.invitation_id, claim.code_version).await?, Held::Usable(_))
+            .then_some((claim.invitation_id, claim.code_version)),
     )
-    .then_some((claim.invitation_id, claim.code_version)))
 }
 
 pub async fn forget_claim(user: u64) -> laravel::Result<()> {
@@ -568,9 +575,10 @@ pub async fn target(user: u64, row: &Invitation) -> laravel::Result<String> {
     }
 
     Ok(match profiles::find(row.sender_id).await? {
-        Some(profile) if profiles::card_for(&User::find_or_fail(row.sender_id).await?, &profile, Some(user))
-            .await?
-            .is_some() =>
+        Some(profile)
+            if profiles::card_for(&User::find_or_fail(row.sender_id).await?, &profile, Some(user))
+                .await?
+                .is_some() =>
         {
             format!("/u/{}", profile.handle)
         }
@@ -584,11 +592,13 @@ pub(crate) async fn sever(one: u64, other: u64) -> laravel::Result<()> {
     for (user, sender) in [(one, other), (other, one)] {
         InvitationClaim::query()
             .filter(InvitationClaim::user_id.eq(user))
-            .filter(col("invitation_claims.invitation_id").is_in(
-                db::table("invitations")
-                    .select(["id"])
-                    .filter(col("invitations.sender_id").eq(sender)),
-            ))
+            .filter(
+                col("invitation_claims.invitation_id").is_in(
+                    db::table("invitations")
+                        .select(["id"])
+                        .filter(col("invitations.sender_id").eq(sender)),
+                ),
+            )
             .delete()
             .await?;
     }
@@ -616,7 +626,10 @@ pub struct Totals {
 }
 
 pub async fn totals(sender: u64) -> laravel::Result<Option<Totals>> {
-    let rows = Invitation::query().filter(Invitation::sender_id.eq(sender)).get().await?;
+    let rows = Invitation::query()
+        .filter(Invitation::sender_id.eq(sender))
+        .get()
+        .await?;
     let invitations = rows.len() as u64;
     if invitations < COUNTED_FROM {
         return Ok(None);

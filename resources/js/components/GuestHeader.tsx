@@ -12,8 +12,11 @@ import { OfflineBar } from './NetworkStatus';
 import { Tooltip } from './Tooltip';
 import { buttonClass } from './ui';
 
-/** The bar of every screen outside the application: home, signing in, joining and the theme. */
-export function GuestHeader() {
+/**
+ * The bar of every screen outside the application: home, signing in, joining and the theme.
+ * `quiet` on a screen with a card of its own, whose button is the only primary one.
+ */
+export function GuestHeader({ quiet = false }: { quiet?: boolean }) {
     const t = useT();
     const { url, props } = usePage();
     const { name, user } = props;
@@ -40,7 +43,7 @@ export function GuestHeader() {
                         <Link
                             href="/register"
                             aria-current={currentOf(url, '/register')}
-                            className={`${buttonClass()} guest-action`}
+                            className={`${buttonClass(quiet ? 'secondary' : 'primary')} guest-action`}
                         >
                             <AppIcon name="user-plus" />
                             {t('auth.create_account')}

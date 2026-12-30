@@ -106,13 +106,29 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
     Ok(())
 }
 
+/// The region and country of a city somebody lived in before.
+fn place(city: &str) -> (&'static str, &'static str) {
+    match city {
+        "Kaunas" => ("Kaunas County", "Lithuania"),
+        "Vilnius" => ("Vilnius County", "Lithuania"),
+        "Riga" => ("Riga Region", "Latvia"),
+        "Tallinn" => ("Harju County", "Estonia"),
+        "Tartu" => ("Tartu County", "Estonia"),
+        "Warsaw" => ("Masovian Voivodeship", "Poland"),
+        "Berlin" => ("Berlin", "Germany"),
+        "London" => ("Greater London", "United Kingdom"),
+        "Lviv" => ("Lviv Oblast", "Ukraine"),
+        _ => ("Klaipėda County", "Lithuania"),
+    }
+}
+
 async fn fill(user: u64, life: &Life) -> laravel::Result<()> {
     let (city, region, country) = life.city;
     let (old, left) = life.before;
     if Residence::first_where(Residence::user_id.eq(user)).await?.is_none() {
         for (city, region, country, from_year, to_year) in [
             (city, Some(region), Some(country), Some(left), None),
-            (old, None, None, Some(left - 6), Some(left)),
+            (old, Some(place(old).0), Some(place(old).1), Some(left - 6), Some(left)),
         ] {
             let entry = New::City {
                 city: city.to_owned(),

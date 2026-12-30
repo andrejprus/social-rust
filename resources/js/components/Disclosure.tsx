@@ -64,7 +64,11 @@ export function Disclosure({
                     aria-label={label}
                     aria-expanded={open}
                     aria-controls={id}
-                    onClick={() => setOpen(!open)}
+                    onClick={(event) => {
+                        // Safari gives a clicked button no focus, and Escape has to reach the panel.
+                        event.currentTarget.focus();
+                        setOpen(!open);
+                    }}
                 >
                     <AppIcon name={icon} />
                     {trigger}

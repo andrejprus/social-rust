@@ -1,4 +1,5 @@
 import { Deferred, Link, router, usePage, useRemember } from '@inertiajs/react';
+import { useId } from 'react';
 
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
@@ -25,15 +26,18 @@ export function FeedWelcome({
     const action = useAction<'retry'>();
     // Open on the first visit; afterwards it waits to be asked. Coming back keeps it as left.
     const [open, setOpen] = useRemember(first, 'feed-welcome');
+    const id = useId();
 
     return (
-        <details className="card-body feed-welcome" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-            <summary className="label-icon">
-                <AppIcon name="user-plus" />
-                <h2 className="title-card">{t('feed.welcome_title')}</h2>
-                <AppIcon name="expand" />
-            </summary>
-            <div className="form-stack mt-4">
+        <section className="card-body feed-welcome">
+            <h2 className="title-card">
+                <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+                    <AppIcon name="user-plus" />
+                    <span>{t('feed.welcome_title')}</span>
+                    <AppIcon name={open ? 'collapse' : 'expand'} />
+                </button>
+            </h2>
+            <div id={id} className="form-stack mt-4" hidden={!open}>
                 <p className="muted">{t('feed.welcome_text')}</p>
                 <Deferred
                     data={['suggestions', 'sample']}
@@ -79,7 +83,7 @@ export function FeedWelcome({
                     </Link>
                 </div>
             </div>
-        </details>
+        </section>
     );
 }
 

@@ -13,6 +13,7 @@ use crate::domain::passwords::{self, NewPassword, POLICY};
 use crate::domain::registration::normalize_email;
 use crate::domain::security;
 use crate::domain::sessions::{self, Reason};
+use crate::http::middleware::leaving;
 use crate::models::User;
 
 #[laravel::input]
@@ -119,10 +120,12 @@ pub async fn destroy(
     auth: Auth<User>,
     Authenticated(user): Authenticated<User>,
     inertia: Inertia,
+    session: Session,
     _form: Valid<CurrentPassword>,
 ) -> laravel::Result<Redirect> {
     auth.logout().await?;
     accounts::delete(user).await?;
+    leaving(&session);
     inertia.clear_history();
 
     Ok(Redirect::to("/").with("status", lang::get!("flash.account_deleted")))

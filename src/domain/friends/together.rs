@@ -56,7 +56,8 @@ pub struct Moment {
 pub async fn chronicle(reader: u64, friend: u64, cursor: Option<String>) -> laravel::Result<Scrolled<Moment>> {
     let rows = Post::query()
         .filter(together(reader, friend))
-        .order_by(Post::published_at.desc())
+        // Named as text: the chronicle holds published posts only, so none lacks the moment.
+        .order_by(col("posts.published_at").desc())
         .order_by(Post::id.desc())
         .cursor_paginate(PER_PAGE)
         .cursor(cursor.as_deref())

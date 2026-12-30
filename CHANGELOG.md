@@ -1,8 +1,132 @@
 # Changelog
 
-**Current version 05.44**
+**Current version 05.58**
 
 ## 2026-12-30
+
+### Profile
+
+- **05.58** · The buttons of a profile move to the next line together, none is left alone
+- **05.55** · A long name and the address under it are no longer crowded by the profile buttons
+- **05.15** · Friends can be filtered by city and former workplace, and circle members by school.
+- **05.14** · Add where you live, studied and worked, your profession, languages and interests, each with its own audience.
+- **04.71** · Who may load a profile photo by its address is decided with the other profile rules
+- **04.63** · Closing an account, removing unconfirmed accounts, profile changes and photos now run through the same rules wherever they start
+- **04.41** · Invisible direction marks and control characters are removed from names, and accented letters are stored the same way however they are typed
+- **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
+- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
+
+### Posts
+
+- **05.57** · A form sent just after opening a screen returns to that screen, so a new temporary link is shown
+- **05.48** · Shelving, pinning and reloading a post show their progress
+- **05.47** · Pasted links with unsafe addresses lose the address
+- **04.97** · Somebody removed from a post and mentioned in it again after a day is told again
+- **04.96** · A picture still uploading when its post goes out is no longer added to the published post, and two first pictures at once make one draft
+- **04.92** · The date filter of your posts now finds scheduled posts by the day they go out
+- **04.67** · A publication that is asked to be announced twice is logged for feeds only once
+- **04.64** · Who may open a post and its pictures is decided in one place for posts, link cards and earlier versions
+- **04.12** · A message about an earlier action no longer stays on screen through later filter changes
+- **04.11** · Deleting a draft or freeing unused pictures keeps the filters of the list
+- **04.10** · Sending a picture again after a lost answer no longer adds it twice or blocks saving the draft
+- **03.99** · The post editor opens again: writing and correcting a post failed on loading
+- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
+
+### Accessibility
+
+- **05.56** · Escape closes the panels of the top bar in Safari too.
+- **05.51** · The settings button above the feed can be spoken by its visible name
+
+### Feed
+
+- **05.54** · The share button is no longer squeezed into a narrow column on small phones, and it is the only primary button above the feed
+- **05.13** · Why is it here also works for new posts slipped in above, trying a changed rule heeds only the keeping rules before it, and the last retry buttons show that they are working
+- **05.12** · A feed set can have your own cover picture with a description, seen by you and by whoever has its link, and copies of the set keep it
+- **05.11** · A post opened by a link is shown once, compact and grid cards name co-authors and edits, and a post's language is named in its own words
+- **05.10** · Retry, refresh and stack buttons show that they are working, and set counts load in place
+- **05.09** · Repeats now stack in every tab even when one copy is muted only in another
+- **05.08** · Trying a hiding rule no longer counts posts that your keeping rules hold on to
+- **05.07** · Return dates of muted sources use your time zone, a source can be found as @name or by an address with #, and Never seen looks at all of an author's posts
+- **05.06** · In an ordered feed the space between posts of one author now holds across the whole list
+- **05.05** · Why is it here now works for a post that has just counted as read, and tells its place as of the page you are looking at
+- **05.04** · Each feed tab now remembers its own place to continue from
+- **05.03** · Show more stays on the tab you are reading, even after another tab was chosen elsewhere
+- **05.02** · Show more no longer skips or repeats posts after your rules, mutes, favourites or close friends change, and jumping to a day stays within the posts you are reading
+- **04.68** · Finding the reader's place in the feed is kept apart from drawing the page; the feed behaves as before
+
+### Design
+
+- **05.53** · On low windows the sign-in screens keep their heading in sight, and the top bar buttons stay on one line on the narrowest phones
+- **05.52** · Screens with a sign-in or sign-up card keep a single primary button; Create account in the top bar is quieter there
+- **03.98** · Suggestions and checks while you type give up older questions, so a late answer never replaces a newer one
+- **03.95** · Help and rules pages open without a wait
+- **03.93** · Filters and list actions refresh just the list, and text you typed but did not send comes back when you return to a page
+- **03.92** · Pages arrive lighter: the interface texts are sent once and kept by the browser
+- **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
+
+### Authentication
+
+- **05.50** · Logging out, deleting the account and a suspension lead to the next page again instead of reporting an expired session
+- **04.70** · Signing in reads the freeze of an account the same way as the rest of the site
+- **04.69** · The frozen-account and editor-list rules are each written once
+- **04.65** · Registration and the steps after signing in are organised as one operation each; what people see is unchanged
+- **04.45** · After agreeing to changed terms you return to the page you were opening
+- **04.44** · Links in the mail about a registration with your address always point to the site itself
+- **04.43** · Sign-up suggests a correction when the email provider looks mistyped
+- **04.42** · Security settings list recent security events on your account
+- **04.39** · When the terms of use change, you are asked to agree again before going on
+- **04.38** · Sign-up now records which privacy policy you agreed to and when you chose the newsletter
+- **04.36** · Account recovery requests are marked open or handled, and an operator can be mailed about new ones
+- **04.35** · On a computer, the log in and forgotten password screens start in the first field
+- **04.34** · Sign-up no longer clears your passwords when only another field needs fixing
+- **04.33** · The check your email screen still shows where the message went after a reload, and offers to log in to send it again
+- **04.32** · A form sent too many times now stays on screen with your text and counts down until you can try again
+- **04.31** · The second step at log in has its own recovery code mode and opens a number keyboard for app codes
+- **04.30** · Recovery codes are only sent to the page when you ask to see them, and can be copied or downloaded
+- **04.29** · You are now mailed when your password is changed, two-factor authentication is turned on or off, new recovery codes are made or a recovery code is used
+- **04.28** · Setting a new password from a reset link no longer holds up other writes while the password is hashed
+- **04.27** · Opening a password reset link while signed in now says who you are signed in as and lets you log out and carry on, instead of silently moving you away
+- **04.26** · Strangers trying your password can no longer lock you out of a browser you have signed in from
+- **04.25** · Signing in with Remember me no longer signs your other devices out, and a password alone changes nothing on an account with two-factor authentication
+- **04.24** · Logging out no longer ends Remember me on your other devices
+- **04.23** · A new password can no longer be your name, handle, email address or the part of the address before the @
+- **04.22** · A registration that is interrupted no longer leaves an account that is never cleaned up
+- **04.21** · Registering with a taken address answers the same way as with a new one, and the note to its owner now also offers a new password
+
+### Reaction sets
+
+- **05.49** · A new version of a closed set stays closed
+
+### Friends
+
+- **05.46** · The shared history with a friend opens again
+- **04.90** · Friends can be ordered by when you were last in touch, and those you have not heard from for a while are suggested.
+- **04.89** · A friend's page now lists the posts you share and the public photos you are both in.
+- **04.01** · A friend's page opens again instead of failing while it loads
+
+### Notifications
+
+- **05.45** · Email about notifications can be sent again
+- **04.88** · A browser whose push address stopped working gets a new one when connected again, and blocked notifications come with steps for that browser
+- **04.87** · A push alert is shown without waiting for its receipt to reach the server
+- **04.86** · Signing out or changing the password detaches the browsers concerned
+- **04.85** · A pushed notification opens the event, marks it read or postpones it, and closes once it is read in the portal
+- **04.84** · Browsers can be registered for push notifications, tested, set to vibrate and removed, once push is turned on
+- **04.83** · A new settings screen shows what was sent about your events, its state and the delay of each step
+- **04.82** · Alerts that no longer matter are dropped before they are sent
+- **04.81** · Alerts can be sent by email once mail sending is turned on, with retries, limits and one summary for what quiet hours held back
+- **04.80** · An alert that reaches you only outside the list can still be opened from its link
+- **04.79** · Waiting alerts are withdrawn when a request lapses, an introduction ends or two people block each other
+- **04.60** · A reply or reaction without a name is no longer raised in priority because of who sent it.
+- **04.59** · Settings for work contacts and word rules stay usable while the list of friends loads or fails to load.
+- **04.58** · Muting a person now replaces an earlier rule about them, presets that ask for less also stop news by email, and a friendship made by introduction is announced.
+- **04.57** · A person can be muted straight from a notification, and a noisy type can be switched off when offered.
+- **04.56** · Notification settings: channels for each type, presets, rules for words and people, work contacts, quiet times, holiday and hourly limit.
+- **04.55** · Notifications for friend requests and introductions, followers, mentions, replies, reactions, co-authoring, consent requests, solved questions and posts that are about to end.
+- **04.54** · Friend requests, introductions and follow requests can be answered from their notification.
+- **04.53** · The bell in the header shows the number of unread events and the latest ones, and stays in step across tabs.
+- **04.52** · A notification page with filters, day groups, read and unread, pinning, hiding until later and deleting.
+- **04.51** · Changes to the safety of an account are recorded as notifications for its owner.
 
 ### Online status
 
@@ -69,32 +193,6 @@
 - **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
 - **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
 
-### Profile
-
-- **05.15** · Friends can be filtered by city and former workplace, and circle members by school.
-- **05.14** · Add where you live, studied and worked, your profession, languages and interests, each with its own audience.
-- **04.71** · Who may load a profile photo by its address is decided with the other profile rules
-- **04.63** · Closing an account, removing unconfirmed accounts, profile changes and photos now run through the same rules wherever they start
-- **04.41** · Invisible direction marks and control characters are removed from names, and accented letters are stored the same way however they are typed
-- **04.00** · The name and address settings no longer fail to open: their own name fields had replaced the name of the portal
-- **03.97** · Sign-up, the questionnaire, your profile and your name are checked field by field while you fill them in
-
-### Feed
-
-- **05.13** · Why is it here also works for new posts slipped in above, trying a changed rule heeds only the keeping rules before it, and the last retry buttons show that they are working
-- **05.12** · A feed set can have your own cover picture with a description, seen by you and by whoever has its link, and copies of the set keep it
-- **05.11** · A post opened by a link is shown once, compact and grid cards name co-authors and edits, and a post's language is named in its own words
-- **05.10** · Retry, refresh and stack buttons show that they are working, and set counts load in place
-- **05.09** · Repeats now stack in every tab even when one copy is muted only in another
-- **05.08** · Trying a hiding rule no longer counts posts that your keeping rules hold on to
-- **05.07** · Return dates of muted sources use your time zone, a source can be found as @name or by an address with #, and Never seen looks at all of an author's posts
-- **05.06** · In an ordered feed the space between posts of one author now holds across the whole list
-- **05.05** · Why is it here now works for a post that has just counted as read, and tells its place as of the page you are looking at
-- **05.04** · Each feed tab now remembers its own place to continue from
-- **05.03** · Show more stays on the tab you are reading, even after another tab was chosen elsewhere
-- **05.02** · Show more no longer skips or repeats posts after your rules, mutes, favourites or close friends change, and jumping to a day stays within the posts you are reading
-- **04.68** · Finding the reader's place in the feed is kept apart from drawing the page; the feed behaves as before
-
 ### Statistics
 
 - **05.01** · Numbers of fewer than five readers are now hidden for single days, publications and narrowed totals too, and figures for reading, returns and link presses show their values
@@ -111,19 +209,6 @@
 - **04.75** · Profile photos are re-encoded on upload, so no location or camera data is stored with them
 - **04.19** · The list of excluded people shows a placeholder whenever it is being read again
 - **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
-
-### Posts
-
-- **04.97** · Somebody removed from a post and mentioned in it again after a day is told again
-- **04.96** · A picture still uploading when its post goes out is no longer added to the published post, and two first pictures at once make one draft
-- **04.92** · The date filter of your posts now finds scheduled posts by the day they go out
-- **04.67** · A publication that is asked to be announced twice is logged for feeds only once
-- **04.64** · Who may open a post and its pictures is decided in one place for posts, link cards and earlier versions
-- **04.12** · A message about an earlier action no longer stays on screen through later filter changes
-- **04.11** · Deleting a draft or freeing unused pictures keeps the filters of the list
-- **04.10** · Sending a picture again after a lost answer no longer adds it twice or blocks saving the draft
-- **03.99** · The post editor opens again: writing and correcting a post failed on loading
-- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 ### Comments
 
@@ -142,67 +227,10 @@
 - **03.75** · Pin your own reply, link related branches and add editorial notes to the discussion under your post
 - **03.74** · Ask a question under a post, mark its solution and reopen it, and add reasoning to your own answer
 
-### Friends
-
-- **04.90** · Friends can be ordered by when you were last in touch, and those you have not heard from for a while are suggested.
-- **04.89** · A friend's page now lists the posts you share and the public photos you are both in.
-- **04.01** · A friend's page opens again instead of failing while it loads
-
-### Notifications
-
-- **04.88** · A browser whose push address stopped working gets a new one when connected again, and blocked notifications come with steps for that browser
-- **04.87** · A push alert is shown without waiting for its receipt to reach the server
-- **04.86** · Signing out or changing the password detaches the browsers concerned
-- **04.85** · A pushed notification opens the event, marks it read or postpones it, and closes once it is read in the portal
-- **04.84** · Browsers can be registered for push notifications, tested, set to vibrate and removed, once push is turned on
-- **04.83** · A new settings screen shows what was sent about your events, its state and the delay of each step
-- **04.82** · Alerts that no longer matter are dropped before they are sent
-- **04.81** · Alerts can be sent by email once mail sending is turned on, with retries, limits and one summary for what quiet hours held back
-- **04.80** · An alert that reaches you only outside the list can still be opened from its link
-- **04.79** · Waiting alerts are withdrawn when a request lapses, an introduction ends or two people block each other
-- **04.60** · A reply or reaction without a name is no longer raised in priority because of who sent it.
-- **04.59** · Settings for work contacts and word rules stay usable while the list of friends loads or fails to load.
-- **04.58** · Muting a person now replaces an earlier rule about them, presets that ask for less also stop news by email, and a friendship made by introduction is announced.
-- **04.57** · A person can be muted straight from a notification, and a noisy type can be switched off when offered.
-- **04.56** · Notification settings: channels for each type, presets, rules for words and people, work contacts, quiet times, holiday and hourly limit.
-- **04.55** · Notifications for friend requests and introductions, followers, mentions, replies, reactions, co-authoring, consent requests, solved questions and posts that are about to end.
-- **04.54** · Friend requests, introductions and follow requests can be answered from their notification.
-- **04.53** · The bell in the header shows the number of unread events and the latest ones, and stays in step across tabs.
-- **04.52** · A notification page with filters, day groups, read and unread, pinning, hiding until later and deleting.
-- **04.51** · Changes to the safety of an account are recorded as notifications for its owner.
-
 ### Localization
 
 - **04.78** · A language that is not on offer falls back to English in messages and email too, not only on the pages
 - **04.77** · Interface languages are listed in one place, and the build stops when a listed language misses a text
-
-### Authentication
-
-- **04.70** · Signing in reads the freeze of an account the same way as the rest of the site
-- **04.69** · The frozen-account and editor-list rules are each written once
-- **04.65** · Registration and the steps after signing in are organised as one operation each; what people see is unchanged
-- **04.45** · After agreeing to changed terms you return to the page you were opening
-- **04.44** · Links in the mail about a registration with your address always point to the site itself
-- **04.43** · Sign-up suggests a correction when the email provider looks mistyped
-- **04.42** · Security settings list recent security events on your account
-- **04.39** · When the terms of use change, you are asked to agree again before going on
-- **04.38** · Sign-up now records which privacy policy you agreed to and when you chose the newsletter
-- **04.36** · Account recovery requests are marked open or handled, and an operator can be mailed about new ones
-- **04.35** · On a computer, the log in and forgotten password screens start in the first field
-- **04.34** · Sign-up no longer clears your passwords when only another field needs fixing
-- **04.33** · The check your email screen still shows where the message went after a reload, and offers to log in to send it again
-- **04.32** · A form sent too many times now stays on screen with your text and counts down until you can try again
-- **04.31** · The second step at log in has its own recovery code mode and opens a number keyboard for app codes
-- **04.30** · Recovery codes are only sent to the page when you ask to see them, and can be copied or downloaded
-- **04.29** · You are now mailed when your password is changed, two-factor authentication is turned on or off, new recovery codes are made or a recovery code is used
-- **04.28** · Setting a new password from a reset link no longer holds up other writes while the password is hashed
-- **04.27** · Opening a password reset link while signed in now says who you are signed in as and lets you log out and carry on, instead of silently moving you away
-- **04.26** · Strangers trying your password can no longer lock you out of a browser you have signed in from
-- **04.25** · Signing in with Remember me no longer signs your other devices out, and a password alone changes nothing on an account with two-factor authentication
-- **04.24** · Logging out no longer ends Remember me on your other devices
-- **04.23** · A new password can no longer be your name, handle, email address or the part of the address before the @
-- **04.22** · A registration that is interrupted no longer leaves an account that is never cleaned up
-- **04.21** · Registering with a taken address answers the same way as with a new one, and the note to its owner now also offers a new password
 
 ### Replies
 
@@ -229,14 +257,6 @@
 ### Lists
 
 - **04.16** · Your posts, mentions, friends and follow lists now grow with a Show more button and keep your place, with a way to try again if a part fails to load
-
-### Design
-
-- **03.98** · Suggestions and checks while you type give up older questions, so a late answer never replaces a newer one
-- **03.95** · Help and rules pages open without a wait
-- **03.93** · Filters and list actions refresh just the list, and text you typed but did not send comes back when you return to a page
-- **03.92** · Pages arrive lighter: the interface texts are sent once and kept by the browser
-- **03.89** · The header, menus and counters stay in place while you move between screens, and open header menus close as you go
 
 ### Blocking
 

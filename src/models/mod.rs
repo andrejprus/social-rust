@@ -16,12 +16,12 @@ mod password_reset;
 mod poll;
 mod post;
 mod presence;
-mod welcome;
 mod privacy;
 mod profile;
 mod push;
 mod reaction;
 mod user;
+mod welcome;
 
 pub use background::{
     Employment, EmploymentFactory, Residence, ResidenceFactory, StudyPeriod, StudyPeriodFactory, SuggestionPause,
@@ -48,8 +48,6 @@ pub use friendship::{
     RequestStatus, WhoCanRequest,
 };
 pub use insight::{DailyReach, DailyReachFactory, ReadingSession, ReadingSessionFactory, ViewEvent, ViewEventFactory};
-pub use welcome::{WelcomeState, WelcomeStateFactory};
-pub use presence::{PresenceExclusion, PresenceSetting, PresenceSettingFactory};
 pub use invitation::{Invitation, InvitationClaim, InvitationFactory, InvitationOptOut, InvitationUse};
 pub use link_card::{LinkCard, LinkCardFactory, LinkStatus, PostLinkCard};
 pub use login::{
@@ -68,6 +66,7 @@ pub use post::{
     PostAudienceMember, PostBlockUsage, PostCoauthor, PostFactory, PostFormat, PostMention, PostPublishRun,
     PostQueuePause, PostRevision, PostShareLink, PostStage, PostTopic, RevisionKind, RunStatus,
 };
+pub use presence::{PresenceExclusion, PresenceSetting, PresenceSettingFactory};
 pub use privacy::{
     AudienceListEntry, AudienceMemberEntry, AudienceMemberEntryFactory, AudienceRule, AudienceRuleFactory, BulkStatus,
     PrivacyBulkChange, PrivacySetting, PrivacySettingFactory,
@@ -76,6 +75,7 @@ pub use profile::{
     Audience, ConsentRecord, HandleDispute, HandleHistory, HandleHold, NameOrder, OfferedAudience, Profile,
     ProfileDraft, ProfileFactory, Step, UserInterest,
 };
+pub use welcome::{WelcomeState, WelcomeStateFactory};
 
 pub use push::{PushSubscription, PushSubscriptionFactory};
 pub use reaction::{

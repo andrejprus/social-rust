@@ -51,7 +51,7 @@ export default function GuestLayout({ title, variant = 'entry', children }: Prop
     return (
         <div className="guest-shell">
             <Head title={title} />
-            <GuestHeader />
+            <GuestHeader quiet={variant !== 'document'} />
             <SessionWatch />
 
             {variant === 'entry' ? (

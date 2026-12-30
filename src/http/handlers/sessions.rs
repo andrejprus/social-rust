@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use crate::domain::login as sign_in;
 use crate::domain::sessions::{self, Reason, list};
 use crate::http::handlers::auth;
+use crate::http::middleware::leaving;
 use crate::models::User;
 
 pub async fn index(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Page> {
@@ -33,6 +34,7 @@ pub async fn destroy(
             crate::domain::notifications::push::detach_device(user.id, &device).await?;
         }
         auth.logout_current_device().await?;
+        leaving(&session);
         inertia.clear_history();
 
         return Ok(redirect!(auth::show_login)

@@ -2,11 +2,12 @@
 // of the application has no icon. TypeScript checks the keys written in components; this also
 // reads the keys the server sends and the list of routes.
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
+// Not `new URL(…, import.meta.url)`, which a bundler reads as the address of an asset.
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '/');
 const read = (path) => readFile(join(root, path), 'utf8');
 
 async function walk(directory) {

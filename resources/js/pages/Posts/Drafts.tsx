@@ -47,7 +47,7 @@ export default function Drafts({
     filters: { scope: string; q: string; state: string; sort: string };
 }) {
     const t = useT();
-    const action = useAction<'list' | 'search' | 'shelf' | 'free' | 'delete'>();
+    const action = useAction<'list' | 'search' | `shelf:${string}` | 'free' | 'delete'>();
     const { url } = usePage();
     // Drafts written in another tab or on another device join the list by themselves.
     useQuietPoll(REFRESH_MS, { only: ['drafts', 'total', 'unused'] });
@@ -170,8 +170,12 @@ export default function Drafts({
                                     variant="secondary"
                                     icon={draft.stage === 'shelved' ? 'undo' : 'saved'}
                                     disabled={action.running !== null}
+                                    busy={action.running === `shelf:${draft.id}`}
                                     onClick={() => {
-                                        const options = action.track('shelf', { only: CHANGED, preserveScroll: true });
+                                        const options = action.track(`shelf:${draft.id}`, {
+                                            only: CHANGED,
+                                            preserveScroll: true,
+                                        });
                                         if (draft.stage === 'shelved')
                                             router.delete(`/posts/${draft.id}/shelf`, options);
                                         else router.put(`/posts/${draft.id}/shelf`, {}, options);

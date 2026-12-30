@@ -221,6 +221,8 @@ impl CommentFactory {
             author: User::factory(),
             client_token: laravel::str::random(24),
             body: fake.sentence(),
+            depth: 0,
+            anonymous: false,
             visibility: EVERY_READER.to_owned(),
         })
     }

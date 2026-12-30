@@ -12,8 +12,8 @@ use crate::domain::privacy::Relation;
 use crate::domain::privacy::policy;
 use crate::domain::profiles::{self, Seen};
 use crate::domain::registration::VisibleText;
-use crate::http::handlers::{blocks, feed, handle};
 use crate::domain::welcome;
+use crate::http::handlers::{blocks, feed, handle};
 use crate::models::{OfferedAudience, Step, User};
 
 /// The current step, or the interest selection right after finishing.

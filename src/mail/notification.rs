@@ -5,6 +5,7 @@ use laravel::mail::{Mailable, Message};
 use laravel::view::{data, view};
 use laravel::{lang, url};
 
+use crate::mail::smtp::SENDING_ID;
 use crate::models::Notification;
 
 #[derive(Clone, Debug)]
@@ -50,6 +51,6 @@ impl Mailable for NotificationEmail {
                 "mail.notification",
                 data! { line => self.line.clone(), url => self.url.clone(), settings },
             ))
-            .header("Message-ID", self.message_id.clone()))
+            .header(SENDING_ID, self.message_id.clone()))
     }
 }

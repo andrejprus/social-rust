@@ -15,6 +15,7 @@ use crate::domain::sessions::{self, Reason};
 use crate::http::handlers::feed;
 use crate::http::handlers::invitation_landing;
 use crate::http::handlers::landing;
+use crate::http::middleware::leaving;
 use crate::models::User;
 
 /// Where the session keeps the masked address a sign-up mail went to.
@@ -138,6 +139,7 @@ pub async fn logout(auth: Auth<User>, inertia: Inertia, request: Request) -> lar
     }
     // Other browsers stay remembered; "log out other devices" and a new password end them.
     auth.logout_current_device().await?;
+    leaving(request.session()?);
     inertia.clear_history();
 
     Ok(Redirect::to("/").with_header("Clear-Site-Data", "\"cache\""))

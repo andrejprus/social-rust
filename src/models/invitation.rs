@@ -1,6 +1,6 @@
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
-use laravel::str;
 use laravel::prelude::Dates;
+use laravel::str;
 use laravel::time::{Timestamp, ToSpan};
 
 use crate::models::User;

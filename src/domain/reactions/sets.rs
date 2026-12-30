@@ -452,7 +452,7 @@ pub async fn new_version(editor: u64, set: &ReactionSet) -> Done<u64> {
             post_types: set.post_types.clone(),
             allows_multiple: set.allows_multiple,
             neutral_key: set.neutral_key.clone(),
-            closed_at: set.closed_at,
+            closed_at: held.iter().find_map(|version| version.closed_at),
             created_by: Some(editor),
         })
         .await?;

@@ -2,6 +2,7 @@
  * A request refused because the page or the session grew old. The screen is left as it is, so
  * nothing typed is lost, and the person is told how to send it again.
  */
+import { pageProgress } from './visits';
 import { toast } from './toast';
 
 /** Sent with a change while the page on screen belongs to a signed-in account. */
@@ -16,6 +17,8 @@ export function signedOut() {
 
 /** Asks for the page again, which brings a new token with it, without redrawing anything. */
 export async function renewPage() {
+    // The line at the top of the page: there is no control to spin and nothing to redraw.
+    pageProgress.start();
     try {
         const response = await fetch(window.location.href, {
             credentials: 'same-origin',
@@ -25,6 +28,8 @@ export async function renewPage() {
         else toast('error.refreshed');
     } catch {
         toast('error.network', 'error', () => void renewPage());
+    } finally {
+        pageProgress.finish();
     }
 }
 

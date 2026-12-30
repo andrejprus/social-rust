@@ -79,20 +79,22 @@ function Blocked({ id, name }: { id: number; name: string }) {
                 <div className="cover" />
                 <div className="profile-head pb-4">
                     <Avatar user={{ name, avatarUrl: null }} className="avatar-profile" />
-                    <div className="min-w-0 flex-1 text-center sm:text-left">
+                    <div className="min-w-0 flex-1 text-center sm:basis-56 sm:text-left">
                         <h1 className="text-2xl font-bold break-words">{name}</h1>
                         <p className="muted label-icon">
                             <AppIcon name="forbidden" />
                             {t('block.you_blocked')}
                         </p>
                     </div>
-                    <Link href="/settings/blocks" className={buttonClass('secondary')}>
-                        <AppIcon name="list-check" />
-                        {t('block.list')}
-                    </Link>
-                    <Button type="button" variant="secondary" icon="check" onClick={() => setAsking(true)}>
-                        {t('block.unblock')}
-                    </Button>
+                    <div className="profile-actions">
+                        <Link href="/settings/blocks" className={buttonClass('secondary')}>
+                            <AppIcon name="list-check" />
+                            {t('block.list')}
+                        </Link>
+                        <Button type="button" variant="secondary" icon="check" onClick={() => setAsking(true)}>
+                            {t('block.unblock')}
+                        </Button>
+                    </div>
                 </div>
             </section>
             <ConfirmDialog
@@ -162,49 +164,51 @@ function Shown({
                 <div className="cover" />
                 <div className="profile-head pb-4">
                     <Avatar user={person} className="avatar-profile" />
-                    <div className="min-w-0 flex-1 text-center sm:text-left">
+                    <div className="min-w-0 flex-1 text-center sm:basis-56 sm:text-left">
                         <h1 className="text-2xl font-bold break-words">{card.name}</h1>
                         <p className="muted">@{card.handle}</p>
                         {!own && <PresenceMark id={card.id} />}
                     </div>
-                    {shareable && <CopyLink path={`/u/${card.handle}`} />}
-                    {friendList && (
-                        <Link
-                            href={own ? '/friends' : `/u/${card.handle}/friends`}
-                            className={buttonClass('secondary')}
-                        >
-                            <AppIcon name="friends" />
-                            {t('nav.friends')}
-                        </Link>
-                    )}
-                    {followList && (
-                        <Link
-                            href={own ? '/following?kind=followers' : `/u/${card.handle}/followers`}
-                            className={buttonClass('secondary')}
-                        >
-                            <AppIcon name="rss" />
-                            {t('follow.kind_followers')}
-                        </Link>
-                    )}
-                    {relationship && (
-                        <FollowActions
-                            id={card.id}
-                            name={card.name}
-                            state={relationship.follow}
-                            atOnce={relationship.followAtOnce}
-                        />
-                    )}
-                    {own ? (
-                        <Link href="/settings/profile" className={buttonClass('secondary')}>
-                            <AppIcon name="edit" />
-                            {t('profile.edit')}
-                        </Link>
-                    ) : (
-                        <Link href={`/settings/blocks/new/${card.id}`} className={buttonClass('secondary')}>
-                            <AppIcon name="forbidden" />
-                            {t('block.action')}
-                        </Link>
-                    )}
+                    <div className="profile-actions">
+                        {shareable && <CopyLink path={`/u/${card.handle}`} />}
+                        {friendList && (
+                            <Link
+                                href={own ? '/friends' : `/u/${card.handle}/friends`}
+                                className={buttonClass('secondary')}
+                            >
+                                <AppIcon name="friends" />
+                                {t('nav.friends')}
+                            </Link>
+                        )}
+                        {followList && (
+                            <Link
+                                href={own ? '/following?kind=followers' : `/u/${card.handle}/followers`}
+                                className={buttonClass('secondary')}
+                            >
+                                <AppIcon name="rss" />
+                                {t('follow.kind_followers')}
+                            </Link>
+                        )}
+                        {relationship && (
+                            <FollowActions
+                                id={card.id}
+                                name={card.name}
+                                state={relationship.follow}
+                                atOnce={relationship.followAtOnce}
+                            />
+                        )}
+                        {own ? (
+                            <Link href="/settings/profile" className={buttonClass('secondary')}>
+                                <AppIcon name="edit" />
+                                {t('profile.edit')}
+                            </Link>
+                        ) : (
+                            <Link href={`/settings/blocks/new/${card.id}`} className={buttonClass('secondary')}>
+                                <AppIcon name="forbidden" />
+                                {t('block.action')}
+                            </Link>
+                        )}
+                    </div>
                 </div>
             </section>
             {relationship && <FriendActions id={card.id} name={card.name} relationship={relationship} />}

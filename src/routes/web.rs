@@ -11,14 +11,13 @@ use crate::http::handlers::{
     account, alert_rules, auth, avatar, blocks, circles, comment_marks, comments, confirmation, consent, discussions,
     feed, feed_choices, feed_reads, feed_rules, feed_set_covers, feed_set_parts, feed_set_sharing, feed_sets,
     feed_settings, feed_sources, follows, friend_requests, friend_settings, friends, handle, insights, introductions,
-    invitation_landing, invitations,
-    name, navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read,
-    notification_settings, notification_snooze, notifications, onboarding, pages, passwords, people, placeholders,
-    post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
-    post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
-    profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
-    session_extension, session_limit, sessions, starter_sets, thread_follows, thread_settings, two_factor,
-    verification, presence, welcome,
+    invitation_landing, invitations, name, navigation_preferences, notification_decision, notification_deliveries,
+    notification_pin, notification_read, notification_settings, notification_snooze, notifications, onboarding, pages,
+    passwords, people, placeholders, post_audience, post_coauthors, post_drafts, post_expiry, post_life,
+    post_link_cards, post_mentions, post_polls, post_schedule, posts, presence, privacy, privacy_check,
+    privacy_exceptions, privacy_posts, privacy_reach, profile, profile_background, promotions, push, reaction_items,
+    reaction_sets, reaction_settings, reactions, recovery, session_extension, session_limit, sessions, starter_sets,
+    thread_follows, thread_settings, two_factor, verification, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -332,9 +331,7 @@ fn online(route: &mut Router) {
         .get("/friends/presence", presence::index)
         .middleware(Throttle::per_minute(30).bucket("presence-friends"));
     route.get("/settings/presence", presence::edit);
-    route
-        .put("/settings/presence", presence::update)
-        .middleware(changes());
+    route.put("/settings/presence", presence::update).middleware(changes());
     route
         .put("/settings/presence/status", presence::manual)
         .middleware(changes());

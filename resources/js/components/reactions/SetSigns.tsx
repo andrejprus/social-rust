@@ -69,6 +69,8 @@ export function SetSigns({
     const [removing, setRemoving] = useState<Item | null>(null);
     const [naming, setNaming] = useState<Item | null>(null);
     const [busy, setBusy] = useState(false);
+    /** The sign whose place in the quick row is being saved. */
+    const [saving, setSaving] = useState<string | null>(null);
     const active = items.filter((item) => !item.retired);
     const retired = items.filter((item) => item.retired);
     const quick = active.filter((item) => item.quick !== null).map((item) => item.key);
@@ -77,7 +79,7 @@ export function SetSigns({
     const save = (keys: string[], order: string[] = active.map((item) => item.key)) => {
         router
             .optimistic<{ items: Item[] }>((props) => ({ items: arranged(props.items, keys, order) }))
-            .put(`/reaction-sets/${set.id}/quick`, { keys, order }, options);
+            .put(`/reaction-sets/${set.id}/quick`, { keys, order }, { ...options, onFinish: () => setSaving(null) });
     };
     const remove = (item: Item) => {
         setBusy(true);
@@ -142,13 +144,15 @@ export function SetSigns({
                                     variant="link"
                                     icon={item.quick === null ? 'move-up' : 'move-down'}
                                     disabled={item.quick === null && quick.length >= limits.quick}
-                                    onClick={() =>
+                                    busy={saving === item.key}
+                                    onClick={() => {
+                                        setSaving(item.key);
                                         save(
                                             item.quick === null
                                                 ? [...quick, item.key]
                                                 : quick.filter((key) => key !== item.key),
-                                        )
-                                    }
+                                        );
+                                    }}
                                 >
                                     {t(item.quick === null ? 'reaction_sets.to_quick' : 'reaction_sets.from_quick')}
                                 </Button>

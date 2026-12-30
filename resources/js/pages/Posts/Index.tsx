@@ -57,7 +57,7 @@ export default function PostsIndex({
     filters: { audience: string; format: string; stage: string; from: string; to: string };
 }) {
     const t = useT();
-    const action = useAction<'list' | 'pin' | 'restore' | 'purge'>();
+    const action = useAction<'list' | `up:${string}` | `down:${string}` | `unpin:${string}` | 'restore' | 'purge'>();
     const { errors } = usePage().props;
     const [restoring, setRestoring] = useState<string | null>(null);
     const [purging, setPurging] = useState<string | null>(null);
@@ -158,11 +158,12 @@ export default function PostsIndex({
                                             action.running !== null ||
                                             (way === 'up' ? index === 0 : index === pins.length - 1)
                                         }
+                                        busy={action.running === `${way}:${pin.id}`}
                                         onClick={() =>
                                             router.put(
                                                 `/posts/${pin.id}/pin/position`,
                                                 { up: way === 'up' },
-                                                action.track('pin', { ...AFRESH, preserveScroll: true }),
+                                                action.track(`${way}:${pin.id}`, { ...AFRESH, preserveScroll: true }),
                                             )
                                         }
                                     >
@@ -173,10 +174,11 @@ export default function PostsIndex({
                                     type="button"
                                     variant="secondary"
                                     icon="unpin"
+                                    busy={action.running === `unpin:${pin.id}`}
                                     onClick={() =>
                                         router.delete(
                                             `/posts/${pin.id}/pin`,
-                                            action.track('pin', { ...AFRESH, preserveScroll: true }),
+                                            action.track(`unpin:${pin.id}`, { ...AFRESH, preserveScroll: true }),
                                         )
                                     }
                                 >

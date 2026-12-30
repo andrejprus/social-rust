@@ -19,12 +19,21 @@ const LIMIT_PAGE: &str = "/settings/sessions/limit";
 /// All that such a session reaches until it has chosen.
 const BEFORE_CHOOSING: [&str; 5] = [LIMIT_PAGE, "/logout", "/confirm-password", "/terms", "/privacy"];
 
+/// Flashed by a sign-out that answers with a redirect.
+const LEAVING_KEY: &str = "leaving";
+
+/// Says that the request now being answered signed its account out itself. The browser follows
+/// the redirect with the headers of the page it left, which is not a session lost.
+pub fn leaving(session: &Session) {
+    session.flash(LEAVING_KEY, true);
+}
+
 /// Ends the sessions that are over: those of frozen accounts, and those whose row was ended or
 /// ran out, remembered ones included. Notes remembered sign-ins.
 #[middleware]
 pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
     let user = guard.user().await?;
-    if user.is_none() && lost_session(&request) {
+    if user.is_none() && lost_session(&request) && !request.session()?.has(LEAVING_KEY) {
         // Not a redirect to the sign-in page: the client keeps the form and what was typed.
         return Ok((StatusCode::UNAUTHORIZED, [("x-session-expired", "1")]).into_response());
     }
@@ -35,6 +44,7 @@ pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> 
                 push::detach_device(user.id, &device).await?;
             }
             guard.logout_current_device().await?;
+            leaving(request.session()?);
 
             return Ok(redirect!(auth::show_login)
                 .with("status", login::frozen_message(until))

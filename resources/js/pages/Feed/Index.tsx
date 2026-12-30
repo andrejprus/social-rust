@@ -268,13 +268,19 @@ export default function Feed({
                 </p>
                 <div className="ml-auto flex flex-wrap gap-2">
                     <GoToDay zone={zone} busy={action.running === 'day'} onDay={toDay} />
-                    <Button type="button" icon="refresh" busy={action.running === 'refresh'} onClick={newest}>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        icon="refresh"
+                        busy={action.running === 'refresh'}
+                        onClick={newest}
+                    >
                         {t('feed.refresh')}
                     </Button>
                     <Link
                         href="/settings/feed"
                         className={buttonClass('secondary')}
-                        aria-label={t('feed.settings_title')}
+                        aria-label={t('feed.settings_link')}
                     >
                         <AppIcon name="settings" />
                         {t('nav.settings')}
@@ -303,7 +309,7 @@ export default function Feed({
                 </div>
                 {user.verified ? (
                     <div className="flex flex-wrap gap-2">
-                        <Link href="/posts/create?from=/feed" className={`${buttonClass()} flex-1`}>
+                        <Link href="/posts/create?from=/feed" className={`${buttonClass()} flex-auto`}>
                             <AppIcon name="edit" />
                             {t('posts.launcher')}
                         </Link>

@@ -39,7 +39,7 @@ export default function Edit({
 }) {
     const t = useT();
     const { errors } = usePage().props;
-    const action = useAction<'save'>();
+    const action = useAction<'save' | 'reload'>();
     // The version the text on screen was written from. A refused save reloads the page's data
     // with somebody else's newer one, and sending that would overwrite their correction.
     const [version] = useState(current);
@@ -121,7 +121,8 @@ export default function Edit({
                             type="button"
                             variant="secondary"
                             icon="refresh"
-                            onClick={() => router.get(`/posts/${post.id}/edit`)}
+                            busy={action.running === 'reload'}
+                            onClick={() => router.get(`/posts/${post.id}/edit`, {}, action.track('reload'))}
                         >
                             {t('posts.load_current')}
                         </Button>

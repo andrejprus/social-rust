@@ -5,7 +5,8 @@ import { lastVisit, pageLoading } from './lib/loading';
 import { throttle } from './lib/throttle';
 import { toast } from './lib/toast';
 import { createTabSync } from './lib/session';
-import { createProgress, createWatchdog, slowVisit, visitKind } from './lib/visits';
+import { guardRemember } from './lib/remember';
+import { pageProgress, createWatchdog, slowVisit, visitKind } from './lib/visits';
 
 // The same value on the server and in the browser, so rendering matches.
 const appName = import.meta.env.VITE_APP_NAME ?? '';
@@ -37,7 +38,8 @@ if (typeof document !== 'undefined') {
     window.addEventListener('pageshow', (event) => {
         if (event.persisted) window.location.reload();
     });
-    const progress = createProgress((on) => document.documentElement.classList.toggle('is-loading', on));
+    const progress = pageProgress;
+    guardRemember(router, () => window.location.pathname);
     const kindOf = (visit: Parameters<typeof visitKind>[0]) => visitKind(visit, window.location.pathname);
 
     router.on('before', (event) => {
@@ -73,6 +75,11 @@ if (typeof document !== 'undefined') {
     // After a rejected form the first field with a message gets the focus.
     router.on('error', () => {
         window.setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 50);
+    });
+    // The toast below is the whole answer to a request that never arrived, so the rejection Inertia
+    // passes on has nobody left to tell. Cancelling it in `networkError` would strand a prefetch.
+    window.addEventListener('unhandledrejection', (event) => {
+        if (event.reason?.name === 'HttpNetworkError') event.preventDefault();
     });
     router.on('networkError', () => {
         const target = heading;

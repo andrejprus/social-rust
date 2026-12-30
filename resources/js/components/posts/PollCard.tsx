@@ -266,7 +266,9 @@ function Vote({
                     onChange={(event) => setAbstain(event.target.checked)}
                 />
                 <ErrorText>{error}</ErrorText>
-                <Button icon="check">{t('poll.vote')}</Button>
+                <Button icon="check" busy={action.running === 'vote'}>
+                    {t('poll.vote')}
+                </Button>
             </Form>
             <ConfirmDialog
                 open={confirming}

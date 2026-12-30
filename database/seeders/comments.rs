@@ -426,13 +426,11 @@ pub(super) async fn demo(demos: &[Demo]) -> laravel::Result<()> {
             reads::set_view(&access, *root, "open").await?;
         }
         reword(&access, &said).await?;
-        // One discussion shows a branch already made into a draft, and one a tidied reading.
+        // One discussion shows a branch already made into a draft, each a tidied reading.
         if index == 0 {
             promote(&access, &said).await?;
         }
-        if index == 1 {
-            tidy(&access, &said).await?;
-        }
+        tidy(&access, &said).await?;
     }
 
     Ok(())

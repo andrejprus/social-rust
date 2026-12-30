@@ -11,12 +11,12 @@ use laravel::validation::{InvalidInput, Rule, Rules};
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::domain::accounts;
 use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::friends::requests::NoLinks;
 use crate::domain::invitations::{self, Created, delivery};
-use crate::domain::registration::{VisibleText, normalize_email};
-use crate::domain::accounts;
 use crate::domain::posts::list::excerpt;
+use crate::domain::registration::{VisibleText, normalize_email};
 use crate::models::{Invitation, Post, PostStage, User};
 use crate::translations;
 
