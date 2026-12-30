@@ -49,6 +49,8 @@ Locally, mail goes unencrypted to the server on `SMTP_HOST` and `SMTP_PORT`. For
 
 Every sign-in has a record (`device_sessions`): the kind of browser and system, a masked address, when it was issued and last used, and why it ended. A request whose record is ended is refused, remembered browsers included, so ending a session does not depend on the session store. A session idles out after `SESSION_LIFETIME` minutes and ends at the latest `SESSION_ABSOLUTE_HOURS` (720) after the password was entered; a remembered browser stays listed until then. Ended records are removed after `SESSION_RECORD_KEPT_DAYS` (90).
 
+Settings, Sessions lists them with filters by activity, browser and staying signed in. There the owner ends one session remotely, which also refuses that browser's remember cookie and stops pushing to it, or all the others with the password. No location source is configured, so the region reads as unknown.
+
 ## Password reset
 
 Reset links have the form `/reset-password/{public id}#token=...&email=...`, so the token stays out of request logs. A link works once: its row is claimed in the same SQLite transaction that stores the new password hash. The token's keyed hash lives in the cache, so keep `CACHE_STORE` a shared store (`redis`). Emptying the cache only invalidates open links.
@@ -251,12 +253,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.22**
+**Current version 05.25**
 
 ### 2026-12-30
 
 #### Sessions
 
+- **05.25** · Filter sessions by activity, browser and staying signed in, and read why a session ended
+- **05.24** · End one session from another device, or all the others
+- **05.23** · A Sessions screen in Settings shows where your account is signed in, with browser, system, masked address, issue date and deadlines
 - **05.22** · Sessions that were ended or ran out are refused, and signing in again leads back to the page asked for
 - **05.21** · A session ends at the latest 30 days after the password was entered, also in a remembered browser
 

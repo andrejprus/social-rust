@@ -586,6 +586,11 @@ const ACCOUNT_SETTINGS: &[Link] = &[
         icon: "key",
     },
     Link {
+        key: "sessions",
+        path: "/settings/sessions",
+        icon: "devices",
+    },
+    Link {
         key: "two_factor",
         path: "/settings/two-factor",
         icon: "shield",

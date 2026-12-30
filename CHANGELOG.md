@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 05.22**
+**Current version 05.25**
 
 ## 2026-12-30
 
 ### Sessions
 
+- **05.25** · Filter sessions by activity, browser and staying signed in, and read why a session ended
+- **05.24** · End one session from another device, or all the others
+- **05.23** · A Sessions screen in Settings shows where your account is signed in, with browser, system, masked address, issue date and deadlines
 - **05.22** · Sessions that were ended or ran out are refused, and signing in again leads back to the page asked for
 - **05.21** · A session ends at the latest 30 days after the password was entered, also in a remembered browser
 

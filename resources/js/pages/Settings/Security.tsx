@@ -1,4 +1,4 @@
-import { useForm, usePage } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { FormCard } from '../../components/Form';
@@ -51,7 +51,6 @@ export default function Security({ passwordPolicy, notices }: { passwordPolicy: 
     const user = usePage().props.user!;
     const email = useForm({ email: user.email });
     const password = useForm({ current_password: '', password: '', password_confirmation: '' });
-    const sessions = useForm({ password: '' });
 
     return (
         <>
@@ -124,29 +123,12 @@ export default function Security({ passwordPolicy, notices }: { passwordPolicy: 
                 </Button>
             </FormCard>
 
-            <FormCard
-                title={t('settings.other_sessions')}
-                intro={<p className="muted">{t('settings.other_sessions_text')}</p>}
-                onSubmit={() => {
-                    sessions.delete('/settings/sessions', {
-                        preserveScroll: true,
-                        onFinish: () => clearSecrets(sessions, 'password'),
-                    });
-                }}
-            >
-                <PasswordField
-                    label={t('field.password')}
-                    name="sessions_password"
-                    autoComplete="current-password"
-                    required
-                    value={sessions.data.password}
-                    onChange={(value) => sessions.setData('password', value)}
-                    error={sessions.errors.password}
-                />
-                <Button icon="logout" variant="secondary" busy={sessions.processing}>
-                    {t('settings.log_out_others')}
-                </Button>
-            </FormCard>
+            <p>
+                <Link href="/settings/sessions" className="link label-icon">
+                    <AppIcon name="devices" />
+                    {t('session.manage')}
+                </Link>
+            </p>
 
             <Notices notices={notices} />
         </>

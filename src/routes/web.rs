@@ -16,7 +16,7 @@ use crate::http::handlers::{
     post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
     post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
     profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
-    starter_sets, thread_follows, thread_settings, two_factor, verification,
+    sessions, starter_sets, thread_follows, thread_settings, two_factor, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -109,6 +109,9 @@ fn signed_in(route: &mut Router) {
     route.post("/settings/avatar", profile::update_avatar);
     route.delete("/settings/avatar", profile::destroy_avatar);
 
+    // Reading the list and ending the session in use need no password.
+    route.get("/settings/sessions", sessions::index);
+
     route.middleware(RequirePassword::default()).group(sensitive);
 }
 
@@ -120,6 +123,9 @@ fn sensitive(route: &mut Router) {
         .middleware(Throttle::per_minute(6).bucket("email-change"));
     route.put("/settings/password", account::update_password);
     route.delete("/settings/sessions", account::logout_other_sessions);
+    route
+        .delete("/settings/sessions/{id}", sessions::destroy)
+        .middleware(Throttle::per_minute(30).bucket("session-end"));
 
     route.get("/settings/two-factor", two_factor::show);
     route.post("/settings/two-factor", two_factor::enable);

@@ -2,6 +2,7 @@
 //! framework keeps the session itself; the row is what lets one be seen, ended and refused.
 
 pub mod agent;
+pub mod list;
 
 use std::net::IpAddr;
 
