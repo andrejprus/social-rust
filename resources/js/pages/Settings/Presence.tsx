@@ -306,6 +306,7 @@ export default function PresenceSettings({
                     <Field
                         label={t('presence.exclude_handle')}
                         name="handle"
+                        icon="at"
                         value={handle}
                         onChange={(event) => setHandle(event.target.value)}
                         error={errors.handle}
