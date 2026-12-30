@@ -7,6 +7,7 @@ mod filesystems;
 pub mod friends;
 pub mod handles;
 pub mod navigation;
+pub mod notifications;
 pub mod onboarding;
 pub mod posts;
 mod queue;

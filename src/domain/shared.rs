@@ -30,6 +30,8 @@ pub const EVERYONE: u64 = 0;
 pub enum Source {
     /// What one account keeps for itself: its own requests change it.
     Own(u64),
+    /// The events one account is told of: whatever others do may add one.
+    Inbox(u64),
     /// Who is tied to whom, and who is kept apart from whom.
     Graph,
     Reactions,
@@ -44,6 +46,7 @@ impl Source {
     fn key(self) -> String {
         match self {
             Self::Own(user) => format!("stamp:own:{user}"),
+            Self::Inbox(user) => format!("stamp:inbox:{user}"),
             Self::Graph => "stamp:graph".to_owned(),
             Self::Reactions => "stamp:reactions".to_owned(),
             Self::ReactionSets => "stamp:reaction-sets".to_owned(),

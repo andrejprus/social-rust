@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 04.50**
+**Current version 04.51**
 
 ## 2026-12-30
+
+### Notifications
+
+- **04.51** · Changes to the safety of an account are recorded as notifications for its owner.
 
 ### Reactions
 

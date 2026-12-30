@@ -7,6 +7,7 @@ use laravel::time::Timestamp;
 use laravel::{db, lang};
 use serde::Serialize;
 
+use crate::domain::notifications::{self, About, Kind};
 use crate::models::{SecurityNotice, User};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,12 +112,22 @@ pub async fn recent(user_id: u64) -> laravel::Result<Vec<Notice>> {
 
 /// Keeps a notice of it for the owner.
 pub async fn note(user: &User, event: SecurityEvent) -> laravel::Result<()> {
-    create!(SecurityNotice {
+    let notice = create!(SecurityNotice {
         user_id: user.id,
         kind: event.kind(),
         user_agent: None::<String>,
     })
     .await?;
+    let kind = match event {
+        SecurityEvent::PasswordChanged => Kind::PasswordChanged,
+        SecurityEvent::PasswordReset => Kind::PasswordReset,
+        SecurityEvent::TwoFactorEnabled => Kind::TwoFactorEnabled,
+        SecurityEvent::TwoFactorDisabled => Kind::TwoFactorDisabled,
+        SecurityEvent::RecoveryCodesRegenerated => Kind::RecoveryCodesRegenerated,
+        SecurityEvent::RecoveryCodeUsed => Kind::RecoveryCodeUsed,
+    };
+    let key = format!("notice:{}", notice.id);
+    notifications::security(user.id, kind, key, About::Notice(notice.id)).await?;
 
     Ok(())
 }

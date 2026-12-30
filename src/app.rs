@@ -12,6 +12,7 @@ use crate::config::discussions::DiscussionsConfig;
 use crate::config::friends::FriendsConfig;
 use crate::config::handles::HandleConfig;
 use crate::config::navigation::NavigationConfig;
+use crate::config::notifications::NotificationsConfig;
 use crate::config::onboarding::OnboardingConfig;
 use crate::config::posts::PostsConfig;
 use crate::config::reaction_sets::ReactionSetsConfig;
@@ -78,6 +79,10 @@ pub fn configure() -> ApplicationBuilder {
             });
             config.set(OnboardingConfig::new(env.get("ONBOARDING_INTERESTS")));
             config.set(NavigationConfig::new(env.get::<String>("DISABLED_MODULES").as_deref()));
+            config.set(NotificationsConfig {
+                mail: env.get("NOTIFY_MAIL_ENABLED").unwrap_or(false),
+                push: env.get("NOTIFY_PUSH_ENABLED").unwrap_or(false),
+            });
             config.set(VerificationConfig {
                 purge_after_days: env.get("UNVERIFIED_ACCOUNT_DAYS").unwrap_or(7),
             });

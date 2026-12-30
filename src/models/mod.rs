@@ -8,6 +8,7 @@ mod link_card;
 mod login;
 mod media;
 mod navigation;
+mod notification;
 mod password_reset;
 mod poll;
 mod post;
@@ -40,6 +41,10 @@ pub use link_card::{LinkCard, LinkCardFactory, LinkStatus, PostLinkCard};
 pub use login::{LoginDevice, SecurityNotice};
 pub use media::{MEDIA_DISK, MediaAsset, MediaAssetFactory, MediaStatus};
 pub use navigation::{NavigationPreference, NavigationPreferenceFactory};
+pub use notification::{
+    AlertContact, AlertRule, Notification, NotificationDelivery, NotificationFactory, NotificationPreference,
+    NotificationSetting,
+};
 pub use password_reset::{PasswordReset, PasswordResetFactory, RecoveryRequest, RecoveryRequestFactory};
 pub use poll::{PollAnswer, PollBallot, PollOption, PostPoll};
 pub use post::{

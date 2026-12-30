@@ -151,6 +151,10 @@ The designers are the accounts whose addresses are listed in `REACTION_SET_EDITO
 - Only who is allowed is named in the list of people: by default nobody but yourself. Numbers can be hidden altogether, or until you have reacted.
 - `/settings/reactions` holds the preferred reaction, who sees yours, animation, vibration and whether they appear in your public activity (off by default).
 
+## Notifications
+
+Events that concern an account are recorded once per recipient, together with the change they tell of. No words of their source are stored: they are read again, with the reader's rights, whenever the list is shown. Nothing is recorded for one's own actions, across a block or from somebody one asked to be shown less of. Sending them by email stays off unless `NOTIFY_MAIL_ENABLED=true`.
+
 ## Blocking
 
 A block works in both directions and lives in the one access rule: neither side sees the other's profile or photo, and the query form of the rule leaves them out. The counts of who sees a part of a profile leave out those the owner blocked, but not those who blocked the owner, so that no number tells of a block. The other person is never told. Whether a block still runs is decided by the clock at read time. When a block ends, a pause of `BLOCK_REQUEST_PAUSE_DAYS` days (7 by default) is recorded; until it is over neither of the two can send the other a friend request. The demo accounts `user9` and `user7` block `user10` and `user8`, and `user6` quiets `user5`. A quiet restriction cuts nothing and tells nobody: the restricted person's friend requests and introductions are simply not shown to whoever set it.
@@ -217,9 +221,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.50**
+**Current version 04.51**
 
 ### 2026-12-30
+
+#### Notifications
+
+- **04.51** · Changes to the safety of an account are recorded as notifications for its owner.
 
 #### Reactions
 

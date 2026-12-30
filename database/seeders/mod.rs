@@ -11,6 +11,7 @@ mod feed;
 mod follows;
 mod friends;
 mod navigation;
+mod notifications;
 mod onboarding;
 mod password_reset;
 mod posts;
@@ -125,6 +126,7 @@ pub async fn database() -> laravel::Result<()> {
     comments::demo(&DEMOS).await?;
     reactions::demo(&DEMOS).await?;
     reaction_sets::demo(&DEMOS).await?;
+    notifications::demo(&DEMOS).await?;
     // Last: what was read and where each one stopped point at posts.
     db::transaction(async |_| feed::demo(&DEMOS).await).await?;
 

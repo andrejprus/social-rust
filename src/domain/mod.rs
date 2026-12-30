@@ -14,6 +14,7 @@ pub mod lost_jobs;
 pub mod media;
 pub mod names;
 pub mod navigation;
+pub mod notifications;
 pub mod onboarding;
 pub mod password_reset;
 pub mod passwords;

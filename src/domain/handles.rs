@@ -10,6 +10,7 @@ use laravel::str::Str;
 use laravel::time::{Timestamp, ToSpan};
 
 use crate::config::handles::HandleConfig;
+use crate::domain::notifications::{self, About, Kind};
 use crate::models::{HandleDispute, HandleHistory, HandleHold, Profile};
 
 pub const MIN_LENGTH: usize = 3;
@@ -501,7 +502,12 @@ pub async fn dispute(user: u64, handle: &Handle, brand: &str, details: &str) -> 
     .await;
 
     match filed {
-        Ok(_) => Ok(Dispute::Filed),
+        Ok(filed) => {
+            let key = format!("dispute:{}", filed.id);
+            notifications::security(user, Kind::HandleDisputeFiled, key, About::Dispute(filed.id)).await?;
+
+            Ok(Dispute::Filed)
+        }
         Err(error) if db::is_unique_violation(&error) => Ok(Dispute::AlreadyFiled),
         Err(error) => Err(error),
     }

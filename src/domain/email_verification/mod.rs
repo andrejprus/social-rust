@@ -10,6 +10,7 @@ use laravel::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 
 use crate::domain::lost_jobs::LOST_AFTER_MINUTES;
+use crate::domain::notifications::{self, About, Kind};
 use crate::models::User;
 
 pub use delivery::{SendVerificationEmail, VerifyEmailAddress};
@@ -187,6 +188,9 @@ pub async fn change_address(user: &mut User, email: &str) -> laravel::Result<()>
             }
         )
         .await?;
+
+        let key = format!("email_changed:{}", laravel::str::random(16));
+        notifications::security(user.id, Kind::EmailChanged, key, About::Account(user.id)).await?;
 
         Ok::<_, laravel::Error>(())
     })

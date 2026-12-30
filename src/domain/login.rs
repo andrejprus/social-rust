@@ -11,6 +11,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::time::{Timestamp, ToSpan};
 use laravel::{db, lang, mail};
 
+use crate::domain::notifications::{self, About, Kind};
 use crate::domain::registration::normalize_email;
 use crate::domain::{handles, profiles};
 use crate::http::handlers::verification;
@@ -223,12 +224,14 @@ async fn store_device(user: &User, device: &str, user_agent: Option<&str>, repor
         })
         .await?;
         if report {
-            create!(SecurityNotice {
+            let notice = create!(SecurityNotice {
                 user_id: user.id,
                 kind: "new_device",
                 user_agent: user_agent.clone(),
             })
             .await?;
+            let key = format!("notice:{}", notice.id);
+            notifications::security(user.id, Kind::NewDevice, key, About::Notice(notice.id)).await?;
             mail::to(user)
                 .queue(NewDeviceEmail::new(laravel::now().timestamp(), user_agent.as_deref()))
                 .await?;
