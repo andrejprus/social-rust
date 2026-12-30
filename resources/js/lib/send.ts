@@ -6,9 +6,9 @@ export interface Answer<T> {
     data: T | null;
 }
 
-/** The answer kept the session going too. */
-function used(response: Response) {
-    if (response.ok) window.dispatchEvent(new Event(USED));
+/** The answer kept the session going too, unless the request was marked as running by itself. */
+function used(response: Response, headers: Record<string, string> = {}) {
+    if (response.ok && !headers['X-Background']) window.dispatchEvent(new Event(USED));
 }
 
 /** The token the server puts in a cookie for requests of this page. */
@@ -20,6 +20,7 @@ export async function sendJson<T>(
     body: unknown,
     /** Lets the request outlive the page that made it. */
     keepalive = false,
+    extra: Record<string, string> = {},
 ): Promise<Answer<T>> {
     const response = await fetch(url, {
         method,
@@ -29,11 +30,12 @@ export async function sendJson<T>(
             Accept: 'application/json',
             'Content-Type': 'application/json',
             'X-XSRF-TOKEN': token(),
+            ...extra,
         },
         body: JSON.stringify(body),
     });
     const data = (await response.json().catch(() => null)) as T | null;
-    used(response);
+    used(response, extra);
 
     return { status: response.status, data };
 }
@@ -45,7 +47,7 @@ export async function getJson<T>(url: string, headers: Record<string, string> = 
         headers: { Accept: 'application/json', ...headers },
     });
     const data = (await response.json().catch(() => null)) as T | null;
-    used(response);
+    used(response, headers);
 
     return { status: response.status, data };
 }

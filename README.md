@@ -95,6 +95,10 @@ Sending by mail is off until `INVITATION_MAIL_ENABLED=true`. The sender sees the
 
 Whoever opens a link sees the sender's name, photo and greeting before signing in, and can register, log in, decline without a name or, where the invitation was made for an address, stop invitation mail from that sender to it (from anybody, when they came through the mail itself). A new account keeps the invitation through email confirmation and the questionnaire. Accepting asks separately whether the sender may learn who came; only then are they named and sent a friend request. `invitations:maintenance` runs hourly, sends reminders and deletes invitations that ended more than 30 days ago.
 
+## Online status
+
+Under Settings, Online status a member chooses who sees that they are online: every member, friends, chosen circles or nobody, which is where everybody starts, minus single people left out. A browser in view and in use reports once a minute; what it reports lives in Redis and runs out by itself after 150 seconds, so a lost connection never leaves anybody online. Input within five minutes reads as online, older as away. Several browsers count together, one can be left out, and signing out of one drops only that one. A status can be set by hand (online, do not disturb, away with a reason, invisible), and ready hours follow the owner's time zone, daylight saving included. Everybody who may not see a status gets the same "Status not shown" as for an account that does not exist; nobody is told a moment, only "within the last hour, day or week". `/friends/presence` lists friends by status. Marks on screen are read in batches by polling, and only while visible; there is no push channel.
+
 ## Feed
 
 `/feed` shows the posts a member may read from what they chose: their own, friends, followed authors and followed public topics, newest first, with tabs for everything, following, close friends and favourites. A tab with nothing to draw from is not shown, and a dot marks one with posts newer than the last visit. Posts load twenty at a time, only when asked, and a post that arrives meanwhile does not move the reading place. The list can be narrowed by source, format, period, language and by what has not been seen yet. An empty feed says whether it has no sources, everything in it is hidden, the filters match nothing or nothing was posted; somebody without sources is offered people to follow and a sample of public posts. What one may read is checked again for every page, so drafts, scheduled posts, blocked people and narrowed audiences never appear.
@@ -265,9 +269,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.38**
+**Current version 05.40**
 
 ### 2026-12-30
+
+#### Online status
+
+- **05.40** · Friends online lists friends by the status they show
+- **05.39** · Choose who sees that you are online, set do not disturb or invisible, keep ready hours and leave out a person or a device
 
 #### Invitations
 

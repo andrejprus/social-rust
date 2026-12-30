@@ -3,7 +3,7 @@
 
 use laravel::model::{create, update};
 
-use crate::domain::posts;
+use crate::domain::{posts, presence};
 use crate::models::{Audience, AudienceListEntry, AudienceMemberEntry, AudienceRule, CircleMember};
 
 /// Keeps one person out of everything the circle keeps out, before they leave it.
@@ -109,7 +109,10 @@ pub async fn used_in(owner: u64, list: u64) -> laravel::Result<Vec<String>> {
                 .filter(AudienceRule::audience.eq(Audience::Custom.as_str()))
                 .first()
                 .await?
-                .is_some();
+                .is_some()
+            // Who sees the online status is kept with the status settings, not as a rule.
+            || (entry.subject_type == presence::SUBJECT
+                && presence::settings(owner).await?.is_some_and(|row| row.audience == "circles"));
         if counts {
             subjects.push(entry.subject_type.clone());
         }

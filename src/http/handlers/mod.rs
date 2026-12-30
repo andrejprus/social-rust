@@ -54,6 +54,7 @@ pub mod post_mentions;
 pub mod post_polls;
 pub mod post_schedule;
 pub mod posts;
+pub mod presence;
 pub mod privacy;
 pub mod privacy_check;
 pub mod privacy_exceptions;

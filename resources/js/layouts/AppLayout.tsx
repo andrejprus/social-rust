@@ -11,6 +11,7 @@ import { CompactFooter, SiteFooter } from '../components/SiteFooter';
 import { Toaster } from '../components/Toaster';
 import { Status } from '../components/ui';
 import { usePageFade } from '../lib/fade';
+import { useHeartbeat } from '../lib/presence';
 import { useT } from '../lib/i18n';
 
 export interface AppFrame {
@@ -30,6 +31,7 @@ interface Props extends AppFrame {
 export default function AppLayout({ title, children, sidebars = true, endless = false, mainClass = '' }: Props) {
     const t = useT();
     const { user } = usePage().props;
+    useHeartbeat(Boolean(user));
     const main = useRef<HTMLElement>(null);
     usePageFade(main);
 

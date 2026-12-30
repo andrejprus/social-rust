@@ -837,6 +837,7 @@ pub async fn usage(owner: u64, circle: &Circle) -> laravel::Result<Vec<&'static 
         used.push(match subject.as_str() {
             "friend_list" => "circles.used_friend_list",
             "follow_list" => "circles.used_follow_list",
+            "presence" => "circles.used_presence",
             lists::POSTS => "circles.used_posts",
             _ => "circles.used_rule",
         });

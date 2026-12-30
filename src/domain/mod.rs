@@ -23,6 +23,7 @@ pub mod onboarding;
 pub mod password_reset;
 pub mod passwords;
 pub mod posts;
+pub mod presence;
 pub mod privacy;
 pub mod profiles;
 pub mod reactions;

@@ -10,6 +10,9 @@ pub struct LoginDevice {
     pub user_agent: Option<String>,
     pub signed_in_at: Option<Timestamp>,
     pub remember_revoked_at: Option<Timestamp>,
+    /// Activity here is left out of the owner's online status.
+    #[default]
+    pub presence_hidden: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

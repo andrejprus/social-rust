@@ -2143,3 +2143,18 @@
         }
     }
 }
+
+/* Online status in words beside its icon. */
+@layer components {
+    .presence-mark {
+        @apply flex min-h-5 flex-wrap items-center gap-x-1.5 text-sm text-muted;
+
+        &[data-state='online'] > svg {
+            color: var(--ok);
+        }
+
+        &[data-state='busy'] > svg {
+            color: var(--danger);
+        }
+    }
+}

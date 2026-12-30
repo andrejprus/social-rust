@@ -60,6 +60,7 @@ const RESERVED: &[&str] = &[
     "help",
     "home",
     "invitation",
+    "presence",
     "invitations",
     "invite",
     "insights",

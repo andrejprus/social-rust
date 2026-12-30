@@ -538,6 +538,11 @@ const PERSONAL_SETTINGS: &[Link] = &[
         icon: "user",
     },
     Link {
+        key: "presence",
+        path: "/settings/presence",
+        icon: "circle-dot",
+    },
+    Link {
         key: "background",
         path: "/settings/profile/background",
         icon: "school",

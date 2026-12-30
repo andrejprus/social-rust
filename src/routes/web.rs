@@ -18,7 +18,7 @@ use crate::http::handlers::{
     post_schedule, posts, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
     profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
     session_extension, session_limit, sessions, starter_sets, thread_follows, thread_settings, two_factor,
-    verification,
+    verification, presence,
 };
 
 pub fn routes(route: &mut Router) {
@@ -202,6 +202,7 @@ fn members(route: &mut Router) {
     route.get("/search", pages::search);
     route.group(finding_people);
     route.group(inviting);
+    route.group(online);
     route.get("/sections", pages::sections);
     route
         .put("/settings/navigation", navigation_preferences::update)
@@ -299,6 +300,35 @@ fn inviting(route: &mut Router) {
         .middleware(changes());
     route
         .delete("/invitations/{id}", invitations::destroy)
+        .middleware(changes());
+}
+
+/// The online status. The fixed address comes before `/friends/{id}`, and reading statuses has
+/// its own limit on top of the batch size.
+fn online(route: &mut Router) {
+    let changes = || Throttle::per_minute(30).bucket("presence-change");
+    route
+        .post("/presence/heartbeat", presence::heartbeat)
+        .middleware(Throttle::per_minute(20).bucket("presence-heartbeat"));
+    route
+        .get("/presence/status", presence::status)
+        .middleware(Throttle::per_minute(60).bucket("presence-status"));
+    route.get("/friends/presence", presence::index);
+    route.get("/settings/presence", presence::edit);
+    route
+        .put("/settings/presence", presence::update)
+        .middleware(changes());
+    route
+        .put("/settings/presence/status", presence::manual)
+        .middleware(changes());
+    route
+        .post("/settings/presence/exclusions", presence::store_exclusion)
+        .middleware(changes());
+    route
+        .delete("/settings/presence/exclusions/{id}", presence::destroy_exclusion)
+        .middleware(changes());
+    route
+        .put("/settings/presence/devices/{id}", presence::device)
         .middleware(changes());
 }
 

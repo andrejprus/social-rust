@@ -1,8 +1,13 @@
 # Changelog
 
-**Current version 05.38**
+**Current version 05.40**
 
 ## 2026-12-30
+
+### Online status
+
+- **05.40** · Friends online lists friends by the status they show
+- **05.39** · Choose who sees that you are online, set do not disturb or invisible, keep ready hours and leave out a person or a device
 
 ### Invitations
 

@@ -10,6 +10,7 @@ import type { CircleSummary } from '../types';
 const screens: { path: string; label: Key; icon: IconName }[] = [
     { path: '/friends', label: 'friends.all', icon: 'friends' },
     { path: '/friends/requests', label: 'friends.requests', icon: 'user-plus' },
+    { path: '/friends/presence', label: 'nav.presence', icon: 'circle-dot' },
     { path: '/circles', label: 'nav.circles', icon: 'circles' },
     { path: '/following', label: 'nav.following', icon: 'rss' },
     { path: '/starter-sets', label: 'nav.starter_sets', icon: 'star' },

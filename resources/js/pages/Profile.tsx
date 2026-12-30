@@ -9,6 +9,7 @@ import { FriendActions } from '../components/FriendActions';
 import { ConfirmDialog } from '../components/Dialog';
 import { ProfileDetails } from '../components/ProfileDetails';
 import { ProfileWall, type Wall } from '../components/posts/ProfileWall';
+import { PresenceMark } from '../components/PresenceMark';
 import { Avatar, Button, buttonClass } from '../components/ui';
 import { useAction } from '../lib/action';
 import { useT } from '../lib/i18n';
@@ -164,6 +165,7 @@ function Shown({
                     <div className="min-w-0 flex-1 text-center sm:text-left">
                         <h1 className="text-2xl font-bold break-words">{card.name}</h1>
                         <p className="muted">@{card.handle}</p>
+                        {!own && <PresenceMark id={card.id} />}
                     </div>
                     {shareable && <CopyLink path={`/u/${card.handle}`} />}
                     {friendList && (
