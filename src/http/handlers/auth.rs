@@ -1,11 +1,11 @@
 use laravel::auth::Auth;
 use laravel::auth::events::Registered;
+use laravel::db;
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
-use laravel::{db, lang};
 
 use crate::domain::email_verification;
 use crate::domain::login as sign_in;
@@ -13,6 +13,9 @@ use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::{self, MinimumAge, NewAccount, VisibleText, mask_email, normalize_email};
 use crate::http::handlers::feed;
 use crate::models::User;
+
+/// Where the session keeps the masked address a sign-up mail went to.
+const SENT_TO: &str = "registration.address";
 
 #[laravel::input]
 #[validate(anyone)]
@@ -88,7 +91,7 @@ pub async fn show_register() -> Page {
 }
 
 /// Answers the same whether the address is new or taken, so accounts cannot be probed.
-pub async fn register(Valid(form): Valid<Register>) -> laravel::Result<Redirect> {
+pub async fn register(session: Session, Valid(form): Valid<Register>) -> laravel::Result<Redirect> {
     // `required` above guarantees the date.
     let Some(birth_date) = form.birth_date else {
         laravel::abort!(422);
@@ -112,12 +115,13 @@ pub async fn register(Valid(form): Valid<Register>) -> laravel::Result<Redirect>
         Err(error) => return Err(error),
     }
 
-    let status = lang::get!("flash.registration_sent", email = mask_email(&email));
-    Ok(redirect!(check_email).with("status", status))
+    // Only the masked form, so that the waiting screen still says where to look after a reload.
+    session.put(SENT_TO, mask_email(&email));
+    Ok(redirect!(check_email))
 }
 
-pub async fn check_email() -> Page {
-    inertia::render("Auth/CheckEmail", props! {})
+pub async fn check_email(session: Session) -> Page {
+    inertia::render("Auth/CheckEmail", props! { "email" => session.get::<String>(SENT_TO) })
 }
 
 pub async fn logout(auth: Auth<User>, inertia: Inertia) -> laravel::Result<Redirect> {

@@ -1,6 +1,8 @@
 import { useId, type FormHTMLAttributes, type ReactNode, type Ref } from 'react';
 
+import { throttle } from '../lib/throttle';
 import { AppIcon, type IconName } from './AppIcon';
+import { ThrottleNotice } from './ThrottleNotice';
 
 const headings = { 1: 'title-page', 2: 'title-card', 3: 'font-semibold' };
 
@@ -16,7 +18,17 @@ type Props = Omit<FormHTMLAttributes<HTMLFormElement>, 'title' | 'onSubmit' | 'n
 };
 
 /** The one form of the application: a heading, what to know first, then the fields. */
-export function Form({ title, icon, level = 2, headingRef, intro, onSubmit, className = '', ...props }: Props) {
+export function Form({
+    title,
+    icon,
+    level = 2,
+    headingRef,
+    intro,
+    onSubmit,
+    className = '',
+    children,
+    ...props
+}: Props) {
     const id = useId();
     const Heading = `h${level}` as const;
 
@@ -39,9 +51,13 @@ export function Form({ title, icon, level = 2, headingRef, intro, onSubmit, clas
                 className={`form-stack ${className}`}
                 onSubmit={(event) => {
                     event.preventDefault();
+                    throttle.sending(id);
                     onSubmit();
                 }}
-            />
+            >
+                {children}
+                <ThrottleNotice id={id} />
+            </form>
         </>
     );
 }

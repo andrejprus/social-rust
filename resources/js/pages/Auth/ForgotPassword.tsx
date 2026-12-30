@@ -4,12 +4,14 @@ import { useEffect } from 'react';
 import { AppIcon } from '../../components/AppIcon';
 import { Form } from '../../components/Form';
 import { Button, Field } from '../../components/ui';
+import { useDesktopFocus } from '../../lib/focus';
 import { useT } from '../../lib/i18n';
 import { inGuest } from '../../layouts/frames';
 
 export default function ForgotPassword() {
     const t = useT();
     const form = useForm({ email: '' });
+    useDesktopFocus('email');
 
     useEffect(() => {
         const email = sessionStorage.getItem('reset-email');

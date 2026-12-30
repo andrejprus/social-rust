@@ -40,7 +40,12 @@ export default function Register({
                 onSubmit={() => {
                     form.post('/register', {
                         onSuccess: () => clearSecrets(form, 'password', 'password_confirmation'),
-                        onError: () => clearSecrets(form, 'password', 'password_confirmation'),
+                        // Kept when only other fields were refused, so they need no retyping.
+                        onError: (errors) => {
+                            if (errors.password || errors.password_confirmation) {
+                                clearSecrets(form, 'password', 'password_confirmation');
+                            }
+                        },
                     });
                 }}
             >

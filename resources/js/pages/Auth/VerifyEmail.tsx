@@ -1,11 +1,13 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { AppIcon, type IconName } from '../../components/AppIcon';
+import { ThrottleNotice } from '../../components/ThrottleNotice';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 import { useQuietPoll } from '../../lib/poll';
+import { throttle } from '../../lib/throttle';
 import { inGuest } from '../../layouts/frames';
 
 export interface Verification {
@@ -57,7 +59,11 @@ function Resend({ wait }: { wait: number }) {
 
         return () => window.clearTimeout(timer);
     }, [seconds]);
-    const submit = () => form.post('/email/resend');
+    const id = useId();
+    const submit = () => {
+        throttle.sending(id);
+        form.post('/email/resend');
+    };
 
     return (
         <div>
@@ -71,6 +77,7 @@ function Resend({ wait }: { wait: number }) {
             >
                 {seconds > 0 ? t('verify.resend_in', { seconds }) : t('verify.resend')}
             </Button>
+            <ThrottleNotice id={id} />
         </div>
     );
 }

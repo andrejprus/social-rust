@@ -2,6 +2,7 @@ import { createInertiaApp, router } from '@inertiajs/react';
 
 import { expired, SIGNED_IN } from './lib/expired';
 import { lastVisit, pageLoading } from './lib/loading';
+import { throttle } from './lib/throttle';
 import { toast } from './lib/toast';
 import { createProgress, createWatchdog, slowVisit, visitKind } from './lib/visits';
 
@@ -54,6 +55,7 @@ if (typeof document !== 'undefined') {
         if (kind === 'silent') return;
         progress.finish();
         if (kind === 'async') return;
+        throttle.done();
         heading = null;
         watchdog.finish();
         pageLoading.finish();
@@ -72,6 +74,12 @@ if (typeof document !== 'undefined') {
         const { response } = event.detail;
         if (expired(response.headers)) {
             event.preventDefault();
+            return;
+        }
+        // Too many submissions: the form stays as typed and says how long to wait.
+        if (response.status === 429 && lastVisit.method !== 'get') {
+            event.preventDefault();
+            if (!throttle.refused(Number(response.headers['retry-after']))) toast('error.429', 'error');
             return;
         }
         // In development that document is the debug page.

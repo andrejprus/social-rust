@@ -5,12 +5,14 @@ import { Form } from '../../components/Form';
 import { PasswordField, clearSecrets } from '../../components/PasswordField';
 import { Button, buttonClass, Field } from '../../components/ui';
 import { AppIcon } from '../../components/AppIcon';
+import { useDesktopFocus } from '../../lib/focus';
 import { useT } from '../../lib/i18n';
 import { inGuest } from '../../layouts/frames';
 
 export default function Login() {
     const t = useT();
     const form = useForm({ email: '', password: '', remember: false });
+    useDesktopFocus('email');
 
     return (
         <>
