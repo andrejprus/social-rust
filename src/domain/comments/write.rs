@@ -329,7 +329,7 @@ pub async fn edit(
             .filter(CommentAddressee::user_id.is_in(gone.clone()))
             .delete()
             .await?;
-        notify::named(&access.post, &comment, access.viewer, &added).await?;
+        notify::named(&access.post, &comment, &body, access.viewer, &added).await?;
         for user in &added {
             address(comment.id, *user, MENTION).await?;
         }

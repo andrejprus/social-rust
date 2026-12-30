@@ -136,7 +136,9 @@ pub async fn decide(
             "keyword_rule"
         };
 
-        return decided(Channels::ALL, rule.effect == PRIORITY, reason);
+        let raised = matching.iter().any(|rule| rule.effect == PRIORITY);
+
+        return decided(Channels::ALL, raised, reason);
     }
     let chosen = chosen(user).await?;
     let reason = match () {

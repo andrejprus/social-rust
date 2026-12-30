@@ -4,33 +4,31 @@
 
 use std::collections::HashSet;
 
+use super::access_to;
 use super::follows::{self, FOLLOW, WHOLE_POST};
-use super::{access_to, private_rule};
 use crate::domain::notifications::{self, About, Event, Kind, settings};
 use crate::models::{Comment, Post, ThreadFollow};
 
 /// The most people one reply is told to.
 const MOST: usize = 200;
 
-async fn tell(post: &Post, comment: &Comment, author: u64, to: u64, kind: Kind) -> laravel::Result<()> {
-    let readable = Comment::query()
-        .filter(Comment::id.eq(comment.id))
-        .filter(private_rule(to, post.author_id))
-        .exists()
-        .await?;
-    if !readable || access_to(to, post.clone()).await?.is_none() {
-        return Ok(());
+/// `false` when nothing new reached them: not shown the reply, or no wish for this reason.
+async fn tell(post: &Post, comment: &Comment, words: &str, author: u64, to: u64, kind: Kind) -> laravel::Result<bool> {
+    let Some(theirs) = access_to(to, post.clone()).await? else {
+        return Ok(false);
+    };
+    if theirs.shown(comment.id).await?.is_none() {
+        return Ok(false);
     }
     // One key for every reason: the first that the reader wants wins.
     let key = format!("comment:{}", comment.id);
     let mut event = Event::new(to, kind, key, About::Comment(comment.id))
         .by(author)
         .on_post(post.id)
-        .reading(&comment.body);
+        .reading(words);
     event.named = !comment.anonymous;
-    notifications::record(event).await?;
 
-    Ok(())
+    notifications::record(event).await
 }
 
 /// Tells of a reply just written. Call inside the transaction that stored it.
@@ -72,17 +70,18 @@ pub async fn written(
         if told.contains(&user) || follows::muted(user, post.id).await?.contains(&root) {
             continue;
         }
-        tell(post, comment, author, user, kind).await?;
-        told.insert(user);
+        if tell(post, comment, &comment.body, author, user, kind).await? {
+            told.insert(user);
+        }
     }
 
     Ok(())
 }
 
 /// Tells people a change of a reply newly names.
-pub async fn named(post: &Post, comment: &Comment, author: u64, added: &[u64]) -> laravel::Result<()> {
+pub async fn named(post: &Post, comment: &Comment, words: &str, author: u64, added: &[u64]) -> laravel::Result<()> {
     for user in added {
-        tell(post, comment, author, *user, Kind::CommentMention).await?;
+        tell(post, comment, words, author, *user, Kind::CommentMention).await?;
     }
 
     Ok(())

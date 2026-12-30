@@ -3154,7 +3154,6 @@
     "notification.channel_push_mobile": "Push on a phone",
     "notification.mandatory": "Always shown: these protect your account, and their emails are always sent.",
     "notification.outbound_off": "Email and push alerts are not sent yet. Your choices are kept for when they are.",
-    "notification.push_off": "Push alerts are not sent yet. Your choices are kept for when they are.",
     "notification.preset_inside": "Everything in the list only",
     "notification.preset_replies_mentions": "Only replies and mentions",
     "notification.preset_default": "Restore the standard settings",
@@ -3222,5 +3221,6 @@
     "attribute.scope": "rule type",
     "attribute.target": "rule",
     "attribute.effect": "effect",
-    "attribute.contact": "person"
+    "attribute.contact": "person",
+    "notification.nobody": "You have no friends to choose from yet."
 }

@@ -235,6 +235,10 @@ pub async fn answer(user: u64, id: u64, yes: bool) -> laravel::Result<Answered> 
             .await?;
             settle_request(user, other).await?;
             befriend(user, other, FriendshipSource::Introduction).await?;
+            // The one who said yes first learns that it has come about.
+            let key = format!("friends:introduction:{}", row.id);
+            let event = Event::new(other, Kind::FriendAccepted, key, About::Person(user)).by(user);
+            notifications::record(event).await?;
 
             Ok(Answered::Done)
         })

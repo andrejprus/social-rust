@@ -5,9 +5,7 @@ use laravel::lang;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::InvalidInput;
-use serde_json::json;
 
-use crate::config::notifications::NotificationsConfig;
 use crate::domain::friends::list;
 use crate::domain::notifications::manage;
 use crate::domain::notifications::preferences::Channels;
@@ -101,8 +99,6 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
             "contacts" => manage::contacts(user.id).await?,
             choices => inertia::defer(async move || list::choices(owner).await).rescue(),
             "noisy" => manage::noisy(user.id).await?,
-            // Whether anything leaves the portal at all yet.
-            "outbound" => json!({ "email": laravel::config().section::<NotificationsConfig>().mail }),
         },
     ))
 }

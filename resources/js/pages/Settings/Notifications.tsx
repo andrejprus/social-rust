@@ -1,5 +1,5 @@
 import { router, useForm, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { AppIcon, type IconName } from '../../components/AppIcon';
 import { Switch } from '../../components/Choice';
@@ -173,7 +173,9 @@ function Timing({ settings }: { settings: Settings }) {
         vacation_until: settings.vacationUntil,
     });
     const data = form.data;
-    const zone = typeof Intl === 'undefined' ? '' : Intl.DateTimeFormat().resolvedOptions().timeZone;
+    // The server has a zone of its own, so the device's is read once the page is on it.
+    const [zone, setZone] = useState('');
+    useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
     const time = (name: Minutes, label: Key) => (
         <Select
             name={name}
@@ -275,7 +277,40 @@ function Timing({ settings }: { settings: Settings }) {
     );
 }
 
-function Rules({ rules, people }: { rules: Rule[]; people: Option[] }) {
+/** The choice of a person, which waits for the list of friends. */
+function PersonSelect(props: {
+    name: string;
+    choices?: PersonSummary[];
+    value: string;
+    onChange: (value: string) => void;
+    error?: string;
+}) {
+    const t = useT();
+    const { choices, ...select } = props;
+
+    return (
+        <DeferredBlock name="choices">
+            {() =>
+                choices?.length ? (
+                    <Select
+                        {...select}
+                        label={t('notification.rule_person')}
+                        icon="user"
+                        options={choices.map((person) => ({
+                            value: String(person.id),
+                            label: person.name,
+                            icon: 'user' as const,
+                        }))}
+                    />
+                ) : (
+                    <p className="muted">{t('notification.nobody')}</p>
+                )
+            }
+        </DeferredBlock>
+    );
+}
+
+function Rules({ rules, choices }: { rules: Rule[]; choices?: PersonSummary[] }) {
     const t = useT();
     const action = useAction<number>();
     const form = useForm({ scope: 'keyword', target: '', effect: 'notify' });
@@ -340,11 +375,9 @@ function Rules({ rules, people }: { rules: Rule[]; people: Option[] }) {
                     onChange={(scope) => form.setData((held) => ({ ...held, scope, target: '' }))}
                 />
                 {byAuthor ? (
-                    <Select
+                    <PersonSelect
                         name="target"
-                        label={t('notification.rule_person')}
-                        icon="user"
-                        options={people}
+                        choices={choices}
                         value={form.data.target}
                         onChange={(target) => form.setData('target', target)}
                         error={form.errors.target}
@@ -380,7 +413,7 @@ function Rules({ rules, people }: { rules: Rule[]; people: Option[] }) {
     );
 }
 
-function Work({ contacts, people }: { contacts: Contact[]; people: Option[] }) {
+function Work({ contacts, choices }: { contacts: Contact[]; choices?: PersonSummary[] }) {
     const t = useT();
     const action = useAction<number>();
     const form = useForm({ contact: '' });
@@ -429,11 +462,9 @@ function Work({ contacts, people }: { contacts: Contact[]; people: Option[] }) {
                     form.post('/settings/notifications/contacts', { ...quiet, onSuccess: () => form.reset() })
                 }
             >
-                <Select
+                <PersonSelect
                     name="contact"
-                    label={t('notification.rule_person')}
-                    icon="user"
-                    options={people}
+                    choices={choices}
                     value={form.data.contact}
                     onChange={(contact) => form.setData('contact', contact)}
                     error={form.errors.contact}
@@ -454,7 +485,6 @@ export default function NotificationSettings({
     contacts,
     choices,
     noisy,
-    outbound,
 }: {
     matrix: TopicRow[];
     heldUntil: string | null;
@@ -463,7 +493,6 @@ export default function NotificationSettings({
     contacts: Contact[];
     choices?: PersonSummary[];
     noisy: string | null;
-    outbound: { email: boolean };
 }) {
     const t = useT();
     const action = useAction<string>();
@@ -475,9 +504,6 @@ export default function NotificationSettings({
             // The form below starts again from what the preset stored.
             action.track(preset, { preserveScroll: true, onSuccess: () => setRestoring(false) }),
         );
-    const people = (): Option[] =>
-        (choices ?? []).map((person) => ({ value: String(person.id), label: person.name, icon: 'user' as const }));
-
     return (
         <>
             <Status />
@@ -486,7 +512,7 @@ export default function NotificationSettings({
                 <h2 id="channels" className="title-card">
                     {t('notification.channels_title')}
                 </h2>
-                <p className="muted">{t(outbound.email ? 'notification.push_off' : 'notification.outbound_off')}</p>
+                <p className="muted">{t('notification.outbound_off')}</p>
                 <div className="flex flex-wrap gap-2">
                     {PRESETS.map((entry) => (
                         <Button
@@ -511,14 +537,8 @@ export default function NotificationSettings({
                 </p>
             </section>
             <Timing key={JSON.stringify(settings)} settings={settings} />
-            <DeferredBlock name="choices">
-                {() => (
-                    <>
-                        <Rules rules={rules} people={people()} />
-                        <Work contacts={contacts} people={people()} />
-                    </>
-                )}
-            </DeferredBlock>
+            <Rules rules={rules} choices={choices} />
+            <Work contacts={contacts} choices={choices} />
             <ConfirmDialog
                 open={restoring}
                 title={t('notification.preset_default')}

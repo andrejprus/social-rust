@@ -129,6 +129,14 @@ pub async fn apply(user: u64, preset: &str) -> laravel::Result<bool> {
             }
         };
 
+        // Asking for less ends the news by email too; no preset gives that consent back.
+        if preset != "default"
+            && let Some(mut account) = User::find(user).await?
+            && account.newsletter
+        {
+            update!(account { newsletter: false }).await?;
+        }
+
         settings::save(user, next).await
     })
     .await?;
@@ -209,12 +217,24 @@ pub async fn add_rule(user: u64, scope: &str, target: &str, effect: &str) -> lar
     let stored = create!(AlertRule {
         user_id: user,
         scope: scope,
-        target: target,
+        target: target.as_str(),
         effect: effect,
     })
     .await;
 
     match stored {
+        // A person has one rule, so a new wish about them replaces it.
+        Err(error) if scope == AUTHOR && db::is_unique_violation(&error) => {
+            let held = AlertRule::first_where(
+                AlertRule::user_id.eq(user) & AlertRule::scope.eq(AUTHOR) & AlertRule::target.eq(target.as_str()),
+            )
+            .await?;
+            if let Some(mut held) = held {
+                update!(held { effect: effect }).await?;
+            }
+
+            Ok(Added::Done)
+        }
         Err(error) if db::is_unique_violation(&error) => Ok(Added::Duplicate),
         other => other.map(|_| Added::Done),
     }
