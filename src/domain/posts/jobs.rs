@@ -3,6 +3,7 @@
 use laravel::queue::{Queueable, job};
 use laravel::time::Timestamp;
 
+use crate::domain::feed::sync;
 use crate::domain::shared;
 use crate::events::PostPublished;
 use crate::models::{Post, PostStage};
@@ -22,6 +23,10 @@ impl AnnouncePost {
             return Ok(());
         };
         if post.stage != PostStage::Published || post.published_at != Some(self.published_at) {
+            return Ok(());
+        }
+        // Asked for twice, told once.
+        if sync::announced(post.id, self.published_at).await? {
             return Ok(());
         }
         super::mentions::signal(&post, None).await?;

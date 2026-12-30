@@ -1,8 +1,18 @@
 # Changelog
 
-**Current version 04.66**
+**Current version 04.67**
 
 ## 2026-12-30
+
+### Posts
+
+- **04.67** · A publication that is asked to be announced twice is logged for feeds only once
+- **04.64** · Who may open a post and its pictures is decided in one place for posts, link cards and earlier versions
+- **04.12** · A message about an earlier action no longer stays on screen through later filter changes
+- **04.11** · Deleting a draft or freeing unused pictures keeps the filters of the list
+- **04.10** · Sending a picture again after a lost answer no longer adds it twice or blocks saving the draft
+- **03.99** · The post editor opens again: writing and correcting a post failed on loading
+- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 ### Setup
 
@@ -47,15 +57,6 @@
 - **04.23** · A new password can no longer be your name, handle, email address or the part of the address before the @
 - **04.22** · A registration that is interrupted no longer leaves an account that is never cleaned up
 - **04.21** · Registering with a taken address answers the same way as with a new one, and the note to its owner now also offers a new password
-
-### Posts
-
-- **04.64** · Who may open a post and its pictures is decided in one place for posts, link cards and earlier versions
-- **04.12** · A message about an earlier action no longer stays on screen through later filter changes
-- **04.11** · Deleting a draft or freeing unused pictures keeps the filters of the list
-- **04.10** · Sending a picture again after a lost answer no longer adds it twice or blocks saving the draft
-- **03.99** · The post editor opens again: writing and correcting a post failed on loading
-- **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
 
 ### Profile
 

@@ -43,6 +43,16 @@ pub async fn record(post: u64, kind: &str) -> laravel::Result<()> {
     Ok(())
 }
 
+/// Whether the publication of that moment is in the log already.
+pub(crate) async fn announced(post: u64, published_at: Timestamp) -> laravel::Result<bool> {
+    FeedChange::query()
+        .filter(FeedChange::post_id.eq(post))
+        .filter(FeedChange::kind.eq("published"))
+        .filter(FeedChange::created_at.ge(published_at))
+        .exists()
+        .await
+}
+
 async fn edge(newest: bool) -> laravel::Result<u64> {
     let query = FeedChange::query();
     let query = match newest {

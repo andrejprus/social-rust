@@ -1,5 +1,5 @@
-use laravel::model::{BelongsTo, model};
-use laravel::time::Timestamp;
+use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::time::{Timestamp, ToSpan};
 
 use super::Post;
 
@@ -22,6 +22,26 @@ pub struct PostPoll {
     pub quorum: Option<i64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+#[factory(PostPoll)]
+pub struct PostPollFactory;
+
+impl PostPollFactory {
+    /// An open poll with one choice. Set `post_id` to the post's.
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<PostPoll> {
+        create!(PostPoll {
+            post_id: 0_u64,
+            block_key: laravel::str::random(8),
+            mode: "single",
+            allow_additions: false,
+            hide_until_closed: false,
+        })
+    }
+
+    pub fn closed(self) -> Self {
+        self.state(|poll, _| poll.closes_at(laravel::now().timestamp() - 1.hours()))
+    }
 }
 
 #[model(table = "poll_options")]

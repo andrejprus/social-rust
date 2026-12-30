@@ -1,4 +1,4 @@
-use laravel::model::model;
+use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -99,6 +99,33 @@ pub struct Profile {
     pub gender_audience: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+#[factory(Profile)]
+pub struct ProfileFactory;
+
+impl ProfileFactory {
+    /// A card for signed-in members. Set `user_id` to the account's.
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Profile> {
+        create!(Profile {
+            user_id: 0_u64,
+            handle: format!("member_{}", laravel::str::random(8).to_lowercase()),
+            bio: Some(fake.name()),
+            card_audience: Audience::Members.as_str(),
+            bio_audience: Audience::Members.as_str(),
+            birth_date_audience: Audience::OnlyMe.as_str(),
+            gender_audience: Audience::OnlyMe.as_str(),
+        })
+    }
+
+    /// Nothing of it is shown to anybody else.
+    pub fn closed(self) -> Self {
+        self.state(|profile, _| {
+            profile
+                .card_audience(Audience::OnlyMe.as_str())
+                .bio_audience(Audience::OnlyMe.as_str())
+        })
+    }
 }
 
 /// The unfinished questionnaire of a new account.

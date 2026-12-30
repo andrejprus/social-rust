@@ -38,7 +38,7 @@ pub use friendship::{
     RequestStatus, WhoCanRequest,
 };
 pub use link_card::{LinkCard, LinkCardFactory, LinkStatus, PostLinkCard};
-pub use login::{LoginDevice, SecurityNotice};
+pub use login::{LoginDevice, LoginDeviceFactory, SecurityNotice, SecurityNoticeFactory};
 pub use media::{MEDIA_DISK, MediaAsset, MediaAssetFactory, MediaStatus};
 pub use navigation::{NavigationPreference, NavigationPreferenceFactory};
 pub use notification::{
@@ -46,7 +46,7 @@ pub use notification::{
     NotificationSetting,
 };
 pub use password_reset::{PasswordReset, PasswordResetFactory, RecoveryRequest, RecoveryRequestFactory};
-pub use poll::{PollAnswer, PollBallot, PollOption, PostPoll};
+pub use poll::{PollAnswer, PollBallot, PollOption, PostPoll, PostPollFactory};
 pub use post::{
     CoauthorStatus, EditKind, ExceptionRule, MentionStatus, Post, PostAttachment, PostAudienceChange, PostAudienceList,
     PostAudienceMember, PostBlockUsage, PostCoauthor, PostFactory, PostFormat, PostMention, PostPublishRun,
@@ -58,7 +58,7 @@ pub use privacy::{
 };
 pub use profile::{
     Audience, ConsentRecord, HandleDispute, HandleHistory, HandleHold, NameOrder, OfferedAudience, Profile,
-    ProfileDraft, Step, UserInterest,
+    ProfileDraft, ProfileFactory, Step, UserInterest,
 };
 
 pub use reaction::{
