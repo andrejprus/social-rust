@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use super::posts::invalid;
 use crate::domain::onboarding;
+use crate::domain::posts::mentions;
 use crate::domain::reactions::assets::Refusal;
 use crate::domain::reactions::offer::image_address;
 use crate::domain::reactions::sets::{self, Description, Refused};
@@ -209,17 +210,17 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<u
         })
         .collect();
     let (older, total) = sets::on_older(user.id, &set).await?;
-    let older: Vec<Value> = older
-        .iter()
-        .map(|(post, version)| {
-            json!({
-                "id": post.public_id,
-                "excerpt": post.plain_text.chars().take(80).collect::<String>(),
-                "kind": sets::kind_of(post),
-                "version": version,
-            })
-        })
-        .collect();
+    let mut listed = Vec::new();
+    for (post, version) in &older {
+        // Other people's words: a block keeps names out of them.
+        let words = mentions::words(post, user.id).await?;
+        listed.push(json!({
+            "id": post.public_id,
+            "excerpt": words.chars().take(80).collect::<String>(),
+            "kind": sets::kind_of(post),
+            "version": version,
+        }));
+    }
 
     Ok(inertia::render(
         "ReactionSets/Show",
@@ -235,7 +236,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<u
                 }))
                 .collect::<Vec<_>>(),
             "assignments" => assignments,
-            "older" => json!({ "posts": older, "total": total }),
+            "older" => json!({ "posts": listed, "total": total }),
             "topics" => onboarding::offered_interests(),
             "kinds" => sets::KINDS,
             "limits" => json!({ "items": sets::MAX_ITEMS, "quick": sets::MAX_QUICK }),

@@ -239,12 +239,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.93**
+**Current version 04.94**
 
 ### 2026-12-30
 
 #### Privacy
 
+- **04.94** · The list of older posts in the designer of signs no longer names people kept apart by a block
 - **04.93** · Deleting a circle and naming another in its place now counts as a change of readers: earlier versions of those posts are no longer shown to readers
 - **04.91** · Blocking somebody now ends the temporary links to all your posts
 - **04.76** · A command, avatars:clean, writes photos stored earlier anew without that data
