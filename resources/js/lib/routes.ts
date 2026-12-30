@@ -158,6 +158,7 @@ export const dataRoutes = [
     '/settings/blocks/count',
     '/friends/requests/count',
     '/friends/count',
+    '/people/count',
     '/circles/count',
     '/following/count',
     '/feed/count',

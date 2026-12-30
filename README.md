@@ -247,9 +247,31 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.17**
+**Current version 05.18**
 
 ### 2026-12-30
+
+#### Setup
+
+- **05.18** · The asset build passes again with the People page.
+- **04.74** · Demo data can add a frozen account, kept and freed handles and an unreachable link
+- **04.73** · Deleting posts, replies and accounts, and the recurring background sweeps, find their rows through indexes
+- **04.72** · Screens of coming modules and moved addresses have handlers of their own, so each shows by name in the list of routes
+- **04.66** · Handle history, poll answers and reaction sets are looked up faster
+- **04.61** · The external API is available under /api/v1; the earlier /api/version and /api/health addresses keep working
+- **04.37** · Old reset links, handled recovery requests, unused browsers and old security notices are removed daily
+- **04.15** · A background update that fails or finds the session ended no longer takes you away from the page
+- **04.14** · A tab that is hidden or left untouched for ten minutes stops asking for updates
+- **04.13** · Friend requests, drafts and the to-do counter in the header update by themselves while a page is open
+- **04.09** · Counts of your own feed sets follow at once after marking posts as read
+- **04.08** · Changes of blocks, friend requests and friendships are limited per minute
+- **04.07** · Sending the same privacy, post, draft, schedule or vote form twice at once runs one after the other
+- **04.06** · Pages that show counts, feed choices, reaction and poll numbers and link cards load them from a short-lived cache that follows every change
+- **04.05** · Long scheduled tasks are never run twice at the same time
+- **04.04** · Work queued just before an interruption, such as a confirmation email, the announcement of a post or a change of older posts, is asked for again on its own, and done once
+- **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health
+- **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
+- **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
 
 #### People
 
@@ -362,27 +384,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 - **04.78** · A language that is not on offer falls back to English in messages and email too, not only on the pages
 - **04.77** · Interface languages are listed in one place, and the build stops when a listed language misses a text
-
-#### Setup
-
-- **04.74** · Demo data can add a frozen account, kept and freed handles and an unreachable link
-- **04.73** · Deleting posts, replies and accounts, and the recurring background sweeps, find their rows through indexes
-- **04.72** · Screens of coming modules and moved addresses have handlers of their own, so each shows by name in the list of routes
-- **04.66** · Handle history, poll answers and reaction sets are looked up faster
-- **04.61** · The external API is available under /api/v1; the earlier /api/version and /api/health addresses keep working
-- **04.37** · Old reset links, handled recovery requests, unused browsers and old security notices are removed daily
-- **04.15** · A background update that fails or finds the session ended no longer takes you away from the page
-- **04.14** · A tab that is hidden or left untouched for ten minutes stops asking for updates
-- **04.13** · Friend requests, drafts and the to-do counter in the header update by themselves while a page is open
-- **04.09** · Counts of your own feed sets follow at once after marking posts as read
-- **04.08** · Changes of blocks, friend requests and friendships are limited per minute
-- **04.07** · Sending the same privacy, post, draft, schedule or vote form twice at once runs one after the other
-- **04.06** · Pages that show counts, feed choices, reaction and poll numbers and link cards load them from a short-lived cache that follows every change
-- **04.05** · Long scheduled tasks are never run twice at the same time
-- **04.04** · Work queued just before an interruption, such as a confirmation email, the announcement of a post or a change of older posts, is asked for again on its own, and done once
-- **04.03** · While Redis cannot be reached the portal answers that it is temporarily unavailable, offers to try again and reports it at /api/health
-- **04.02** · Redis is now required: it holds sessions, the cache, locks, rate limits and the queue of background jobs, while all data stays in SQLite
-- **03.88** · Newer page navigation library: a change shown before the server answered can no longer turn up on another page
 
 #### Authentication
 
