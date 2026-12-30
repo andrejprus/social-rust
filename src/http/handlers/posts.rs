@@ -557,10 +557,7 @@ fn planned(post: &Post) -> Option<Value> {
 /// What the author is shown about the end of their post, and the posts it can point to.
 async fn ending(post: &Post) -> laravel::Result<Value> {
     let options = expiry::successors(post).await?;
-    let chosen = match post.replacement_post_id {
-        Some(id) => Post::find(id).await?.map(|next| next.public_id),
-        None => None,
-    };
+    let chosen = expiry::chosen(post).await?;
 
     Ok(json!({
         "at": post.expires_at,

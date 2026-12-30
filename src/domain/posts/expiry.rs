@@ -48,6 +48,14 @@ pub async fn successors(post: &Post) -> laravel::Result<Vec<Post>> {
         .collect())
 }
 
+/// The address of the post the author chose to point to.
+pub async fn chosen(post: &Post) -> laravel::Result<Option<String>> {
+    Ok(match post.replacement_post_id {
+        Some(id) => Post::find(id).await?.map(|next| next.public_id),
+        None => None,
+    })
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Ending {
     Done,

@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
 use crate::domain::email_verification::ensure_can_publish;
+use crate::domain::posts;
 use crate::domain::posts::polls::{self, Added, Answer, Cast, Refusal, Removed, Voted};
 use crate::models::{Post, User};
 
@@ -33,7 +34,7 @@ pub struct Addition {
 }
 
 async fn post(public_id: &str) -> laravel::Result<Post> {
-    match Post::first_where(Post::public_id.eq(public_id)).await? {
+    match posts::find(public_id).await? {
         Some(post) => Ok(post),
         None => laravel::abort!(404),
     }

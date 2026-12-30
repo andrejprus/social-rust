@@ -7,7 +7,7 @@ use laravel::storage;
 use laravel::time::civil::Date;
 use serde::Serialize;
 
-use crate::domain::privacy::profile::{Exceptions, ProfilePart, ProfileRules, stored};
+use crate::domain::privacy::profile::{Exceptions, ProfilePart, ProfileRules, may_see_card, stored};
 use crate::domain::privacy::reach::{self, Widening};
 use crate::domain::privacy::{self, Relation};
 use crate::domain::{accounts, blocking, handles, names};
@@ -118,6 +118,15 @@ pub async fn change(
         Err(error) if db::is_unique_violation(&error) => Ok(Change::HandleTaken),
         other => other,
     }
+}
+
+/// Whether the stored photo exists and `visitor` may see the card it belongs to.
+pub async fn may_see_photo(path: &str, visitor: Option<u64>) -> laravel::Result<bool> {
+    let Some(owner) = User::first_where(User::avatar.eq(path)).await? else {
+        return Ok(false);
+    };
+
+    may_see_card(&owner, visitor).await
 }
 
 /// Stores the new photo and removes the one it replaces.
