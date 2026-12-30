@@ -150,6 +150,22 @@ struct Posts {
     next: Option<String>,
 }
 
+/// A cursor names the feed it pages, so that the next page never comes from another one
+/// chosen meanwhile: the address of the first page need not name the tab.
+fn tabbed(tab: Tab, cursor: Option<String>) -> Option<String> {
+    cursor.map(|cursor| match tab {
+        Tab::Set => cursor,
+        _ => format!("{cursor}~{}", tab.as_str()),
+    })
+}
+
+fn untabbed(cursor: &str) -> (&str, Option<Tab>) {
+    match cursor.split_once('~') {
+        Some((cursor, tab)) => (cursor, Tab::parse(tab)),
+        None => (cursor, None),
+    }
+}
+
 impl ProvidesScrollMetadata for Posts {
     fn scroll_metadata(&self) -> ScrollMetadata {
         ScrollMetadata::cursors("cursor", self.previous.clone(), self.next.clone(), self.current.clone())
@@ -232,6 +248,10 @@ pub async fn show(
 ) -> laravel::Result<Response> {
     let settings = prefs::cached_settings(user.id).await?;
     let asked = reading.tab.as_deref().and_then(Tab::parse);
+    let (paged, paged_tab) = match reading.cursor.as_deref().map(untabbed) {
+        Some((cursor, tab)) => (Some(cursor), tab),
+        None => (None, None),
+    };
     let device = settings
         .remember_tab
         .then(|| request.cookie(DEVICE_TAB))
@@ -276,13 +296,14 @@ pub async fn show(
     let tab = match set {
         Some(_) => Tab::Set,
         None => asked
+            .or(paged_tab)
             .or(device)
             .or_else(|| Tab::parse(&settings.tab))
             .unwrap_or_default(),
     };
     let rules = rules_apply(&session);
     let asked_of = position::Asked {
-        cursor: reading.cursor.as_deref(),
+        cursor: paged,
         date: reading.date.as_deref(),
         at: reading.at.as_deref(),
         post: reading.post.as_deref(),
@@ -400,9 +421,9 @@ pub async fn show(
                     remaining: found.remaining,
                     above,
                     oldest: found.oldest,
-                    current,
-                    previous: found.previous,
-                    next: found.next,
+                    current: tabbed(tab, current),
+                    previous: tabbed(tab, found.previous),
+                    next: tabbed(tab, found.next),
                 })
             })
             .match_on("data.id")
