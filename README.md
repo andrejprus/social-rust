@@ -239,9 +239,18 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 04.92**
+**Current version 04.93**
 
 ### 2026-12-30
+
+#### Privacy
+
+- **04.93** · Deleting a circle and naming another in its place now counts as a change of readers: earlier versions of those posts are no longer shown to readers
+- **04.91** · Blocking somebody now ends the temporary links to all your posts
+- **04.76** · A command, avatars:clean, writes photos stored earlier anew without that data
+- **04.75** · Profile photos are re-encoded on upload, so no location or camera data is stored with them
+- **04.19** · The list of excluded people shows a placeholder whenever it is being read again
+- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 #### Posts
 
@@ -253,14 +262,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **04.10** · Sending a picture again after a lost answer no longer adds it twice or blocks saving the draft
 - **03.99** · The post editor opens again: writing and correcting a post failed on loading
 - **03.94** · Uploading a picture can be cancelled, and sent again if it did not get through
-
-#### Privacy
-
-- **04.91** · Blocking somebody now ends the temporary links to all your posts
-- **04.76** · A command, avatars:clean, writes photos stored earlier anew without that data
-- **04.75** · Profile photos are re-encoded on upload, so no location or camera data is stored with them
-- **04.19** · The list of excluded people shows a placeholder whenever it is being read again
-- **04.17** · The privacy screen and the friends page open sooner: excluded people and the friends you can introduce arrive right after, with a way to try again
 
 #### Friends
 

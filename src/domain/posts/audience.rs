@@ -2,7 +2,7 @@
 //! the post's own columns and rows, and says the same thing as a query condition for lists.
 //! A list is narrowed with `readable_by` before anything is counted, sorted or paginated.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::db::{self, Condition, col};
 use laravel::model::{create, update};
@@ -563,6 +563,20 @@ pub enum Changed {
     Stale,
 }
 
+/// The trace of a published post: its public history starts over from here.
+async fn record_change(author: u64, post: u64, before: &Choice, after: &Choice) -> laravel::Result<()> {
+    create!(PostAudienceChange {
+        post_id: post,
+        actor_id: author,
+        previous: serde_json::to_string(before)?,
+        current: serde_json::to_string(after)?,
+    })
+    .await?;
+    PostAudienceChanged { post_id: post }.dispatch().await?;
+
+    Ok(())
+}
+
 /// How open an audience setting is; only the order matters.
 fn openness(audience: Audience) -> u8 {
     match audience {
@@ -631,17 +645,10 @@ pub async fn change(
         let next = post.version + 1;
         update!(post { version: next }).await?;
         if published {
-            create!(PostAudienceChange {
-                post_id: post.id,
-                actor_id: author,
-                previous: serde_json::to_string(&before)?,
-                current: serde_json::to_string(&choice)?,
-            })
-            .await?;
             if narrows {
                 revoke_links(post.id).await?;
             }
-            PostAudienceChanged { post_id: post.id }.dispatch().await?;
+            record_change(author, post.id, &before, &choice).await?;
         }
 
         Ok(Changed::Done)
@@ -707,21 +714,37 @@ async fn excluding(author: u64, circle: u64) -> laravel::Result<Vec<PostAudience
 /// Before a circle goes: posts take `replacement` instead, or lose the permission it gave.
 /// Its exclusions already stand on each member.
 pub(crate) async fn on_circle_deleted(author: u64, circle: u64, replacement: Option<u64>) -> laravel::Result<()> {
-    for mut row in naming_circle(author, circle).await? {
+    let mut posts: BTreeMap<u64, Vec<PostAudienceList>> = BTreeMap::new();
+    for row in naming_circle(author, circle).await? {
+        posts.entry(row.post_id).or_default().push(row);
+    }
+    for (post_id, rows) in posts {
         let Some(replacement) = replacement else {
-            row.delete().await?;
+            for row in rows {
+                row.delete().await?;
+            }
             continue;
         };
-        let taken = PostAudienceList::query()
-            .filter(PostAudienceList::post_id.eq(row.post_id))
-            .filter(PostAudienceList::circle_id.eq(replacement))
-            .filter(col("post_audience_lists.rule").eq(rule_name(row.rule)))
-            .exists()
-            .await?;
-        if taken {
-            row.delete().await?;
-        } else {
-            update!(row { circle_id: replacement }).await?;
+        let Some(post) = Post::find(post_id).await? else {
+            continue;
+        };
+        let before = stored(&post).await?;
+        for mut row in rows {
+            let taken = PostAudienceList::query()
+                .filter(PostAudienceList::post_id.eq(row.post_id))
+                .filter(PostAudienceList::circle_id.eq(replacement))
+                .filter(col("post_audience_lists.rule").eq(rule_name(row.rule)))
+                .exists()
+                .await?;
+            if taken {
+                row.delete().await?;
+            } else {
+                update!(row { circle_id: replacement }).await?;
+            }
+        }
+        // The replacement can let more people in, like any other change of the readers.
+        if post.published_at.is_some() {
+            record_change(author, post.id, &before, &stored(&post).await?).await?;
         }
     }
 
