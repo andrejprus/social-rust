@@ -11,9 +11,11 @@ use laravel::view::{data, view};
 use super::{Standing, VerificationAttempt, VerificationIssue, standing};
 use crate::config::verification::VerificationConfig;
 use crate::domain::legal;
+use crate::domain::notifications::settings;
 use crate::http::handlers::verification;
 use crate::mail::smtp::{SENDING_ID, SendError};
 use crate::models::User;
+use crate::translations;
 
 pub(super) use super::issue::{CANCELLED, FAILED, PENDING, REFUSED, RETRY, SENDING, SENT, UNKNOWN};
 
@@ -97,21 +99,78 @@ pub(super) async fn give_up_unknown(issue: &VerificationIssue) -> laravel::Resul
     settle(issue.id, issue.attempts, UNKNOWN, Some(UNKNOWN)).await
 }
 
+/// Every string of the letter, so that it goes out in one language throughout.
+const LETTER: [&str; 12] = [
+    "mail.verify_subject",
+    "mail.verify_intro",
+    "mail.verify_step",
+    "mail.verify_button",
+    "mail.verify_deadline",
+    "mail.verify_minutes",
+    "mail.verify_expired",
+    "mail.verify_paste",
+    "mail.verify_domain",
+    "mail.verify_share",
+    "mail.verify_ignore",
+    "mail.verify_help",
+];
+
+const LETTER_TEXT: &str = "mail.verify-email-text";
+
 pub struct VerifyEmailAddress {
     pub url: String,
+    /// When the link stops working.
+    pub expires_at: Timestamp,
+    /// Whole minutes left to then when the letter was prepared.
     pub minutes: i64,
+    /// The recipient's time zone, `UTC` where none was chosen.
+    pub timezone: String,
     /// The same for every attempt at one letter, so that a repeat can be recognized.
     pub message_id: String,
+}
+
+impl VerifyEmailAddress {
+    /// The end of the link's time in the recipient's zone, to the second.
+    fn deadline(&self) -> String {
+        match self.expires_at.in_tz(&self.timezone) {
+            Ok(local) if self.timezone != "UTC" => format!(
+                "{} (UTC{}, {})",
+                local.strftime("%Y-%m-%d %H:%M:%S"),
+                local.strftime("%:z"),
+                self.timezone
+            ),
+            _ => self.expires_at.strftime("%Y-%m-%d %H:%M:%S UTC").to_string(),
+        }
+    }
+
+    fn data(&self) -> impl laravel::view::IntoViewData {
+        let app = config().app.url.clone();
+        let domain = app
+            .split("//")
+            .last()
+            .unwrap_or_default()
+            .trim_end_matches('/')
+            .to_owned();
+        data! {
+            url => self.url.clone(),
+            deadline => self.deadline(),
+            duration => lang::choice!(
+                self.minutes,
+                "mail.verify_minutes",
+                "mail.verify_minutes",
+                minutes = self.minutes
+            ),
+            domain => domain,
+        }
+    }
 }
 
 impl Mailable for VerifyEmailAddress {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
             .subject(lang::get!("mail.verify_subject"))
-            .view(view(
-                "mail.verify-email",
-                data! { url => self.url.clone(), minutes => self.minutes },
-            ))
+            .view(view("mail.verify-email", self.data()))
+            .text(view(LETTER_TEXT, self.data()))
             .header(SENDING_ID, self.message_id.clone()))
     }
 }
@@ -221,16 +280,32 @@ impl SendVerificationEmail {
             return settle(issue.id, attempt, FAILED, Some("configuration")).await;
         };
 
-        let locale = issue.locale.clone().unwrap_or_else(lang::locale);
+        let wanted = issue.locale.clone().unwrap_or_else(lang::locale);
+        let fallback = &config().app.fallback_locale;
+        let locale = match translations::has_all(&wanted, &LETTER)? {
+            true => wanted,
+            false => fallback.clone(),
+        };
         let left = expires.as_second() - now.as_second();
-        let sent = mail::to(&user)
-            .locale(locale)
-            .send(VerifyEmailAddress {
-                url,
-                minutes: left.div_euclid(60) + i64::from(left.rem_euclid(60) > 0),
-                message_id: message_id(&issue),
-            })
-            .await;
+        let letter = VerifyEmailAddress {
+            url,
+            expires_at: expires,
+            minutes: left.div_euclid(60) + i64::from(left.rem_euclid(60) > 0),
+            timezone: settings::of(user.id).await?.timezone,
+            message_id: message_id(&issue),
+        };
+        // Nothing goes out half made: no string may be missing and no part may be empty.
+        if !translations::has_all(&locale, &LETTER)?
+            || view(LETTER_TEXT, letter.data())
+                .render()?
+                .into_string()
+                .trim()
+                .is_empty()
+        {
+            tracing::error!(issue_id = issue.id, "the confirmation letter is incomplete");
+            return settle(issue.id, attempt, FAILED, Some("template")).await;
+        }
+        let sent = mail::to(&user).locale(locale).send(letter).await;
         match sent {
             Ok(sent) => {
                 note(issue.id, attempt, "accepted", None, now, None).await?;

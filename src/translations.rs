@@ -12,6 +12,13 @@ pub fn locales() -> laravel::Result<BTreeMap<String, String>> {
     Ok(serde_json::from_slice(&std::fs::read("lang/locales.json")?)?)
 }
 
+/// Whether a language has every one of `keys` itself, without the fallback.
+pub fn has_all(locale: &str, keys: &[&str]) -> laravel::Result<bool> {
+    let strings = read(locale)?;
+
+    Ok(keys.iter().all(|key| strings.contains_key(*key)))
+}
+
 /// `wanted` if it is one of the languages on offer, and `fallback` otherwise.
 pub fn offered(wanted: &str, fallback: &str) -> laravel::Result<String> {
     Ok(if locales()?.contains_key(wanted) {

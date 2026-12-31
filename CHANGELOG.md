@@ -1,17 +1,14 @@
 # Changelog
 
-**Current version 06.46**
+**Current version 06.49**
 
 ## 2026-12-31
 
-### Setup
-
-- **06.46** · Setting up a new database, or bringing an old one up to date, no longer stops at the address keys
-- **05.88** · Running the demo data again leaves the passwords of existing demo accounts as they are
-- **05.68** · The example settings list how long a changed email address can be disputed
-
 ### Authentication
 
+- **06.49** · The confirmation email is sent wholly in one language
+- **06.48** · The confirmation email has a readable plain text version with the link on its own line, and a larger button
+- **06.47** · The confirmation email says until when to confirm, to the second and in your time zone, and where the link leads
 - **06.45** · Resetting the password of an account whose address was never confirmed turns off a second step that may have been set up by someone else
 - **06.44** · Tabbing out of the repeated password raises the mismatch note again
 - **06.43** · Looking up an address and comparing authors or sets no longer fail when pressed before the page has finished loading
@@ -57,6 +54,12 @@
 - **05.79** · Sign-up can be closed with a reason, and its screens are never cached or listed by search engines
 - **05.78** · Email addresses and dates of birth are checked more exactly, and each address belongs to one account however its domain is written
 - **05.77** · Sign-up asks for one name in any language, a surname being optional, and gender is asked in the questionnaire instead
+
+### Setup
+
+- **06.46** · Setting up a new database, or bringing an old one up to date, no longer stops at the address keys
+- **05.88** · Running the demo data again leaves the passwords of existing demo accounts as they are
+- **05.68** · The example settings list how long a changed email address can be disputed
 
 ### Design
 
