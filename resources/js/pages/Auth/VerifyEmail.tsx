@@ -115,6 +115,12 @@ export default function VerifyEmail({
                 </p>
             )}
 
+            {unconfirmed && (
+                <p className="muted">
+                    <AppIcon name="lock" />
+                    {t('verify.locked')}
+                </p>
+            )}
             {unconfirmed && <VerificationResend contact={verification} />}
             {unconfirmed && (
                 <>
@@ -143,6 +149,10 @@ export default function VerifyEmail({
                     <Link href="/email/address" className="link">
                         <AppIcon name="edit" />
                         {t('verify.change_email')}
+                    </Link>
+                    <Link href="/settings/delete-account" className="link">
+                        <AppIcon name="delete" />
+                        {t('settings.delete_account')}
                     </Link>
                     <LogoutButton />
                 </div>

@@ -1119,6 +1119,7 @@
     "verify.help_search": "Search the mailbox for the sender :sender.",
     "verify.check_status": "Check the status",
     "verify.stale": "The server could not be reached, so this may be out of date.",
+    "verify.locked": "Publishing and the rest of the portal open once your email address is confirmed.",
     "verify.title": "Confirm your email",
     "auth.check_email": "Check your email",
     "consent.title": "Our terms have changed",

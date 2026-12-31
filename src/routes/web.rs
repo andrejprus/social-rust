@@ -1,11 +1,11 @@
-use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail};
+use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::middleware::{
     changes_relations, leave_registration, one_at_a_time, require_current_terms, require_fresh_password,
-    require_friends_module, require_onboarded, require_open_credentials, throttle_credentials, throttle_live_checks,
-    throttle_registration,
+    require_friends_module, require_onboarded, require_open_credentials, require_verified_email, throttle_credentials,
+    throttle_live_checks, throttle_registration,
 };
 
 use crate::http::handlers::{
@@ -55,12 +55,12 @@ pub fn routes(route: &mut Router) {
     route.middleware(Authenticate).group(signed_in);
     route
         .middleware(Authenticate)
-        .middleware(RequireVerifiedEmail)
+        .middleware(require_verified_email)
         .middleware(require_current_terms)
         .group(verified);
     route
         .middleware(Authenticate)
-        .middleware(RequireVerifiedEmail)
+        .middleware(require_verified_email)
         .middleware(require_current_terms)
         .middleware(require_onboarded)
         .group(members);
@@ -143,9 +143,6 @@ fn signed_in(route: &mut Router) {
         .post("/email/confirm", verification::confirm)
         .middleware(Throttle::per_minute(10).bucket("verification-confirm"));
 
-    route.post("/settings/avatar", profile::update_avatar);
-    route.delete("/settings/avatar", profile::destroy_avatar);
-
     // Reading the list and ending the session in use need no password.
     route.get("/settings/sessions", sessions::index);
     // Its form carries the password, so no second prompt stands in front of it.
@@ -160,7 +157,10 @@ fn signed_in(route: &mut Router) {
         .post("/settings/sessions/current/extension", session_extension::store)
         .middleware(Throttle::per_minute(30).bucket("session-extend"));
 
+    // An account that has not confirmed its address can do what is above and what `sensitive`
+    // holds: confirm or correct the address, look after its sessions and delete itself.
     route.middleware(require_fresh_password).group(sensitive);
+    route.middleware(require_verified_email).group(of_confirmed_accounts);
 }
 
 /// Holding an invitation: with or without an account. Reading changes nothing.
@@ -183,28 +183,45 @@ fn invited(route: &mut Router) {
         .middleware(answers());
 }
 
-/// Account settings, and the changes that could take an account over or end it: the password
-/// must have been confirmed lately. The pages ask too, before anything is typed into them.
+/// Changes that could take an account over or end it, open also before the address is confirmed:
+/// the password must have been confirmed lately. The pages ask too, before anything is typed
+/// into them.
 fn sensitive(route: &mut Router) {
-    route.get("/settings/security", account::security);
-    route.get("/settings/changes/count", account::history_count);
-    // Giving up a change is never refused.
-    route.delete("/settings/changes/{id}", email_changes::destroy);
     route
         .delete("/settings/sessions/{id}", sessions::destroy)
         .middleware(Throttle::per_minute(30).bucket("session-end"));
-    route.get("/settings/two-factor", two_factor::show);
     route.get("/settings/delete-account", account::confirm_deletion);
-    route.middleware(require_open_credentials).group(credential_changes);
+    route.middleware(require_open_credentials).group(account_end);
 }
 
-/// How the account is entered, or whether it exists: refused while a dispute freezes it.
-fn credential_changes(route: &mut Router) {
-    // Correcting a mistyped address before it is confirmed; asked for the password first.
+/// Refused while a dispute freezes the account.
+fn account_end(route: &mut Router) {
+    // Correcting a mistyped address before it is confirmed.
     route.get("/email/address", verification_address::edit);
     route
         .patch("/email/address", verification_address::update)
         .middleware(Throttle::per_minute(6).bucket("email-address"));
+    route.delete("/settings/account", account::destroy);
+}
+
+fn of_confirmed_accounts(route: &mut Router) {
+    route.post("/settings/avatar", profile::update_avatar);
+    route.delete("/settings/avatar", profile::destroy_avatar);
+    route.middleware(require_fresh_password).group(account_security);
+}
+
+/// Account settings behind a fresh password.
+fn account_security(route: &mut Router) {
+    route.get("/settings/security", account::security);
+    route.get("/settings/changes/count", account::history_count);
+    // Giving up a change is never refused.
+    route.delete("/settings/changes/{id}", email_changes::destroy);
+    route.get("/settings/two-factor", two_factor::show);
+    route.middleware(require_open_credentials).group(credential_changes);
+}
+
+/// How the account is entered: refused while a dispute freezes it.
+fn credential_changes(route: &mut Router) {
     route
         .put("/settings/email", account::update_email)
         .middleware(throttle_credentials)
@@ -241,7 +258,6 @@ fn credential_changes(route: &mut Router) {
         two_factor::regenerate_recovery_codes,
     );
     route.delete("/settings/two-factor", two_factor::disable);
-    route.delete("/settings/account", account::destroy);
 }
 
 fn verified(route: &mut Router) {

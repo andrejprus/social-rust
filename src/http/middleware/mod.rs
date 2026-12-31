@@ -9,6 +9,7 @@ mod onboarded;
 mod registration;
 mod sessions;
 mod shared;
+mod verified;
 
 pub use consent::require_current_terms;
 pub use fresh::{REPEAT, require_fresh_password};
@@ -21,3 +22,4 @@ pub use onboarded::require_onboarded;
 pub use registration::leave_registration;
 pub use sessions::{guard_sessions, leaving};
 pub use shared::{changes_relations, one_at_a_time, refresh_own_choices};
+pub use verified::{UNVERIFIED, require_verified_email};

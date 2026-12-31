@@ -4148,6 +4148,7 @@
     "verify.help_search": "Pašte paieškokite siuntėjo :sender.",
     "verify.check_status": "Patikrinti būseną",
     "verify.stale": "Nepavyko pasiekti serverio, todėl informacija gali būti pasenusi.",
+    "verify.locked": "Skelbti ir naudotis kitomis portalo dalimis galėsite patvirtinę el. pašto adresą.",
     "verify.title": "Patvirtinkite el. paštą",
     "visit.slow": "Šis puslapis įkeliamas ilgiau nei įprastai.",
     "welcome.action": "Rūšis",
