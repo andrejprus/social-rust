@@ -284,7 +284,13 @@ export function PasswordField({
                     </p>
                 </div>
             )}
-            <div className="control password-control">
+            <div
+                className="control password-control"
+                // Leaving the field and its buttons together is leaving it.
+                onBlur={(event) => {
+                    if (value !== '' && !event.currentTarget.contains(event.relatedTarget)) setLeft(true);
+                }}
+            >
                 <AppIcon name="key" className="control-icon" />
                 <input
                     {...input}
@@ -309,10 +315,7 @@ export function PasswordField({
                     onCompositionEnd={() => setComposedFrom(null)}
                     onKeyDown={readCapsLock}
                     onKeyUp={readCapsLock}
-                    onBlur={(event) => {
-                        // Going to the field's own buttons is not leaving it.
-                        const own = event.currentTarget.parentElement?.contains(event.relatedTarget);
-                        if (value !== '' && !own) setLeft(true);
+                    onBlur={() => {
                         setCapsLock(false);
                         onBlur?.();
                     }}
