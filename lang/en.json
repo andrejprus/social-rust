@@ -1078,7 +1078,7 @@
     "attribute.password_confirmation": "password confirmation",
     "password.caps_lock": "Caps Lock is on.",
     "password.clear": "Clear: :field",
-    "password.common": "This password is too common. Choose another one.",
+    "password.common": "This password is used too often. Choose another phrase, or let your password manager make one.",
     "password.hide": "Hide password",
     "password.hint": "Spaces and long passphrases are welcome.",
     "password.met": "Done:",
@@ -1086,17 +1086,20 @@
     "password.over_limit": "The password is too long. Shorten it before you submit.",
     "password.requirements": "Password requirements",
     "password.rule_common": "Not a commonly used password (checked when you submit)",
-    "password.rule_login": "Not your name, handle or email address",
-    "password.rule_max": "At most :max bytes: :max Latin letters, fewer in other alphabets",
+    "password.rule_login": "Not your email address or handle",
+    "password.rule_max": {
+        "one": "At most :max character",
+        "other": "At most :max characters"
+    },
     "password.rule_min": "At least :min characters",
     "password.signed_in_title": "You are signed in",
     "password.signed_in_text": "You are signed in as :name. Log out to continue with this reset link.",
     "password.signed_in_logout": "Log out and continue",
-    "password.same_as_login": "The password must not be your name, handle or email address.",
+    "password.same_as_login": "The password must not be the same as your email address or handle.",
     "password.show": "Show password",
     "password.too_short": "Use at least :min characters.",
     "password.unmet": "Still needed:",
-    "password.used": ":used of :max bytes used",
+    "password.used": "Characters used: :used of :max",
     "confirm.delete_account_title": "Delete your account?",
     "confirm.remove_photo_text": "Your initials will be shown instead.",
     "confirm.remove_photo_title": "Remove your photo?",
@@ -4088,5 +4091,8 @@
     "password.required": "Enter your password.",
     "password.invalid_format": "A password is one line: remove the line break.",
     "password_confirmation.required": "Repeat the password.",
-    "password_confirmation.mismatch": "The passwords do not match. Type the same password in both fields."
+    "password_confirmation.mismatch": "The passwords do not match. Type the same password in both fields.",
+    "password.too_long": "Use at most :max characters.",
+    "password.policy_unavailable": "New passwords cannot be checked just now. Try again later.",
+    "password.policy_changed": "The password requirements have changed. Check them and enter the password again."
 }

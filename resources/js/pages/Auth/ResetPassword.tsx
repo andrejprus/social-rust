@@ -9,10 +9,17 @@ import { useT } from '../../lib/i18n';
 import { inGuest } from '../../layouts/frames';
 
 /** The secret arrives after the `#`, which the browser keeps to itself. */
-export default function ResetPassword({ link, passwordPolicy }: { link: string; passwordPolicy: PasswordPolicy }) {
+export default function ResetPassword({
+    link,
+    passwordPolicy,
+}: {
+    link: string;
+    passwordPolicy: PasswordPolicy | null;
+}) {
     const t = useT();
     const form = useForm({ link, token: '', email: '', password: '', password_confirmation: '' });
     const [read, setRead] = useState(false);
+    form.transform((data) => ({ ...data, policy_version: passwordPolicy?.version }));
 
     useEffect(() => {
         const secret = new URLSearchParams(window.location.hash.slice(1));

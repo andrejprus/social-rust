@@ -11,7 +11,7 @@ use crate::domain::accounts;
 use crate::domain::credentials;
 use crate::domain::login as sign_in;
 use crate::domain::passwords::hashing::{self, Keep};
-use crate::domain::passwords::{self, Confirmation, ExistingPassword, NewPassword, POLICY, Secret};
+use crate::domain::passwords::{self, Confirmation, ExistingPassword, NewPassword, Secret};
 use crate::domain::registration::normalize_email;
 use crate::domain::security;
 use crate::domain::sessions::{self, Reason};
@@ -44,6 +44,7 @@ pub struct UpdatePassword {
     password: Secret,
     #[validate(Confirmation, label = "attribute.password_confirmation")]
     password_confirmation: Secret,
+    policy_version: Option<String>,
 }
 
 #[laravel::input]
@@ -124,7 +125,7 @@ pub async fn security(
     Ok(inertia::render(
         "Settings/Security",
         props! {
-            "passwordPolicy" => POLICY,
+            "passwordPolicy" => passwords::policy(),
             "passwordChangedAt" => user.password_changed_at,
             "notices" => notices,
             "agreements" => agreements,

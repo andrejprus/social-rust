@@ -18,7 +18,7 @@ import { inGuest } from '../../layouts/frames';
 export interface RegistrationPageProps {
     closed: string | null;
     age: { minimum: number; latest: string; version: string; zone: string; leapDay: 'march' | 'february' } | null;
-    passwordPolicy: PasswordPolicy;
+    passwordPolicy: PasswordPolicy | null;
     terms: { version: string; locale: string; effectiveFrom: string } | null;
     marketingOffer: string | null;
 }
@@ -44,7 +44,11 @@ export default function Register({ closed, age, passwordPolicy, terms, marketing
     });
     const sending = useSignUp(() => form.cancel());
     const attemptKey = useRef('');
-    form.transform((data) => ({ ...data, registration_attempt_id: attemptKey.current }));
+    form.transform((data) => ({
+        ...data,
+        registration_attempt_id: attemptKey.current,
+        policy_version: passwordPolicy?.version,
+    }));
     const [leftEmail, setLeftEmail] = useState('');
     useRetranslatedErrors(form.errors, form.setError);
     // Another text, in another revision or language, is agreed to anew.
@@ -184,7 +188,7 @@ export default function Register({ closed, age, passwordPolicy, terms, marketing
                     autoComplete="new-password"
                     required
                     policy={passwordPolicy}
-                    login={[form.data.email, ...name.split(/\s+/), name]}
+                    login={form.data.email}
                     value={form.data.password}
                     onChange={(value) => form.setData('password', value)}
                     error={form.errors.password}

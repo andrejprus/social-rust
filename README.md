@@ -57,6 +57,10 @@ The security, two-factor and account deletion screens, their changes and ending 
 
 A new email address is first agreed to from the present mailbox with a mailed code (not asked of an account whose address was never confirmed) and then proved with a code from the new one; only then does it become the login. A change has to be finished within `EMAIL_CHANGE_HOURS` (24) and a code works for `CODE_MINUTES` (30). The answers are the same whether or not the new address belongs to another account. The left address is mailed a signed link that stays valid for `EMAIL_REVERT_DAYS` (7): sending its form restores the address, signs everybody out, switches the password off, mails a reset link and freezes credential changes for 24 hours. Until then no other account and no new sign-up can take the left address. An address that was never confirmed gets no such link. Backup addresses (each proved by its own code) receive the security notices and can be swapped with the main address by one code from the present one; they never sign anybody in. A backup mailbox that refuses mail for good has to be proved again. A phone number in E.164 form may be kept; it is never verified, shown only by its last digits and nobody is found by it. The security page lists the changes of the address with filters by type, stage and dates, and checks new addresses and numbers while they are typed.
 
+## New passwords
+
+Sign-up, reset and the password change in settings apply one policy, set by `PASSWORD_MIN_LENGTH` (15, never below 8), `PASSWORD_MAX_LENGTH` (128), `PASSWORD_MAX_BYTES` (512, at least four for every character) and `PASSWORD_REVEAL_SECONDS` (10). Length is counted in Unicode characters, spaces included, and no mix of letters, digits or signs is required. A password may not be, whole, the address of the form or, where the owner is known, the account's address or handle; names and the part of an address before the `@` are allowed. It may not be one of the common passwords in `src/domain/passwords/common-passwords.txt`, compared exactly as typed; the origin and licence of the list are in the file beside it. A policy that makes no sense stops new passwords only: nothing else, signing in included, depends on it, and passwords chosen earlier keep working.
+
 ## Password storage
 
 Passwords are stored as Argon2id (version 19, 19 MiB of memory, 2 passes, 1 lane, a random salt for each), so every byte of a password counts. Older bcrypt hashes (`BCRYPT_ROUNDS`) are still checked. A stored hash is checked if it is bcrypt, or Argon2id within 64 MiB of memory, 5 passes and 4 lanes; any other text opens nothing and is left as it is. Argon2id runs off the request threads, a few at a time, and a check takes the same work whatever form the account's hash has, or when there is no account.
@@ -283,12 +287,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.99**
+**Current version 06.02**
 
 ### 2026-12-31
 
 #### Security
 
+- **06.02** · A new password may now contain your name; it may not be your email address or handle
+- **06.01** · New passwords are checked against a much larger list of common passwords
+- **06.00** · A new password now needs at least 15 characters and may have up to 128; your present password keeps working
 - **05.99** · Passwords are now stored with Argon2id; yours moves over the next time you log in, which signs your other devices out once
 - **05.98** · Passwords kept in the Argon2id form can now be checked, ahead of storing them that way
 - **05.97** · A password of spaces counts as typed, a line break is named as the problem, and no password is sent before you submit the form

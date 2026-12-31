@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use crate::domain::login as sign_in;
 use crate::domain::notifications::push;
 use crate::domain::password_reset;
-use crate::domain::passwords::{Confirmation, NewPassword, POLICY, Secret};
+use crate::domain::passwords::{self, Confirmation, NewPassword, Secret};
 use crate::domain::registration::normalize_email;
 use crate::http::handlers::auth;
 use crate::http::handlers::landing;
@@ -32,6 +32,7 @@ pub struct ResetPassword {
     password: Secret,
     #[validate(Confirmation, label = "attribute.password_confirmation")]
     password_confirmation: Secret,
+    policy_version: Option<String>,
 }
 
 pub async fn show_forgot_password() -> Page {
@@ -61,7 +62,7 @@ pub async fn show_reset_password(auth: Auth<User>, Params(token): Params<String>
     let page = match &link {
         Some(link) if link.is_open() => inertia::render(
             "Auth/ResetPassword",
-            props! { "link" => token, "passwordPolicy" => POLICY },
+            props! { "link" => token, "passwordPolicy" => passwords::policy() },
         ),
         _ => inertia::render(
             "Auth/ResetLinkExpired",

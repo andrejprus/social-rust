@@ -10,6 +10,7 @@ pub mod invitations;
 pub mod navigation;
 pub mod notifications;
 pub mod onboarding;
+pub mod passwords;
 pub mod posts;
 mod queue;
 pub mod reaction_sets;

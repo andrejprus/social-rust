@@ -10,7 +10,7 @@ use laravel::validation::invalid;
 use crate::domain::legal;
 use crate::domain::login as sign_in;
 use crate::domain::notifications::push;
-use crate::domain::passwords::{Confirmation, ExistingPassword, NewPassword, POLICY, Secret};
+use crate::domain::passwords::{self, Confirmation, ExistingPassword, NewPassword, Secret};
 use crate::domain::registration::{
     self, Attached, BirthDate, DisplayName, DisplayNameRule, EmailAddress, EmailError, EmailRule, NewAccount,
     normalize_email, receipt,
@@ -49,6 +49,8 @@ pub struct Register {
     password: Secret,
     #[validate(Confirmation, label = "attribute.password_confirmation")]
     password_confirmation: Secret,
+    /// Which policy the page showed, to say that it changed rather than only refuse.
+    policy_version: Option<String>,
     #[validate(required, BirthDate, label = "attribute.birth_date")]
     birth_date: Option<String>,
     #[validate(accepted, label = "attribute.terms")]
@@ -150,7 +152,7 @@ pub async fn show_register(
             // Absent when nothing is published: there is nothing to agree to.
             "terms" => terms,
             "marketingOffer" => config.marketing.then(|| config.marketing_offer.clone()),
-            "passwordPolicy" => POLICY,
+            "passwordPolicy" => passwords::policy(),
         },
     )))
 }

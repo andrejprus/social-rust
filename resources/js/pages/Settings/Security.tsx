@@ -52,7 +52,7 @@ function Notices({ notices }: { notices: Notice[] }) {
 
 interface Props {
     agreements: Agreement[];
-    passwordPolicy: PasswordPolicy;
+    passwordPolicy: PasswordPolicy | null;
     passwordChangedAt: string | null;
     notices: Notice[];
     change: PendingChange | null;
@@ -118,6 +118,7 @@ export default function Security({
         password: '',
         password_confirmation: '',
     });
+    password.transform((data) => ({ ...data, policy_version: passwordPolicy?.version }));
 
     return (
         <>
@@ -170,7 +171,7 @@ export default function Security({
                     autoComplete="new-password"
                     required
                     policy={passwordPolicy}
-                    login={[user.email, user.name]}
+                    login={[user.email, user.handle ?? '']}
                     value={password.data.password}
                     onChange={(value) => password.setData('password', value)}
                     error={password.errors.password}

@@ -7,7 +7,9 @@ import { ErrorText } from './ui';
 
 /** Sent by the server, which decides; this only mirrors it while typing. */
 export interface PasswordPolicy {
+    version: string;
     minLength: number;
+    maxLength: number;
     maxBytes: number;
     revealSeconds: number;
 }
@@ -19,9 +21,9 @@ type Props = Pick<InputHTMLAttributes<HTMLInputElement>, 'name' | 'required' | '
     autoComplete: 'new-password' | 'current-password';
     error?: string;
     hideLabel?: boolean;
-    /** Shows the requirements of a new password. */
-    policy?: PasswordPolicy;
-    /** What a new password must differ from: names, the handle, the address. */
+    /** Shows the requirements of a new password; `null` where the server has none in force. */
+    policy?: PasswordPolicy | null;
+    /** What a new password must differ from whole: the address and, for an account, the handle. */
     login?: string | string[];
     /** The password a confirmation must repeat. */
     repeats?: string;
@@ -29,14 +31,16 @@ type Props = Pick<InputHTMLAttributes<HTMLInputElement>, 'name' | 'required' | '
     onBlur?: () => void;
 };
 
-const fold = (text: string) => text.trim().toLowerCase();
+/** In an address only the domain ignores case; a handle ignores it and may carry an `@`. */
+const loginKey = (text: string) => {
+    const bare = text.replace(/^@/, '');
+    const at = bare.lastIndexOf('@');
 
-/** An address also counts by the part before the `@`, as on the server. */
+    return at < 0 ? bare.toLowerCase() : text.slice(0, -(bare.length - at)) + bare.slice(at).toLowerCase();
+};
+
 const sameAsAny = (value: string, logins: string | string[]) =>
-    [logins]
-        .flat()
-        .flatMap((login) => [login, login.includes('@') ? login.slice(0, login.lastIndexOf('@')) : ''])
-        .some((login) => fold(login) !== '' && fold(value) === fold(login));
+    [logins].flat().some((login) => login !== '' && loginKey(value) === loginKey(login));
 
 export function PasswordField({
     label,
@@ -81,15 +85,14 @@ export function PasswordField({
     const readCapsLock = (event: KeyboardEvent<HTMLInputElement>) =>
         setCapsLock(event.getModifierState?.('CapsLock') ?? false);
 
-    // Counted as the server counts: characters for the minimum, UTF-8 bytes for the maximum.
+    // Counted as the server counts: Unicode scalar values, not UTF-16 units.
     const length = Array.from(value).length;
-    const bytes = new TextEncoder().encode(value).length;
-    const tooLong = policy !== undefined && bytes > policy.maxBytes;
+    const tooLong = !!policy && length > policy.maxLength;
     const mismatch = repeats !== undefined && value !== '' && value !== repeats && left;
     const rules = policy
         ? [
               { text: t('password.rule_min', { min: policy.minLength }), met: length >= policy.minLength },
-              { text: t('password.rule_max', { max: policy.maxBytes }), met: !tooLong },
+              { text: t('password.rule_max', { max: policy.maxLength }), met: !tooLong },
               { text: t('password.rule_login'), met: !sameAsAny(value, login) },
           ]
         : [];
@@ -158,6 +161,7 @@ export function PasswordField({
             <div id={`${id}-error`}>
                 <ErrorText>{message}</ErrorText>
             </div>
+            {policy === null && <ErrorText>{t('password.policy_unavailable')}</ErrorText>}
             {policy && (
                 <div id={`${id}-rules`} className="password-rules">
                     <p className="muted">{t('password.hint')}</p>
@@ -180,7 +184,7 @@ export function PasswordField({
                             {t('password.rule_common')}
                         </li>
                     </ul>
-                    <p className="muted">{t('password.used', { used: bytes, max: policy.maxBytes })}</p>
+                    <p className="muted">{t('password.used', { used: length, max: policy.maxLength })}</p>
                     <p role="status" className="field-error">
                         {tooLong ? t('password.over_limit') : ''}
                     </p>

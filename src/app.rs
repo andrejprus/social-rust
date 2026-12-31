@@ -15,6 +15,7 @@ use crate::config::invitations::InvitationsConfig;
 use crate::config::navigation::NavigationConfig;
 use crate::config::notifications::NotificationsConfig;
 use crate::config::onboarding::OnboardingConfig;
+use crate::config::passwords::PasswordsConfig;
 use crate::config::posts::PostsConfig;
 use crate::config::reaction_sets::ReactionSetsConfig;
 use crate::config::registration::RegistrationConfig;
@@ -136,6 +137,17 @@ pub fn configure() -> ApplicationBuilder {
                 recovery_request_days: env.get("RECOVERY_REQUEST_KEPT_DAYS").unwrap_or(180),
                 login_device_days: env.get("LOGIN_DEVICE_KEPT_DAYS").unwrap_or(365),
                 security_notice_days: env.get("SECURITY_NOTICE_KEPT_DAYS").unwrap_or(365),
+            });
+            // A value that is not a number is kept as unreadable rather than replaced by the default.
+            let number = |name: &str, default: usize| {
+                env.get::<String>(name)
+                    .map_or(Some(default), |value| value.trim().parse().ok())
+            };
+            config.set(PasswordsConfig {
+                min_length: number("PASSWORD_MIN_LENGTH", 15),
+                max_length: number("PASSWORD_MAX_LENGTH", 128),
+                max_bytes: number("PASSWORD_MAX_BYTES", 512),
+                reveal_seconds: number("PASSWORD_REVEAL_SECONDS", 10).and_then(|seconds| seconds.try_into().ok()),
             });
             config.set(SecurityConfig {
                 session_absolute_hours: env.get("SESSION_ABSOLUTE_HOURS").unwrap_or(720),

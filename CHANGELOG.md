@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 05.99**
+**Current version 06.02**
 
 ## 2026-12-31
 
 ### Security
 
+- **06.02** · A new password may now contain your name; it may not be your email address or handle
+- **06.01** · New passwords are checked against a much larger list of common passwords
+- **06.00** · A new password now needs at least 15 characters and may have up to 128; your present password keeps working
 - **05.99** · Passwords are now stored with Argon2id; yours moves over the next time you log in, which signs your other devices out once
 - **05.98** · Passwords kept in the Argon2id form can now be checked, ahead of storing them that way
 - **05.97** · A password of spaces counts as typed, a line break is named as the problem, and no password is sent before you submit the form
