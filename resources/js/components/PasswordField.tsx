@@ -33,6 +33,8 @@ type Props = Pick<InputHTMLAttributes<HTMLInputElement>, 'name' | 'required' | '
     onChange: (value: string) => void;
     autoComplete: 'new-password' | 'current-password';
     error?: string;
+    /** Wrong, with the reason said elsewhere. */
+    invalid?: boolean;
     hideLabel?: boolean;
     /** Shows the requirements of a new password; `null` where the server has none in force. */
     policy?: PasswordPolicy | null;
@@ -75,6 +77,7 @@ export function PasswordField({
     label,
     value,
     onChange,
+    invalid = false,
     error,
     hideLabel = false,
     policy,
@@ -303,7 +306,7 @@ export function PasswordField({
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    aria-invalid={message || tooLong ? true : undefined}
+                    aria-invalid={message || tooLong || invalid ? true : undefined}
                     // The form is not sent while this is set.
                     data-blocked={tooLong || undefined}
                     aria-describedby={described || undefined}

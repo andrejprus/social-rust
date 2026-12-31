@@ -4182,5 +4182,10 @@
     "nav.sessions": "Sessions",
     "nav.delete_account": "Delete account",
     "comments.closed_unconfirmed": "Confirm your email address to reply.",
-    "comments.closed_questionnaire": "Finish your profile to reply."
+    "comments.closed_questionnaire": "Finish your profile to reply.",
+    "auth.login.invalid_credentials": "That email or handle and password do not match. Check both, or try again later.",
+    "auth.login.temporary_unavailable": "Logging in is not possible right now. Nothing is wrong with what you typed. Try again in a moment.",
+    "auth.login.still_checking": "This log in is still being checked. Wait a moment before trying again.",
+    "auth.login.form_expired": "This form was open too long or had already been sent. Enter your password and log in again.",
+    "password.unavailable": "Passwords cannot be checked just now. Try again in a moment."
 }

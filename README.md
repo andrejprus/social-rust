@@ -49,6 +49,8 @@ Locally, mail goes unencrypted to the server on `SMTP_HOST` and `SMTP_PORT`. For
 
 One field takes the email address or the current handle, the other the password; a leading `@`, spaces around the text and capitals in a handle or in the domain of an address do not matter. “Remember me” lasts 30 days at the longest (less where `SESSION_ABSOLUTE_HOURS` is shorter) and the form says what that means on a shared computer. A sign-in form sent from a tab that was left open while another tab signed in changes nothing and says so.
 
+A wrong pair, an unknown name, a frozen account and a full limit on an account all get the same answer; only the log says which, and never with what was typed. Each copy of the form can be sent once: a second delivery of it is told how the first went, a form older than two hours or from another session is refused, and a failure of the application itself is answered as temporary, never as a wrong password. A request that was still running when the browser signed in or out cannot put the old session cookie back. A program that asks for JSON gets `invalid_credentials` (422), `login_throttled` (429 with `Retry-After`), `challenge_required`, `signed_in` with `next_path` (200) or `temporary_unavailable` (503). `POST /login/cancel` gives up a sign-in that is waiting for its second factor.
+
 ## Sessions
 
 Every sign-in has a record (`device_sessions`): the kind of browser and system, a masked address, when it was issued and last used, and why it ended. A request whose record is ended is refused, remembered browsers included, so ending a session does not depend on the session store. A session idles out after `SESSION_LIFETIME` minutes and ends at the latest `SESSION_ABSOLUTE_HOURS` (720) after the password was entered; a remembered browser stays listed until then. Ended records are removed after `SESSION_RECORD_KEPT_DAYS` (90).
@@ -293,24 +295,18 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.89**
+**Current version 06.95**
 
 ### 2026-12-31
 
-#### Discussions
-
-- **06.89** · Readers who cannot reply yet are told why where they would write, with a link to what is missing
-
-#### Navigation
-
-- **06.88** · Before the address is confirmed, menus offer only confirming it, the sessions and deleting the account
-
-#### Privacy
-
-- **06.87** · Posts and profile details shared with members are closed to accounts that have not confirmed their address
-
 #### Authentication
 
+- **06.95** · Refreshing an expired log in page no longer says you were signed out
+- **06.94** · A request still running while you log in or out can no longer bring back the old session
+- **06.93** · A problem on the site's side is reported as temporary, never as a wrong password
+- **06.92** · A log in sent twice is checked once, and a stale or copied form asks to be sent again
+- **06.91** · A refused log in is shown above both fields and disappears when either is edited
+- **06.90** · A frozen account is refused like a wrong password, and the message says to check both or try again later
 - **06.86** · Automatic status checks no longer disable the check button
 - **06.85** · The waiting screen reloads when another account has signed in, instead of mixing the two
 - **06.84** · The waiting screen no longer says an email was sent when it is still queued or was refused
@@ -396,6 +392,18 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **05.79** · Sign-up can be closed with a reason, and its screens are never cached or listed by search engines
 - **05.78** · Email addresses and dates of birth are checked more exactly, and each address belongs to one account however its domain is written
 - **05.77** · Sign-up asks for one name in any language, a surname being optional, and gender is asked in the questionnaire instead
+
+#### Discussions
+
+- **06.89** · Readers who cannot reply yet are told why where they would write, with a link to what is missing
+
+#### Navigation
+
+- **06.88** · Before the address is confirmed, menus offer only confirming it, the sessions and deleting the account
+
+#### Privacy
+
+- **06.87** · Posts and profile details shared with members are closed to accounts that have not confirmed their address
 
 #### Setup
 

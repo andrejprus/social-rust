@@ -5,7 +5,7 @@ import { AppIcon } from '../../components/AppIcon';
 import { Checkbox } from '../../components/Choice';
 import { Form } from '../../components/Form';
 import { PasswordField, clearSecrets } from '../../components/PasswordField';
-import { Button, buttonClass, Field } from '../../components/ui';
+import { Button, buttonClass, ErrorText, Field } from '../../components/ui';
 import { useAction } from '../../lib/action';
 import { useDesktopFocus } from '../../lib/focus';
 import { useT } from '../../lib/i18n';
@@ -19,7 +19,14 @@ function typedInto(form: HTMLFormElement) {
     return { email: field('email').value, password: field('password').value, remember: field('remember').checked };
 }
 
-export default function Login({ verifying, rememberDays }: { verifying?: string | null; rememberDays: number }) {
+interface Props {
+    verifying?: string | null;
+    rememberDays: number;
+    /** What lets this copy of the form be sent once. */
+    attempt: string;
+}
+
+export default function Login({ verifying, rememberDays, attempt }: Props) {
     const t = useT();
     const action = useAction();
     const form = useForm({ email: '', password: '', remember: false });
@@ -28,6 +35,9 @@ export default function Login({ verifying, rememberDays }: { verifying?: string 
     const remember = useRef<HTMLInputElement>(null);
     const latest = useRef(form);
     useDesktopFocus('email');
+    // Said of the pair, so it is filed under a name no field has.
+    const refusal = (form.errors as { credentials?: string }).credentials;
+    const edited = (field: 'email' | 'password') => form.clearErrors(field, 'credentials' as typeof field);
 
     useEffect(() => {
         latest.current = form;
@@ -85,9 +95,12 @@ export default function Login({ verifying, rememberDays }: { verifying?: string 
                 intro={<p className="muted">{t('auth.login_intro')}</p>}
                 action="/login"
                 onSubmit={() => {
+                    // Read at the moment of sending: each answer brings the form a new one.
+                    form.transform((data) => ({ ...data, attempt }));
                     form.post('/login', { onFinish: () => clearSecrets(form, 'password') });
                 }}
             >
+                {refusal && <ErrorText>{refusal}</ErrorText>}
                 <Field
                     label={t('field.login')}
                     hint={t('auth.login_hint')}
@@ -102,9 +115,10 @@ export default function Login({ verifying, rememberDays }: { verifying?: string 
                     value={form.data.email}
                     onChange={(event) => {
                         form.setData('email', event.target.value);
-                        form.clearErrors('email');
+                        edited('email');
                     }}
                     error={form.errors.email}
+                    invalid={refusal !== undefined}
                 />
                 <PasswordField
                     label={t('field.password')}
@@ -114,9 +128,10 @@ export default function Login({ verifying, rememberDays }: { verifying?: string 
                     value={form.data.password}
                     onChange={(value) => {
                         form.setData('password', value);
-                        form.clearErrors('password');
+                        edited('password');
                     }}
                     error={form.errors.password}
+                    invalid={refusal !== undefined}
                 />
                 <div>
                     <Checkbox

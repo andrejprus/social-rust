@@ -1,4 +1,5 @@
 use laravel::config::mail::MailerConfig;
+use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::StatusCode;
 use laravel::http::middleware::{ConvertEmptyStringsToNull, TrimStrings};
@@ -23,6 +24,7 @@ use crate::config::security::SecurityConfig;
 use crate::config::ssr::SsrConfig;
 use crate::config::verification::VerificationConfig;
 use crate::domain::login::REMEMBER_DAYS;
+use crate::http::middleware::stale_session::keep_newer_cookie;
 use crate::http::middleware::{HandleInertiaRequests, guard_sessions, localize, refresh_own_choices};
 use crate::mail::smtp::{SmtpConfig, SmtpTransport};
 use crate::models::User;
@@ -214,6 +216,11 @@ pub fn configure() -> ApplicationBuilder {
             // A local nginx terminates HTTPS and forwards the request.
             middleware.trust_proxies(["127.0.0.1", "::1"]);
             middleware.web(|web| {
+                // Outside the session middleware, whose cookies it may take back, and inside the
+                // one that decrypts what the browser sent.
+                web.remove::<EncryptCookies>();
+                web.prepend(keep_newer_cookie);
+                web.prepend(EncryptCookies::default());
                 // First, so that whatever answers does so in the visitor's language.
                 web.append(localize);
                 web.append(inertia::middleware(HandleInertiaRequests));

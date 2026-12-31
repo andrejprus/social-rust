@@ -77,7 +77,7 @@ pub fn spend(password: &str) {
 /// is free.
 pub async fn run<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> laravel::Result<T> {
     let Ok(slot) = tokio::time::timeout(MAX_WAIT, SLOTS.acquire()).await else {
-        return Err(laravel::abort_with(503, "Passwords cannot be checked just now."));
+        return Err(laravel::abort_with(503, laravel::lang::get!("password.unavailable")));
     };
     let slot = slot?;
     // The slot goes with the work, which carries on when the request that asked for it is dropped.

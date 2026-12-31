@@ -36,7 +36,8 @@ export async function renewPage() {
             credentials: 'same-origin',
             headers: { Accept: 'text/html' },
         });
-        if (new URL(response.url).pathname === '/login') signedOut();
+        // Sent on to the login page from somewhere else; a guest already there lost nothing.
+        if (new URL(response.url).pathname === '/login' && window.location.pathname !== '/login') signedOut();
         else toast('error.refreshed');
     } catch {
         toast('error.network', 'error', () => void renewPage());

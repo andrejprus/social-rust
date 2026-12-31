@@ -9,6 +9,7 @@ mod onboarded;
 mod registration;
 mod sessions;
 mod shared;
+pub mod stale_session;
 mod verified;
 
 pub use consent::require_current_terms;

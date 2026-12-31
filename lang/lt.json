@@ -4302,5 +4302,10 @@
     "nav.sessions": "Seansai",
     "nav.delete_account": "Ištrinti paskyrą",
     "comments.closed_unconfirmed": "Norėdami atsakyti, patvirtinkite el. pašto adresą.",
-    "comments.closed_questionnaire": "Norėdami atsakyti, užbaikite pildyti profilį."
+    "comments.closed_questionnaire": "Norėdami atsakyti, užbaikite pildyti profilį.",
+    "auth.login.invalid_credentials": "El. paštas arba naudotojo vardas ir slaptažodis netinka. Patikrinkite abu laukus arba bandykite vėliau.",
+    "auth.login.temporary_unavailable": "Šiuo metu prisijungti nepavyksta. Įvesti duomenys čia niekuo dėti. Bandykite po akimirkos.",
+    "auth.login.still_checking": "Šis prisijungimas dar tikrinamas. Prieš bandydami dar kartą, palaukite.",
+    "auth.login.form_expired": "Forma buvo atverta per ilgai arba jau išsiųsta. Įveskite slaptažodį ir prisijunkite dar kartą.",
+    "password.unavailable": "Šiuo metu slaptažodžių patikrinti negalima. Bandykite po akimirkos."
 }

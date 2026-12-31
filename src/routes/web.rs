@@ -101,6 +101,7 @@ fn registration(route: &mut Router) {
 
 fn guest(route: &mut Router) {
     route.get("/login", auth::show_login);
+    route.post("/login/cancel", auth::cancel);
     route.get("/forgot-password", passwords::show_forgot_password);
     route
         .post("/forgot-password", passwords::send_reset_link)

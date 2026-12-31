@@ -1,14 +1,16 @@
 use crate::config::registration::RegistrationConfig;
-use laravel::auth::Auth;
+use laravel::auth::{Auth, TwoFactorRequired};
 use laravel::inertia::{self, Inertia, props};
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::InvalidInput;
 use laravel::validation::invalid;
+use serde_json::json;
 
 use crate::domain::email_verification;
 use crate::domain::legal;
+use crate::domain::login::flow::{self, Claim, Outcome};
 use crate::domain::login::{self as sign_in, LoginIdentifier};
 use crate::domain::notifications::push;
 use crate::domain::passwords::{self, Confirmation, ExistingPassword, NewPassword, Secret};
@@ -22,11 +24,13 @@ use crate::http::handlers::invitation_landing;
 use crate::http::handlers::landing;
 use crate::http::handlers::raw_input;
 use crate::http::handlers::verification_link;
-use crate::http::middleware::leaving;
+use crate::http::middleware::{leaving, stale_session};
 use crate::models::User;
 
 /// Sendings of the sign-up form for one address within an hour, whether it is taken or not.
 const ADDRESS_ATTEMPTS_PER_HOUR: u32 = 5;
+/// Where the framework keeps a second factor that was asked for and not yet given.
+const TWO_FACTOR_CHALLENGE: &str = "auth.two_factor_challenge";
 
 #[laravel::input]
 #[validate(anyone)]
@@ -80,7 +84,7 @@ const ONCE: [&str; 7] = [
 ];
 
 #[laravel::auth::page(login)]
-pub async fn show_login(inertia: Inertia, session: Session) -> Response {
+pub async fn show_login(inertia: Inertia, session: Session) -> laravel::Result<Response> {
     // Also after a session that ended by itself: its pages are not to be read back.
     inertia.clear_history();
     // Said only while signing in still leads back to the confirmation it was opened for.
@@ -88,17 +92,24 @@ pub async fn show_login(inertia: Inertia, session: Session) -> Response {
         .get::<String>(verification_link::SIGNING_IN)
         .filter(|flow| session.get::<String>(landing::INTENDED) == Some(verification_link::page_of(flow)));
 
-    sign_in_page(props! { "verifying" => verifying, "rememberDays" => sign_in::remember_days() })
+    Ok(sign_in_page(props! {
+        "verifying" => verifying,
+        "rememberDays" => sign_in::remember_days(),
+        "attempt" => flow::selector(&session)?,
+    }))
 }
 
 /// The front page: the sign-in screen for guests, the feed for everyone else.
-pub async fn root(auth: Auth<User>, inertia: Inertia) -> laravel::Result<Response> {
+pub async fn root(auth: Auth<User>, inertia: Inertia, session: Session) -> laravel::Result<Response> {
     if auth.check().await? {
         return Ok(redirect!(feed::show).into_response());
     }
     inertia.clear_history();
 
-    Ok(sign_in_page(props! { "rememberDays" => sign_in::remember_days() }))
+    Ok(sign_in_page(props! {
+        "rememberDays" => sign_in::remember_days(),
+        "attempt" => flow::selector(&session)?,
+    }))
 }
 
 /// Kept by no cache, so that Back and a shared proxy ask again.
@@ -147,29 +158,87 @@ fn remember_choice(request: &Request) -> laravel::Result<bool> {
 }
 
 /// What a form left open in another tab gets: the account in use is not switched.
-async fn already_signed_in(user: &User) -> laravel::Result<Redirect> {
+async fn already_signed_in(request: &Request, user: &User) -> laravel::Result<Response> {
     let next = match sign_in::unfinished(user).await? {
         Some(sign_in::Unfinished::Email) => "/email/verify",
         Some(sign_in::Unfinished::Questionnaire) => "/onboarding",
         None => "/feed",
     };
+    if wants_json(request) {
+        return Ok(Json(json!({ "code": "signed_in", "next_path": next })).into_response());
+    }
 
-    Ok(Redirect::to(next).with("status", lang::get!("auth.login_already", name = user.name)))
+    Ok(Redirect::to(next)
+        .with("status", lang::get!("auth.login_already", name = user.name))
+        .into_response())
 }
 
-pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {
-    if let Some(user) = auth.user().await? {
-        return already_signed_in(&user).await;
-    }
-    let remember = remember_choice(&request)?;
-    let form: Login = request.validate().await?;
-    let Some(identifier) = LoginIdentifier::parse(&form.email) else {
-        invalid!(email => lang::get!("auth.login_format"));
+/// Whether the answer is read by a program rather than shown as a page.
+fn wants_json(request: &Request) -> bool {
+    request.wants_json() && request.header("x-inertia").is_none()
+}
+
+/// One answer for each way a sending can end, as a page or as JSON.
+fn answer(request: &Request, outcome: &Outcome) -> Response {
+    let (status, code, message) = match outcome {
+        Outcome::Refused => (422, "invalid_credentials", lang::get!("auth.login.invalid_credentials")),
+        Outcome::Throttled { seconds } => (429, "login_throttled", sign_in::throttled_message(*seconds)),
+        Outcome::Unavailable => (
+            503,
+            "temporary_unavailable",
+            lang::get!("auth.login.temporary_unavailable"),
+        ),
+        Outcome::Busy => (409, "attempt_in_progress", lang::get!("auth.login.still_checking")),
+        Outcome::Stale => (409, "form_expired", lang::get!("auth.login.form_expired")),
+        Outcome::Challenge if wants_json(request) => {
+            return Json(json!({ "code": "challenge_required" })).into_response();
+        }
+        Outcome::Challenge => return Redirect::to("/two-factor-challenge").status(303).into_response(),
+        Outcome::SignedIn { next } if wants_json(request) => {
+            return Json(json!({ "code": "signed_in", "next_path": next })).into_response();
+        }
+        Outcome::SignedIn { next } => return Redirect::to(next.clone()).status(303).into_response(),
     };
+    if !wants_json(request) {
+        let mut errors = InvalidInput::new();
+        errors.add("credentials", message);
+        return Redirect::back().with_errors(&errors).status(303).into_response();
+    }
+    let mut body = json!({ "code": code, "message": message });
+    let response = match outcome {
+        Outcome::Throttled { seconds } => {
+            body["retry_after_seconds"] = json!(seconds);
+            Json(body)
+                .into_response()
+                .with_header("retry-after", seconds.to_string())
+        }
+        _ => Json(body).into_response(),
+    };
+
+    response.with_status(status)
+}
+
+/// What a check came to, with the answer that carries the cookies of a new session.
+enum Checked {
+    Refused(Outcome),
+    SignedIn(Redirect),
+}
+
+async fn sign_in_with(
+    auth: &Auth<User>,
+    inertia: &Inertia,
+    request: &Request,
+    form: &Login,
+    identifier: &LoginIdentifier,
+    remember: bool,
+) -> laravel::Result<Checked> {
     let device = request.cookie(sign_in::DEVICE_COOKIE);
-    let user = match sign_in::check(&identifier, &form.password, request.ip(), device.as_deref()).await? {
+    let user = match sign_in::check(identifier, &form.password, request.ip(), device.as_deref()).await? {
         Ok(user) => user,
-        Err(refusal) => invalid!(email => refusal.message()),
+        Err(sign_in::Refusal::Credentials) => return Ok(Checked::Refused(Outcome::Refused)),
+        Err(sign_in::Refusal::Throttled { seconds }) => {
+            return Ok(Checked::Refused(Outcome::Throttled { seconds }));
+        }
     };
     // An account has one remember token, which the browsers it is remembered on share. It is left
     // as it is, so that signing in here does not forget them.
@@ -179,12 +248,88 @@ pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> lara
     if user.two_factor.is_none() {
         request.session()?.put(sessions::UNFINISHED, true);
     }
+    stale_session::replacing(request).await;
     auth.login(&user).with_two_factor().remember(remember).await?;
     receipt::forget(request.session()?);
+    flow::forget(request.session()?);
     // Pages another account left in this browser's history are not to be read back.
     inertia.clear_history();
 
-    landing::complete(&user, &request).await
+    Ok(Checked::SignedIn(landing::complete(&user, request).await?))
+}
+
+pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Response> {
+    if let Some(user) = auth.user().await? {
+        return already_signed_in(&request, &user).await;
+    }
+    let remember = remember_choice(&request)?;
+    let form: Login = request.validate().await?;
+    let Some(identifier) = LoginIdentifier::parse(&form.email) else {
+        invalid!(email => lang::get!("auth.login_format"));
+    };
+    let selector = raw_input::fields(&request)
+        .into_iter()
+        .find_map(|(name, value)| value.filter(|_| name == "attempt"));
+    let sent = format!("{}:{}:{remember}", identifier.kind(), identifier.key());
+    let session = request.session()?.clone();
+    let ticket = match flow::claim(&session, selector.as_deref(), &sent).await {
+        Ok(Claim::Ours(ticket)) => ticket,
+        Ok(Claim::Settled(outcome)) => return Ok(answer(&request, &outcome)),
+        Err(error) => {
+            tracing::error!(%error, "a sign-in could not be started");
+            return Ok(answer(&request, &Outcome::Unavailable));
+        }
+    };
+
+    match sign_in_with(&auth, &inertia, &request, &form, &identifier, remember).await {
+        Ok(Checked::Refused(outcome)) => {
+            ticket.finish(&outcome).await;
+            Ok(answer(&request, &outcome))
+        }
+        Ok(Checked::SignedIn(redirect)) => {
+            let response = redirect.status(303).into_response();
+            let next = response
+                .headers()
+                .get("location")
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or("/feed")
+                .to_owned();
+            ticket.finish(&Outcome::SignedIn { next: next.clone() }).await;
+            if !wants_json(&request) {
+                return Ok(response);
+            }
+            // The same cookies, with the answer a program reads.
+            let mut body = Json(json!({ "code": "signed_in", "next_path": next })).into_response();
+            for cookie in response.headers().get_all("set-cookie") {
+                body.headers_mut().append("set-cookie", cookie.clone());
+            }
+            Ok(body)
+        }
+        Err(error) if error.downcast_ref::<TwoFactorRequired>().is_some() => {
+            ticket.finish(&Outcome::Challenge).await;
+            Ok(answer(&request, &Outcome::Challenge))
+        }
+        // Something of ours failed: it is never passed off as a wrong password.
+        Err(error) => {
+            tracing::error!(%error, "a sign-in could not be decided");
+            ticket.release().await;
+            Ok(answer(&request, &Outcome::Unavailable))
+        }
+    }
+}
+
+/// Gives up a sign-in that is not finished: a second factor that was asked for, and the forms
+/// that were open.
+pub async fn cancel(auth: Auth<User>, session: Session) -> laravel::Result<Redirect> {
+    if auth.check().await? {
+        return Ok(Redirect::to("/feed"));
+    }
+    session.forget(TWO_FACTOR_CHALLENGE);
+    session.forget(landing::REMEMBER_CHOICE);
+    session.forget(sessions::UNFINISHED);
+    flow::forget(&session);
+
+    Ok(Redirect::to("/login").status(303))
 }
 
 #[laravel::query]
@@ -372,6 +517,7 @@ pub async fn logout(auth: Auth<User>, inertia: Inertia, request: Request) -> lar
         }
     }
     // Other browsers stay remembered; "log out other devices" and a new password end them.
+    stale_session::replacing(&request).await;
     auth.logout_current_device().await?;
     leaving(request.session()?);
     inertia.clear_history();

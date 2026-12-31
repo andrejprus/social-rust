@@ -1,5 +1,7 @@
 //! Signing in: who is meant, how often it may be tried, and what follows.
 
+pub mod flow;
+
 use std::net::IpAddr;
 
 use laravel::model::{create, update};
@@ -104,6 +106,13 @@ impl LoginIdentifier {
         }
     }
 
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Email(_) => "email",
+            Self::Handle(_) => "handle",
+        }
+    }
+
     /// The key alone, whichever kind it is.
     pub fn key(&self) -> &str {
         match self {
@@ -124,19 +133,18 @@ impl LoginIdentifier {
 
 #[derive(Debug)]
 pub enum Refusal {
+    /// Wrong pair, closed account or too many tries on the account: told apart only in the log.
     Credentials,
-    Throttled { seconds: u64 },
-    Frozen { until: Timestamp },
+    Throttled {
+        seconds: u64,
+    },
 }
 
-impl Refusal {
-    pub fn message(&self) -> String {
-        match self {
-            Self::Credentials => lang::get!("These credentials do not match our records."),
-            Self::Throttled { seconds } => throttled_message(*seconds),
-            Self::Frozen { until } => frozen_message(*until),
-        }
-    }
+/// What the log may say of a refusal: a reason from a closed list, never what was typed.
+fn refused(reason: &'static str) -> Refusal {
+    tracing::info!(reason, "a sign-in was refused");
+
+    Refusal::Credentials
 }
 
 pub fn throttled_message(seconds: u64) -> String {
@@ -173,8 +181,9 @@ async fn give_back(taken: &[Bucket]) {
     }
 }
 
-/// Checks the credentials without signing anyone in. A freeze is only mentioned to someone who
-/// knows the password. `device` is what the browser's device cookie holds.
+/// Checks the credentials without signing anyone in. A frozen account is refused like a wrong
+/// password: its own words would confirm the password. `device` is what the browser's device
+/// cookie holds.
 ///
 /// A visible pause follows only from what was typed and where it came from. The limit on an
 /// account answers like a wrong password, after the same work: said out loud, it would show that
@@ -245,13 +254,13 @@ pub async fn check(
         }
     };
     let Some(user) = account.filter(|_| matches && open) else {
-        return Ok(Err(Refusal::Credentials));
+        return Ok(Err(refused(if open { "no_match" } else { "account_limit" })));
     };
     for key in [Some(&burst), Some(&typed), account_key.as_ref()].into_iter().flatten() {
         rate_limit::clear(key).await?;
     }
-    if let Some(until) = user.frozen() {
-        return Ok(Err(Refusal::Frozen { until }));
+    if user.frozen().is_some() {
+        return Ok(Err(refused("frozen")));
     }
 
     // The account is read again: a reset that finished while the password was being checked
@@ -269,11 +278,9 @@ pub async fn check(
     };
 
     Ok(match renewed {
-        None => Err(Refusal::Credentials),
-        Some(user) => match user.frozen() {
-            Some(until) => Err(Refusal::Frozen { until }),
-            None => Ok(user),
-        },
+        None => Err(refused("changed_meanwhile")),
+        Some(user) if user.frozen().is_some() => Err(refused("frozen")),
+        Some(user) => Ok(user),
     })
 }
 

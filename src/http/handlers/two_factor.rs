@@ -14,6 +14,7 @@ use crate::domain::sessions::{self, Reason};
 use crate::http::handlers::auth;
 use crate::http::handlers::landing;
 use crate::http::handlers::password_renewal;
+use crate::http::middleware::stale_session;
 use crate::models::User;
 
 #[laravel::input]
@@ -41,11 +42,18 @@ pub async fn show_challenge(two_factor: TwoFactor<User>) -> laravel::Result<Resp
 
 pub async fn challenge(two_factor: TwoFactor<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {
     let form: Challenge = request.validate().await?;
-    // A freeze may have started after the password was checked.
-    if let Some(until) = two_factor.challenged_user().await?.and_then(|user| user.frozen()) {
-        invalid!(code => sign_in::frozen_message(until));
+    // A freeze may have started after the password was checked. Refused like a wrong pair.
+    if two_factor
+        .challenged_user()
+        .await?
+        .and_then(|user| user.frozen())
+        .is_some()
+    {
+        tracing::info!(reason = "frozen", "a sign-in was refused");
+        invalid!(code => lang::get!("auth.login.invalid_credentials"));
     }
     request.session()?.put(sessions::UNFINISHED, true);
+    stale_session::replacing(&request).await;
     let user = two_factor.challenge(&form.code).await?;
     inertia.clear_history();
     // The password is no longer at hand, so an outdated hash asks for it once more.

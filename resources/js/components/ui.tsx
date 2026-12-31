@@ -85,9 +85,15 @@ export function Field({
     hideLabel = false,
     icon,
     hint,
+    invalid = false,
     onInput,
     ...props
-}: InputHTMLAttributes<HTMLInputElement> & TextProps & { hint?: ReactNode }) {
+}: InputHTMLAttributes<HTMLInputElement> &
+    TextProps & {
+        hint?: ReactNode;
+        /** Wrong, with the reason said elsewhere. */
+        invalid?: boolean;
+    }) {
     const id = useId();
     const input = useRef<HTMLInputElement>(null);
     const [filled, setTyped] = useFilled(props.value, props.defaultValue);
@@ -101,7 +107,7 @@ export function Field({
                     id={id}
                     className="input"
                     placeholder={hideLabel ? label : undefined}
-                    aria-invalid={error ? true : undefined}
+                    aria-invalid={error || invalid ? true : undefined}
                     aria-describedby={describedBy(id, hint, error)}
                     onInput={(event) => {
                         setTyped(event.currentTarget.value);
