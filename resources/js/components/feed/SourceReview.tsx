@@ -167,6 +167,8 @@ export function Compare({ people, found }: { people: Source[]; found: SourceComp
         <section className="card-body form-stack">
             <Form
                 title={t('feed.compare')}
+                method="get"
+                action="/feed/sources"
                 icon="compare"
                 onSubmit={() =>
                     first &&

@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 06.42**
+**Current version 06.43**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.43** · Looking up an address and comparing authors or sets no longer fail when pressed before the page has finished loading
 - **06.42** · Changing the password, ending other sessions, deleting the account and the privacy check can no longer be sent before the page has finished loading
 - **06.41** · A refused draft save takes you to the field that needs attention again
 - **06.40** · With a raised password cost, a wrong password for an older account takes no longer than for an unknown name

@@ -56,6 +56,8 @@ export function FollowByAddress({ preview, follows }: { preview: SourcePreview |
         <section id="add-source" className="card-body form-stack">
             <Form
                 title={t('feed.add_by_address')}
+                method="get"
+                action="/feed/sources"
                 icon="link"
                 intro={<p className="muted">{t('feed.address_hint')}</p>}
                 onSubmit={() => {

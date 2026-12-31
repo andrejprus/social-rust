@@ -103,6 +103,8 @@ export default function FeedSetCompare({ sets, comparison, chosen, days }: Props
             ) : (
                 <FormCard
                     title={t('feedsets.compare')}
+                    method="get"
+                    action="/feed/sets/compare"
                     onSubmit={() =>
                         router.get(
                             '/feed/sets/compare',
