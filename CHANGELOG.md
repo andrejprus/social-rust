@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 06.30**
+**Current version 06.32**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.32** · Re-running the demo seed keeps a newer last sign-in time
+- **06.31** · The forgotten-password form is filled in only with a whole email address
 - **06.30** · Two-factor setup in progress is kept when the password changes, the page asked for is kept over the session limit, and a sign-in is no longer refused because the password was being re-saved
 - **06.29** · The new-device notice now also covers accounts that signed in before, and is mailed only to a confirmed address
 - **06.28** · Two-factor authentication can be set up only with a confirmed email address

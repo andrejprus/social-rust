@@ -177,7 +177,7 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
         gender: Some(demo.gender.to_owned()),
         status: AccountStatus::Active,
         newsletter: demo.newsletter,
-        last_login_at: Some(verified_at),
+        last_login_at: Some(user.last_login_at.unwrap_or(verified_at)),
         password_changed_at: Some(user.password_changed_at.unwrap_or(verified_at)),
     })
     .await?;

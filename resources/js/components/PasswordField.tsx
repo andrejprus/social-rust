@@ -98,7 +98,7 @@ export function PasswordField({
     const [composedFrom, setComposedFrom] = useState<string | null>(null);
     const [reloading, setReloading] = useState(false);
     const latest = useRef({ value, onChange });
-    const seconds = usePage().props.passwordReveal;
+    const seconds = usePage().props.passwordReveal ?? 10;
 
     useEffect(() => {
         latest.current = { value, onChange };

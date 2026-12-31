@@ -66,8 +66,9 @@ export default function Login() {
                     className="link"
                     onClick={() => {
                         // Carried to the reset form without entering a URL.
-                        if (form.data.email.includes('@'))
-                            sessionStorage.setItem('reset-email', form.data.email.trim());
+                        // Only what is an address: a handle, or half of one, would have to be erased.
+                        const email = form.data.email.trim();
+                        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) sessionStorage.setItem('reset-email', email);
                     }}
                 >
                     <AppIcon name="key" />
