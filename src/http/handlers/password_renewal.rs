@@ -20,6 +20,8 @@ use crate::models::User;
 pub const OFFERED: &str = "password.renewal";
 /// Where the framework notes a confirmed password, which signing in again would forget.
 const CONFIRMED_AT: &str = "auth.password_confirmed_at";
+/// Where the framework keeps a second factor that is being set up, which it would forget too.
+const TWO_FACTOR_SETUP: &str = "auth.two_factor_setup";
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -89,10 +91,12 @@ pub async fn sign_in_again(auth: &Auth<User>, request: &Request, user: &User) ->
         Some(id) => sessions::find(user.id, &id).await?.is_some_and(|row| row.remembered),
         None => false,
     };
-    let confirmed = session.get::<serde_json::Value>(CONFIRMED_AT);
+    let kept = [CONFIRMED_AT, TWO_FACTOR_SETUP].map(|key| (key, session.get::<serde_json::Value>(key)));
     auth.login(user).remember(remembered).await?;
-    if let Some(confirmed) = confirmed {
-        session.put(CONFIRMED_AT, confirmed);
+    for (key, value) in kept {
+        if let Some(value) = value {
+            session.put(key, value);
+        }
     }
 
     Ok(())

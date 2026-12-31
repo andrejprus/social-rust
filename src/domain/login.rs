@@ -207,9 +207,12 @@ pub async fn check(
     // The account is read again: a reset that finished while the password was being checked
     // must not be let in with the old one.
     let renewed = if user.two_factor.is_some() {
-        User::find(user.id)
-            .await?
-            .filter(|fresh| fresh.password == user.password)
+        // A new hash may be the same password written again, so it is asked before refusing.
+        match User::find(user.id).await? {
+            Some(fresh) if fresh.password == user.password => Some(fresh),
+            Some(fresh) if hashing::verify(password, Some(&fresh.password)).await? => Some(fresh),
+            _ => None,
+        }
     } else {
         let keep = Keep { session: None, device };
         hashing::renew(user, password, keep).await?
@@ -287,9 +290,12 @@ async fn store_device(user: &User, device: &str, user_agent: Option<&str>, repor
             .await?;
             let key = format!("notice:{}", notice.id);
             notifications::security(user.id, Kind::NewDevice, key, About::Notice(notice.id)).await?;
-            mail::to(user)
-                .queue(NewDeviceEmail::new(laravel::now().timestamp(), user_agent.as_deref()))
-                .await?;
+            // What a sign-in looked like goes to no address nobody has shown to be theirs.
+            if user.email_verified_at.is_some() {
+                mail::to(user)
+                    .queue(NewDeviceEmail::new(laravel::now().timestamp(), user_agent.as_deref()))
+                    .await?;
+            }
         }
 
         Ok(())
@@ -303,18 +309,19 @@ async fn store_device(user: &User, device: &str, user_agent: Option<&str>, repor
     }
 }
 
-/// Remembers the browser, and tells the owner when an account that already has one is used from
-/// another. Returns the value the browser has to keep.
+/// Remembers the browser, and tells the owner when an account that was used before is used from
+/// another. Returns the value the browser has to keep. `user` is as read before this sign-in.
 pub async fn record_device(user: &User, known: Option<String>, user_agent: Option<&str>) -> laravel::Result<String> {
     let device = device_id(known);
     if is_known(user, &device).await? {
         touch(user, &device, user_agent).await?;
     } else {
-        // The first browser of an account has nothing to differ from.
-        let report = LoginDevice::query()
-            .filter(LoginDevice::user_id.eq(user.id))
-            .exists()
-            .await?;
+        // The first sign-in of an account has nothing to differ from.
+        let report = user.last_login_at.is_some()
+            || LoginDevice::query()
+                .filter(LoginDevice::user_id.eq(user.id))
+                .exists()
+                .await?;
         store_device(user, &device, user_agent, report).await?;
     }
 

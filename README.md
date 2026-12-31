@@ -289,12 +289,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.28**
+**Current version 06.30**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.30** · Two-factor setup in progress is kept when the password changes, the page asked for is kept over the session limit, and a sign-in is no longer refused because the password was being re-saved
+- **06.29** · The new-device notice now also covers accounts that signed in before, and is mailed only to a confirmed address
 - **06.28** · Two-factor authentication can be set up only with a confirmed email address
 - **06.27** · A new password can no longer match an address or handle changed while it was being saved
 - **06.26** · Checking a password is limited to a few at a time whatever way it is stored, and takes the same time whether or not the account exists
