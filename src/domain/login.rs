@@ -209,12 +209,9 @@ pub async fn check(
         Ok(user) => user,
         Err(reason) => return Ok(Err(refused(reason))),
     };
-    // Before anything is cleared: a limit that lifted for the right password only would say
-    // which one it is.
     if admission::admit(&user).is_err() {
         return Ok(Err(refused("frozen")));
     }
-    typed.end_burst().await?;
 
     // The account is read again: a reset that finished while the password was being checked
     // must not be let in with the old one. A new hash may be the same password written again,

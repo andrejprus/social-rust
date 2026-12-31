@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 07.04**
+**Current version 07.06**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **07.06** · A log in that fails part way through can no longer be picked up as a finished one
+- **07.05** · A right password no longer restarts the count behind the one-minute pause
 - **07.04** · A name nobody has now waits the same as a real one
 - **07.03** · A pause for too many tries counts down on the log in form and never sends anything by itself
 - **07.02** · Wrong passwords are counted per account across email and handle, and a completed log in clears the count

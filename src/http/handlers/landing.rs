@@ -69,6 +69,8 @@ pub async fn enter(
     request: &Request,
     done: Completed,
 ) -> laravel::Result<Redirect> {
+    // Should signing in fail part way, a session without its row is not taken for a sign-in.
+    request.session()?.put(sessions::UNFINISHED, true);
     auth.login(&done.user).remember(done.remember).await?;
     let session = request.session()?;
     session.put(sessions::KEY, &done.session);

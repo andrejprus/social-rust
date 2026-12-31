@@ -157,13 +157,6 @@ impl Typed {
         })
         .await
     }
-
-    /// A right password ends the minute's count, not the longer one.
-    pub async fn end_burst(&self) -> laravel::Result<()> {
-        cache::forget(&self.burst).await?;
-
-        Ok(())
-    }
 }
 
 /// The run of failures of one account, or of one typed name that no account goes by.
