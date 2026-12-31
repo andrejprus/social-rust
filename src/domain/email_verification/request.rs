@@ -5,7 +5,7 @@ use laravel::lang;
 use laravel::model::{create, update};
 use laravel::time::{Timestamp, ToSpan};
 
-use super::delivery::{self, FAILED, PENDING, SENDING, SendVerificationEmail};
+use super::delivery::{self, FAILED, PENDING, RETRY, SENDING, SendVerificationEmail};
 use super::{VerificationIssue, address_mark, find_or_start, pending_passed};
 use crate::config::verification::VerificationConfig;
 use crate::domain::lost_jobs::LOST_AFTER_MINUTES;
@@ -190,6 +190,7 @@ pub async fn send_undelivered() -> laravel::Result<u64> {
     let now = laravel::now().timestamp();
     let waiting = VerificationIssue::query()
         .filter(VerificationIssue::queued_at.lt(Some(now - LOST_AFTER_MINUTES.minutes())))
+        .filter(VerificationIssue::state.is_in([PENDING, RETRY, SENDING]))
         .limit(RECOVERY_BATCH)
         .get()
         .await?;
@@ -205,12 +206,19 @@ pub async fn send_undelivered() -> laravel::Result<u64> {
             delivery::settle(issue.id, issue.attempts, FAILED, Some("expired")).await?;
             continue;
         }
-        update!(
-            VerificationIssue::query().filter(VerificationIssue::id.eq(issue.id)) {
+        // Only as it was read: a letter sent or cancelled meanwhile is left as it is.
+        let still = update!(
+            VerificationIssue::query()
+                .filter(VerificationIssue::id.eq(issue.id))
+                .filter(VerificationIssue::state.eq(issue.state.clone()))
+                .filter(VerificationIssue::attempts.eq(issue.attempts)) {
                 queued_at: Some(now),
             }
         )
         .await?;
+        if still == 0 {
+            continue;
+        }
         SendVerificationEmail { issue_id: issue.id }.dispatch().await?;
         asked += 1;
     }

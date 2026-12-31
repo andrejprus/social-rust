@@ -72,7 +72,8 @@ pub(super) async fn settle(id: u64, attempts: i64, state: &str, failure: Option<
     update!(
         VerificationIssue::query()
             .filter(VerificationIssue::id.eq(id))
-            .filter(VerificationIssue::attempts.eq(attempts)) {
+            .filter(VerificationIssue::attempts.eq(attempts))
+            .filter(VerificationIssue::state.is_in([PENDING, RETRY, SENDING])) {
             state: state.to_owned(),
             claimed_until: None::<Timestamp>,
             queued_at: waiting.then(|| laravel::now().timestamp()),
@@ -85,8 +86,22 @@ pub(super) async fn settle(id: u64, attempts: i64, state: &str, failure: Option<
     Ok(())
 }
 
-/// Notes what one try came to; never the server's words.
+/// Notes what one try came to; never the server's words. A history that cannot be written
+/// changes nothing about the letter.
 async fn note(
+    issue_id: u64,
+    number: i64,
+    category: &str,
+    code: Option<u16>,
+    attempted_at: Timestamp,
+    retry_at: Option<Timestamp>,
+) {
+    if let Err(error) = record(issue_id, number, category, code, attempted_at, retry_at).await {
+        tracing::warn!(issue_id, %error, "a try at a confirmation letter was not noted");
+    }
+}
+
+async fn record(
     issue_id: u64,
     number: i64,
     category: &str,
@@ -123,7 +138,7 @@ pub(super) async fn give_up_unknown(issue: &VerificationIssue) -> laravel::Resul
         issue.claimed_until.unwrap_or_else(|| laravel::now().timestamp()),
         None,
     )
-    .await?;
+    .await;
 
     settle(issue.id, issue.attempts, UNKNOWN, Some(UNKNOWN)).await
 }
@@ -277,30 +292,14 @@ impl SendVerificationEmail {
         if expires <= now {
             return settle(issue.id, issue.attempts, FAILED, Some("expired")).await;
         }
-        let attempt = issue.attempts + 1;
-        // Two workers that read the same count: only one of them moves it on.
-        let claimed = update!(
-            VerificationIssue::query()
-                .filter(VerificationIssue::id.eq(issue.id))
-                .filter(VerificationIssue::attempts.eq(issue.attempts))
-                .filter(VerificationIssue::state.is_in([PENDING, RETRY])) {
-                attempts: attempt,
-                state: SENDING.to_owned(),
-                claimed_until: Some(laravel::now().plus(CLAIM_MINUTES.minutes()).timestamp()),
-                issued_at: Some(issued),
-                expires_at: Some(expires),
-            }
-        )
-        .await?;
-        if claimed == 0 {
-            return Ok(());
-        }
+        // Everything the letter is made of comes first: what goes wrong here is a failed try of a
+        // letter still waiting, not one that may have left.
         let Some(url) = link(&issue, expires)? else {
             tracing::error!(
                 issue_id = issue.id,
                 "no trusted address to make a confirmation link with"
             );
-            return settle(issue.id, attempt, FAILED, Some("configuration")).await;
+            return settle(issue.id, issue.attempts, FAILED, Some("configuration")).await;
         };
 
         let wanted = issue.locale.clone().unwrap_or_else(lang::locale);
@@ -326,12 +325,29 @@ impl SendVerificationEmail {
                 .is_empty()
         {
             tracing::error!(issue_id = issue.id, "the confirmation letter is incomplete");
-            return settle(issue.id, attempt, FAILED, Some("template")).await;
+            return settle(issue.id, issue.attempts, FAILED, Some("template")).await;
+        }
+        let attempt = issue.attempts + 1;
+        // Two workers that read the same count: only one of them moves it on.
+        let claimed = update!(
+            VerificationIssue::query()
+                .filter(VerificationIssue::id.eq(issue.id))
+                .filter(VerificationIssue::attempts.eq(issue.attempts))
+                .filter(VerificationIssue::state.is_in([PENDING, RETRY])) {
+                attempts: attempt,
+                state: SENDING.to_owned(),
+                claimed_until: Some(laravel::now().plus(CLAIM_MINUTES.minutes()).timestamp()),
+                issued_at: Some(issued),
+                expires_at: Some(expires),
+            }
+        )
+        .await?;
+        if claimed == 0 {
+            return Ok(());
         }
         let sent = mail::to(&user).locale(locale).send(letter).await;
         match sent {
             Ok(sent) => {
-                note(issue.id, attempt, "accepted", None, now, None).await?;
                 update!(
                     VerificationIssue::query()
                         .filter(VerificationIssue::id.eq(issue.id))
@@ -346,6 +362,8 @@ impl SendVerificationEmail {
                     }
                 )
                 .await?;
+                // Written after the state: a letter that left is not put in doubt by its history.
+                note(issue.id, attempt, "accepted", None, now, None).await;
 
                 Ok(())
             }
@@ -353,15 +371,15 @@ impl SendVerificationEmail {
             // Neither is stored in the server's words.
             Err(error) => match error.downcast_ref::<SendError>() {
                 Some(SendError::Permanent(code)) => {
-                    note(issue.id, attempt, "refused", Some(*code), now, None).await?;
+                    note(issue.id, attempt, "refused", Some(*code), now, None).await;
                     settle(issue.id, attempt, REFUSED, Some("refused")).await
                 }
                 Some(SendError::Unknown) => {
-                    note(issue.id, attempt, UNKNOWN, None, now, None).await?;
+                    note(issue.id, attempt, UNKNOWN, None, now, None).await;
                     settle(issue.id, attempt, UNKNOWN, Some(UNKNOWN)).await
                 }
                 _ if error.is::<Refused>() => {
-                    note(issue.id, attempt, "refused", None, now, None).await?;
+                    note(issue.id, attempt, "refused", None, now, None).await;
                     settle(issue.id, attempt, REFUSED, Some("refused")).await
                 }
                 passing => {
@@ -370,7 +388,7 @@ impl SendVerificationEmail {
                         _ => None,
                     };
                     let pause = if attempt == 1 { 10.seconds() } else { 1.minutes() };
-                    note(issue.id, attempt, "deferred", code, now, Some(now + pause)).await?;
+                    note(issue.id, attempt, "deferred", code, now, Some(now + pause)).await;
                     settle(issue.id, attempt, RETRY, Some("unavailable")).await?;
                     Err(error)
                 }
