@@ -8,6 +8,7 @@ import { Pending } from './Loading';
 import { profileParts } from './profileParts';
 import { Button, Field } from './ui';
 import { useLookup } from '../lib/lookup';
+import { useHydrated } from '../lib/hydrated';
 
 interface Explanation {
     handle: string;
@@ -19,6 +20,7 @@ interface Explanation {
 /** "What can this person see?": each part of the profile with the reason, for the owner only. */
 export function PersonCheck() {
     const t = useT();
+    const hydrated = useHydrated();
     const [handle, setHandle] = useState('');
     const [busy, setBusy] = useState(false);
     const [answer, setAnswer] = useState<{ person: Explanation | null } | 'failed' | 'empty' | null>(null);
@@ -99,7 +101,7 @@ export function PersonCheck() {
                 }}
                 error={answer === 'empty' ? t('validation_rule.required_field') : undefined}
             />
-            <Button icon="search" busy={busy}>
+            <Button icon="search" busy={busy} disabled={!hydrated}>
                 {t('privacy.check_submit')}
             </Button>
         </FormCard>

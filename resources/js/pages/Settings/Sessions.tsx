@@ -12,6 +12,7 @@ import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 import { useQuietPoll } from '../../lib/poll';
 import { inSettings } from '../../layouts/frames';
+import { useHydrated } from '../../lib/hydrated';
 
 /** How often the list is read again while the screen is looked at. */
 const EVERY_MS = 30_000;
@@ -106,6 +107,7 @@ function Session({ session, name, action }: { session: SessionView; name: string
 
 export default function Sessions({ sessions }: { sessions: SessionView[] }) {
     const t = useT();
+    const hydrated = useHydrated();
     const [filters, setFilters] = useRemember<FilterValues>(NONE, 'sessions-filters');
     const [ending, setEnding] = useState<SessionView | null>(null);
     const { running, track } = useAction<string>();
@@ -236,7 +238,7 @@ export default function Sessions({ sessions }: { sessions: SessionView[] }) {
                     }}
                     error={others.errors.password}
                 />
-                <Button icon="logout" variant="secondary" busy={others.processing}>
+                <Button icon="logout" variant="secondary" busy={others.processing} disabled={!hydrated}>
                     {t('settings.log_out_others')}
                 </Button>
             </FormCard>

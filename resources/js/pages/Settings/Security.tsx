@@ -11,6 +11,7 @@ import { Button } from '../../components/ui';
 import { When } from '../../components/When';
 import { useT, type Key } from '../../lib/i18n';
 import { inSettings } from '../../layouts/frames';
+import { useHydrated } from '../../lib/hydrated';
 
 export interface Notice {
     id: number;
@@ -111,6 +112,7 @@ export default function Security({
     filters,
 }: Props) {
     const t = useT();
+    const hydrated = useHydrated();
     const user = usePage().props.user!;
     // No password is sent anywhere before the form is.
     const password = useForm({
@@ -203,7 +205,7 @@ export default function Security({
                     }}
                     error={password.errors.password_confirmation}
                 />
-                <Button icon="save" busy={password.processing}>
+                <Button icon="save" busy={password.processing} disabled={!hydrated}>
                     {t('common.save')}
                 </Button>
             </FormCard>

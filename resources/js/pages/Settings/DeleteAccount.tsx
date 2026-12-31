@@ -7,9 +7,11 @@ import { PasswordField, clearSecrets } from '../../components/PasswordField';
 import { Button } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { inSettings } from '../../layouts/frames';
+import { useHydrated } from '../../lib/hydrated';
 
 export default function DeleteAccount() {
     const t = useT();
+    const hydrated = useHydrated();
     const form = useForm({ password: '' });
     const [asking, setAsking] = useState(false);
 
@@ -36,7 +38,7 @@ export default function DeleteAccount() {
                         }}
                         error={form.errors.password}
                     />
-                    <Button icon="delete" variant="danger" busy={form.processing}>
+                    <Button icon="delete" variant="danger" busy={form.processing} disabled={!hydrated}>
                         {t('settings.delete_forever')}
                     </Button>
                 </Form>
