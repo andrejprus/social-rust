@@ -1,11 +1,8 @@
 use laravel::auth::Auth;
-use laravel::hash::{self, Password};
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::lang;
-use laravel::model::update;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
-use laravel::validation::ValidRequest;
 use laravel::validation::invalid;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -13,12 +10,12 @@ use serde_json::{Value, json};
 use crate::domain::accounts;
 use crate::domain::credentials;
 use crate::domain::login as sign_in;
-use crate::domain::notifications::push;
-use crate::domain::password_reset;
-use crate::domain::passwords::{self, NewPassword, POLICY};
+use crate::domain::passwords::hashing::{self, Keep};
+use crate::domain::passwords::{self, Confirmation, ExistingPassword, NewPassword, POLICY, Secret};
 use crate::domain::registration::normalize_email;
 use crate::domain::security;
 use crate::domain::sessions::{self, Reason};
+use crate::http::handlers::password_renewal;
 use crate::http::middleware::leaving;
 use crate::models::ConsentRecord;
 use crate::models::{ChangeStage, User};
@@ -31,22 +28,29 @@ pub struct UpdateEmail {
     email: String,
 }
 
+/// The first half of a password change, read on its own: nothing is said about a new password to
+/// somebody who has not shown the present one.
+#[laravel::input]
+#[validate(authenticated)]
+pub struct PresentPassword {
+    #[validate(ExistingPassword, label = "attribute.current_password")]
+    current_password: Secret,
+}
+
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdatePassword {
-    #[validate(required, label = "attribute.current_password")]
-    current_password: Password,
-    #[validate(required, NewPassword, label = "attribute.new_password")]
-    password: Password,
-    #[validate(required, same(password), label = "attribute.password_confirmation")]
-    password_confirmation: Password,
+    #[validate(NewPassword, label = "attribute.new_password")]
+    password: Secret,
+    #[validate(Confirmation, label = "attribute.password_confirmation")]
+    password_confirmation: Secret,
 }
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct CurrentPassword {
-    #[validate(required, current_password, label = "attribute.password")]
-    password: Password,
+    #[validate(ExistingPassword, label = "attribute.password")]
+    password: Secret,
 }
 
 /// What to show of the change history.
@@ -165,28 +169,27 @@ struct PendingChange {
 pub async fn update_password(
     auth: Auth<User>,
     Authenticated(user): Authenticated<User>,
-    valid: ValidRequest<UpdatePassword>,
+    request: Request,
 ) -> laravel::Result<Redirect> {
-    let (form, request) = valid.into_parts();
-    let device = request.cookie(sign_in::DEVICE_COOKIE);
-    if !hash::check(&form.current_password, &user.password).await {
-        invalid!(current_password => lang::get!("credentials.wrong_password"));
+    let present: PresentPassword = request.validate().await?;
+    if let Some(refused) = hashing::verify_present(&user, &present.current_password).await? {
+        invalid!(current_password => refused.message());
     }
+    let form: UpdatePassword = request.validate().await?;
     if passwords::matches_account(form.password.as_str(), &user).await? {
         invalid!(password => lang::get!("password.same_as_login"));
     }
 
-    password_reset::cancel_open(user.id).await?;
-    auth.update_password(&form.password).await?;
-    update!(
-        User::query().filter(User::id.eq(user.id)) {
-            password_changed_at: Some(laravel::now().timestamp()),
-        }
-    )
-    .await?;
-    let current = sessions::current_id(request.session()?);
-    sessions::end_others(user.id, current.as_deref(), Reason::PasswordChanged).await?;
-    push::detach_others(user.id, device.as_deref()).await?;
+    let session = sessions::current_id(request.session()?);
+    let device = request.cookie(sign_in::DEVICE_COOKIE);
+    let keep = Keep {
+        session: session.as_deref(),
+        device: device.as_deref(),
+    };
+    let Some(user) = hashing::change(&user, &form.password, &keep).await? else {
+        invalid!(current_password => lang::get!("credentials.wrong_password"));
+    };
+    password_renewal::sign_in_again(&auth, &request, &user).await?;
 
     Ok(Redirect::back().with("status", lang::get!("flash.password_updated")))
 }
@@ -197,11 +200,23 @@ pub async fn logout_other_sessions(
     request: Request,
 ) -> laravel::Result<Redirect> {
     let form: CurrentPassword = request.validate().await?;
+    if let Some(refused) = hashing::verify_present(&user, &form.password).await? {
+        invalid!(password => refused.message());
+    }
+    let session = sessions::current_id(request.session()?);
     let device = request.cookie(sign_in::DEVICE_COOKIE);
-    auth.logout_other_devices(&form.password).await?;
-    let current = sessions::current_id(request.session()?);
-    sessions::end_others(user.id, current.as_deref(), Reason::Others).await?;
-    push::detach_others(user.id, device.as_deref()).await?;
+    let keep = Keep {
+        session: session.as_deref(),
+        device: device.as_deref(),
+    };
+    // A fresh hash of the same password is what ends the remembered browsers too.
+    if hashing::rewrite(&user, &form.password, Reason::Others, &keep)
+        .await?
+        .is_none()
+    {
+        invalid!(password => lang::get!("credentials.wrong_password"));
+    }
+    password_renewal::sign_in_again(&auth, &request, &User::find_or_fail(user.id).await?).await?;
 
     Ok(Redirect::back().with("status", lang::get!("flash.other_sessions_logged_out")))
 }
@@ -215,8 +230,11 @@ pub async fn destroy(
     Authenticated(user): Authenticated<User>,
     inertia: Inertia,
     session: Session,
-    _form: Valid<CurrentPassword>,
+    Valid(form): Valid<CurrentPassword>,
 ) -> laravel::Result<Redirect> {
+    if let Some(refused) = hashing::verify_present(&user, &form.password).await? {
+        invalid!(password => refused.message());
+    }
     auth.logout().await?;
     accounts::delete(user).await?;
     leaving(&session);

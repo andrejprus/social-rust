@@ -1,6 +1,5 @@
 //! What the owner of a left address can do about the change, and what protects the account after.
 
-use laravel::hash;
 use laravel::model::update;
 use laravel::time::{Timestamp, ToSpan};
 use laravel::{db, str};
@@ -9,6 +8,7 @@ use super::{cancel_open, now};
 use crate::domain::email_verification;
 use crate::domain::notifications::push;
 use crate::domain::password_reset;
+use crate::domain::passwords::{Secret, hashing};
 use crate::domain::security::{self, SecurityEvent};
 use crate::domain::sessions::{self, Reason};
 use crate::models::{AccountChange, AccountContact, ChangeStage, LoginDevice, SecurityNotice, User};
@@ -52,7 +52,7 @@ pub async fn dispute(public_id: &str) -> laravel::Result<Option<User>> {
         return Ok(None);
     };
     // Nobody knows it, the other party included. Hashed outside the write lock.
-    let unusable = hash::make(str::random(64)).await?;
+    let unusable = hashing::make(&Secret::from(str::random(64))).await?;
 
     db::transaction(async |_| {
         let claimed = update!(

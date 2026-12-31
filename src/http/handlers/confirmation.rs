@@ -6,6 +6,8 @@ use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 use laravel::validation::invalid;
 
+use crate::domain::passwords::hashing;
+use crate::domain::passwords::{ExistingPassword, Secret};
 use crate::http::handlers::feed;
 use crate::http::handlers::password_renewal;
 use crate::http::middleware::REPEAT;
@@ -14,8 +16,8 @@ use crate::models::User;
 #[laravel::input]
 #[validate(authenticated)]
 pub struct ConfirmPassword {
-    #[validate(required, label = "attribute.password")]
-    password: Password,
+    #[validate(ExistingPassword, label = "attribute.password")]
+    password: Secret,
     /// From the authenticator, or a recovery code, where two-factor is on.
     code: Option<Password>,
 }
@@ -36,19 +38,19 @@ pub async fn confirm(
     valid: ValidRequest<ConfirmPassword>,
 ) -> laravel::Result<Redirect> {
     let (form, request) = valid.into_parts();
+    // The password first, so that a wrong one never uses up a recovery code.
+    if let Some(refused) = hashing::verify_present(&user, &form.password).await? {
+        invalid!(password => refused.message());
+    }
     if user.two_factor.is_some() {
-        // The password first, so that a wrong one never uses up a recovery code.
-        if !auth.check_password(&form.password).await? {
-            invalid!(password => lang::get!("The provided password is incorrect."));
-        }
         let Some(code) = &form.code else {
             invalid!(code => lang::get!("session.code_required"));
         };
         two_factor.verify(&user, code).await?;
     }
-    auth.confirm_password(&form.password).await?;
     // Verified and at hand: the moment to store it in the newer form, where that is due.
     password_renewal::while_signed_in(&auth, &request, &form.password).await?;
+    password_renewal::note_confirmed(&session);
 
     let back = Redirect::intended(feed::show, ());
 

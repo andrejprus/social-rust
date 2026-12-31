@@ -1,7 +1,6 @@
 //! Creating an account: what is accepted, and what is stored together with it.
 
 use laravel::auth::events::Registered;
-use laravel::hash::{self, Password};
 use laravel::model::create;
 use laravel::time::civil::Date;
 use laravel::validation::{Field, InvalidInput, RuleError, ValidationRule};
@@ -12,6 +11,7 @@ use crate::domain::credentials;
 use crate::domain::email_verification::{self, Intent};
 use crate::domain::invitations;
 use crate::domain::legal;
+use crate::domain::passwords::{Secret, hashing};
 use crate::models::{AccountStatus, Audience, ConsentRecord, ProfileDraft, User};
 
 mod destination;
@@ -66,7 +66,7 @@ pub fn mask_email(email: &str) -> String {
 pub struct NewAccount<'a> {
     pub display_name: &'a DisplayName,
     pub email: &'a str,
-    pub password: &'a Password,
+    pub password: &'a Secret,
     pub birth_date: Date,
     /// The revision of the terms that was agreed to, and the language it was read in.
     pub terms_version: &'a str,
@@ -105,7 +105,7 @@ pub async fn register_with(
     attached: &Attached<'_>,
 ) -> laravel::Result<(User, Option<Intent>)> {
     // Slow on purpose, so it is done before the database is held. A taken address costs the same.
-    let password = hash::make(account.password).await?;
+    let password = hashing::make(account.password).await?;
 
     // A writer that holds the database longer than a statement waits is tried again.
     db::transaction_with_attempts(WRITE_ATTEMPTS, async |_| {
@@ -182,7 +182,7 @@ pub async fn sign_up(account: NewAccount<'_>, attached: Attached<'_>) -> laravel
     let email = account.email;
     if credentials::is_reserved(email, None).await? {
         // Costs the same as an account.
-        hash::make(account.password).await?;
+        hashing::make(account.password).await?;
         attached.remember(email).await?;
         return Ok(SignUp::AlreadyExists);
     }

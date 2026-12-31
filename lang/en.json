@@ -4084,5 +4084,9 @@
     "session.reason.storage_updated": "Signed out when the way the password is stored was updated",
     "password.renewal_title": "Enter your password once more",
     "password.renewal_text": "We can now store your password more securely. Your password stays the same. Your other devices will be signed out.",
-    "password.renewal_skip": "Not now"
+    "password.renewal_skip": "Not now",
+    "password.required": "Enter your password.",
+    "password.invalid_format": "A password is one line: remove the line break.",
+    "password_confirmation.required": "Repeat the password.",
+    "password_confirmation.mismatch": "The passwords do not match. Type the same password in both fields."
 }

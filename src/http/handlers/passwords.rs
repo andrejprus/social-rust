@@ -1,5 +1,4 @@
 use laravel::auth::{Auth, Passwords};
-use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
@@ -7,7 +6,7 @@ use laravel::prelude::*;
 use crate::domain::login as sign_in;
 use crate::domain::notifications::push;
 use crate::domain::password_reset;
-use crate::domain::passwords::{NewPassword, POLICY};
+use crate::domain::passwords::{Confirmation, NewPassword, POLICY, Secret};
 use crate::domain::registration::normalize_email;
 use crate::http::handlers::auth;
 use crate::http::handlers::landing;
@@ -29,10 +28,10 @@ pub struct ResetPassword {
     token: String,
     #[validate(required, email, label = "attribute.email")]
     email: String,
-    #[validate(required, NewPassword, label = "attribute.password")]
-    password: Password,
-    #[validate(required, same(password), label = "attribute.password_confirmation")]
-    password_confirmation: Password,
+    #[validate(NewPassword, label = "attribute.password")]
+    password: Secret,
+    #[validate(Confirmation, label = "attribute.password_confirmation")]
+    password_confirmation: Secret,
 }
 
 pub async fn show_forgot_password() -> Page {

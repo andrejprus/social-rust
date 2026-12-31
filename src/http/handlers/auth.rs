@@ -1,6 +1,5 @@
 use crate::config::registration::RegistrationConfig;
 use laravel::auth::Auth;
-use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
@@ -11,7 +10,7 @@ use laravel::validation::invalid;
 use crate::domain::legal;
 use crate::domain::login as sign_in;
 use crate::domain::notifications::push;
-use crate::domain::passwords::{NewPassword, POLICY};
+use crate::domain::passwords::{Confirmation, ExistingPassword, NewPassword, POLICY, Secret};
 use crate::domain::registration::{
     self, Attached, BirthDate, DisplayName, DisplayNameRule, EmailAddress, EmailError, EmailRule, NewAccount,
     normalize_email, receipt,
@@ -33,8 +32,8 @@ pub struct Login {
     /// An email address or a handle; the field keeps its name for password managers.
     #[validate(required, max_length(255), label = "attribute.login")]
     email: String,
-    #[validate(required, label = "attribute.password")]
-    password: Password,
+    #[validate(ExistingPassword, label = "attribute.password")]
+    password: Secret,
     #[serde(default)]
     remember: bool,
 }
@@ -46,10 +45,10 @@ pub struct Register {
     display_name: String,
     #[validate(required, EmailRule, label = "attribute.email")]
     email: String,
-    #[validate(required, NewPassword, label = "attribute.password")]
-    password: Password,
-    #[validate(required, same(password), label = "attribute.password_confirmation")]
-    password_confirmation: Password,
+    #[validate(NewPassword, label = "attribute.password")]
+    password: Secret,
+    #[validate(Confirmation, label = "attribute.password_confirmation")]
+    password_confirmation: Secret,
     #[validate(required, BirthDate, label = "attribute.birth_date")]
     birth_date: Option<String>,
     #[validate(accepted, label = "attribute.terms")]

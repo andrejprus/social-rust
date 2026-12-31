@@ -4204,5 +4204,9 @@
     "session.reason.storage_updated": "Baigta atnaujinus slaptažodžio saugojimo būdą",
     "password.renewal_title": "Įveskite slaptažodį dar kartą",
     "password.renewal_text": "Dabar jūsų slaptažodį galime saugoti saugiau. Pats slaptažodis nepasikeis. Kituose įrenginiuose reikės prisijungti iš naujo.",
-    "password.renewal_skip": "Ne dabar"
+    "password.renewal_skip": "Ne dabar",
+    "password.required": "Įveskite slaptažodį.",
+    "password.invalid_format": "Slaptažodis turi būti vienoje eilutėje: pašalinkite eilutės lūžį.",
+    "password_confirmation.required": "Pakartokite slaptažodį.",
+    "password_confirmation.mismatch": "Slaptažodžiai nesutampa. Abiejuose laukuose įveskite tą patį slaptažodį."
 }

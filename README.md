@@ -55,11 +55,13 @@ Five minutes before a deadline the page warns and offers to stay logged in, whic
 
 The security, two-factor and account deletion screens, their changes and ending another session ask for the password again after `FRESH_AUTH_MINUTES` (15), with a code where two-factor authentication is on; a change that was held back for this has to be repeated. Logging out all other sessions takes the password in its own form. An account has at most `MAX_SESSIONS` (10, `0` for no limit) open sessions; a further sign-in first chooses which one it replaces.
 
-A new email address is first agreed to from the present mailbox with a mailed code (not asked of an account whose address was never confirmed) and then proved with a code from the new one; only then does it become the login. A change has to be finished within `EMAIL_CHANGE_HOURS` (24) and a code works for `CODE_MINUTES` (30). The answers are the same whether or not the new address belongs to another account. The left address is mailed a signed link that stays valid for `EMAIL_REVERT_DAYS` (7): sending its form restores the address, signs everybody out, switches the password off, mails a reset link and freezes credential changes for 24 hours. Until then no other account and no new sign-up can take the left address. An address that was never confirmed gets no such link. Backup addresses (each proved by its own code) receive the security notices and can be swapped with the main address by one code from the present one; they never sign anybody in. A backup mailbox that refuses mail for good has to be proved again. A phone number in E.164 form may be kept; it is never verified, shown only by its last digits and nobody is found by it. The security page lists the changes of the address with filters by type, stage and dates, and checks new addresses, passwords and numbers while they are typed.
+A new email address is first agreed to from the present mailbox with a mailed code (not asked of an account whose address was never confirmed) and then proved with a code from the new one; only then does it become the login. A change has to be finished within `EMAIL_CHANGE_HOURS` (24) and a code works for `CODE_MINUTES` (30). The answers are the same whether or not the new address belongs to another account. The left address is mailed a signed link that stays valid for `EMAIL_REVERT_DAYS` (7): sending its form restores the address, signs everybody out, switches the password off, mails a reset link and freezes credential changes for 24 hours. Until then no other account and no new sign-up can take the left address. An address that was never confirmed gets no such link. Backup addresses (each proved by its own code) receive the security notices and can be swapped with the main address by one code from the present one; they never sign anybody in. A backup mailbox that refuses mail for good has to be proved again. A phone number in E.164 form may be kept; it is never verified, shown only by its last digits and nobody is found by it. The security page lists the changes of the address with filters by type, stage and dates, and checks new addresses and numbers while they are typed.
 
 ## Password storage
 
 An outdated password hash is written again only after the whole sign-in has passed: the password, the account's standing and, where it is on, the second factor. The write replaces the hash only while it is still the one that was verified, so a password changed or reset in between wins, and it only ever raises the cost. Because sessions are tied to the hash, the other devices of the account are signed out and recorded as such; the date of the last password change does not move. With two-factor authentication the password is no longer at hand after the code, so it is asked for once more (and can be put off), and confirming the password later renews the hash as well.
+
+A password is taken as typed, spaces included, and never trimmed; a line break is refused. A new one is at most 72 bytes, which is all the stored form reads, and a longer text is refused rather than cut. Where a signed-in owner has to give the present password (changing it, confirming it, ending the other sessions, deleting the account) the tries are limited to 5 a minute per account. A change of password checks the present one before it says anything about the new one, and stores the new hash, its date, the end of the reset links and of the other sessions together, only while the present password is still the one that was checked.
 
 ## Password reset
 
@@ -225,7 +227,7 @@ Changing a filter or acting on a list asks the server only for what can have cha
 
 Only the public pages of fixed text (About, Help, Terms, Privacy, Community rules, Cookies) are fetched ahead when a link to them is pointed at; fetched pages are dropped when the account changes. A picture of a post shows how far its upload is, can be cancelled, and can be sent again if it did not get through.
 
-Sign-up, the questionnaire, the profile and the name forms check a field as it is left (Inertia Precognition: the same server rules, without running the request). Nothing about other accounts is told this way, sign-in and password recovery are never checked live, and live checks have their own limit (60 a minute) apart from the limit on submitting.
+Sign-up, the questionnaire, the profile and the name forms check a field as it is left (Inertia Precognition: the same server rules, without running the request). Nothing about other accounts is told this way, sign-in and password recovery are never checked live, and live checks have their own limit (60 a minute) apart from the limit on submitting. No password is sent to the server before its form is.
 
 Suggestions, checks and the draft autosave go through Inertia's `useHttp` (`resources/js/lib/lookup.ts`): a new question gives up the one before, so an older answer never replaces a newer one. Read marks and saves made while a page closes stay plain requests that outlive the page.
 
@@ -279,19 +281,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.94**
+**Current version 05.97**
 
 ### 2026-12-31
 
-#### Registration
-
-- **05.94** · The daily cleanup of unconfirmed registrations now only reports how many there are; no account is deleted unless an operator asks for it
-- **05.91** · A browser with cookies turned off is told why the form cannot be sent
-- **05.90** · When the form cannot be shown, a button tries again
-- **05.89** · The repeated password is compared after you leave that field, not while you are still typing it
-
 #### Security
 
+- **05.97** · A password of spaces counts as typed, a line break is named as the problem, and no password is sent before you submit the form
+- **05.96** · Logging in and confirming no longer take a longer text that only begins like your password
+- **05.95** · The password change form checks your present password before it says anything about the new one, and tries of the present password are limited
 - **05.93** · After a second factor you may be asked for your password once more so that it can be stored more securely; you can put it off
 - **05.92** · A password changed or reset while someone was signing in can no longer be overwritten by the old one, and the stored form of a password is renewed only once the whole sign-in has passed
 - **05.74** · Typing your present address as a backup is pointed out at once, and checking contacts while typing stays quiet when the password has to be entered again
@@ -303,6 +301,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **05.67** · An address you left is kept for your account while you can still take it back
 - **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
 - **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
+
+#### Registration
+
+- **05.94** · The daily cleanup of unconfirmed registrations now only reports how many there are; no account is deleted unless an operator asks for it
+- **05.91** · A browser with cookies turned off is told why the form cannot be sent
+- **05.90** · When the form cannot be shown, a button tries again
+- **05.89** · The repeated password is compared after you leave that field, not while you are still typing it
 
 #### Setup
 

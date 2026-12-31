@@ -2,13 +2,13 @@
 
 use std::net::IpAddr;
 
-use laravel::hash::Password;
 use laravel::model::{create, update};
 use laravel::rate_limit::{self, Limit};
 use laravel::time::{Timestamp, ToSpan};
 use laravel::{db, lang, mail};
 
 use crate::domain::notifications::{self, About, Kind};
+use crate::domain::passwords::Secret;
 use crate::domain::passwords::hashing::{self, Keep};
 use crate::domain::registration::normalize_email;
 use crate::domain::{handles, profiles};
@@ -130,7 +130,7 @@ async fn account_key(account: Option<&User>, name: &str, device: Option<&str>) -
 /// the sign-in has passed by then. With a second factor it waits until the owner is in.
 pub async fn check(
     input: &str,
-    password: &Password,
+    password: &Secret,
     source: IpAddr,
     device: Option<&str>,
 ) -> laravel::Result<Result<User, Refusal>> {

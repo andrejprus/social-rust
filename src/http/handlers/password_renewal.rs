@@ -1,15 +1,17 @@
 //! Writing an outdated password hash again where the password was not at hand at the moment it
-//! was due: after a second factor, and whenever the password is confirmed.
+//! was due: after a second factor, and whenever the password is confirmed. Also what keeps a
+//! browser signed in, and confirmed, across a new hash.
+
+use std::time::{Duration, SystemTime};
 
 use laravel::auth::Auth;
-use laravel::hash::Password;
 use laravel::inertia::{self, props};
-use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::domain::login as sign_in;
 use crate::domain::passwords::hashing::{self, Keep};
+use crate::domain::passwords::{ExistingPassword, Secret};
 use crate::domain::sessions;
 use crate::http::handlers::feed;
 use crate::models::User;
@@ -22,8 +24,8 @@ const CONFIRMED_AT: &str = "auth.password_confirmed_at";
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Renewal {
-    #[validate(required, label = "attribute.password")]
-    password: Password,
+    #[validate(ExistingPassword, label = "attribute.password")]
+    password: Secret,
 }
 
 pub async fn show(Authenticated(user): Authenticated<User>, session: Session) -> Response {
@@ -42,8 +44,8 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     let form: Renewal = request.validate().await?;
     if request.session()?.has(OFFERED) {
-        if !hashing::verify(&form.password, Some(&user.password)).await {
-            invalid!(password => lang::get!("The provided password is incorrect."));
+        if let Some(refused) = hashing::verify_present(&user, &form.password).await? {
+            invalid!(password => refused.message());
         }
         while_signed_in(&auth, &request, &form.password).await?;
         request.session()?.forget(OFFERED);
@@ -61,30 +63,44 @@ pub async fn destroy(session: Session) -> Redirect {
 
 /// Renews the signed-in account's hash if it is due, and keeps this browser signed in across it.
 /// Only for a password that has just been verified.
-pub async fn while_signed_in(auth: &Auth<User>, request: &Request, password: &Password) -> laravel::Result<()> {
+pub async fn while_signed_in(auth: &Auth<User>, request: &Request, password: &Secret) -> laravel::Result<()> {
     let Some(user) = auth.user().await?.filter(|user| hashing::needs_upgrade(&user.password)) else {
         return Ok(());
     };
-    let session = request.session()?;
-    let current = sessions::current_id(session);
-    let remembered = match &current {
-        Some(id) => sessions::find(user.id, id).await?.is_some_and(|row| row.remembered),
-        None => false,
-    };
+    let session = sessions::current_id(request.session()?);
     let device = request.cookie(sign_in::DEVICE_COOKIE);
     let keep = Keep {
-        session: current.as_deref(),
+        session: session.as_deref(),
         device: device.as_deref(),
     };
-    let Some(user) = hashing::renew(user, password, keep).await? else {
-        invalid!(password => lang::get!("The provided password is incorrect."));
+    // A password changed elsewhere meanwhile ends this session by itself.
+    if let Some(user) = hashing::renew(user, password, keep).await? {
+        sign_in_again(auth, request, &user).await?;
+    }
+
+    Ok(())
+}
+
+/// Keeps this browser signed in after the account's hash changed: the session holds a mark of the
+/// old one and would be refused from the next request on.
+pub async fn sign_in_again(auth: &Auth<User>, request: &Request, user: &User) -> laravel::Result<()> {
+    let session = request.session()?;
+    let remembered = match sessions::current_id(session) {
+        Some(id) => sessions::find(user.id, &id).await?.is_some_and(|row| row.remembered),
+        None => false,
     };
     let confirmed = session.get::<serde_json::Value>(CONFIRMED_AT);
-    // The session holds a mark of the old hash and would be refused from the next request on.
-    auth.login(&user).remember(remembered).await?;
+    auth.login(user).remember(remembered).await?;
     if let Some(confirmed) = confirmed {
         session.put(CONFIRMED_AT, confirmed);
     }
 
     Ok(())
+}
+
+/// Notes that the password was confirmed now, which the routes that ask for it read.
+pub fn note_confirmed(session: &Session) {
+    // The application's clock, which the routes compare it with.
+    let seconds = laravel::now().timestamp().as_second().unsigned_abs();
+    session.put(CONFIRMED_AT, SystemTime::UNIX_EPOCH + Duration::from_secs(seconds));
 }

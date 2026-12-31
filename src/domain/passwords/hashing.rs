@@ -1,30 +1,82 @@
 //! The one place a password is checked against its stored hash and written in a newer form.
 
+use laravel::auth::events::PasswordUpdated;
 use laravel::db;
-use laravel::hash::{self, Password, PasswordHash};
+use laravel::hash::{self, MAX_PASSWORD_BYTES, PasswordHash};
 use laravel::model::update;
+use laravel::rate_limit::{self, Limit};
+use laravel::time::Timestamp;
+use laravel::{lang, time::ToSpan};
 
 use crate::domain::notifications::push;
+use crate::domain::password_reset;
+use crate::domain::passwords::Secret;
 use crate::domain::sessions::{self, Reason};
 use crate::models::User;
 
+/// Tries of one account's present password within a minute.
+const PRESENT_TRIES: u32 = 5;
+
 /// Whether the password opens the account that holds `stored`. A check against nothing, or against
 /// a hash made more cheaply than today's, takes as long as one against a current hash.
-pub async fn verify(password: &Password, stored: Option<&PasswordHash>) -> bool {
+pub async fn verify(password: &Secret, stored: Option<&PasswordHash>) -> bool {
     let Some(stored) = stored else {
         spend(password).await;
         return false;
     };
-    if !needs_upgrade(stored) {
-        return hash::check(password, stored).await;
-    }
+    let matches = if needs_upgrade(stored) {
+        tokio::join!(hash::check(password, stored), spend(password)).0
+    } else {
+        hash::check(password, stored).await
+    };
 
-    tokio::join!(hash::check(password, stored), spend(password)).0
+    // bcrypt reads no further than this, so a longer one would be taken for its beginning.
+    matches && password.as_str().len() <= MAX_PASSWORD_BYTES
 }
 
-async fn spend(password: &Password) {
-    // Only the time matters: what cannot be hashed cannot match either.
-    let _ = hash::make(password).await;
+async fn spend(password: &Secret) {
+    let mut end = password.as_str().len().min(MAX_PASSWORD_BYTES);
+    while !password.as_str().is_char_boundary(end) {
+        end -= 1;
+    }
+    // Only the time matters.
+    let _ = hash::make(&password.as_str()[..end]).await;
+}
+
+/// A new hash to store.
+pub async fn make(password: &Secret) -> laravel::Result<PasswordHash> {
+    hash::make(password).await
+}
+
+/// Why the present password was not taken.
+pub enum Refused {
+    Wrong,
+    /// Tried too often: seconds until the next try.
+    Wait(u64),
+}
+
+impl Refused {
+    pub fn message(&self) -> String {
+        match self {
+            Self::Wrong => lang::get!("credentials.wrong_password"),
+            Self::Wait(seconds) => lang::get!("auth.throttled", seconds = seconds),
+        }
+    }
+}
+
+/// Checks the present password of a signed-in account, allowing only so many tries. Everything a
+/// signed-in owner has to prove with the password comes through here.
+pub async fn verify_present(user: &User, password: &Secret) -> laravel::Result<Option<Refused>> {
+    let key = format!("password-present:{}", user.id);
+    if let Err(refused) = rate_limit::attempt(&key, Limit::per(PRESENT_TRIES, 1.minutes())).await? {
+        return Ok(Some(Refused::Wait(refused.retry_after().as_secs().max(1))));
+    }
+    if !verify(password, Some(&user.password)).await {
+        return Ok(Some(Refused::Wrong));
+    }
+    rate_limit::clear(&key).await?;
+
+    Ok(None)
 }
 
 /// Whether the hash should be written again. Only ever towards the configured cost, so that a
@@ -55,10 +107,10 @@ pub struct Keep<'a> {
 /// The account as it now stands, after `password` was verified against `user` and every step of
 /// signing in has passed: written again in the newer form where that is due, and `None` where the
 /// account went away or the password was changed meanwhile.
-pub async fn renew(user: User, password: &Password, keep: Keep<'_>) -> laravel::Result<Option<User>> {
+pub async fn renew(user: User, password: &Secret, keep: Keep<'_>) -> laravel::Result<Option<User>> {
     let mut written = None;
     if needs_upgrade(&user.password) {
-        match rewrite(&user, password, &keep).await {
+        match rewrite(&user, password, Reason::StorageUpdated, &keep).await {
             Ok(new) => written = new,
             // The old form still opens the account, and the next sign-in tries again.
             Err(error) => tracing::warn!(user_id = user.id, %error, "a password hash was not renewed"),
@@ -75,15 +127,21 @@ pub async fn renew(user: User, password: &Password, keep: Keep<'_>) -> laravel::
     Ok(Some(fresh))
 }
 
-/// Replaces the hash only while it is still the one that was verified, so that a password changed
-/// or reset in between is never overwritten with the old one. The new hash ends the other
-/// sessions and remembered browsers of the account, which their records have to say.
+/// Stores a fresh hash of the same password, only while the stored one is still the one that was
+/// verified, so that a password changed or reset in between is never overwritten with the old one.
+/// The new hash ends the other sessions and remembered browsers of the account, whose records are
+/// ended with `reason`. `None` where the stored hash had changed.
 ///
 /// Neither the date of the last password change nor the owner's notices are touched: the password
 /// is the same.
-async fn rewrite(user: &User, password: &Password, keep: &Keep<'_>) -> laravel::Result<Option<PasswordHash>> {
+pub async fn rewrite(
+    user: &User,
+    password: &Secret,
+    reason: Reason,
+    keep: &Keep<'_>,
+) -> laravel::Result<Option<PasswordHash>> {
     // Slow on purpose, so it is done before the database is held.
-    let new = hash::make(password).await?;
+    let new = make(password).await?;
     let stored = db::transaction(async |_| {
         let changed = update!(
             User::query().filter(User::id.eq(user.id) & User::password.eq(user.password.clone())) {
@@ -92,7 +150,7 @@ async fn rewrite(user: &User, password: &Password, keep: &Keep<'_>) -> laravel::
         )
         .await?;
         if changed == 1 {
-            sessions::end_others(user.id, keep.session, Reason::StorageUpdated).await?;
+            sessions::end_others(user.id, keep.session, reason).await?;
         }
 
         Ok(changed == 1)
@@ -103,10 +161,51 @@ async fn rewrite(user: &User, password: &Password, keep: &Keep<'_>) -> laravel::
     }
     tracing::info!(
         user_id = user.id,
-        rounds = laravel::config().hashing.rounds,
-        "password hash renewed"
+        reason = reason.as_str(),
+        "password hash written again"
     );
-    push::detach_others(user.id, keep.device).await?;
+    detach_push(user.id, keep.device).await;
 
     Ok(Some(new))
+}
+
+/// Sets a new password for the signed-in owner of `user`, whose present one was verified against
+/// it: the hash, the date, the reset links and the other sessions change together or not at all.
+/// `None` where the stored hash had changed meanwhile.
+pub async fn change(user: &User, new: &Secret, keep: &Keep<'_>) -> laravel::Result<Option<User>> {
+    let hash = make(new).await?;
+    let changed = db::transaction(async |_| {
+        let changed = update!(
+            User::query().filter(User::id.eq(user.id) & User::password.eq(user.password.clone())) {
+                password: hash.clone(),
+                password_changed_at: Some(Timestamp::from(laravel::now())),
+            }
+        )
+        .await?;
+        if changed != 1 {
+            return Ok(None);
+        }
+        password_reset::cancel_open(user.id).await?;
+        sessions::end_others(user.id, keep.session, Reason::PasswordChanged).await?;
+
+        Ok(Some(User::find_or_fail(user.id).await?))
+    })
+    .await?;
+    let Some(changed) = changed else {
+        return Ok(None);
+    };
+    detach_push(user.id, keep.device).await;
+    if let Err(error) = laravel::event::dispatch(PasswordUpdated { user: changed.clone() }).await {
+        tracing::warn!(user_id = changed.id, %error, "the owner was not told of a new password");
+    }
+
+    Ok(Some(changed))
+}
+
+/// Once the new hash is stored nothing may fail the request: the owner would be signed out by the
+/// hash and told that nothing happened.
+async fn detach_push(user_id: u64, keep: Option<&str>) {
+    if let Err(error) = push::detach_others(user_id, keep).await {
+        tracing::warn!(user_id, %error, "push subscriptions were not detached");
+    }
 }

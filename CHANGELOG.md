@@ -1,18 +1,14 @@
 # Changelog
 
-**Current version 05.94**
+**Current version 05.97**
 
 ## 2026-12-31
 
-### Registration
-
-- **05.94** · The daily cleanup of unconfirmed registrations now only reports how many there are; no account is deleted unless an operator asks for it
-- **05.91** · A browser with cookies turned off is told why the form cannot be sent
-- **05.90** · When the form cannot be shown, a button tries again
-- **05.89** · The repeated password is compared after you leave that field, not while you are still typing it
-
 ### Security
 
+- **05.97** · A password of spaces counts as typed, a line break is named as the problem, and no password is sent before you submit the form
+- **05.96** · Logging in and confirming no longer take a longer text that only begins like your password
+- **05.95** · The password change form checks your present password before it says anything about the new one, and tries of the present password are limited
 - **05.93** · After a second factor you may be asked for your password once more so that it can be stored more securely; you can put it off
 - **05.92** · A password changed or reset while someone was signing in can no longer be overwritten by the old one, and the stored form of a password is renewed only once the whole sign-in has passed
 - **05.74** · Typing your present address as a backup is pointed out at once, and checking contacts while typing stays quiet when the password has to be entered again
@@ -24,6 +20,13 @@
 - **05.67** · An address you left is kept for your account while you can still take it back
 - **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
 - **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
+
+### Registration
+
+- **05.94** · The daily cleanup of unconfirmed registrations now only reports how many there are; no account is deleted unless an operator asks for it
+- **05.91** · A browser with cookies turned off is told why the form cannot be sent
+- **05.90** · When the form cannot be shown, a button tries again
+- **05.89** · The repeated password is compared after you leave that field, not while you are still typing it
 
 ### Setup
 

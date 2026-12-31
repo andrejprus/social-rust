@@ -4219,5 +4219,9 @@
     "session.reason.storage_updated": "Завершён при обновлении способа хранения пароля",
     "password.renewal_title": "Введите пароль ещё раз",
     "password.renewal_text": "Теперь мы можем хранить ваш пароль надёжнее. Сам пароль не изменится. На других устройствах потребуется войти заново.",
-    "password.renewal_skip": "Не сейчас"
+    "password.renewal_skip": "Не сейчас",
+    "password.required": "Введите пароль.",
+    "password.invalid_format": "Пароль должен быть одной строкой: уберите перенос строки.",
+    "password_confirmation.required": "Повторите пароль.",
+    "password_confirmation.mismatch": "Пароли не совпадают. Введите один и тот же пароль в оба поля."
 }

@@ -4,7 +4,6 @@
 
 use laravel::auth::Passwords;
 use laravel::auth::events::PasswordReset as PasswordResetEvent;
-use laravel::hash::{self, Password};
 use laravel::mail::{self, Mailable, Message};
 use laravel::model::{create, update};
 use laravel::rate_limit::{self, Limit};
@@ -14,6 +13,7 @@ use laravel::view::{data, view};
 use laravel::{db, lang, str};
 
 use crate::config::accounts::AccountsConfig;
+use crate::domain::passwords::{Secret, hashing};
 use crate::domain::security::{self, SecurityEvent};
 use crate::domain::sessions::{self, Reason};
 use crate::domain::{credentials, passwords};
@@ -187,7 +187,7 @@ pub async fn complete(
     public_id: &str,
     email: &str,
     token: &str,
-    password: &Password,
+    password: &Secret,
 ) -> laravel::Result<User> {
     let Some(reset) = find_link(public_id).await?.filter(PasswordReset::is_open) else {
         return Err(invalid_link());
@@ -200,14 +200,14 @@ pub async fn complete(
         return Err(invalid_link());
     };
     // Only for someone who holds a valid token, so this answers no guesses.
-    if hash::check(password, &user.password).await {
+    if hashing::verify(password, Some(&user.password)).await {
         invalid!(password => lang::get!("password.same_as_current"));
     }
     if passwords::matches_account(password.as_str(), &user).await? {
         invalid!(password => lang::get!("password.same_as_login"));
     }
 
-    let hash = hash::make(password).await?;
+    let hash = hashing::make(password).await?;
 
     let user = db::transaction(async |_| {
         let now = Timestamp::from(laravel::now());

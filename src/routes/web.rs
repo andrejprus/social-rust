@@ -212,8 +212,7 @@ fn credential_changes(route: &mut Router) {
         .middleware(throttle_credentials);
     route
         .put("/settings/password", account::update_password)
-        .middleware(throttle_live_checks)
-        .precognitive();
+        .middleware(Throttle::per_minute(10).bucket("password-change"));
     route.post("/settings/two-factor", two_factor::enable);
     route.post("/settings/two-factor/confirm", two_factor::confirm);
     route.post(

@@ -2,6 +2,9 @@
 //! working.
 
 pub mod hashing;
+mod secret;
+
+pub use secret::Secret;
 
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -72,14 +75,76 @@ fn is_common(password: &str) -> bool {
     COMMON.contains(password.to_lowercase().as_str())
 }
 
-/// The rule for a new password. The byte limit is enforced by the `Password` field type.
+/// The most bytes taken of any password, a stored one included: protection against overload, not
+/// a rule for choosing.
+pub const TRANSPORT_MAX_BYTES: usize = 512;
+
+/// What a secret field holds, as it was sent. `None` where the value is not text, which the
+/// field's type already refuses. All spaces are a value: a password is never trimmed.
+fn sent<'a>(field: &Field<'a>) -> Option<&'a str> {
+    match field.value {
+        None => Some(""),
+        Some(value) if value.is_null() => Some(""),
+        Some(value) => value.as_str(),
+    }
+}
+
+fn one_line(value: &str) -> bool {
+    !value.contains(['\r', '\n'])
+}
+
+/// A password that exists already: there, one line, and within what is taken at all. No rule for
+/// choosing one is applied, so that older passwords keep working.
+pub struct ExistingPassword;
+
+impl ValidationRule for ExistingPassword {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        match sent(field) {
+            Some("") => Err(field.reject(lang::get!("password.required"))),
+            Some(value) if !one_line(value) => Err(field.reject(lang::get!("password.invalid_format"))),
+            Some(value) if value.len() > TRANSPORT_MAX_BYTES => Err(field.reject(lang::get!("password.over_limit"))),
+            _ => Ok(()),
+        }
+    }
+
+    fn implicit(&self) -> bool {
+        true
+    }
+}
+
+/// The repeat of the field `password`, compared exactly.
+pub struct Confirmation;
+
+impl ValidationRule for Confirmation {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        let first = field.get("password").and_then(|value| value.as_str());
+        match sent(field) {
+            Some("") => Err(field.reject(lang::get!("password_confirmation.required"))),
+            Some(value) if !one_line(value) => Err(field.reject(lang::get!("password.invalid_format"))),
+            Some(value) if first != Some(value) => Err(field.reject(lang::get!("password_confirmation.mismatch"))),
+            _ => Ok(()),
+        }
+    }
+
+    fn implicit(&self) -> bool {
+        true
+    }
+}
+
+/// The rule for a new password.
 pub struct NewPassword;
 
 impl ValidationRule for NewPassword {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
-        let Some(password) = field.value.and_then(|value| value.as_str()) else {
+        let Some(password) = sent(field) else {
             return Ok(());
         };
+        if password.is_empty() {
+            return Err(field.reject(lang::get!("password.required")));
+        }
+        if !one_line(password) {
+            return Err(field.reject(lang::get!("password.invalid_format")));
+        }
         let typed = |name| {
             field
                 .get(name)
@@ -94,6 +159,8 @@ impl ValidationRule for NewPassword {
 
         if password.chars().count() < POLICY.min_length {
             Err(field.reject(Message::new(lang::get!("password.too_short")).with("min", POLICY.min_length.to_string())))
+        } else if password.len() > POLICY.max_bytes {
+            Err(field.reject(lang::get!("password.over_limit")))
         } else if matches_identity(password, typed("email"), &[first, last, &full, display]) {
             Err(field.reject(lang::get!("password.same_as_login")))
         } else if is_common(password) {
@@ -101,5 +168,9 @@ impl ValidationRule for NewPassword {
         } else {
             Ok(())
         }
+    }
+
+    fn implicit(&self) -> bool {
+        true
     }
 }
