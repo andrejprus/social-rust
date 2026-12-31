@@ -4045,6 +4045,7 @@
     "two_factor.enter_code": "Įveskite kodą iš programėlės",
     "two_factor.hide_codes": "Slėpti atkūrimo kodus",
     "two_factor.manual_key": "Arba įveskite šį raktą ranka:",
+    "two_factor.confirm_email": "Prieš nustatydami antrą žingsnį patvirtinkite el. pašto adresą.",
     "two_factor.off": "Pridėkite antrą prisijungimo žingsnį: kodą iš autentifikavimo programėlės.",
     "two_factor.on": "Dviejų veiksnių autentifikavimas įjungtas.",
     "two_factor.qr_alt": "Autentifikavimo programėlės QR kodas",

@@ -1,4 +1,4 @@
-import { router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
@@ -91,7 +91,17 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                 <h2 className="font-semibold">{t('settings.two_factor')}</h2>
                 <p className="muted">{user.twoFactor ? t('two_factor.on') : t('two_factor.off')}</p>
 
-                {!user.twoFactor && !setup && (
+                {!user.twoFactor && !user.verified && (
+                    <>
+                        <p className="text-sm">{t('two_factor.confirm_email')}</p>
+                        <Link href="/email/verify" className="link">
+                            <AppIcon name="mail-forward" />
+                            {t('verify.title')}
+                        </Link>
+                    </>
+                )}
+
+                {!user.twoFactor && user.verified && !setup && (
                     <Button
                         type="button"
                         icon="shield"
@@ -102,7 +112,7 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                     </Button>
                 )}
 
-                {!user.twoFactor && setup && (
+                {!user.twoFactor && user.verified && setup && (
                     <>
                         <p className="text-sm">{t('two_factor.scan')}</p>
                         <img

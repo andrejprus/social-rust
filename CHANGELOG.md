@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 06.27**
+**Current version 06.28**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.28** · Two-factor authentication can be set up only with a confirmed email address
 - **06.27** · A new password can no longer match an address or handle changed while it was being saved
 - **06.26** · Checking a password is limited to a few at a time whatever way it is stored, and takes the same time whether or not the account exists
 - **06.25** · While a new password is being sent, the common-password rule shows that it is being checked

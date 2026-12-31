@@ -79,7 +79,17 @@ pub async fn show(user: Authenticated<User>, two_factor: TwoFactor<User>) -> lar
     ))
 }
 
-pub async fn enable(two_factor: TwoFactor<User>) -> laravel::Result<Redirect> {
+/// A second factor is set up only by someone who has shown that the address is theirs: whoever
+/// signed up with another person's address must not be able to lock its owner out.
+fn require_confirmed_email(user: &User) -> laravel::Result<()> {
+    laravel::abort_unless(user.email_verified_at.is_some(), 403)
+}
+
+pub async fn enable(
+    Authenticated(user): Authenticated<User>,
+    two_factor: TwoFactor<User>,
+) -> laravel::Result<Redirect> {
+    require_confirmed_email(&user)?;
     two_factor.enable().await?;
 
     Ok(Redirect::back())
@@ -97,6 +107,7 @@ pub async fn confirm(
     two_factor: TwoFactor<User>,
     request: Request,
 ) -> laravel::Result<Redirect> {
+    require_confirmed_email(&user)?;
     let form: ConfirmTwoFactor = request.validate().await?;
     two_factor.confirm(&form.code).await?;
     end_others(&user, &request).await?;

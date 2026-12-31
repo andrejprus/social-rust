@@ -1048,6 +1048,7 @@
     "two_factor.enable": "Set up",
     "two_factor.hide_codes": "Hide recovery codes",
     "two_factor.manual_key": "Or enter this key by hand:",
+    "two_factor.confirm_email": "Confirm your email address before you set up the second step.",
     "two_factor.off": "Add a second step at log in: a code from an authenticator app.",
     "two_factor.on": "Two-factor authentication is on.",
     "two_factor.qr_alt": "QR code for your authenticator app",
