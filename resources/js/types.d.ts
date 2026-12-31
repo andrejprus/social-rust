@@ -135,6 +135,8 @@ declare module '@inertiajs/core' {
             user: User | null;
             navigation: Navigation;
             year: number;
+            /** Seconds a shown password stays readable. */
+            passwordReveal: number;
             status: string | null;
             /** Seconds left of the session: unused (none while the browser stays signed in) and at most. */
             session?: import('./lib/session').Deadlines;

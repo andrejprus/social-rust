@@ -64,7 +64,8 @@ export default function ResetPassword({
                     form.post('/reset-password', {
                         onSuccess: clear,
                         onError: (errors) => {
-                            if (errors.password || errors.password_confirmation) clear();
+                            if (errors.password) clear();
+                            else if (errors.password_confirmation) clearSecrets(form, 'password_confirmation');
                         },
                     });
                 }}
@@ -93,6 +94,9 @@ export default function ResetPassword({
                     required
                     policy={passwordPolicy}
                     login={form.data.email}
+                    // The handle is not told to whoever holds a link.
+                    loginPartly
+                    checking={form.processing}
                     value={form.data.password}
                     onChange={(value) => {
                         form.setData('password', value);
@@ -106,6 +110,7 @@ export default function ResetPassword({
                     autoComplete="new-password"
                     required
                     repeats={form.data.password}
+                    limit={passwordPolicy?.maxLength}
                     value={form.data.password_confirmation}
                     onChange={(value) => {
                         form.setData('password_confirmation', value);

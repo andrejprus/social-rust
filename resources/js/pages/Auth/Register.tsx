@@ -134,9 +134,8 @@ export default function Register({ closed, age, passwordPolicy, terms, marketing
                         // Kept when only other fields were refused, so they need no retyping.
                         onError: (errors) => {
                             sending.refused();
-                            if (errors.password || errors.password_confirmation) {
-                                clearSecrets(form, 'password', 'password_confirmation');
-                            }
+                            if (errors.password) clearSecrets(form, 'password', 'password_confirmation');
+                            else if (errors.password_confirmation) clearSecrets(form, 'password_confirmation');
                         },
                         onNetworkError: () => sending.lost(),
                         onFinish: () => sending.finished(),
@@ -196,6 +195,7 @@ export default function Register({ closed, age, passwordPolicy, terms, marketing
                     required
                     policy={passwordPolicy}
                     login={form.data.email}
+                    checking={form.processing}
                     value={form.data.password}
                     onChange={(value) => {
                         edits.current += 1;
@@ -210,6 +210,7 @@ export default function Register({ closed, age, passwordPolicy, terms, marketing
                     autoComplete="new-password"
                     required
                     repeats={form.data.password}
+                    limit={passwordPolicy?.maxLength}
                     value={form.data.password_confirmation}
                     onChange={(value) => {
                         edits.current += 1;

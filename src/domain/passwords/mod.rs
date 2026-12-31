@@ -42,6 +42,16 @@ pub struct PasswordPolicy {
 
 const REVEAL_SECONDS: u32 = 10;
 
+/// How long a shown password stays readable, on every password field. An unusable setting is no
+/// reason to stop anything.
+pub fn reveal_seconds() -> u32 {
+    laravel::config()
+        .section::<PasswordsConfig>()
+        .reveal_seconds
+        .filter(|seconds| *seconds > 0)
+        .unwrap_or(REVEAL_SECONDS)
+}
+
 /// Changed with the list of common passwords.
 const LIST_VERSION: &str = "2026-12-31.2";
 
@@ -57,11 +67,6 @@ pub fn policy() -> Option<PasswordPolicy> {
 
 fn build(config: &PasswordsConfig) -> Option<PasswordPolicy> {
     let (min_length, max_length, max_bytes) = (config.min_length?, config.max_length?, config.max_bytes?);
-    // An unusable time to show a password is no reason to refuse one.
-    let reveal_seconds = config
-        .reveal_seconds
-        .filter(|seconds| *seconds > 0)
-        .unwrap_or(REVEAL_SECONDS);
     let room = max_length.checked_mul(4)?;
     if min_length < LEAST_MIN_LENGTH || min_length > max_length || max_bytes < room || max_bytes > TRANSPORT_MAX_BYTES {
         return None;
@@ -72,7 +77,7 @@ fn build(config: &PasswordsConfig) -> Option<PasswordPolicy> {
         min_length,
         max_length,
         max_bytes,
-        reveal_seconds,
+        reveal_seconds: reveal_seconds(),
     })
 }
 

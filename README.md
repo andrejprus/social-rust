@@ -289,16 +289,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.23**
+**Current version 06.25**
 
 ### 2026-12-31
 
-#### Design
-
-- **06.23** · A request too large to be taken now says so and leaves the form as typed
-
 #### Authentication
 
+- **06.25** · While a new password is being sent, the common-password rule shows that it is being checked
+- **06.24** · Passwords filled in by a password manager are all sent, an over-long one is kept to be shortened, a refused repeat no longer wipes the password, and every password field hides after the same time
 - **06.22** · Common passwords are now refused with a capital first letter or in capitals too
 - **06.21** · Passwords typed into a form are emptied as soon as the session ends or runs out, so nobody at an unattended screen can show them
 - **06.20** · Handles typed with look-alike characters are no longer turned into someone's handle at sign-in
@@ -322,6 +320,10 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **05.79** · Sign-up can be closed with a reason, and its screens are never cached or listed by search engines
 - **05.78** · Email addresses and dates of birth are checked more exactly, and each address belongs to one account however its domain is written
 - **05.77** · Sign-up asks for one name in any language, a surname being optional, and gender is asked in the questionnaire instead
+
+#### Design
+
+- **06.23** · A request too large to be taken now says so and leaves the form as typed
 
 #### Security
 

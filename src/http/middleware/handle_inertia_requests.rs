@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::config::ssr::SsrConfig;
 use crate::domain::notifications::inbox;
-use crate::domain::{media, navigation, profiles, reactions};
+use crate::domain::{media, navigation, passwords, profiles, reactions};
 use crate::models::User;
 use crate::translations;
 
@@ -47,6 +47,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             notifications => bell,
             "reactionSigns" => signs,
             name => config.app.name.clone(),
+            "passwordReveal" => passwords::reveal_seconds(),
             translations => strings,
             direction => translations::direction(&locale),
             locales => translations::locales()?,

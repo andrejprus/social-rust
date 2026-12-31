@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import {
     useEffect,
     useId,
@@ -12,8 +12,10 @@ import {
 
 import { SESSION_ENDED } from '../lib/expired';
 import { useT } from '../lib/i18n';
+import { holdSecret } from '../lib/secrets';
 import { AppIcon } from './AppIcon';
 import { IconButton } from './IconButton';
+import { Spinner } from './Loading';
 import { Button, ErrorText } from './ui';
 
 /** Sent by the server, which decides; this only mirrors it while typing. */
@@ -36,14 +38,24 @@ type Props = Pick<InputHTMLAttributes<HTMLInputElement>, 'name' | 'required' | '
     policy?: PasswordPolicy | null;
     /** What a new password must differ from whole: the address and, for an account, the handle. */
     login?: string | string[];
+    /** The account has a name the page was not told, so only the server can pass that rule. */
+    loginPartly?: boolean;
+    /** The longest a repeat may be: that of the password it repeats. */
+    limit?: number;
+    /** The form is being sent, and the server is checking what only it can. */
+    checking?: boolean;
     /** The password a confirmation must repeat. */
     repeats?: string;
     /** The person moved on from the field. */
     onBlur?: () => void;
 };
 
-/** How long a shown password stays readable where no policy says otherwise. */
-const REVEAL_SECONDS = 10;
+/** A note with nothing to say takes no room, and stays where a reader can hear what appears in it. */
+function lengthClass(note: string, tooLong: boolean) {
+    if (note === '') return 'sr-only';
+
+    return tooLong ? 'field-error' : 'muted';
+}
 
 /** Sent through a form when one of its fields shows its password, so that the others hide theirs. */
 const REVEALED = 'password:revealed';
@@ -67,6 +79,9 @@ export function PasswordField({
     hideLabel = false,
     policy,
     login = '',
+    loginPartly = false,
+    limit,
+    checking = false,
     repeats,
     onBlur,
     ...input
@@ -83,13 +98,18 @@ export function PasswordField({
     const [composedFrom, setComposedFrom] = useState<string | null>(null);
     const [reloading, setReloading] = useState(false);
     const latest = useRef({ value, onChange });
-    const seconds = policy?.revealSeconds ?? REVEAL_SECONDS;
+    const seconds = usePage().props.passwordReveal;
 
     useEffect(() => {
         latest.current = { value, onChange };
     });
 
     if (revealed && value === '') setRevealed(false);
+    // An emptied field starts over: nothing was left or sent with what is typed next.
+    if (value === '' && (left || submitted)) {
+        setLeft(false);
+        setSubmitted(false);
+    }
 
     useEffect(() => {
         if (!revealed) return;
@@ -115,12 +135,13 @@ export function PasswordField({
     useEffect(() => {
         const field = ref.current;
         const form = field?.form;
-        // Some password managers fill a field without saying so: it is read again before the form
-        // can be sent.
-        const read = () => {
-            const now = ref.current?.value;
-            if (now !== undefined && now !== latest.current.value) latest.current.onChange(now);
-        };
+        const release =
+            form &&
+            holdSecret(form, () => {
+                const now = ref.current?.value;
+
+                return now !== undefined && now !== latest.current.value ? () => latest.current.onChange(now) : null;
+            });
         const sending = () => {
             setSubmitted(true);
             setRefusedLines(false);
@@ -138,8 +159,6 @@ export function PasswordField({
             setRevealed(false);
         };
         window.addEventListener(SESSION_ENDED, ended);
-        form?.addEventListener('pointerdown', read, true);
-        form?.addEventListener('keydown', read, true);
         form?.addEventListener('submit', sending);
         window.addEventListener('pagehide', empty);
         window.addEventListener('pageshow', restored);
@@ -147,8 +166,7 @@ export function PasswordField({
         document.addEventListener('visibilitychange', forget);
 
         return () => {
-            form?.removeEventListener('pointerdown', read, true);
-            form?.removeEventListener('keydown', read, true);
+            release?.();
             form?.removeEventListener('submit', sending);
             window.removeEventListener('pagehide', empty);
             window.removeEventListener('pageshow', restored);
@@ -183,7 +201,8 @@ export function PasswordField({
     // Counted as the server counts: Unicode scalar values, not UTF-16 units.
     const judged = composedFrom ?? value;
     const length = Array.from(judged).length;
-    const tooLong = !!policy && length > policy.maxLength;
+    const longest = policy?.maxLength ?? limit;
+    const tooLong = longest !== undefined && length > longest;
     const mismatch =
         repeats !== undefined && repeats !== '' && value !== '' && value !== repeats && (left || submitted);
     const rules = policy
@@ -192,13 +211,23 @@ export function PasswordField({
                   // The plural follows the first number, the upper one.
                   text: t('password.rule_length', { max: policy.maxLength, min: policy.minLength }),
                   met: length >= policy.minLength && !tooLong,
+                  partly: false,
               },
-              { text: t('password.rule_login'), met: !sameAsAny(judged, login) },
+              { text: t('password.rule_login'), met: !sameAsAny(judged, login), partly: loginPartly },
           ]
         : [];
+    let lengthNote = '';
+    if (tooLong) lengthNote = t('password.over_limit');
+    else if (policy && length === longest) lengthNote = t('password.limit_reached');
+    else if (policy && judged !== judged.trim()) lengthNote = t('password.edge_spaces');
     // The page drops the server's message once the value is edited.
     const message = error ?? (mismatch ? t('password_confirmation.mismatch') : undefined);
-    const described = [message && `${id}-error`, policy && `${id}-rules`, capsLock && `${id}-caps`]
+    const described = [
+        message && `${id}-error`,
+        policy && `${id}-rules`,
+        capsLock && `${id}-caps`,
+        tooLong && `${id}-length`,
+    ]
         .filter(Boolean)
         .join(' ');
 
@@ -230,8 +259,8 @@ export function PasswordField({
                         {t('password.requirements')}
                     </p>
                     <ul aria-label={t('password.requirements')}>
-                        {rules.map(({ text, met }) => {
-                            const state = value === '' ? 'idle' : met ? 'met' : 'unmet';
+                        {rules.map(({ text, met, partly }) => {
+                            const state = value === '' || (met && partly) ? 'idle' : met ? 'met' : 'unmet';
 
                             return (
                                 <li key={text} data-state={state}>
@@ -243,8 +272,8 @@ export function PasswordField({
                                 </li>
                             );
                         })}
-                        <li data-state="idle">
-                            <AppIcon name="pending" size="sm" />
+                        <li data-state={checking ? 'checking' : 'idle'}>
+                            {checking ? <Spinner /> : <AppIcon name="pending" size="sm" />}
                             {t('password.rule_common')}
                         </li>
                     </ul>
@@ -268,7 +297,9 @@ export function PasswordField({
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    aria-invalid={message ? true : undefined}
+                    aria-invalid={message || tooLong ? true : undefined}
+                    // The form is not sent while this is set.
+                    data-blocked={tooLong || undefined}
                     aria-describedby={described || undefined}
                     value={value}
                     onChange={(event) => change(event.target.value)}
@@ -278,8 +309,10 @@ export function PasswordField({
                     onCompositionEnd={() => setComposedFrom(null)}
                     onKeyDown={readCapsLock}
                     onKeyUp={readCapsLock}
-                    onBlur={() => {
-                        if (value !== '') setLeft(true);
+                    onBlur={(event) => {
+                        // Going to the field's own buttons is not leaving it.
+                        const own = event.currentTarget.parentElement?.contains(event.relatedTarget);
+                        if (value !== '' && !own) setLeft(true);
                         setCapsLock(false);
                         onBlur?.();
                     }}
@@ -290,6 +323,7 @@ export function PasswordField({
                         label={t('password.clear', { field: label })}
                         align="end"
                         className="control-button password-action"
+                        onMouseDown={(event) => event.preventDefault()}
                         onClick={() => {
                             change('');
                             setRevealed(false);
@@ -304,6 +338,7 @@ export function PasswordField({
                     align="end"
                     className="control-button password-action"
                     aria-controls={id}
+                    onMouseDown={(event) => event.preventDefault()}
                     onClick={reveal}
                 />
             </div>
@@ -321,15 +356,14 @@ export function PasswordField({
             <div id={`${id}-error`}>
                 <ErrorText>{message}</ErrorText>
             </div>
-            {policy && judged !== '' && (
+            {longest !== undefined && (
                 <>
-                    <p className="muted">{t('password.used', { used: length, max: policy.maxLength })}</p>
-                    <p role="status" className={tooLong ? 'field-error' : 'muted'}>
-                        {tooLong
-                            ? t('password.over_limit')
-                            : length === policy.maxLength
-                              ? t('password.limit_reached')
-                              : judged !== judged.trim() && t('password.edge_spaces')}
+                    {policy && judged !== '' && (
+                        <p className="muted">{t('password.used', { used: length, max: policy.maxLength })}</p>
+                    )}
+                    {/* Kept on the page, empty, so that what appears in it is announced. */}
+                    <p id={`${id}-length`} role="status" className={lengthClass(lengthNote, tooLong)}>
+                        {lengthNote}
                     </p>
                 </>
             )}

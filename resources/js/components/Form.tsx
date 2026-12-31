@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type FormHTMLAttributes, type ReactNode, type Ref } from 'react';
 
+import { readSecrets } from '../lib/secrets';
 import { throttle } from '../lib/throttle';
 import { AppIcon, type IconName } from './AppIcon';
 import { ThrottleNotice } from './ThrottleNotice';
@@ -40,6 +41,7 @@ export function Form({
     const Heading = `h${level}` as const;
     const form = useRef<HTMLFormElement>(null);
     const sent = useRef(false);
+    const reread = useRef(false);
 
     // When the answer to this form marks fields as wrong, the first of them takes the focus. The
     // event comes before the messages are on screen, so the field is looked for a frame later.
@@ -84,6 +86,21 @@ export function Form({
                 className={`form-stack ${className}`}
                 onSubmit={(event) => {
                     event.preventDefault();
+                    const element = event.currentTarget;
+                    // A secret filled without saying so reaches the state first, and the form is
+                    // sent again once the page holds it.
+                    if (!reread.current && readSecrets(element)) {
+                        reread.current = true;
+                        window.setTimeout(() => element.requestSubmit());
+                        return;
+                    }
+                    reread.current = false;
+                    // What is too long stays in its field to be shortened, not sent to be refused.
+                    const blocked = element.querySelector<HTMLElement>('[data-blocked]');
+                    if (blocked) {
+                        blocked.focus();
+                        return;
+                    }
                     sent.current = true;
                     throttle.sending(id);
                     onSubmit();
