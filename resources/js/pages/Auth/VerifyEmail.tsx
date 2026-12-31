@@ -8,7 +8,7 @@ import { VerificationResend, type Contact } from '../../components/VerificationR
 import { When } from '../../components/When';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
-import { useQuietPoll } from '../../lib/poll';
+import { announceVerification, useVerificationSync } from '../../lib/verificationSync';
 import { inGuest } from '../../layouts/frames';
 
 export interface Verification extends Contact {
@@ -16,8 +16,6 @@ export interface Verification extends Contact {
     verifiedAt?: string;
     next?: string;
 }
-
-export const POLL_MS = 5000;
 
 const screens: Record<Verification['state'], { icon: IconName; title: Key; text: Key }> = {
     waiting: { icon: 'mail-check', title: 'verify.title', text: 'verify.text' },
@@ -66,9 +64,22 @@ export default function VerifyEmail({
     const screen = screens[state];
     const unconfirmed = state !== 'confirmed';
     const address = useRef<HTMLParagraphElement>(null);
+    const heading = useRef<HTMLHeadingElement>(null);
+    const waited = useRef(unconfirmed);
 
     // Notices a confirmation made in another tab or on another device.
-    useQuietPoll(POLL_MS, { only: ['verification', 'user'] }, unconfirmed);
+    const sync = useVerificationSync(unconfirmed);
+
+    // What the other tabs are waiting for may have happened here.
+    useEffect(() => {
+        if (corrected || !unconfirmed) announceVerification();
+    }, [corrected, unconfirmed]);
+
+    // The control that had the focus may be gone with the wait: the result takes it.
+    useEffect(() => {
+        if (waited.current && !unconfirmed && document.activeElement === document.body) heading.current?.focus();
+        waited.current = unconfirmed;
+    }, [unconfirmed]);
 
     // After a correction the eye is led to the new address.
     useEffect(() => {
@@ -79,9 +90,11 @@ export default function VerifyEmail({
         <>
             <div className="text-center">
                 <AppIcon name={screen.icon} size="lg" className="mx-auto block" />
-                <h1 className="title-page mt-2">{t(screen.title)}</h1>
+                <h1 ref={heading} tabIndex={-1} className="title-page mt-2">
+                    {t(screen.title)}
+                </h1>
             </div>
-            <p ref={address} tabIndex={-1} className="muted break-words">
+            <p ref={address} tabIndex={-1} role="status" className="muted break-words">
                 {t(screen.text, { email })}
             </p>
             {!unconfirmed && verifiedAt && (
@@ -103,6 +116,21 @@ export default function VerifyEmail({
             )}
 
             {unconfirmed && <VerificationResend contact={verification} />}
+            {unconfirmed && (
+                <>
+                    {sync.stale && <ErrorText>{t('verify.stale')}</ErrorText>}
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        icon="refresh"
+                        busy={sync.checking}
+                        onClick={sync.check}
+                        className="w-full"
+                    >
+                        {t('verify.check_status')}
+                    </Button>
+                </>
+            )}
             {unconfirmed && <VerificationHelp sender={sender} address={email} owner />}
             {!unconfirmed && (
                 <Link href={next ?? '/'} className={`${buttonClass('primary')} w-full`}>

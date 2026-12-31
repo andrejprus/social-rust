@@ -4146,6 +4146,8 @@
     "verify.help_next": "Jei adrese klaida, pataisykite jį. Jei adresas teisingas, po pertraukos paprašykite laiško dar kartą.",
     "verify.help_next_guest": "Jei adrese klaida, užsiregistruokite iš naujo su teisingu. Jei teisingas, prisijunkite ir paprašykite laiško dar kartą.",
     "verify.help_search": "Pašte paieškokite siuntėjo :sender.",
+    "verify.check_status": "Patikrinti būseną",
+    "verify.stale": "Nepavyko pasiekti serverio, todėl informacija gali būti pasenusi.",
     "verify.title": "Patvirtinkite el. paštą",
     "visit.slow": "Šis puslapis įkeliamas ilgiau nei įprastai.",
     "welcome.action": "Rūšis",

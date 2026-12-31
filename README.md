@@ -289,12 +289,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.62**
+**Current version 06.64**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.64** · After a confirmation the screen offers to continue the questionnaire where it was left
+- **06.63** · The confirmation screen catches up after a confirmation or a correction in another tab or on another device, and has a button to check now
 - **06.62** · Help for a missing email is on the confirmation screen and after registering: where to look, what it comes from and where its link leads
 - **06.61** · The confirmation screen says how far the email got, without calling a handed-over email delivered
 - **06.60** · Changing the address in settings no longer confirms an account that never confirmed one

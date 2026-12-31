@@ -9,6 +9,7 @@ import { When } from '../../components/When';
 import { useAction } from '../../lib/action';
 import { useHydrated } from '../../lib/hydrated';
 import { useT, type Key } from '../../lib/i18n';
+import { announceVerification } from '../../lib/verificationSync';
 import { inGuest } from '../../layouts/frames';
 
 export interface LinkScreen {
@@ -134,6 +135,10 @@ export default function VerifyLink({ link }: { link: LinkScreen }) {
             ? { ...screens[state], text: 'verify.unavailable_reopen' as const }
             : screens[state];
     const done = state === 'verified_now' || state === 'already_verified';
+
+    useEffect(() => {
+        if (done) announceVerification();
+    }, [done]);
 
     // A page brought back from the browser's memory asks again who is looking and what holds.
     useEffect(() => {

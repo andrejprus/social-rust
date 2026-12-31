@@ -36,9 +36,7 @@ export function VerificationHelp({ sender, address, owner }: { sender: Sender; a
             </Button>
             <div id={id} hidden={!open}>
                 <ol className="muted list-decimal ps-5 break-words">
-                    <li>
-                        {address ? t('verify.help_address', { email: address }) : t('verify.help_address_unknown')}
-                    </li>
+                    <li>{address ? t('verify.help_address', { email: address }) : t('verify.help_address_unknown')}</li>
                     <li>{t('verify.help_folders')}</li>
                     <li>{t('verify.help_search', { sender: sender.name })}</li>
                     <li>{t('verify.help_domain', { domain: sender.domain })}</li>
