@@ -231,7 +231,12 @@
     "auth.newsletter": "Siųsti man SocialRust naujienas el. paštu (nebūtina)",
     "auth.remember": "Prisiminti mane",
     "auth.shared_computer": "Bendrame kompiuteryje nežymėkite „Prisiminti mane“ ir baigę atsijunkite.",
-    "auth.throttled": "Per daug bandymų. Bandyti dar kartą galėsite po :seconds sek.",
+    "auth.throttled": {
+        "one": "Per daug bandymų. Bandyti dar kartą galėsite po :seconds sekundės.",
+        "few": "Per daug bandymų. Bandyti dar kartą galėsite po :seconds sekundžių.",
+        "many": "Per daug bandymų. Bandyti dar kartą galėsite po :seconds sekundės.",
+        "other": "Per daug bandymų. Bandyti dar kartą galėsite po :seconds sekundžių."
+    },
     "background.add": "Pridėti",
     "background.add_city": "Pridėti miestą",
     "background.add_job": "Pridėti darbą",

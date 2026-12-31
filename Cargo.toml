@@ -18,6 +18,8 @@ idna = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 inertia = { package = "inertia-laravel-rust", version = "0.1" }
 laravel-rust = { version = "0.7", features = ["database-sqlite", "redis"] }
+# The rate limiter's give-back, which the framework crate does not pass on.
+laravel-cache = { package = "laravel-rust-cache", version = "0.7" }
 lettre = { version = "0.11", default-features = false, features = [
     "builder",
     "hostname",

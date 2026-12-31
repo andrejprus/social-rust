@@ -6,6 +6,7 @@ use laravel::model::{create, update};
 use laravel::rate_limit::{self, Limit};
 use laravel::time::{Timestamp, ToSpan};
 use laravel::{db, lang, mail};
+use laravel_cache::rate_limit::{Bucket, TooManyAttempts};
 
 use crate::domain::notifications::{self, About, Kind};
 use crate::domain::passwords::Secret;
@@ -15,12 +16,13 @@ use crate::domain::{handles, profiles};
 use crate::mail::new_device::NewDeviceEmail;
 use crate::models::{LoginDevice, SecurityNotice, User};
 
-/// Attempts on one account within `WINDOW_MINUTES`: one count for each browser the owner has
-/// signed in from, and one shared by everyone else.
+/// Attempts within `WINDOW_MINUTES`, both on one typed name from one network, which is said out
+/// loud, and on one account, which is not: one count there for each browser the owner has signed
+/// in from, and one shared by everyone else.
 pub const ACCOUNT_LIMIT: u32 = 10;
 /// Attempts from one network, on any accounts, within `WINDOW_MINUTES`.
 pub const SOURCE_LIMIT: u32 = 50;
-/// Attempts from one network on one account within a minute.
+/// Attempts on one typed name from one network within a minute.
 const BURST_LIMIT: u32 = 5;
 const WINDOW_MINUTES: i32 = 15;
 
@@ -77,10 +79,14 @@ impl Refusal {
     pub fn message(&self) -> String {
         match self {
             Self::Credentials => lang::get!("These credentials do not match our records."),
-            Self::Throttled { seconds } => lang::get!("auth.throttled", seconds = seconds),
+            Self::Throttled { seconds } => throttled_message(*seconds),
             Self::Frozen { until } => frozen_message(*until),
         }
     }
+}
+
+pub fn throttled_message(seconds: u64) -> String {
+    lang::choice!(seconds, "auth.throttled", "auth.throttled", seconds = seconds)
 }
 
 pub fn frozen_message(until: Timestamp) -> String {
@@ -98,33 +104,28 @@ fn network(ip: IpAddr) -> String {
     }
 }
 
-/// Counts one attempt, or says how long to wait.
-async fn count(key: &str, max: u32) -> laravel::Result<Option<u64>> {
-    let limit = Limit::per(max, WINDOW_MINUTES.minutes());
-
-    Ok(rate_limit::attempt(key, limit)
-        .await?
-        .err()
-        .map(|refused| refused.retry_after().as_secs().max(1)))
+/// The seconds a refused attempt has to wait, never fewer than it really is.
+pub fn wait(refused: &TooManyAttempts) -> u64 {
+    u64::try_from(refused.retry_after().as_millis().div_ceil(1000))
+        .unwrap_or(u64::MAX)
+        .max(1)
 }
 
-/// What one attempt on an account is counted against. A browser that has signed in to it before
-/// has an allowance of its own, so strangers cannot use up the owner's.
-async fn account_key(account: Option<&User>, name: &str, device: Option<&str>) -> laravel::Result<String> {
-    let Some(user) = account else {
-        return Ok(format!("login-unknown:{name}"));
-    };
-    if let Some(device) = device
-        && is_known(user, device).await?
-    {
-        return Ok(format!("login-device:{}:{device}", user.id));
+/// Gives back what an attempt took that was never decided, because something of ours failed.
+async fn give_back(taken: &[Bucket]) {
+    for bucket in taken {
+        // The failure that brought us here is the one to report.
+        let _ = bucket.give_back().await;
     }
-
-    Ok(format!("login-account:{}", user.id))
 }
 
 /// Checks the credentials without signing anyone in. A freeze is only mentioned to someone who
 /// knows the password. `device` is what the browser's device cookie holds.
+///
+/// A visible pause follows only from what was typed and where it came from. The limit on an
+/// account answers like a wrong password, after the same work: said out loud, it would show that
+/// an address and a handle belong together. The one on the network stays counted whatever
+/// happens; the others are given back when the check itself fails.
 ///
 /// Where no second factor follows, an outdated hash is renewed here: everything that could refuse
 /// the sign-in has passed by then. With a second factor it waits until the owner is in.
@@ -134,37 +135,71 @@ pub async fn check(
     source: IpAddr,
     device: Option<&str>,
 ) -> laravel::Result<Result<User, Refusal>> {
-    if let Some(seconds) = count(&format!("login-source:{}", network(source)), SOURCE_LIMIT).await? {
-        return Ok(Err(Refusal::Throttled { seconds }));
+    let window = |max| Limit::per(max, WINDOW_MINUTES.minutes());
+    let source = network(source);
+    if let Err(refused) = rate_limit::attempt(&format!("login-source:{source}"), window(SOURCE_LIMIT)).await? {
+        return Ok(Err(Refusal::Throttled {
+            seconds: wait(&refused),
+        }));
     }
 
     // Handles ignore case; in an address only the domain does.
     let name = match identify(input) {
         Identifier::Email(email) => normalize_email(email),
-        Identifier::Handle(handle) => handle.to_lowercase(),
+        Identifier::Handle(handle) => handle.to_ascii_lowercase(),
     };
     let account = find(&identify(&name)).await?;
-    // Email and handle of one account share the counter; unknown names are counted alike.
-    let key = account_key(account.as_ref(), &name, device).await?;
-    if let Some(seconds) = count(&key, ACCOUNT_LIMIT).await? {
-        return Ok(Err(Refusal::Throttled { seconds }));
+    // A browser that has signed in to the account before counts apart, so that strangers cannot
+    // use up the owner's allowance.
+    let known = match (&account, device) {
+        (Some(user), Some(device)) if is_known(user, device).await? => Some(device),
+        _ => None,
+    };
+    let who = known.map_or_else(|| name.clone(), |device| format!("{name}|{device}"));
+    let burst = format!("login-minute:{who}|{source}");
+    let typed = format!("login-input:{who}|{source}");
+    let account_key = account.as_ref().map(|user| match known {
+        Some(device) => format!("login-device:{}:{device}", user.id),
+        None => format!("login-account:{}", user.id),
+    });
+
+    let mut taken = Vec::new();
+    for (key, limit) in [
+        (&burst, Limit::per_minute(BURST_LIMIT)),
+        (&typed, window(ACCOUNT_LIMIT)),
+    ] {
+        match Bucket::new(key, limit).attempt().await? {
+            Ok((_, bucket)) => taken.push(bucket),
+            Err(refused) => {
+                return Ok(Err(Refusal::Throttled {
+                    seconds: wait(&refused),
+                }));
+            }
+        }
+    }
+    let mut open = true;
+    if let Some(key) = &account_key {
+        match Bucket::new(key, window(ACCOUNT_LIMIT)).attempt().await? {
+            Ok((_, bucket)) => taken.push(bucket),
+            Err(_) => open = false,
+        }
     }
 
-    let who = account.as_ref().map_or(name.clone(), |user| user.id.to_string());
-    let burst = format!("login-minute:{who}|{}", network(source));
-    let limit = Limit::per_minute(BURST_LIMIT);
-    if let Err(refused) = rate_limit::attempt(&burst, limit).await? {
-        let seconds = refused.retry_after().as_secs().max(1);
-        return Ok(Err(Refusal::Throttled { seconds }));
-    }
-
-    // An unknown name is still checked, so that it takes as long as a wrong password.
-    let matches = hashing::verify(password, account.as_ref().map(|user| &user.password)).await?;
-    let Some(user) = account.filter(|_| matches) else {
+    // An unknown name and a closed account are still checked, so that they take as long as a
+    // wrong password.
+    let matches = match hashing::verify(password, account.as_ref().map(|user| &user.password)).await {
+        Ok(matches) => matches,
+        Err(error) => {
+            give_back(&taken).await;
+            return Err(error);
+        }
+    };
+    let Some(user) = account.filter(|_| matches && open) else {
         return Ok(Err(Refusal::Credentials));
     };
-    rate_limit::clear(&key).await?;
-    rate_limit::clear(&burst).await?;
+    for key in [Some(&burst), Some(&typed), account_key.as_ref()].into_iter().flatten() {
+        rate_limit::clear(key).await?;
+    }
     if let Some(until) = user.frozen() {
         return Ok(Err(Refusal::Frozen { until }));
     }

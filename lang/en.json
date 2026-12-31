@@ -1130,7 +1130,10 @@
     "field.login": "Email or handle",
     "auth.frozen": "This account is temporarily frozen until :until. It has not been deleted.",
     "auth.shared_computer": "On a shared computer, leave \"Remember me\" off and log out when you are done.",
-    "auth.throttled": "Too many attempts. You can try again in :seconds seconds.",
+    "auth.throttled": {
+        "one": "Too many attempts. You can try again in :seconds second.",
+        "other": "Too many attempts. You can try again in :seconds seconds."
+    },
     "mail.new_device.advice": "If this was not you, change your password and log out other sessions.",
     "mail.new_device.device": "Device: :device",
     "mail.new_device.intro": "Your account was used from a new device at :time.",

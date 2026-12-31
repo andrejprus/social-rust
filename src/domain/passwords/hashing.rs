@@ -7,6 +7,7 @@ use laravel::model::update;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::Timestamp;
 use laravel::{lang, time::ToSpan};
+use laravel_cache::rate_limit::Bucket;
 
 use crate::domain::notifications::push;
 use crate::domain::password_reset;
@@ -101,7 +102,7 @@ impl Refused {
     pub fn message(&self) -> String {
         match self {
             Self::Wrong => lang::get!("credentials.wrong_password"),
-            Self::Wait(seconds) => lang::get!("auth.throttled", seconds = seconds),
+            Self::Wait(seconds) => crate::domain::login::throttled_message(*seconds),
         }
     }
 }
@@ -110,11 +111,19 @@ impl Refused {
 /// signed-in owner has to prove with the password comes through here.
 pub async fn verify_present(user: &User, password: &Secret) -> laravel::Result<Option<Refused>> {
     let key = format!("password-present:{}", user.id);
-    if let Err(refused) = rate_limit::attempt(&key, Limit::per(PRESENT_TRIES, 1.minutes())).await? {
-        return Ok(Some(Refused::Wait(refused.retry_after().as_secs().max(1))));
-    }
-    if !verify(password, Some(&user.password)).await? {
-        return Ok(Some(Refused::Wrong));
+    let limit = Limit::per(PRESENT_TRIES, 1.minutes());
+    let taken = match Bucket::new(&key, limit).attempt().await? {
+        Ok((_, taken)) => taken,
+        Err(refused) => return Ok(Some(Refused::Wait(crate::domain::login::wait(&refused)))),
+    };
+    match verify(password, Some(&user.password)).await {
+        Ok(true) => {}
+        Ok(false) => return Ok(Some(Refused::Wrong)),
+        Err(error) => {
+            // A check that failed on our side decided nothing, so it costs no try.
+            let _ = taken.give_back().await;
+            return Err(error);
+        }
     }
     rate_limit::clear(&key).await?;
 

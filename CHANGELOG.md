@@ -1,11 +1,15 @@
 # Changelog
 
-**Current version 06.16**
+**Current version 06.20**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.20** · Handles typed with look-alike characters are no longer turned into someone's handle at sign-in
+- **06.19** · A password check that fails on the server's side no longer counts as an attempt
+- **06.18** · The wait after too many attempts is never shown shorter than it is, and reads correctly in every language
+- **06.17** · The pause after too many sign-in attempts no longer shows that an email address and a handle belong to one account
 - **06.16** · A refused “Remember me” cookie no longer counts as a sign-in
 - **06.15** · A sign-in that fails half way no longer leaves the browser signed in
 - **06.14** · Signing in without “Remember me” takes back what an earlier sign-in gave this browser
