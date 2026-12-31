@@ -1,4 +1,5 @@
 import { Link, router, useForm } from '@inertiajs/react';
+import { useEffect } from 'react';
 
 import { AppIcon } from '../../components/AppIcon';
 import { Checkbox } from '../../components/Choice';
@@ -9,10 +10,13 @@ import { useT } from '../../lib/i18n';
 import { inGuest } from '../../layouts/frames';
 
 /** Agreement asked for again after the terms changed. */
-export default function Consent() {
+export default function Consent({ version }: { version: string }) {
     const t = useT();
-    const form = useForm({ terms: false });
+    const form = useForm({ terms: false, terms_version: version });
     const action = useAction();
+    useEffect(() => {
+        form.setData({ terms: false, terms_version: version });
+    }, [version]);
 
     return (
         <>
@@ -29,7 +33,7 @@ export default function Consent() {
                         name="terms"
                         checked={form.data.terms}
                         onChange={(event) => form.setData('terms', event.target.checked)}
-                        error={form.errors.terms}
+                        error={form.errors.terms ?? form.errors.terms_version}
                     />
                     <p className="consent-links">
                         <a href="/terms" target="_blank" rel="noreferrer" className="link">

@@ -1,8 +1,8 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
+use crate::domain::legal;
 use crate::domain::navigation;
-use crate::domain::registration::TERMS_VERSION;
 
 /// A part of the portal that is not built yet, shown as an honest empty state. A module that
 /// is switched off does not exist.
@@ -43,17 +43,51 @@ pub async fn icon_catalog() -> laravel::Result<Page> {
     Ok(inertia::render("IconCatalog", props! {}))
 }
 
-/// Short placeholder documents, to be replaced before the public launch.
+/// The documents without a registry of revisions, to be written before the public launch.
 fn document(name: &'static str) -> Page {
-    inertia::render("Document", props! { "document" => name, "version" => TERMS_VERSION })
+    inertia::render("Document", props! { "document" => name })
 }
 
-pub async fn terms() -> Page {
-    document("terms")
+#[laravel::query]
+pub struct RevisionQuery {
+    /// An earlier revision; the one in force when left out.
+    revision: Option<String>,
+    locale: Option<String>,
 }
 
-pub async fn privacy() -> Page {
-    document("privacy")
+/// A published text exactly as it was published.
+async fn published(name: &'static str, asked: RevisionQuery) -> laravel::Result<Page> {
+    let revision = match asked.revision {
+        Some(revision) => Some(revision),
+        None => legal::current(name).await?,
+    };
+    let locale = asked.locale.unwrap_or_else(laravel::lang::locale);
+    let text = match revision {
+        Some(revision) => legal::text(name, &revision, &locale).await?,
+        None => None,
+    };
+    let Some(text) = text else {
+        laravel::abort!(404);
+    };
+
+    Ok(inertia::render(
+        "Document",
+        props! {
+            "document" => name,
+            "version" => text.revision,
+            "body" => text.body,
+            "bodyLocale" => text.locale,
+            "effectiveFrom" => text.effective_from,
+        },
+    ))
+}
+
+pub async fn terms(Query(asked): Query<RevisionQuery>) -> laravel::Result<Page> {
+    published(legal::TERMS, asked).await
+}
+
+pub async fn privacy(Query(asked): Query<RevisionQuery>) -> laravel::Result<Page> {
+    published(legal::PRIVACY, asked).await
 }
 
 pub async fn about() -> Page {

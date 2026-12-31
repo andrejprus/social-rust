@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 05.81**
+**Current version 05.83**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **05.83** · News by email chosen at sign-up starts only once the address is confirmed
+- **05.82** · Sign-up names the version of the terms being accepted, asks again if it changes, and Security lists what you agreed to
 - **05.81** · Entry screens fit a phone with large text
 - **05.80** · Sign-up shows how your name will look, says what the email address is for and explains how the age is counted
 - **05.79** · Sign-up can be closed with a reason, and its screens are never cached or listed by search engines

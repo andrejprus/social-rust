@@ -52,6 +52,7 @@ function Notices({ notices }: { notices: Notice[] }) {
 }
 
 interface Props {
+    agreements: Agreement[];
     passwordPolicy: PasswordPolicy;
     passwordChangedAt: string | null;
     notices: Notice[];
@@ -62,7 +63,45 @@ interface Props {
     filters: FilterValues;
 }
 
+interface Agreement {
+    id: number;
+    document: 'terms' | 'privacy' | 'newsletter';
+    version: string;
+    locale: string | null;
+    acceptedAt: string;
+}
+
+function Agreements({ agreements }: { agreements: Agreement[] }) {
+    const t = useT();
+    if (agreements.length === 0) return null;
+
+    return (
+        <section className="panel card-body" aria-labelledby="agreements">
+            <h2 id="agreements" className="title-card label-icon">
+                <AppIcon name="terms" />
+                {t('settings.agreements')}
+            </h2>
+            <ul className="stack">
+                {agreements.map(({ id, document, version, locale, acceptedAt }) => (
+                    <li key={id}>
+                        {document === 'newsletter' ? (
+                            t('settings.agreement_news')
+                        ) : (
+                            <Link href={`/${document}?revision=${version}&locale=${locale ?? 'en'}`} className="link">
+                                <AppIcon name={document} />
+                                {t('settings.agreement_item', { document: t(`document.${document}`), version })}
+                            </Link>
+                        )}
+                        <p className="muted">{acceptedAt.slice(0, 10)}</p>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
 export default function Security({
+    agreements,
     passwordPolicy,
     passwordChangedAt,
     notices,
@@ -97,6 +136,8 @@ export default function Security({
             {contacts && <ContactsCard contacts={contacts} />}
 
             <ChangeHistory history={history} filters={filters} />
+
+            <Agreements agreements={agreements} />
 
             <FormCard
                 title={t('settings.change_password')}

@@ -10,6 +10,7 @@ use laravel::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 
 use crate::domain::lost_jobs::LOST_AFTER_MINUTES;
+use crate::domain::registration::newsletter;
 use crate::models::User;
 
 pub use delivery::{SendVerificationEmail, VerifyEmailAddress};
@@ -232,6 +233,8 @@ pub async fn confirm(user: &User, nonce: &str) -> laravel::Result<Confirmation> 
             });
         }
         remember_first_verification(record.id, now).await?;
+        // News asked for while registering starts only now, with the address shown to be theirs.
+        newsletter::confirm(user.id).await?;
         laravel::event::dispatch(EmailVerified { user }).await?;
 
         Ok(Confirmation::Confirmed)

@@ -1,5 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Form } from '../../components/Form';
 import { DatePicker } from '../../components/DatePicker';
@@ -18,10 +18,14 @@ export default function Register({
     closed,
     age,
     passwordPolicy,
+    terms,
+    marketingOffer,
 }: {
     closed: string | null;
     age: { minimum: number; latest: string; version: string; zone: string; leapDay: 'march' | 'february' } | null;
     passwordPolicy: PasswordPolicy;
+    terms: { version: string; locale: string; effectiveFrom: string } | null;
+    marketingOffer: string | null;
 }) {
     const t = useT();
     // Nothing is sent while the form is filled in: only sending it checks it.
@@ -31,18 +35,41 @@ export default function Register({
         password: '',
         password_confirmation: '',
         birth_date: '',
-        terms: false,
-        newsletter: false,
+        terms_accepted: false,
+        terms_version: terms?.version ?? '',
+        terms_locale: terms?.locale ?? '',
+        marketing_opt_in: false,
+        marketing_offer: marketingOffer ?? '',
     });
     const [leftEmail, setLeftEmail] = useState('');
     useRetranslatedErrors(form.errors, form.setError);
+    // Another text, in another revision or language, is agreed to anew.
+    useEffect(() => {
+        const version = terms?.version ?? '';
+        const locale = terms?.locale ?? '';
+        if (form.data.terms_version !== version || form.data.terms_locale !== locale) {
+            form.setData((data) => ({
+                ...data,
+                terms_accepted: false,
+                terms_version: version,
+                terms_locale: locale,
+            }));
+        }
+    }, [terms?.version, terms?.locale]);
+    useEffect(() => {
+        const offer = marketingOffer ?? '';
+        if (form.data.marketing_offer !== offer) {
+            form.setData((data) => ({ ...data, marketing_opt_in: false, marketing_offer: offer }));
+        }
+    }, [marketingOffer]);
     // Offered for the address as it was left, and gone as soon as it is edited.
     const meant = leftEmail === form.data.email ? suggestEmail(leftEmail) : null;
     const name = trimName(form.data.display_name);
     const [aboutAge, setAboutAge] = useState(false);
     const refused = (form.errors as Record<string, string | undefined>).registration;
+    const link = (document: string) => `/${document}?revision=${terms?.version}&locale=${terms?.locale}`;
 
-    if (closed || !age) {
+    if (closed || !age || !terms) {
         return (
             <>
                 <h1 className="title-page label-icon">
@@ -161,13 +188,13 @@ export default function Register({
                 <div>
                     <Checkbox
                         label={t('auth.accept_terms')}
-                        name="terms"
-                        checked={form.data.terms}
-                        onChange={(event) => form.setData('terms', event.target.checked)}
-                        error={form.errors.terms}
+                        name="terms_accepted"
+                        checked={form.data.terms_accepted}
+                        onChange={(event) => form.setData('terms_accepted', event.target.checked)}
+                        error={form.errors.terms_accepted ?? form.errors.terms_version}
                     />
                     <p className="consent-links">
-                        <a href="/terms" target="_blank" rel="noreferrer" className="link">
+                        <a href={link('terms')} target="_blank" rel="noreferrer" className="link">
                             <AppIcon name="about" />
                             {t('document.terms')}
                         </a>
@@ -176,13 +203,21 @@ export default function Register({
                             {t('document.privacy')}
                         </a>
                     </p>
+                    <p className="muted">
+                        {t('registration.terms_revision', {
+                            version: terms.version,
+                            date: terms.effectiveFrom.slice(0, 10),
+                        })}
+                    </p>
                 </div>
-                <Checkbox
-                    label={t('auth.newsletter')}
-                    name="newsletter"
-                    checked={form.data.newsletter}
-                    onChange={(event) => form.setData('newsletter', event.target.checked)}
-                />
+                {marketingOffer && (
+                    <Checkbox
+                        label={t('auth.newsletter')}
+                        name="marketing_opt_in"
+                        checked={form.data.marketing_opt_in}
+                        onChange={(event) => form.setData('marketing_opt_in', event.target.checked)}
+                    />
+                )}
                 <Button icon="user-plus" busy={form.processing} className="w-full">
                     {t('auth.create_account')}
                 </Button>

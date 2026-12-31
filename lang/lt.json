@@ -215,7 +215,7 @@
     "audience.friends": "Draugai",
     "audience.members": "Nariai",
     "audience.only_me": "Tik aš",
-    "auth.accept_terms": "Sutinku su paslaugų teikimo sąlygomis ir privatumo politika",
+    "auth.accept_terms": "Sutinku su naudojimo sąlygomis ir privatumo politika (privaloma)",
     "auth.back_to_login": "Grįžti į prisijungimą",
     "auth.check_email": "Patikrinkite el. paštą",
     "auth.check_email_again": "Prisijunkite, kad išsiųstumėte dar kartą arba pataisytumėte adresą",
@@ -229,7 +229,7 @@
     "auth.login": "Prisijungti",
     "auth.logout": "Atsijungti",
     "auth.new_here": "Dar neturite SocialRust paskyros?",
-    "auth.newsletter": "Siųskite man naujienas el. paštu",
+    "auth.newsletter": "Siųsti man SocialRust naujienas el. paštu (nebūtina)",
     "auth.remember": "Prisiminti mane",
     "auth.shared_computer": "Bendrame kompiuteryje nežymėkite „Prisiminti mane“ ir baigę atsijunkite.",
     "auth.throttled": "Per daug bandymų. Bandyti dar kartą galėsite po :seconds sek.",
@@ -909,7 +909,6 @@
     "document.cookies_text": "Ši svetainė naudoja tik savo slapukus: jie išlaiko jus prisijungusius, saugo formas ir, jei paprašote, prisimena jus ir paskiausiai pasirinktą srautą. Temos pasirinkimas saugomas šioje naršyklėje. Niekuo nesidalijama su reklamuotojais ar kitomis svetainėmis.",
     "document.help": "Pagalba",
     "document.help_text": "Kaip veikia šiandien esantys ekranai.",
-    "document.placeholder": "Laikinas tekstas, versija :version. Jis bus pakeistas prieš viešą paleidimą.",
     "document.privacy": "Privatumo politika",
     "document.privacy_text": "Jūsų paskyros ir profilio duomenys saugomi šiame serveryje, kad paslauga galėtų veikti. Paskyrą galite ištrinti nustatymuose.",
     "document.report": "Pranešti apie problemą",
@@ -4191,5 +4190,11 @@
     "registration.age.leap_march": "Gimėte vasario 29 d.? Metais, kuriais tokios dienos nėra, metais vyresni tampate kovo 1 d.",
     "registration.age.leap_february": "Gimėte vasario 29 d.? Metais, kuriais tokios dienos nėra, metais vyresni tampate vasario 28 d.",
     "auth.name_example": "Čia bus rodomas jūsų vardas",
-    "auth.email_purpose": "Reikalingas prisijungti, paskyrai patvirtinti ir prieigai atkurti. Kiti jo jūsų profilyje nemato."
+    "auth.email_purpose": "Reikalingas prisijungti, paskyrai patvirtinti ir prieigai atkurti. Kiti jo jūsų profilyje nemato.",
+    "registration.terms_changed": "Kol pildėte formą, sąlygos pasikeitė. Perskaitykite naują tekstą ir sutikite iš naujo.",
+    "registration.terms_revision": "Redakcija :version, galioja nuo :date.",
+    "document.revision": "Redakcija :version, galioja nuo :date. Laikinas tekstas, kuris bus pakeistas prieš viešą paleidimą.",
+    "settings.agreements": "Dokumentai, su kuriais sutikote",
+    "settings.agreement_item": ":document, redakcija :version",
+    "settings.agreement_news": "Naujienos el. paštu"
 }

@@ -46,8 +46,8 @@ use crate::domain::discovery::index;
 use crate::domain::email_verification::EmailVerification;
 use crate::domain::registration;
 use crate::models::{
-    AccountStatus, Audience, ConsentRecord, HandleDispute, HandleHistory, LoginDevice, NameOrder, Profile,
-    SecurityNotice, User,
+    AccountStatus, Audience, ConsentRecord, HandleDispute, HandleHistory, LoginDevice, NameOrder, NewsletterRequest,
+    Profile, SecurityNotice, User,
 };
 
 use Audience::{Everyone, Members, OnlyMe};
@@ -268,10 +268,21 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
         .filter(ConsentRecord::user_id.eq(user.id))
         .filter(ConsentRecord::document.eq("newsletter"));
     if user.newsletter && newsletter.first().await?.is_none() {
-        create!(ConsentRecord {
+        registration::record_newsletter(user.id).await?;
+    }
+    // The wish noted at sign-up: confirmed where news is on, taken back where it is not.
+    if NewsletterRequest::first_where(NewsletterRequest::user_id.eq(user.id))
+        .await?
+        .is_none()
+    {
+        let now = laravel::now().timestamp();
+        create!(NewsletterRequest {
             user_id: user.id,
-            document: "newsletter",
-            version: registration::PRIVACY_VERSION,
+            offer: "2026-12-31",
+            source: "registration",
+            requested_at: now,
+            confirmed_at: user.newsletter.then_some(now),
+            cancelled_at: (!user.newsletter).then_some(now),
         })
         .await?;
     }

@@ -237,6 +237,12 @@ pub struct ConsentRecord {
     pub user_id: u64,
     pub document: String,
     pub version: String,
+    /// The language of the text that was shown. This and the two below are empty on records
+    /// older than them.
+    pub locale: Option<String>,
+    /// Where it was agreed to; empty for news by email, which may be turned on again and again.
+    pub channel: Option<String>,
+    pub accepted_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

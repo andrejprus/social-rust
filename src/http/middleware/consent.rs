@@ -1,7 +1,8 @@
 use laravel::http::{Next, Request, Response, middleware};
 use laravel::prelude::*;
 
-use crate::domain::registration::{self, TERMS_VERSION};
+use crate::domain::legal;
+use crate::domain::registration;
 use crate::http::handlers::consent;
 use crate::models::User;
 
@@ -17,7 +18,8 @@ pub async fn require_current_terms(
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
-    let seen = format!("{}:{TERMS_VERSION}", user.id);
+    let current = legal::current(legal::TERMS).await?.unwrap_or_default();
+    let seen = format!("{}:{current}", user.id);
     if session.get::<String>(AGREED).as_deref() != Some(seen.as_str()) {
         if registration::terms_are_due(user.id).await? {
             // Where they were going, unless it was a read in the background.

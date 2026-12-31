@@ -26,10 +26,16 @@ const icons: Record<DocumentName, IconName> = {
     cookies: 'cookies',
 };
 
-/** The texts that carry the version a person accepts when joining. */
-const agreed: DocumentName[] = ['terms', 'privacy'];
+interface Props {
+    document: DocumentName;
+    /** A published revision, of the documents people agree to. */
+    version?: string;
+    body?: string;
+    bodyLocale?: string;
+    effectiveFrom?: string;
+}
 
-export default function Document({ document, version }: { document: DocumentName; version: string }) {
+export default function Document({ document, version, body, bodyLocale, effectiveFrom }: Props) {
     const t = useT();
     const { user } = usePage().props;
     const title = t(`document.${document}`);
@@ -40,8 +46,10 @@ export default function Document({ document, version }: { document: DocumentName
                 <AppIcon name={icons[document]} size="lg" />
                 {title}
             </h1>
-            {agreed.includes(document) && <p className="muted">{t('document.placeholder', { version })}</p>}
-            <p>{t(`document.${document}_text`)}</p>
+            {version && (
+                <p className="muted">{t('document.revision', { version, date: (effectiveFrom ?? '').slice(0, 10) })}</p>
+            )}
+            <p lang={bodyLocale}>{body ?? t(`document.${document}_text`)}</p>
             {document === 'help' &&
                 (Object.keys(helpTopics) as HelpTopic[]).map((topic) => (
                     <section key={topic} id={topic} className="help-topic">

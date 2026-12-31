@@ -8,6 +8,7 @@ use laravel::validation::InvalidInput;
 use laravel::validation::invalid;
 
 use crate::domain::invitations;
+use crate::domain::legal;
 use crate::domain::login as sign_in;
 use crate::domain::notifications::push;
 use crate::domain::passwords::{NewPassword, POLICY};
@@ -52,19 +53,25 @@ pub struct Register {
     birth_date: Option<String>,
     #[validate(accepted, label = "attribute.terms")]
     #[serde(default)]
-    terms: bool,
-    #[serde(default)]
-    newsletter: bool,
+    terms_accepted: bool,
+    /// The revision that was on the screen, and the language it was read in.
+    #[validate(required)]
+    terms_version: String,
+    #[validate(required)]
+    terms_locale: String,
+    /// The offer of news that was on the screen.
+    marketing_offer: Option<String>,
 }
 
 /// The fields two values of which would leave it unclear what was meant.
-const ONCE: [&str; 6] = [
+const ONCE: [&str; 7] = [
     "display_name",
     "email",
     "password",
     "password_confirmation",
     "birth_date",
-    "terms",
+    "terms_accepted",
+    "terms_version",
 ];
 
 #[laravel::auth::page(login)]
@@ -120,6 +127,7 @@ pub async fn show_register(
     let config = laravel::config();
     let config = config.section::<RegistrationConfig>();
     let rule = registration::age_rule();
+    let terms = agreement().await?;
 
     Ok(unkept(inertia::render(
         "Auth/Register",
@@ -133,9 +141,28 @@ pub async fn show_register(
                 "zone": rule.zone_name,
                 "leapDay": if rule.leap_day_is_march_first { "march" } else { "february" },
             })),
+            // Absent when nothing is published: there is nothing to agree to.
+            "terms" => terms,
+            "marketingOffer" => config.marketing.then(|| config.marketing_offer.clone()),
             "passwordPolicy" => POLICY,
         },
     )))
+}
+
+/// The terms in force, as the sign-up screen names and links them.
+async fn agreement() -> laravel::Result<Option<serde_json::Value>> {
+    let Some(version) = legal::current(legal::TERMS).await? else {
+        return Ok(None);
+    };
+    let text = legal::text(legal::TERMS, &version, &lang::locale()).await?;
+
+    Ok(text.map(|text| {
+        serde_json::json!({
+            "version": text.revision,
+            "locale": text.locale,
+            "effectiveFrom": text.effective_from,
+        })
+    }))
 }
 
 fn closed_reason(config: &RegistrationConfig) -> String {
@@ -179,6 +206,25 @@ pub async fn register(session: Session, request: Request) -> laravel::Result<Red
     }) {
         invalid!(email => EmailError::Format.message());
     }
+    // A revision published since the form was opened is read and agreed to anew.
+    if legal::current(legal::TERMS).await?.as_ref() != Some(&form.terms_version)
+        || legal::text(legal::TERMS, &form.terms_version, &form.terms_locale)
+            .await?
+            .is_none_or(|text| text.locale != form.terms_locale)
+    {
+        return Err(registration::stale_terms());
+    }
+    // Only an outright yes subscribes: true in JSON, or a ticked box in a plain form. An offer
+    // that changed meanwhile drops the wish for news and nothing else.
+    let asked_for_news = match serde_json::from_slice::<serde_json::Value>(request.content().map_or(&[][..], |b| b)) {
+        Ok(body) => body.get("marketing_opt_in") == Some(&serde_json::Value::Bool(true)),
+        Err(_) => sent
+            .iter()
+            .any(|(name, value)| name == "marketing_opt_in" && matches!(value.as_deref(), Some("on" | "1" | "true"))),
+    };
+    let news_offer =
+        (asked_for_news && config.marketing && form.marketing_offer.as_ref() == Some(&config.marketing_offer))
+            .then_some(config.marketing_offer.as_str());
     // The rules above guarantee all three.
     let (Ok(email), Ok(display_name), Some(Ok(birth_date))) = (
         EmailAddress::parse(&form.email),
@@ -193,7 +239,9 @@ pub async fn register(session: Session, request: Request) -> laravel::Result<Red
         email: &email,
         password: &form.password,
         birth_date,
-        newsletter: form.newsletter,
+        terms_version: &form.terms_version,
+        terms_locale: &form.terms_locale,
+        news_offer,
     };
     // An invitation goes on with the account, whichever browser confirms the address.
     if let Some(user) = registration::sign_up(account).await?

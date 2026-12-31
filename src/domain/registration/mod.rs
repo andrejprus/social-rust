@@ -6,17 +6,20 @@ use laravel::mail::{self, Mailable, Message};
 use laravel::model::create;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::civil::Date;
-use laravel::validation::{Field, RuleError, ValidationRule};
+use laravel::validation::{Field, InvalidInput, RuleError, ValidationRule};
 use laravel::{db, lang};
 
+use crate::config::registration::RegistrationConfig;
 use crate::domain::credentials;
 use crate::domain::email_verification;
+use crate::domain::legal;
 use crate::models::{AccountStatus, Audience, ConsentRecord, ProfileDraft, User};
 
 mod destination;
 mod email;
 mod email_key;
 mod name;
+pub mod newsletter;
 mod policy;
 
 pub use destination::{RegistrationDestination, check_integrity, destination};
@@ -27,8 +30,6 @@ pub use policy::{
     AgeRule, BirthDate, BirthDateError, EARLIEST_BIRTH_YEAR, age_rule, check_birth_date, parse_birth_date,
 };
 
-pub const TERMS_VERSION: &str = "2026-12-29";
-pub const PRIVACY_VERSION: &str = "2026-12-29";
 const TAKEN_ADDRESS_NOTES_PER_HOUR: u32 = 1;
 
 /// Rejects text with nothing to see in it: spaces, control and other invisible characters.
@@ -58,7 +59,11 @@ pub struct NewAccount<'a> {
     pub email: &'a str,
     pub password: &'a Password,
     pub birth_date: Date,
-    pub newsletter: bool,
+    /// The revision of the terms that was agreed to, and the language it was read in.
+    pub terms_version: &'a str,
+    pub terms_locale: &'a str,
+    /// The offer of news by email that was asked for, if one was.
+    pub news_offer: Option<&'a str>,
 }
 
 /// Stores the account, its empty questionnaire and the accepted terms, all or nothing.
@@ -76,7 +81,7 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
             email: account.email,
             password: password.clone(),
             birth_date: Some(account.birth_date),
-            newsletter: account.newsletter,
+            newsletter: false,
             status: AccountStatus::PendingEmail,
             password_changed_at: Some(laravel::now().timestamp()),
         })
@@ -93,11 +98,31 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
             gender_audience: Audience::OnlyMe.as_str(),
         })
         .await?;
-        record_consent(user.id, "terms", TERMS_VERSION).await?;
-        record_consent(user.id, "privacy", PRIVACY_VERSION).await?;
-        // The record's time is when the newsletter was agreed to.
-        if account.newsletter {
-            record_consent(user.id, "newsletter", PRIVACY_VERSION).await?;
+        // Read again here: the account row holds the write lock, so no revision can be
+        // published between this and the commit.
+        if legal::current(legal::TERMS).await?.as_deref() != Some(account.terms_version) {
+            return Err(stale_terms());
+        }
+        record_consent(
+            user.id,
+            legal::TERMS,
+            account.terms_version,
+            account.terms_locale,
+            Some("registration"),
+        )
+        .await?;
+        if let Some(privacy) = legal::current(legal::PRIVACY).await? {
+            record_consent(
+                user.id,
+                legal::PRIVACY,
+                &privacy,
+                account.terms_locale,
+                Some("registration"),
+            )
+            .await?;
+        }
+        if let Some(offer) = account.news_offer {
+            newsletter::request(user.id, offer).await?;
         }
 
         let user = User::find_or_fail(user.id).await?;
@@ -132,46 +157,72 @@ pub async fn sign_up(account: NewAccount<'_>) -> laravel::Result<Option<User>> {
     }
 }
 
-/// The consent to news by email, given later than at registration.
+/// The consent to news by email: the confirmed wish of registration, or a later choice.
 pub async fn record_newsletter(user_id: u64) -> laravel::Result<()> {
-    record_consent(user_id, "newsletter", PRIVACY_VERSION).await
+    let config = laravel::config();
+    let offer = &config.section::<RegistrationConfig>().marketing_offer;
+
+    record_consent(user_id, "newsletter", offer, &lang::locale(), None).await
 }
 
-async fn record_consent(user_id: u64, document: &str, version: &str) -> laravel::Result<()> {
+async fn record_consent(
+    user_id: u64,
+    document: &str,
+    version: &str,
+    locale: &str,
+    channel: Option<&str>,
+) -> laravel::Result<()> {
     create!(ConsentRecord {
         user_id: user_id,
         document: document,
         version: version,
+        locale: Some(locale.to_owned()),
+        channel: channel.map(str::to_owned),
+        accepted_at: Some(laravel::now().timestamp()),
     })
     .await?;
 
     Ok(())
 }
 
+/// Said under the agreement when the text it was given to is no longer the one in force.
+pub fn stale_terms() -> laravel::Error {
+    let mut errors = InvalidInput::new();
+    errors.add("terms_version", lang::get!("registration.terms_changed"));
+
+    errors.into()
+}
+
 /// Whether the terms changed since the account agreed to them. An account that never agreed to
 /// any was not made by registration and is not asked.
 pub async fn terms_are_due(user_id: u64) -> laravel::Result<bool> {
+    let Some(current) = legal::current(legal::TERMS).await? else {
+        return Ok(false);
+    };
     let agreed = ConsentRecord::query()
         .filter(ConsentRecord::user_id.eq(user_id))
-        .filter(ConsentRecord::document.eq("terms"))
+        .filter(ConsentRecord::document.eq(legal::TERMS))
         .get()
         .await?;
 
-    Ok(!agreed.is_empty() && !agreed.iter().any(|record| record.version == TERMS_VERSION))
+    Ok(!agreed.is_empty() && !agreed.iter().any(|record| record.version == current))
 }
 
 /// Records agreement to the terms and the privacy policy as they stand.
 pub async fn accept_terms(user_id: u64) -> laravel::Result<()> {
     db::transaction(async |_| {
-        for (document, version) in [("terms", TERMS_VERSION), ("privacy", PRIVACY_VERSION)] {
+        for document in [legal::TERMS, legal::PRIVACY] {
+            let Some(version) = legal::current(document).await? else {
+                continue;
+            };
             let recorded = ConsentRecord::query()
                 .filter(ConsentRecord::user_id.eq(user_id))
                 .filter(ConsentRecord::document.eq(document))
-                .filter(ConsentRecord::version.eq(version))
+                .filter(ConsentRecord::version.eq(&version))
                 .exists()
                 .await?;
             if !recorded {
-                record_consent(user_id, document, version).await?;
+                record_consent(user_id, document, &version, &lang::locale(), Some("reconsent")).await?;
             }
         }
 

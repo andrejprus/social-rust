@@ -15,6 +15,7 @@ pub mod handles;
 pub mod insights;
 pub mod invitations;
 pub mod keyed;
+pub mod legal;
 pub mod login;
 pub mod lost_jobs;
 pub mod media;

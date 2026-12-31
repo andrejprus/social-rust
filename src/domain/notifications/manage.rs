@@ -95,6 +95,8 @@ pub async fn choose(user: &mut User, topic: &str, wanted: Channels) -> laravel::
             .await?;
             if wanted.email {
                 registration::record_newsletter(user.id).await?;
+            } else {
+                registration::newsletter::cancel(user.id).await?;
             }
         }
 
@@ -130,6 +132,9 @@ pub async fn apply(user: u64, preset: &str) -> laravel::Result<bool> {
         };
 
         // Asking for less ends the news by email too; no preset gives that consent back.
+        if preset != "default" {
+            registration::newsletter::cancel(user).await?;
+        }
         if preset != "default"
             && let Some(mut account) = User::find(user).await?
             && account.newsletter

@@ -20,6 +20,7 @@ use crate::domain::registration::normalize_email;
 use crate::domain::security;
 use crate::domain::sessions::{self, Reason};
 use crate::http::middleware::leaving;
+use crate::models::ConsentRecord;
 use crate::models::{ChangeStage, User};
 
 #[laravel::input]
@@ -85,6 +86,23 @@ pub async fn security(
     Query(chosen): Query<HistoryQuery>,
 ) -> laravel::Result<Page> {
     let notices = security::recent(user.id).await?;
+    // The owner's own receipts: which text was agreed to, in which language, and when.
+    let agreements: Vec<Value> = ConsentRecord::query()
+        .filter(ConsentRecord::user_id.eq(user.id))
+        .order_by(ConsentRecord::id)
+        .get()
+        .await?
+        .iter()
+        .map(|record| {
+            json!({
+                "id": record.id,
+                "document": record.document,
+                "version": record.version,
+                "locale": record.locale,
+                "acceptedAt": record.accepted_at.unwrap_or(record.created_at),
+            })
+        })
+        .collect();
     let filters = chosen.filters();
     let history = credentials::history(user.id, &filters).await?;
     let contacts = match user.email_verified_at {
@@ -105,6 +123,7 @@ pub async fn security(
             "passwordPolicy" => POLICY,
             "passwordChangedAt" => user.password_changed_at,
             "notices" => notices,
+            "agreements" => agreements,
             "change" => change,
             "contacts" => contacts,
             "history" => history,
