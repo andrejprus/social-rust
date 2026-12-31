@@ -1,18 +1,19 @@
 import { Link, router } from '@inertiajs/react';
+import { useEffect, useRef } from 'react';
 
 import { AppIcon, type IconName } from '../../components/AppIcon';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
-import { VerificationResend } from '../../components/VerificationResend';
+import { VerificationResend, type Contact } from '../../components/VerificationResend';
+import { When } from '../../components/When';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 import { useQuietPoll } from '../../lib/poll';
 import { inGuest } from '../../layouts/frames';
 
-export interface Verification {
+export interface Verification extends Contact {
     state: 'waiting' | 'expired' | 'confirmed';
-    email: string;
-    resendIn: number;
-    failed: boolean;
+    verifiedAt?: string;
+    next?: string;
 }
 
 export const POLL_MS = 5000;
@@ -40,14 +41,20 @@ function LogoutButton() {
     );
 }
 
-export default function VerifyEmail({ verification }: { verification: Verification }) {
+export default function VerifyEmail({ verification, corrected }: { verification: Verification; corrected?: boolean }) {
     const t = useT();
-    const { state, email, resendIn, failed } = verification;
+    const { state, email, delivery, deadline, verifiedAt, next } = verification;
     const screen = screens[state];
     const unconfirmed = state !== 'confirmed';
+    const address = useRef<HTMLParagraphElement>(null);
 
     // Notices a confirmation made in another tab or on another device.
     useQuietPoll(POLL_MS, { only: ['verification', 'user'] }, unconfirmed);
+
+    // After a correction the eye is led to the new address.
+    useEffect(() => {
+        if (corrected) address.current?.focus();
+    }, [corrected]);
 
     return (
         <>
@@ -55,21 +62,35 @@ export default function VerifyEmail({ verification }: { verification: Verificati
                 <AppIcon name={screen.icon} size="lg" className="mx-auto block" />
                 <h1 className="title-page mt-2">{t(screen.title)}</h1>
             </div>
-            <p className="muted break-words">{t(screen.text, { email })}</p>
+            <p ref={address} tabIndex={-1} className="muted break-words">
+                {t(screen.text, { email })}
+            </p>
+            {!unconfirmed && verifiedAt && (
+                <p className="muted">
+                    <When text="verify.confirmed_at" at={verifiedAt} time />
+                </p>
+            )}
 
-            {unconfirmed && failed && <ErrorText>{t('verify.failed')}</ErrorText>}
+            {unconfirmed && (delivery === 'refused' || delivery === 'failed') && (
+                <ErrorText>{t('verify.failed')}</ErrorText>
+            )}
             {state === 'waiting' && <p className="muted">{t('verify.check_spam')}</p>}
+            {unconfirmed && deadline && (
+                <p className="muted">
+                    <When text="verify.finish_by" at={deadline} time />
+                </p>
+            )}
 
-            {unconfirmed && <VerificationResend wait={resendIn} />}
+            {unconfirmed && <VerificationResend contact={verification} />}
             {!unconfirmed && (
-                <Link href="/" className={`${buttonClass('primary')} w-full`}>
-                    {t('verify.continue')}
+                <Link href={next ?? '/'} className={`${buttonClass('primary')} w-full`}>
+                    {t(next === '/onboarding' ? 'verify.to_questionnaire' : 'verify.continue')}
                 </Link>
             )}
 
             {unconfirmed && (
                 <div className="flex flex-wrap justify-between gap-2">
-                    <Link href="/settings/security" className="link">
+                    <Link href="/email/address" className="link">
                         <AppIcon name="edit" />
                         {t('verify.change_email')}
                     </Link>

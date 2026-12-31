@@ -1,11 +1,16 @@
 # Changelog
 
-**Current version 06.55**
+**Current version 06.60**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.60** · Changing the address in settings no longer confirms an account that never confirmed one
+- **06.59** · Asking again after a lost connection sends one email, not two
+- **06.58** · The confirmation screen shows the address only in part, and the date by which to confirm where one is set
+- **06.57** · The confirmation screen counts down to the next possible email and names the time when the wait is long
+- **06.56** · A mistyped email address can be corrected before it is confirmed, after entering the password
 - **06.55** · A confirmation link for a registration that is gone says so instead of calling the link broken
 - **06.54** · Confirming twice, from two browsers or two emails at once, confirms the address once
 - **06.53** · An expired, changed, replaced or already used confirmation link says which it is and what to do

@@ -7,7 +7,6 @@ mod delivery;
 mod disputes;
 mod history;
 
-use laravel::auth::events::EmailVerified;
 use laravel::model::{create, update};
 use laravel::time::{Timestamp, ToSpan};
 use laravel::{db, str};
@@ -229,7 +228,7 @@ pub async fn confirm(change: &AccountChange, code: &str, keep: Keep<'_>) -> lara
 
 /// Makes the new address the login of the same account, and ends what was signed in elsewhere.
 async fn complete(change: &AccountChange, keep: Keep<'_>) -> laravel::Result<Outcome> {
-    let (outcome, confirmed_first) = db::transaction(async |_| {
+    db::transaction(async |_| {
         // Claimed first: from here the write lock is held, so nobody takes the address meanwhile.
         let swapping = change.kind == "email_swap";
         let claimed = update!(
@@ -244,10 +243,12 @@ async fn complete(change: &AccountChange, keep: Keep<'_>) -> laravel::Result<Out
         )
         .await?;
         if claimed != 1 {
-            return Ok((Outcome::Closed, None));
+            return Ok(Outcome::Closed);
         }
         let mut user = User::find_or_fail(change.user_id).await?;
         let was_verified = user.email_verified_at.is_some();
+        // A change of address confirms nothing for an account that never confirmed one: that takes
+        // the link sent to it, and a mistyped address is corrected on the confirmation screen.
         // The login moved since, or the present address was never asked though it could be.
         let owner = user.id;
         let backup = || {
@@ -256,8 +257,9 @@ async fn complete(change: &AccountChange, keep: Keep<'_>) -> laravel::Result<Out
                 .filter(AccountContact::kind.eq(BACKUP_EMAIL))
                 .filter(AccountContact::value.eq(change.new_value.clone()))
         };
-        let overtaken = user.email != change.old_value
-            || (!swapping && change.old_confirmed_at.is_none() && was_verified)
+        let overtaken = !was_verified
+            || user.email != change.old_value
+            || (!swapping && change.old_confirmed_at.is_none())
             // A swap needs its backup address still there and still proved.
             || (swapping && !backup().filter(AccountContact::verified_at.is_not_null()).exists().await?);
         let refused = if overtaken {
@@ -276,20 +278,17 @@ async fn complete(change: &AccountChange, keep: Keep<'_>) -> laravel::Result<Out
             )
             .await?;
 
-            return Ok((outcome, None));
+            return Ok(outcome);
         }
 
         email_verification::replace_address(&mut user, &change.new_value).await?;
-        // An address that was never proved may be a stranger's, who gets no way back in.
-        if was_verified {
-            let days = laravel::config().section::<SecurityConfig>().email_revert_days.max(1);
-            update!(
-                AccountChange::query().filter(AccountChange::id.eq(change.id)) {
-                    revert_until: Some(now() + (days * 24).hours()),
-                }
-            )
-            .await?;
-        }
+        let days = laravel::config().section::<SecurityConfig>().email_revert_days.max(1);
+        update!(
+            AccountChange::query().filter(AccountChange::id.eq(change.id)) {
+                revert_until: Some(now() + (days * 24).hours()),
+            }
+        )
+        .await?;
         sessions::end_others(user.id, keep.session, Reason::EmailChanged).await?;
         // A remembered browser would otherwise walk back in without the new address.
         update!(
@@ -305,18 +304,14 @@ async fn complete(change: &AccountChange, keep: Keep<'_>) -> laravel::Result<Out
         // The login is no backup of itself.
         backup().delete().await?;
 
-        if was_verified {
-            security::tell(&user, SecurityEvent::EmailReplaced).await?;
-            let id = change.id;
-            db::after_commit(async move || {
-                SendReplacedNotice { change_id: id }.dispatch().await?;
+        security::tell(&user, SecurityEvent::EmailReplaced).await?;
+        let id = change.id;
+        db::after_commit(async move || {
+            SendReplacedNotice { change_id: id }.dispatch().await?;
 
-                Ok(())
-            })
-            .await?;
-        } else {
-            security::note(&user, SecurityEvent::EmailReplaced).await?;
-        }
+            Ok(())
+        })
+        .await?;
         if swapping {
             // Told first, so that the address left hears of it once.
             create!(AccountContact {
@@ -329,12 +324,7 @@ async fn complete(change: &AccountChange, keep: Keep<'_>) -> laravel::Result<Out
             .await?;
         }
 
-        Ok::<_, laravel::Error>((Outcome::Completed, (!was_verified).then_some(user)))
+        Ok::<_, laravel::Error>(Outcome::Completed)
     })
-    .await?;
-    if let Some(user) = confirmed_first {
-        laravel::event::dispatch(EmailVerified { user }).await?;
-    }
-
-    Ok(outcome)
+    .await
 }

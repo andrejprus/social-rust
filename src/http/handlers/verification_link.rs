@@ -10,11 +10,12 @@ use laravel::validation::ValidRequest;
 use serde::Serialize;
 
 use crate::domain::email_verification::{self as verification, Standing, VerificationIssue, flow};
+use crate::domain::login as sign_in;
 use crate::domain::notifications::push;
 use crate::domain::registration::receipt;
 use crate::domain::sessions::{self, Reason};
-use crate::domain::{login as sign_in, profiles};
 use crate::http::handlers::landing;
+use crate::http::handlers::verification::{Contact, contact, next_after_confirmation};
 use crate::http::middleware::leaving;
 use crate::models::User;
 
@@ -75,13 +76,13 @@ struct Screen {
     /// The mask of the owner's address; shown to the owner only.
     #[serde(skip_serializing_if = "Option::is_none")]
     email: Option<String>,
+    /// The owner's unconfirmed address and what may be done about it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    contact: Option<Contact>,
     /// Who is signed in on a mismatch, so that a switch asked for by a stale page ends nobody
     /// else's session.
     #[serde(skip_serializing_if = "Option::is_none")]
     actor: Option<u64>,
-    /// Seconds until the owner may ask for another letter; absent where none may be asked.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    resend_in: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     verified_at: Option<String>,
     /// Where the way on leads once the address is confirmed.
@@ -97,7 +98,7 @@ impl Screen {
             flow: None,
             email: None,
             actor: None,
-            resend_in: None,
+            contact: None,
             verified_at: None,
             next: None,
         }
@@ -109,10 +110,9 @@ impl Screen {
         match user.email_verified_at {
             Some(at) => {
                 self.verified_at = Some(at.to_string());
-                let questionnaire = profiles::find(user.id).await?.is_none();
-                self.next = Some(if questionnaire { "/onboarding" } else { "/feed" });
+                self.next = Some(next_after_confirmation(user).await?);
             }
-            None => self.resend_in = Some(verification::resend_wait(user.id).await?),
+            None => self.contact = Some(contact(user).await?),
         }
 
         Ok(self)

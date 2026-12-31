@@ -1,5 +1,6 @@
 //! Confirming that an account owns its email address.
 
+mod correct;
 mod delivery;
 pub mod flow;
 mod issue;
@@ -14,6 +15,7 @@ use laravel::time::{Timestamp, ToSpan};
 use crate::domain::registration::newsletter;
 use crate::models::User;
 
+pub use correct::{Corrected, correct_address};
 pub use delivery::{SendVerificationEmail, VerifyEmailAddress};
 pub use issue::{
     AccountEvent, EMAIL_VERIFIED, VerificationAttempt, VerificationIssue, VerificationIssueFactory, address_mark,
@@ -21,7 +23,8 @@ pub use issue::{
 pub use purge::{count_unverified, purge_unverified};
 pub use record::{EmailVerification, EmailVerificationFactory};
 pub use request::{
-    Command, Intent, Requested, latest, next_allowed, request, resend_wait, send_link, send_undelivered,
+    Availability, Command, Intent, Requested, availability, latest, next_allowed, request, resend_wait, send_link,
+    send_undelivered,
 };
 
 /// Tries of a confirmation against a writer that holds the database.
@@ -266,4 +269,13 @@ async fn remember_first_verification(record: u64, at: Timestamp) -> laravel::Res
     .await?;
 
     Ok(())
+}
+
+/// How far the newest letter to the present address got, in terms safe to show its owner.
+pub async fn delivery_of(user: &User) -> laravel::Result<Option<&'static str>> {
+    let latest = latest(user.id)
+        .await?
+        .filter(|issue| issue.email_version == user.email_version);
+
+    Ok(latest.and_then(|issue| issue.delivery()))
 }

@@ -16,6 +16,7 @@ use crate::domain::registration::normalize_email;
 use crate::domain::security;
 use crate::domain::sessions::{self, Reason};
 use crate::http::handlers::password_renewal;
+use crate::http::handlers::verification_address;
 use crate::http::middleware::leaving;
 use crate::models::ConsentRecord;
 use crate::models::{ChangeStage, User};
@@ -142,6 +143,9 @@ pub async fn update_email(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<UpdateEmail>,
 ) -> laravel::Result<Redirect> {
+    if user.email_verified_at.is_none() {
+        return Ok(redirect!(verification_address::edit));
+    }
     let email = normalize_email(&form.email);
     if email == user.email {
         invalid!(email => lang::get!("credentials.same_address"));

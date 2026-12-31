@@ -85,6 +85,18 @@ impl VerificationIssue {
     }
 
     /// At the very moment it ends a link no longer counts.
+    pub fn delivery(&self) -> Option<&'static str> {
+        match self.state.as_str() {
+            PENDING | SENDING => Some("queued"),
+            RETRY => Some("retrying"),
+            SENT => Some("sent"),
+            REFUSED => Some("refused"),
+            FAILED => Some("failed"),
+            UNKNOWN => Some("unknown"),
+            _ => None,
+        }
+    }
+
     pub fn has_expired(&self) -> bool {
         self.expires_at
             .is_some_and(|expires| expires <= laravel::now().timestamp())

@@ -16,20 +16,31 @@ const RECOVERY_BATCH: u64 = 100;
 /// Why a letter is asked for. Each names itself, so that a repeat of it makes no second letter.
 pub enum Command {
     Registration,
-    /// The owner asked again, with the id their screen was given.
-    Resend(String),
-    /// The address was corrected.
-    Correction,
+    /// The owner asked again: the id of this press, and the version of the address their screen
+    /// showed.
+    Resend {
+        attempt: String,
+        version: i64,
+    },
+    /// The address was corrected, from the version the owner's form showed.
+    Correction {
+        attempt: String,
+        from: i64,
+    },
 }
 
 impl Command {
     fn key(&self, user: &User) -> String {
         match self {
             Self::Registration => format!("registration:{}", user.id),
-            Self::Resend(id) => format!("resend:{}:{}:{id}", user.id, user.email_version),
-            Self::Correction => format!("correction:{}:{}", user.id, user.email_version),
+            Self::Resend { attempt, version } => format!("resend:{}:{version}:{attempt}", user.id),
+            Self::Correction { attempt, from } => correction_key(user.id, *from, attempt),
         }
     }
+}
+
+pub(super) fn correction_key(user_id: u64, from: i64, attempt: &str) -> String {
+    format!("correction:{user_id}:{from}:{attempt}")
 }
 
 /// What asking came to.
@@ -43,6 +54,8 @@ pub enum Requested {
     Verified,
     /// The account is blocked or past its deadline.
     Closed,
+    /// The address is no longer the one the asking screen showed.
+    Changed,
 }
 
 /// A letter that is noted as due and not yet handed to the queue.
@@ -81,6 +94,9 @@ pub async fn request(user_id: u64, command: Command) -> laravel::Result<Requeste
         {
             return Ok(Requested::Repeated);
         }
+        if matches!(&command, Command::Resend { version, .. } if *version != user.email_version) {
+            return Ok(Requested::Changed);
+        }
         let now = laravel::now().timestamp();
         if let Some(until) = next_allowed(user.id).await?.filter(|until| *until > now) {
             return Ok(Requested::Wait(until));
@@ -112,7 +128,11 @@ pub async fn request(user_id: u64, command: Command) -> laravel::Result<Requeste
 
 /// Queues a new letter if the limits allow one now. Returns whether it did.
 pub async fn send_link(user: &User) -> laravel::Result<bool> {
-    match request(user.id, Command::Resend(laravel::str::random(32))).await? {
+    let command = Command::Resend {
+        attempt: laravel::str::random(32),
+        version: user.email_version,
+    };
+    match request(user.id, command).await? {
         Requested::Queued(intent) => intent.dispatch().await.map(|()| true),
         _ => Ok(false),
     }
@@ -196,4 +216,31 @@ pub async fn send_undelivered() -> laravel::Result<u64> {
     }
 
     Ok(asked)
+}
+
+/// Whether the owner may ask for a letter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Availability {
+    Now,
+    /// After the given moment.
+    Later(Timestamp),
+    /// The registration runs out before the pause does, or has run out.
+    Never,
+    Blocked,
+}
+
+pub async fn availability(user: &User) -> laravel::Result<Availability> {
+    if user.is_frozen() {
+        return Ok(Availability::Blocked);
+    }
+    if pending_passed(user) {
+        return Ok(Availability::Never);
+    }
+    let now = laravel::now().timestamp();
+
+    Ok(match next_allowed(user.id).await?.filter(|until| *until > now) {
+        Some(until) if user.pending_until.is_some_and(|deadline| deadline <= until) => Availability::Never,
+        Some(until) => Availability::Later(until),
+        None => Availability::Now,
+    })
 }

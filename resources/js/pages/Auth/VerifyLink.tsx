@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { AppIcon, type IconName } from '../../components/AppIcon';
 import { Form } from '../../components/Form';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
-import { VerificationResend } from '../../components/VerificationResend';
+import { VerificationResend, type Contact } from '../../components/VerificationResend';
 import { When } from '../../components/When';
 import { useAction } from '../../lib/action';
 import { useHydrated } from '../../lib/hydrated';
@@ -31,8 +31,8 @@ export interface LinkScreen {
     email?: string;
     /** Who is signed in, on a mismatch. */
     actor?: number;
-    /** Present where the owner may ask for another email. */
-    resendIn?: number;
+    /** The owner's unconfirmed address, and whether another email may be asked. */
+    contact?: Contact;
     verifiedAt?: string;
     next?: string;
 }
@@ -127,7 +127,7 @@ function Switch({ flow, actor }: { flow: string; actor: number }) {
 
 export default function VerifyLink({ link }: { link: LinkScreen }) {
     const t = useT();
-    const { state, signedIn, flow, email, actor, resendIn, verifiedAt, next } = link;
+    const { state, signedIn, flow, email, actor, contact, verifiedAt, next } = link;
     // With no flow left there is nothing to try again with: only the link in the email.
     const screen =
         state === 'verification_unavailable' && !flow
@@ -167,7 +167,9 @@ export default function VerifyLink({ link }: { link: LinkScreen }) {
                     <Cancel flow={flow} label="verify.stay" />
                 </>
             )}
-            {resendIn !== undefined && !done && state !== 'ready_to_confirm' && <VerificationResend wait={resendIn} />}
+            {contact && !done && state !== 'ready_to_confirm' && state !== 'registration_expired' && (
+                <VerificationResend contact={contact} />
+            )}
             {state === 'verification_unavailable' && flow && (
                 <Button type="button" variant="secondary" icon="refresh" busy={false} onClick={() => router.reload()}>
                     {t('state.retry')}

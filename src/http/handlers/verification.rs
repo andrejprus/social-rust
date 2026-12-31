@@ -1,9 +1,16 @@
+use laravel::http::StatusCode;
 use laravel::inertia::{self, props};
 use laravel::lang;
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 use serde::Serialize;
 
-use crate::domain::email_verification::{self as verification, Confirmation, VerificationIssue, flow};
+use crate::domain::email_verification::{
+    self as verification, Availability, Command, Confirmation, Requested, VerificationIssue, flow,
+};
+use crate::domain::profiles;
+use crate::domain::registration::receipt;
+use crate::http::handlers::verification_address;
 use crate::http::handlers::verification_link::page_of;
 use crate::models::User;
 
@@ -23,45 +30,140 @@ enum State {
     Confirmed,
 }
 
+/// The address waiting to be confirmed, as its owner's screens show it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Contact {
+    /// The mask of the address.
+    pub email: String,
+    /// Sent back with a request made from the screen, so that a screen that is behind asks for
+    /// nothing.
+    version: i64,
+    /// Unix milliseconds, both: the screen counts from their difference, not by its own clock.
+    server_now: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    available_at: Option<i64>,
+    resend: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    delivery: Option<&'static str>,
+    /// By when the registration has to be confirmed; a letter's own lifetime is another matter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    deadline: Option<String>,
+}
+
+pub async fn contact(user: &User) -> laravel::Result<Contact> {
+    let (resend, available_at) = match verification::availability(user).await? {
+        Availability::Now => ("now", None),
+        Availability::Later(at) => ("later", Some(at.as_millisecond())),
+        Availability::Never => ("never", None),
+        Availability::Blocked => ("blocked", None),
+    };
+
+    Ok(Contact {
+        email: receipt::receipt_mask(&user.email),
+        version: user.email_version,
+        server_now: laravel::now().timestamp().as_millisecond(),
+        available_at,
+        resend,
+        delivery: verification::delivery_of(user).await?,
+        deadline: user.pending_until.map(|at| at.to_string()),
+    })
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Screen {
     state: State,
-    email: String,
-    resend_in: i64,
-    failed: bool,
+    #[serde(flatten)]
+    contact: Contact,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    verified_at: Option<String>,
+    /// Where the way on leads once the address is confirmed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next: Option<&'static str>,
+}
+
+/// Where a confirmed account goes on: the questionnaire it has not finished, or the portal.
+pub async fn next_after_confirmation(user: &User) -> laravel::Result<&'static str> {
+    Ok(if profiles::find(user.id).await?.is_none() {
+        "/onboarding"
+    } else {
+        "/feed"
+    })
 }
 
 #[laravel::auth::page(verification_notice)]
-pub async fn notice(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
+pub async fn notice(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Response> {
+    let verified = user.email_verified_at.is_some();
     let latest = verification::latest(user.id).await?;
     let state = match &latest {
-        _ if user.email_verified_at.is_some() => State::Confirmed,
+        _ if verified => State::Confirmed,
         Some(issue) if issue.has_expired() => State::Expired,
         _ => State::Waiting,
     };
     let screen = Screen {
         state,
-        resend_in: verification::resend_wait(user.id).await?,
-        failed: latest.is_some_and(|issue| issue.is_undelivered()),
-        email: user.email,
+        contact: contact(&user).await?,
+        verified_at: user.email_verified_at.map(|at| at.to_string()),
+        next: match verified {
+            true => Some(next_after_confirmation(&user).await?),
+            false => None,
+        },
     };
+    // Read once, after a correction, to lead the eye to the new address.
+    let corrected = session.pull::<bool>(verification_address::CORRECTED).unwrap_or(false);
 
-    Ok(inertia::render("Auth/VerifyEmail", props! { "verification" => screen }).into_response())
+    Ok(inertia::render(
+        "Auth/VerifyEmail",
+        props! { "verification" => screen, "corrected" => corrected },
+    )
+    .into_response()
+    .with_header("Cache-Control", "no-store, private"))
 }
 
-pub async fn resend(Authenticated(user): Authenticated<User>) -> laravel::Result<Redirect> {
-    if user.email_verified_at.is_some() {
-        return Ok(redirect!(notice));
-    }
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Resend {
+    /// Names one press, so that sending it again asks for no second letter.
+    #[validate(required, max_length(32))]
+    attempt: String,
+    version: i64,
+}
 
-    let message = if verification::send_link(&user).await? {
-        lang::get!("flash.verification_sent")
-    } else {
-        lang::get!("flash.verification_wait")
+pub async fn resend(
+    Authenticated(user): Authenticated<User>,
+    valid: ValidRequest<Resend>,
+) -> laravel::Result<Response> {
+    if user.email_verified_at.is_some() {
+        return Ok(redirect!(notice).into_response());
+    }
+    let (form, request) = valid.into_parts();
+    let command = Command::Resend {
+        attempt: form.attempt,
+        version: form.version,
+    };
+    let message = match verification::request(user.id, command).await? {
+        Requested::Queued(intent) => {
+            intent.dispatch().await?;
+            lang::get!("flash.verification_sent")
+        }
+        Requested::Repeated => lang::get!("flash.verification_sent"),
+        Requested::Wait(until) => {
+            if request.header("x-inertia").is_none() && request.expects_json() {
+                let seconds = (until.as_second() - laravel::now().timestamp().as_second()).max(1);
+
+                return Ok(StatusCode::TOO_MANY_REQUESTS
+                    .into_response()
+                    .with_header("Retry-After", seconds.to_string()));
+            }
+            lang::get!("flash.verification_wait")
+        }
+        Requested::Verified => return Ok(redirect!(notice).into_response()),
+        Requested::Closed => lang::get!("flash.verification_closed"),
+        Requested::Changed => lang::get!("flash.verification_changed"),
     };
 
-    Ok(redirect!(notice).with("status", message))
+    Ok(Redirect::back().with("status", message).into_response())
 }
 
 /// The one place the address is confirmed, by its owner pressing for it on the page a letter led

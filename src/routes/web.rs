@@ -19,7 +19,7 @@ use crate::http::handlers::{
     post_link_cards, post_mentions, post_polls, post_schedule, posts, presence, privacy, privacy_check,
     privacy_exceptions, privacy_posts, privacy_reach, profile, profile_background, promotions, push, reaction_items,
     reaction_sets, reaction_settings, reactions, recovery, session_extension, session_limit, sessions, starter_sets,
-    thread_follows, thread_settings, two_factor, verification, verification_link, welcome,
+    thread_follows, thread_settings, two_factor, verification, verification_address, verification_link, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -200,6 +200,11 @@ fn sensitive(route: &mut Router) {
 
 /// How the account is entered, or whether it exists: refused while a dispute freezes it.
 fn credential_changes(route: &mut Router) {
+    // Correcting a mistyped address before it is confirmed; asked for the password first.
+    route.get("/email/address", verification_address::edit);
+    route
+        .patch("/email/address", verification_address::update)
+        .middleware(Throttle::per_minute(6).bucket("email-address"));
     route
         .put("/settings/email", account::update_email)
         .middleware(throttle_credentials)
