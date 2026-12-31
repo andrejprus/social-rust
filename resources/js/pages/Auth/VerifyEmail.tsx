@@ -13,6 +13,8 @@ import { inGuest } from '../../layouts/frames';
 
 export interface Verification extends Contact {
     state: 'waiting' | 'expired' | 'confirmed' | 'closed';
+    /** Which account this is about, without naming it. */
+    account: string;
     verifiedAt?: string;
     next?: string;
 }
@@ -69,9 +71,15 @@ export default function VerifyEmail({
     const address = useRef<HTMLParagraphElement>(null);
     const heading = useRef<HTMLHeadingElement>(null);
     const waited = useRef(open);
+    const account = useRef(verification.account);
 
     // Notices a confirmation made in another tab or on another device.
     const sync = useVerificationSync(open);
+
+    // Another account signed in here meanwhile: nothing of the first one stays on screen.
+    useEffect(() => {
+        if (verification.account !== account.current) window.location.reload();
+    }, [verification.account]);
 
     // What the other tabs are waiting for may have happened here.
     useEffect(() => {

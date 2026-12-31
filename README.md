@@ -293,12 +293,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.83**
+**Current version 06.86**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.86** · Automatic status checks no longer disable the check button
+- **06.85** · The waiting screen reloads when another account has signed in, instead of mixing the two
+- **06.84** · The waiting screen no longer says an email was sent when it is still queued or was refused
 - **06.83** · The cleanup of unconfirmed registrations goes on past an account it cannot check and reports files it could not remove
 - **06.82** · An email already sent or cancelled is no longer queued again or marked as failed afterwards
 - **06.81** · A confirmation email that could not be prepared is tried again instead of being lost

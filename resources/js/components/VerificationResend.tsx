@@ -93,11 +93,10 @@ export function VerificationResend({ contact }: { contact: Contact }) {
                     )}
                 </p>
             )}
-            {free && waited.current && (
-                <p role="status" className="muted">
-                    {t('verify.resend_free')}
-                </p>
-            )}
+            {/* Always there, so that what appears in it is read out. */}
+            <p role="status" className="muted">
+                {free && waited.current ? t('verify.resend_free') : ''}
+            </p>
             {contact.resend === 'later' && contact.availableAt === undefined && (
                 <Button type="button" variant="secondary" icon="refresh" busy={false} onClick={() => router.reload()}>
                     {t('state.retry')}

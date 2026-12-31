@@ -4099,7 +4099,7 @@
     "verify.resend": "Siųsti nuorodą dar kartą",
     "verify.resend_in": "Siųsti dar kartą po :seconds s",
     "verify.switch": "Keisti paskyrą",
-    "verify.text": "Patvirtinimo nuorodą išsiuntėme į :email. Atverkite ją, kad užbaigtumėte kurti paskyrą.",
+    "verify.text": "Patvirtinkite :email mūsų laiške esančia nuoroda, kad užbaigtumėte kurti paskyrą.",
     "verify.already_text": "Adresas :email jau patvirtintas anksčiau. Daugiau nieko daryti nereikia.",
     "verify.already_title": "Jau patvirtinta",
     "verify.back": "Grįžti į laukimo ekraną",

@@ -8,6 +8,7 @@ use serde::Serialize;
 use crate::domain::email_verification::{
     self as verification, Availability, Command, Confirmation, Requested, VerificationIssue, flow,
 };
+use crate::domain::keyed;
 use crate::domain::profiles;
 use crate::domain::registration::receipt;
 use crate::http::handlers::verification_address;
@@ -76,6 +77,9 @@ pub async fn contact(user: &User) -> laravel::Result<Contact> {
 #[serde(rename_all = "camelCase")]
 struct Screen {
     state: State,
+    /// Which account this is about, without naming it: a screen that is handed another account's
+    /// state loads anew instead of mixing the two.
+    account: String,
     #[serde(flatten)]
     contact: Contact,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -106,6 +110,7 @@ pub async fn notice(Authenticated(user): Authenticated<User>, session: Session) 
     };
     let screen = Screen {
         state,
+        account: keyed::hex(&format!("verification-screen:{}", user.id))?,
         contact: contact(&user).await?,
         verified_at: user.email_verified_at.map(|at| at.to_string()),
         next: match verified {

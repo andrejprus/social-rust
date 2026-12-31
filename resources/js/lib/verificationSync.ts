@@ -33,7 +33,7 @@ export function useVerificationSync(active: boolean) {
     const [checking, setChecking] = useState(false);
     const flight = useRef({ on: false, again: false, over: false, failures: 0, notBefore: 0 });
 
-    const check = useCallback(() => {
+    const run = useCallback(function ask() {
         const state = flight.current;
         if (state.over) return;
         if (state.on) {
@@ -42,7 +42,6 @@ export function useVerificationSync(active: boolean) {
             return;
         }
         state.on = true;
-        setChecking(true);
         const failed = (wait = 0) => {
             state.failures += 1;
             state.notBefore = performance.now() + Math.max(wait, ASK_EVERY_MS * 2 ** Math.min(state.failures, 4));
@@ -74,17 +73,24 @@ export function useVerificationSync(active: boolean) {
                 setChecking(false);
                 if (state.again) {
                     state.again = false;
-                    check();
+                    ask();
                 }
             },
         });
     }, []);
 
+    /** A check the reader asked for: the only one that shows on the button. */
+    const check = useCallback(() => {
+        if (flight.current.over) return;
+        setChecking(true);
+        run();
+    }, [run]);
+
     useEffect(() => {
         if (!active) return;
         const visible = () => document.visibilityState === 'visible';
         const seen = () => {
-            if (visible()) check();
+            if (visible()) run();
         };
         const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL);
         channel?.addEventListener('message', seen);
@@ -95,7 +101,7 @@ export function useVerificationSync(active: boolean) {
         let timer: number | undefined;
         const later = () => {
             timer = window.setTimeout(() => {
-                if (visible() && performance.now() >= flight.current.notBefore) check();
+                if (visible() && performance.now() >= flight.current.notBefore) run();
                 if (performance.now() - started < ASK_FOR_MS) later();
             }, ASK_EVERY_MS);
         };
@@ -107,7 +113,7 @@ export function useVerificationSync(active: boolean) {
             for (const event of ['focus', 'pageshow', 'online']) window.removeEventListener(event, seen);
             document.removeEventListener('visibilitychange', seen);
         };
-    }, [active, check]);
+    }, [active, run]);
 
     return { stale, checking, check };
 }

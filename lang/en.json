@@ -1065,7 +1065,7 @@
     "validation_rule.visible_text": "The :attribute field must contain visible characters.",
     "verify.change_email": "Wrong address? Change it",
     "verify.resend": "Send the link again",
-    "verify.text": "We sent a confirmation link to :email. Open it to finish creating your account.",
+    "verify.text": "Confirm :email with the link in our email to finish creating your account.",
     "verify.already_text": "The address :email was confirmed earlier. There is nothing more to do.",
     "verify.already_title": "Already confirmed",
     "verify.back": "Back to the waiting screen",
