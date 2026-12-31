@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type Ref } from 'react';
 
 import { AppIcon, type IconName } from './AppIcon';
 import { ErrorText, errorId } from './FieldShell';
@@ -7,11 +7,14 @@ type ChoiceProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
     label: string;
     error?: string;
     icon?: IconName;
+    ref?: Ref<HTMLInputElement>;
 };
 
 /** A native control underneath keeps forms, autofill and assistive technology working. */
 function Toggle({ label, error, icon, kind, ...props }: ChoiceProps & { kind: 'checkbox' | 'switch' }) {
     const id = useId();
+    // What the caller names is read out as well as what is wrong.
+    const described = [error && errorId(id), props['aria-describedby']].filter(Boolean).join(' ');
 
     return (
         <div>
@@ -21,8 +24,8 @@ function Toggle({ label, error, icon, kind, ...props }: ChoiceProps & { kind: 'c
                         type="checkbox"
                         role={kind === 'switch' ? 'switch' : undefined}
                         aria-invalid={error ? true : undefined}
-                        aria-describedby={error ? errorId(id) : undefined}
                         {...props}
+                        aria-describedby={described || undefined}
                     />
                     {kind === 'checkbox' && <AppIcon name="check" />}
                 </span>

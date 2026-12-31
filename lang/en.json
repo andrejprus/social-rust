@@ -1184,7 +1184,10 @@
     "attribute.login": "email or handle",
     "field.login": "Email or handle",
     "auth.frozen": "This account is temporarily frozen until :until. It has not been deleted.",
-    "auth.shared_computer": "On a shared computer, leave \"Remember me\" off and log out when you are done.",
+    "auth.shared_computer": {
+        "one": "This browser can stay signed in for up to :days day. Until then, anyone who uses this browser profile can continue without your password. On a computer, phone or tablet that is not only yours, leave this off and log out when you finish.",
+        "other": "This browser can stay signed in for up to :days days. Until then, anyone who uses this browser profile can continue without your password. On a computer, phone or tablet that is not only yours, leave this off and log out when you finish."
+    },
     "auth.throttled": {
         "one": "Too many attempts. You can try again in :seconds second.",
         "other": "Too many attempts. You can try again in :seconds seconds."
@@ -4166,5 +4169,13 @@
     "password.show_for": {
         "one": "Show password for :seconds second",
         "other": "Show password for :seconds seconds"
-    }
+    },
+    "auth.login_intro": "Use your email address or your handle, and your password.",
+    "auth.login_hint": "For example person@example.org, or a handle such as maria_k. A handle is the unique name in your profile address, not the name your friends see. No handle yet? Use your email address.",
+    "auth.login_format": "Enter your email address, such as person@example.org, or your handle, such as maria_k.",
+    "auth.login_malformed": "The form did not arrive as expected. Reload the page and try again.",
+    "auth.login_already": "You are already signed in as :name, so what you typed was not used. To use another account, log out first.",
+    "auth.remember_on": "Remember me is on. What that means is explained below the box.",
+    "auth.remember_password_note": "Saving the password in your browser is a separate choice. This one only keeps you signed in.",
+    "auth.remember_undo": "Do not remember me"
 }

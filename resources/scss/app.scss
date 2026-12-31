@@ -256,6 +256,19 @@
         @apply flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-accent-soft px-3 py-2 text-sm text-accent-ink;
     }
 
+    /* What to know before going on, with a way to change one's mind beside it. */
+    .alert-warning {
+        @apply flex flex-col items-start gap-2 rounded-control border border-warn px-3 py-2 text-sm;
+
+        .label-icon {
+            @apply items-start;
+
+            svg {
+                @apply mt-0.5 shrink-0 text-warn;
+            }
+        }
+    }
+
     /* Forms */
     .form-stack {
         @apply space-y-4;

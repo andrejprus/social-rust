@@ -8,6 +8,7 @@ use laravel::time::{Timestamp, ToSpan};
 use laravel::{db, lang, mail};
 use laravel_cache::rate_limit::{Bucket, TooManyAttempts};
 
+use crate::config::security::SecurityConfig;
 use crate::domain::notifications::{self, About, Kind};
 use crate::domain::passwords::Secret;
 use crate::domain::passwords::hashing::{self, Keep};
@@ -25,6 +26,19 @@ pub const SOURCE_LIMIT: u32 = 50;
 /// Attempts on one typed name from one network within a minute.
 const BURST_LIMIT: u32 = 5;
 const WINDOW_MINUTES: i32 = 15;
+
+/// How long a browser that asked to be remembered can stay signed in.
+pub const REMEMBER_DAYS: u32 = 30;
+
+/// The same, or the longest a session may last where that is shorter, in whole days.
+pub fn remember_days() -> u64 {
+    let hours = laravel::config().section::<SecurityConfig>().session_absolute_hours;
+
+    (u64::from(REMEMBER_DAYS) * 24)
+        .min(u64::try_from(hours).unwrap_or(u64::MAX))
+        .div_ceil(24)
+        .max(1)
+}
 
 pub const DEVICE_COOKIE: &str = "device";
 const DEVICE_LENGTH: usize = 40;
@@ -58,13 +72,53 @@ pub fn identify(input: &str) -> Identifier<'_> {
     }
 }
 
-async fn find(identifier: &Identifier<'_>) -> laravel::Result<Option<User>> {
-    match *identifier {
-        Identifier::Email(email) => User::first_where(User::email.eq(email)).await,
-        Identifier::Handle(handle) => match handles::find_current(handle).await? {
-            Some(profile) => User::find(profile.user_id).await,
-            None => Ok(None),
-        },
+/// What was typed to sign in, as the one key it is looked up by. The key of one kind is never
+/// tried as the other.
+#[derive(Debug, PartialEq, Eq)]
+pub enum LoginIdentifier {
+    /// The form of an address that the database keeps to one account.
+    Email(String),
+    Handle(String),
+}
+
+impl LoginIdentifier {
+    /// Judges the shape alone, more widely than sign-up does, so that no address or handle
+    /// given out earlier is locked out. `None` for what can be neither.
+    pub fn parse(typed: &str) -> Option<Self> {
+        if typed.contains(['\0', '\r', '\n']) {
+            return None;
+        }
+        let typed = typed.trim();
+        match identify(typed) {
+            Identifier::Email(address) => {
+                let (local, domain) = address.rsplit_once('@')?;
+                let whole = !local.is_empty() && !domain.is_empty() && !address.chars().any(char::is_whitespace);
+
+                whole.then(|| Self::Email(normalize_email(address)))
+            }
+            Identifier::Handle(handle) => {
+                let whole = !handle.is_empty() && !handle.chars().any(|c| c.is_whitespace() || c.is_control());
+
+                whole.then(|| Self::Handle(handle.to_ascii_lowercase()))
+            }
+        }
+    }
+
+    /// The key alone, whichever kind it is.
+    pub fn key(&self) -> &str {
+        match self {
+            Self::Email(key) | Self::Handle(key) => key,
+        }
+    }
+
+    async fn find(&self) -> laravel::Result<Option<User>> {
+        match self {
+            Self::Email(key) => User::first_where(User::email_key.eq(key)).await,
+            Self::Handle(key) => match handles::find_current(key).await? {
+                Some(profile) => User::find(profile.user_id).await,
+                None => Ok(None),
+            },
+        }
     }
 }
 
@@ -130,7 +184,7 @@ async fn give_back(taken: &[Bucket]) {
 /// Where no second factor follows, an outdated hash is renewed here: everything that could refuse
 /// the sign-in has passed by then. With a second factor it waits until the owner is in.
 pub async fn check(
-    input: &str,
+    identifier: &LoginIdentifier,
     password: &Secret,
     source: IpAddr,
     device: Option<&str>,
@@ -143,12 +197,8 @@ pub async fn check(
         }));
     }
 
-    // Handles ignore case; in an address only the domain does.
-    let name = match identify(input) {
-        Identifier::Email(email) => normalize_email(email),
-        Identifier::Handle(handle) => handle.to_ascii_lowercase(),
-    };
-    let account = find(&identify(&name)).await?;
+    let name = identifier.key().to_owned();
+    let account = identifier.find().await?;
     // A browser that has signed in to the account before counts apart, so that strangers cannot
     // use up the owner's allowance.
     let known = match (&account, device) {

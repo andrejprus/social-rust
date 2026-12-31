@@ -51,6 +51,8 @@ pub fn routes(route: &mut Router) {
     route.post("/account/changes/{id}/dispute", change_disputes::store);
 
     route.middleware(leave_registration).group(registration);
+    // Its own handler answers a form left open while another tab signed in.
+    route.post("/login", auth::login);
     route.middleware(RedirectIfAuthenticated).group(guest);
     route.middleware(Authenticate).group(signed_in);
     route
@@ -99,7 +101,6 @@ fn registration(route: &mut Router) {
 
 fn guest(route: &mut Router) {
     route.get("/login", auth::show_login);
-    route.post("/login", auth::login);
     route.get("/forgot-password", passwords::show_forgot_password);
     route
         .post("/forgot-password", passwords::send_reset_link)

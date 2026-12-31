@@ -77,6 +77,11 @@ if (typeof document !== 'undefined') {
     window.addEventListener('unhandledrejection', (event) => {
         if (event.reason?.name === 'HttpNetworkError') event.preventDefault();
     });
+    // A script of the next page that does not arrive: asking for that page again only reads.
+    window.addEventListener('vite:preloadError', () => {
+        const target = heading ?? new URL(window.location.href);
+        toast('error.network', 'error', () => window.location.assign(target));
+    });
     router.on('networkError', () => {
         const target = heading;
         toast('error.network', 'error', () => (target ? router.visit(target) : router.reload()));

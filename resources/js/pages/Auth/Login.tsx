@@ -1,20 +1,65 @@
 import { Link, router, useForm } from '@inertiajs/react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 
+import { AppIcon } from '../../components/AppIcon';
 import { Checkbox } from '../../components/Choice';
 import { Form } from '../../components/Form';
 import { PasswordField, clearSecrets } from '../../components/PasswordField';
 import { Button, buttonClass, Field } from '../../components/ui';
-import { AppIcon } from '../../components/AppIcon';
 import { useAction } from '../../lib/action';
 import { useDesktopFocus } from '../../lib/focus';
 import { useT } from '../../lib/i18n';
+import { holdSecret } from '../../lib/secrets';
 import { inGuest } from '../../layouts/frames';
 
-export default function Login({ verifying }: { verifying?: string | null }) {
+/** What the fields of the form really hold, whether or not anyone said they changed. */
+function typedInto(form: HTMLFormElement) {
+    const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+
+    return { email: field('email').value, password: field('password').value, remember: field('remember').checked };
+}
+
+export default function Login({ verifying, rememberDays }: { verifying?: string | null; rememberDays: number }) {
     const t = useT();
     const action = useAction();
     const form = useForm({ email: '', password: '', remember: false });
+    const formId = useId();
+    const warningId = useId();
+    const remember = useRef<HTMLInputElement>(null);
+    const latest = useRef(form);
     useDesktopFocus('email');
+
+    useEffect(() => {
+        latest.current = form;
+    });
+
+    // A browser or password manager may have filled the form before the page came alive, or later
+    // without saying so. What is on screen is what is sent.
+    useLayoutEffect(() => {
+        const element = document.getElementById(formId) as HTMLFormElement;
+        const differs = (password: boolean) => {
+            const typed = typedInto(element);
+            const { data } = latest.current;
+
+            return typed.email !== data.email ||
+                typed.remember !== data.remember ||
+                (password && typed.password !== data.password)
+                ? typed
+                : null;
+        };
+        const adopt = (typed: ReturnType<typeof typedInto>) => latest.current.setData(typed);
+        const first = differs(true);
+        if (first) adopt(first);
+
+        // Later on the password field reads itself.
+        return holdSecret(element, () => {
+            const typed = differs(false);
+
+            return typed
+                ? () => latest.current.setData((data) => ({ ...data, ...typed, password: data.password }))
+                : null;
+        });
+    }, [formId]);
 
     return (
         <>
@@ -33,8 +78,11 @@ export default function Login({ verifying }: { verifying?: string | null }) {
                 </div>
             )}
             <Form
+                id={formId}
                 title={t('auth.login')}
+                icon="login"
                 level={1}
+                intro={<p className="muted">{t('auth.login_intro')}</p>}
                 action="/login"
                 onSubmit={() => {
                     form.post('/login', { onFinish: () => clearSecrets(form, 'password') });
@@ -42,15 +90,20 @@ export default function Login({ verifying }: { verifying?: string | null }) {
             >
                 <Field
                     label={t('field.login')}
+                    hint={t('auth.login_hint')}
                     type="text"
                     autoCapitalize="none"
+                    autoCorrect="off"
                     spellCheck={false}
                     name="email"
-                    icon="user"
+                    icon="at"
                     autoComplete="username"
                     required
                     value={form.data.email}
-                    onChange={(event) => form.setData('email', event.target.value)}
+                    onChange={(event) => {
+                        form.setData('email', event.target.value);
+                        form.clearErrors('email');
+                    }}
                     error={form.errors.email}
                 />
                 <PasswordField
@@ -65,13 +118,49 @@ export default function Login({ verifying }: { verifying?: string | null }) {
                     }}
                     error={form.errors.password}
                 />
-                <Checkbox
-                    label={t('auth.remember')}
-                    name="remember"
-                    checked={form.data.remember}
-                    onChange={(event) => form.setData('remember', event.target.checked)}
-                />
-                <p className="muted">{t('auth.shared_computer')}</p>
+                <div>
+                    <Checkbox
+                        ref={remember}
+                        label={t('auth.remember')}
+                        name="remember"
+                        value="1"
+                        icon="desktop"
+                        checked={form.data.remember}
+                        aria-describedby={form.data.remember ? warningId : undefined}
+                        onChange={(event) => {
+                            form.setData('remember', event.target.checked);
+                            form.clearErrors('remember');
+                        }}
+                        error={form.errors.remember}
+                    />
+                    {/* Short, and apart from the text the box points to, so nothing is read twice. */}
+                    <p role="status" className="sr-only">
+                        {form.data.remember ? t('auth.remember_on') : ''}
+                    </p>
+                    {form.data.remember && (
+                        <div className="alert-warning">
+                            <div id={warningId}>
+                                <p className="label-icon">
+                                    <AppIcon name="error" />
+                                    {t('auth.shared_computer', { days: rememberDays })}
+                                </p>
+                                <p className="muted">{t('auth.remember_password_note')}</p>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                icon="shield"
+                                onClick={() => {
+                                    // Focus moves first: the button is about to go.
+                                    remember.current?.focus();
+                                    form.setData('remember', false);
+                                }}
+                            >
+                                {t('auth.remember_undo')}
+                            </Button>
+                        </div>
+                    )}
+                </div>
                 <Button icon="login" busy={form.processing} className="w-full">
                     {t('auth.login')}
                 </Button>

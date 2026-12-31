@@ -43,7 +43,7 @@ export function FieldShell({
                 {label}
             </label>
             {hint && (
-                <p id={hintId(id)} className="muted">
+                <p id={hintId(id)} className="muted mb-1.5">
                     {hint}
                 </p>
             )}

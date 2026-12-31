@@ -22,6 +22,7 @@ use crate::config::registration::RegistrationConfig;
 use crate::config::security::SecurityConfig;
 use crate::config::ssr::SsrConfig;
 use crate::config::verification::VerificationConfig;
+use crate::domain::login::REMEMBER_DAYS;
 use crate::http::middleware::{HandleInertiaRequests, guard_sessions, localize, refresh_own_choices};
 use crate::mail::smtp::{SmtpConfig, SmtpTransport};
 use crate::models::User;
@@ -179,7 +180,8 @@ pub fn configure() -> ApplicationBuilder {
             });
         })
         .with_auth(|auth, _| {
-            auth.session::<model::Users<User>>().remember_for(60.days());
+            auth.session::<model::Users<User>>()
+                .remember_for(i64::from(REMEMBER_DAYS).days());
         })
         .with_routing(|routing, _| {
             routing

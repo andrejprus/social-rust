@@ -1,11 +1,15 @@
 # Changelog
 
-**Current version 06.72**
+**Current version 06.76**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.76** · A script that fails to load while moving between pages now offers to try again
+- **06.75** · A sign-in form left open while another tab signed in now says so instead of switching accounts
+- **06.74** · “Remember me” now lasts 30 days at the longest, warns about shared computers and can be turned off with one press
+- **06.73** · The sign-in form says what to type and what a handle is, and sends what is on screen even when a browser or password manager filled it in
 - **06.72** · Refreshing the confirmation screen no longer brings the full email address with it
 - **06.71** · Help on a missing email no longer points to a contact page that has no way to reach anyone
 - **06.70** · Search engines are asked not to list the email confirmation screens

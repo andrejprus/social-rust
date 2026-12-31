@@ -45,6 +45,10 @@ The external API is versioned: `GET /api/v1/version` and `GET /api/v1/health`. T
 
 Locally, mail goes unencrypted to the server on `SMTP_HOST` and `SMTP_PORT`. For a server elsewhere set `SMTP_ENCRYPTION` to `starttls` or `tls`, with `SMTP_USERNAME` and `SMTP_PASSWORD`; a login is never sent unencrypted.
 
+## Signing in
+
+One field takes the email address or the current handle, the other the password; a leading `@`, spaces around the text and capitals in a handle or in the domain of an address do not matter. “Remember me” lasts 30 days at the longest (less where `SESSION_ABSOLUTE_HOURS` is shorter) and the form says what that means on a shared computer. A sign-in form sent from a tab that was left open while another tab signed in changes nothing and says so.
+
 ## Sessions
 
 Every sign-in has a record (`device_sessions`): the kind of browser and system, a masked address, when it was issued and last used, and why it ended. A request whose record is ended is refused, remembered browsers included, so ending a session does not depend on the session store. A session idles out after `SESSION_LIFETIME` minutes and ends at the latest `SESSION_ABSOLUTE_HOURS` (720) after the password was entered; a remembered browser stays listed until then. Ended records are removed after `SESSION_RECORD_KEPT_DAYS` (90).
@@ -289,12 +293,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.72**
+**Current version 06.76**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.76** · A script that fails to load while moving between pages now offers to try again
+- **06.75** · A sign-in form left open while another tab signed in now says so instead of switching accounts
+- **06.74** · “Remember me” now lasts 30 days at the longest, warns about shared computers and can be turned off with one press
+- **06.73** · The sign-in form says what to type and what a handle is, and sends what is on screen even when a browser or password manager filled it in
 - **06.72** · Refreshing the confirmation screen no longer brings the full email address with it
 - **06.71** · Help on a missing email no longer points to a contact page that has no way to reach anyone
 - **06.70** · Search engines are asked not to list the email confirmation screens

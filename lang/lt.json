@@ -230,7 +230,12 @@
     "auth.new_here": "Dar neturite SocialRust paskyros?",
     "auth.newsletter": "Siųsti man SocialRust naujienas el. paštu (nebūtina)",
     "auth.remember": "Prisiminti mane",
-    "auth.shared_computer": "Bendrame kompiuteryje nežymėkite „Prisiminti mane“ ir baigę atsijunkite.",
+    "auth.shared_computer": {
+        "one": "Šioje naršyklėje galite likti prisijungę iki :days dienos. Visą tą laiką kiekvienas, kas naudojasi šiuo naršyklės profiliu, galės tęsti be jūsų slaptažodžio. Ne tik jums priklausančiame kompiuteryje, telefone ar planšetėje to nežymėkite ir baigę atsijunkite.",
+        "few": "Šioje naršyklėje galite likti prisijungę iki :days dienų. Visą tą laiką kiekvienas, kas naudojasi šiuo naršyklės profiliu, galės tęsti be jūsų slaptažodžio. Ne tik jums priklausančiame kompiuteryje, telefone ar planšetėje to nežymėkite ir baigę atsijunkite.",
+        "many": "Šioje naršyklėje galite likti prisijungę iki :days dienos. Visą tą laiką kiekvienas, kas naudojasi šiuo naršyklės profiliu, galės tęsti be jūsų slaptažodžio. Ne tik jums priklausančiame kompiuteryje, telefone ar planšetėje to nežymėkite ir baigę atsijunkite.",
+        "other": "Šioje naršyklėje galite likti prisijungę iki :days dienų. Visą tą laiką kiekvienas, kas naudojasi šiuo naršyklės profiliu, galės tęsti be jūsų slaptažodžio. Ne tik jums priklausančiame kompiuteryje, telefone ar planšetėje to nežymėkite ir baigę atsijunkite."
+    },
     "auth.throttled": {
         "one": "Per daug bandymų. Bandyti dar kartą galėsite po :seconds sekundės.",
         "few": "Per daug bandymų. Bandyti dar kartą galėsite po :seconds sekundžių.",
@@ -4284,5 +4289,13 @@
     "password.advice": "Patarimas: keli žodžiai, kuriuos sujungtumėte tik jūs, sudaro stiprų ir lengvai įsimenamą slaptažodį.",
     "password.limit_reached": "Tai didžiausias leistinas slaptažodžio ilgis.",
     "password.edge_spaces": "Tarpai pradžioje ir pabaigoje yra slaptažodžio dalis.",
-    "password.show_for": "Rodyti slaptažodį. Sekundžių skaičius: :seconds"
+    "password.show_for": "Rodyti slaptažodį. Sekundžių skaičius: :seconds",
+    "auth.login_intro": "Prisijunkite el. pašto adresu arba naudotojo vardu ir slaptažodžiu.",
+    "auth.login_hint": "Pavyzdžiui, person@example.org arba naudotojo vardas, pvz., maria_k. Naudotojo vardas yra unikalus vardas iš profilio adreso, o ne tas, kurį mato draugai. Dar jo neturite? Įveskite el. pašto adresą.",
+    "auth.login_format": "Įveskite el. pašto adresą, pvz., person@example.org, arba naudotojo vardą, pvz., maria_k.",
+    "auth.login_malformed": "Forma gauta netinkamos sandaros. Įkelkite puslapį iš naujo ir bandykite dar kartą.",
+    "auth.login_already": "Jau esate prisijungę kaip :name, todėl įvesti duomenys nepanaudoti. Norėdami naudoti kitą paskyrą, pirmiausia atsijunkite.",
+    "auth.remember_on": "„Prisiminti mane“ įjungta. Ką tai reiškia, paaiškinta po žymimuoju langeliu.",
+    "auth.remember_password_note": "Slaptažodžio išsaugojimas naršyklėje – atskiras pasirinkimas. Šis lemia tik tai, ar liksite prisijungę.",
+    "auth.remember_undo": "Neprisiminti manęs"
 }

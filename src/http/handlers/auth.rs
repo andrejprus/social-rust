@@ -1,6 +1,6 @@
 use crate::config::registration::RegistrationConfig;
 use laravel::auth::Auth;
-use laravel::inertia::{self, Inertia, Page, props};
+use laravel::inertia::{self, Inertia, props};
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
@@ -9,7 +9,7 @@ use laravel::validation::invalid;
 
 use crate::domain::email_verification;
 use crate::domain::legal;
-use crate::domain::login as sign_in;
+use crate::domain::login::{self as sign_in, LoginIdentifier};
 use crate::domain::notifications::push;
 use crate::domain::passwords::{self, Confirmation, ExistingPassword, NewPassword, Secret};
 use crate::domain::registration::{
@@ -36,8 +36,6 @@ pub struct Login {
     email: String,
     #[validate(ExistingPassword, label = "attribute.password")]
     password: Secret,
-    #[serde(default)]
-    remember: bool,
 }
 
 #[laravel::input]
@@ -82,41 +80,106 @@ const ONCE: [&str; 7] = [
 ];
 
 #[laravel::auth::page(login)]
-pub async fn show_login(inertia: Inertia, session: Session) -> Page {
+pub async fn show_login(inertia: Inertia, session: Session) -> Response {
     // Also after a session that ended by itself: its pages are not to be read back.
     inertia.clear_history();
     // Said only while signing in still leads back to the confirmation it was opened for.
     let verifying = session
         .get::<String>(verification_link::SIGNING_IN)
         .filter(|flow| session.get::<String>(landing::INTENDED) == Some(verification_link::page_of(flow)));
-    inertia::render("Auth/Login", props! { "verifying" => verifying })
+
+    sign_in_page(props! { "verifying" => verifying, "rememberDays" => sign_in::remember_days() })
 }
 
 /// The front page: the sign-in screen for guests, the feed for everyone else.
-pub async fn root(auth: Auth<User>) -> laravel::Result<Response> {
+pub async fn root(auth: Auth<User>, inertia: Inertia) -> laravel::Result<Response> {
     if auth.check().await? {
         return Ok(redirect!(feed::show).into_response());
     }
+    inertia.clear_history();
 
-    Ok(inertia::render("Auth/Login", props! {}).into_response())
+    Ok(sign_in_page(props! { "rememberDays" => sign_in::remember_days() }))
+}
+
+/// Kept by no cache, so that Back and a shared proxy ask again.
+fn sign_in_page(props: inertia::Props) -> Response {
+    inertia::render("Auth/Login", props)
+        .into_response()
+        .with_header("cache-control", "private, no-store")
+}
+
+/// The choice to be remembered, from what was really sent: a JSON `true`, or `1` or `on` in a
+/// plain form. Anything else, or a field sent twice, is refused rather than guessed at.
+fn remember_choice(request: &Request) -> laravel::Result<bool> {
+    let refused = |field: &str, key: &str| {
+        let mut errors = InvalidInput::new();
+        errors.add(field, lang::get!(key));
+        Err(errors.into())
+    };
+    let sent = raw_input::fields(request);
+    for field in ["email", "password", "remember"] {
+        if sent.iter().filter(|(name, _)| name == field).count() > 1 {
+            return refused(field, "auth.login_malformed");
+        }
+    }
+    // Seen here, before trimming takes a line break off either end.
+    if sent.iter().any(|(name, value)| {
+        name == "email" && value.as_deref().is_some_and(|value| value.contains(['\r', '\n', '\0']))
+    }) {
+        return refused("email", "auth.login_format");
+    }
+    let body = request.content().map_or(&[][..], |content| content);
+    let choice = match serde_json::from_slice::<serde_json::Value>(body) {
+        Ok(serde_json::Value::Object(body)) => match body.get("remember") {
+            None => Some(false),
+            Some(value) => value.as_bool(),
+        },
+        _ => match sent.iter().find(|(name, _)| name == "remember") {
+            None => Some(false),
+            Some((_, value)) => matches!(value.as_deref(), Some("1" | "on")).then_some(true),
+        },
+    };
+
+    match choice {
+        Some(choice) => Ok(choice),
+        None => refused("remember", "auth.login_malformed"),
+    }
+}
+
+/// What a form left open in another tab gets: the account in use is not switched.
+async fn already_signed_in(user: &User) -> laravel::Result<Redirect> {
+    let next = match sign_in::unfinished(user).await? {
+        Some(sign_in::Unfinished::Email) => "/email/verify",
+        Some(sign_in::Unfinished::Questionnaire) => "/onboarding",
+        None => "/feed",
+    };
+
+    Ok(Redirect::to(next).with("status", lang::get!("auth.login_already", name = user.name)))
 }
 
 pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {
+    if let Some(user) = auth.user().await? {
+        return already_signed_in(&user).await;
+    }
+    let remember = remember_choice(&request)?;
     let form: Login = request.validate().await?;
+    let Some(identifier) = LoginIdentifier::parse(&form.email) else {
+        invalid!(email => lang::get!("auth.login_format"));
+    };
     let device = request.cookie(sign_in::DEVICE_COOKIE);
-    let user = match sign_in::check(&form.email, &form.password, request.ip(), device.as_deref()).await? {
+    let user = match sign_in::check(&identifier, &form.password, request.ip(), device.as_deref()).await? {
         Ok(user) => user,
         Err(refusal) => invalid!(email => refusal.message()),
     };
     // An account has one remember token, which the browsers it is remembered on share. It is left
     // as it is, so that signing in here does not forget them.
     // Kept for the second factor, after which the box that was ticked is no longer at hand.
-    request.session()?.put(landing::REMEMBER_CHOICE, form.remember);
+    request.session()?.put(landing::REMEMBER_CHOICE, remember);
     // With a second factor nothing is signed in yet.
     if user.two_factor.is_none() {
         request.session()?.put(sessions::UNFINISHED, true);
     }
-    auth.login(&user).with_two_factor().remember(form.remember).await?;
+    auth.login(&user).with_two_factor().remember(remember).await?;
     receipt::forget(request.session()?);
     // Pages another account left in this browser's history are not to be read back.
     inertia.clear_history();
