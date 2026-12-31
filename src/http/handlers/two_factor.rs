@@ -45,6 +45,7 @@ pub async fn challenge(two_factor: TwoFactor<User>, inertia: Inertia, request: R
     if let Some(until) = two_factor.challenged_user().await?.and_then(|user| user.frozen()) {
         invalid!(code => sign_in::frozen_message(until));
     }
+    request.session()?.put(sessions::UNFINISHED, true);
     let user = two_factor.challenge(&form.code).await?;
     inertia.clear_history();
     // The password is no longer at hand, so an outdated hash asks for it once more.

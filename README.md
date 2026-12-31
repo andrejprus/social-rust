@@ -289,12 +289,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.12**
+**Current version 06.16**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.16** · A refused “Remember me” cookie no longer counts as a sign-in
+- **06.15** · A sign-in that fails half way no longer leaves the browser signed in
+- **06.14** · Signing in without “Remember me” takes back what an earlier sign-in gave this browser
+- **06.13** · Logging out, or ending the session you are using, stops this browser's “Remember me” cookie from signing anyone in again
 - **06.12** · A one-time code of a refused form is no longer kept with the session
 - **06.11** · A form sent before the page has finished loading, or without JavaScript, no longer puts a password or a one-time code into the address
 - **05.87** · A confirmation email sent again after a failure carries the same message identifier

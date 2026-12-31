@@ -10,6 +10,9 @@ use crate::http::handlers::password_renewal;
 use crate::http::handlers::verification;
 use crate::models::User;
 
+/// Where the sign-in keeps whether it asked to be remembered, until it is complete.
+pub const REMEMBER_CHOICE: &str = "remember_choice";
+
 /// Where `Authenticate` keeps the page a guest asked for.
 const INTENDED: &str = "url.intended";
 
@@ -67,8 +70,10 @@ pub async fn complete(user: &User, request: &Request) -> laravel::Result<Redirec
         // Known from the next request on, which brings the cookie.
         remembered: false,
     };
-    let session = sessions::start(user.id, &origin).await?;
+    let remember = request.session()?.pull::<bool>(REMEMBER_CHOICE).unwrap_or(false);
+    let session = sessions::start(user.id, &origin, remember).await?;
     request.session()?.put(sessions::KEY, session);
+    request.session()?.forget(sessions::UNFINISHED);
 
     Ok(destination(user, request).await?.with_cookie(device_cookie(device)))
 }

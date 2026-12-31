@@ -17,6 +17,8 @@ use crate::models::{DeviceSession, LoginDevice};
 
 /// Where the session keeps the public id of its row.
 pub const KEY: &str = "device_session";
+/// Marks a sign-in by password or code from before the guard lets it in until its row is stored.
+pub const UNFINISHED: &str = "unfinished_sign_in";
 const ID_LENGTH: usize = 32;
 /// Use is noted at most this often.
 const TOUCH_SECONDS: i64 = 60;
@@ -148,7 +150,9 @@ async fn known(user: u64, device: &str) -> laravel::Result<Option<LoginDevice>> 
 }
 
 /// A row for a sign-in by password. One browser has one session, so what it had before ends.
-pub async fn start(user: u64, origin: &Origin<'_>) -> laravel::Result<String> {
+/// Only a sign-in that asks to be remembered lets this browser stay signed in; any other takes
+/// that back.
+pub async fn start(user: u64, origin: &Origin<'_>, remember: bool) -> laravel::Result<String> {
     db::transaction(async |_| {
         let signed_in = now();
         update!(
@@ -156,7 +160,7 @@ pub async fn start(user: u64, origin: &Origin<'_>) -> laravel::Result<String> {
                 .filter(LoginDevice::user_id.eq(user))
                 .filter(LoginDevice::device.eq(origin.device)) {
                 signed_in_at: Some(signed_in),
-                remember_revoked_at: None,
+                remember_revoked_at: (!remember).then_some(signed_in),
             }
         )
         .await?;
@@ -180,48 +184,43 @@ pub async fn start(user: u64, origin: &Origin<'_>) -> laravel::Result<String> {
     .await
 }
 
-/// The row for a session that has none yet: one a remember cookie just made, or one that is older
-/// than these rows. `None` where the browser may not come back in without a password.
+/// The row for a session that a remember cookie made. `None` where the browser may not come
+/// back in without a password.
 ///
 /// Requests sent together each restore a session of their own and only one cookie survives, so
 /// they share the row instead of replacing each other's.
-pub async fn resume(user: u64, origin: &Origin<'_>, by_cookie: bool) -> laravel::Result<Option<String>> {
+pub async fn resume(user: u64, origin: &Origin<'_>) -> laravel::Result<Option<String>> {
     db::transaction(async |_| {
-        let device = known(user, origin.device).await?;
-        match &device {
-            Some(device) if device.remember_revoked_at.is_some() => return Ok(None),
-            None if by_cookie => return Ok(None),
-            _ => {}
+        let Some(mut device) = known(user, origin.device).await? else {
+            return Ok(None);
+        };
+        if device.remember_revoked_at.is_some() {
+            return Ok(None);
         }
-        if !origin.device.is_empty()
-            && let Some(row) = DeviceSession::query()
-                .filter(DeviceSession::user_id.eq(user))
-                .filter(DeviceSession::device.eq(origin.device))
-                .filter(open())
-                .latest(DeviceSession::id)
-                .first()
-                .await?
+        if let Some(row) = DeviceSession::query()
+            .filter(DeviceSession::user_id.eq(user))
+            .filter(DeviceSession::device.eq(origin.device))
+            .filter(open())
+            .latest(DeviceSession::id)
+            .first()
+            .await?
         {
             return Ok(Some(row.public_id));
         }
-        let signed_in = match device {
-            Some(mut device) => match device.signed_in_at {
-                Some(at) => at,
-                None => {
-                    let at = now();
-                    update!(device { signed_in_at: Some(at) }).await?;
-                    at
-                }
-            },
-            None => now(),
+        let signed_in = match device.signed_in_at {
+            Some(at) => at,
+            None => {
+                let at = now();
+                update!(device { signed_in_at: Some(at) }).await?;
+                at
+            }
         };
         let expires_at = absolute_from(signed_in);
         if expires_at <= now() {
             return Ok(None);
         }
 
-        // A session older than these records was let in already.
-        let pending = by_cookie && is_full(user).await?;
+        let pending = is_full(user).await?;
 
         Ok(Some(create_row(user, origin, expires_at, pending).await?.public_id))
     })
@@ -312,6 +311,30 @@ pub async fn end(id: u64, reason: Reason) -> laravel::Result<()> {
             .filter(DeviceSession::revoked_at.is_null()) {
             revoked_at: Some(now()),
             revoked_reason: Some(reason.as_str().to_owned()),
+        }
+    )
+    .await?;
+
+    Ok(())
+}
+
+/// Takes back what the browser of this session was given to stay signed in with, so that a copy
+/// of its cookie signs nobody in. `cookie` is its device cookie, asked where the session's row
+/// names no browser.
+pub async fn forget_remembered(user: u64, session: &Session, cookie: Option<&str>) -> laravel::Result<()> {
+    let row = match current_id(session) {
+        Some(id) => find(user, &id).await?,
+        None => None,
+    };
+    let recorded = row.map(|row| row.device).filter(|device| !device.is_empty());
+    let Some(device) = recorded.as_deref().or(cookie) else {
+        return Ok(());
+    };
+    update!(
+        LoginDevice::query()
+            .filter(LoginDevice::user_id.eq(user))
+            .filter(LoginDevice::device.eq(device)) {
+            remember_revoked_at: Some(now()),
         }
     )
     .await?;

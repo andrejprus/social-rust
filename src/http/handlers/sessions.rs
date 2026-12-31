@@ -29,8 +29,10 @@ pub async fn destroy(
         laravel::abort!(404);
     };
     if sessions::current_id(&session).as_deref() == Some(id.as_str()) {
+        let device = request.cookie(sign_in::DEVICE_COOKIE);
+        sessions::forget_remembered(user.id, &session, device.as_deref()).await?;
         sessions::end(row.id, Reason::Logout).await?;
-        if let Some(device) = request.cookie(sign_in::DEVICE_COOKIE) {
+        if let Some(device) = device {
             crate::domain::notifications::push::detach_device(user.id, &device).await?;
         }
         auth.logout_current_device().await?;

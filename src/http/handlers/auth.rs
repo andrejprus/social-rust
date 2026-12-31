@@ -104,6 +104,12 @@ pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> lara
     };
     // An account has one remember token, which the browsers it is remembered on share. It is left
     // as it is, so that signing in here does not forget them.
+    // Kept for the second factor, after which the box that was ticked is no longer at hand.
+    request.session()?.put(landing::REMEMBER_CHOICE, form.remember);
+    // With a second factor nothing is signed in yet.
+    if user.two_factor.is_none() {
+        request.session()?.put(sessions::UNFINISHED, true);
+    }
     auth.login(&user).with_two_factor().remember(form.remember).await?;
     receipt::forget(request.session()?);
     // Pages another account left in this browser's history are not to be read back.
@@ -286,8 +292,10 @@ pub async fn check_email(session: Session) -> Response {
 
 pub async fn logout(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {
     if let Some(user) = auth.user().await? {
+        let device = request.cookie(sign_in::DEVICE_COOKIE);
+        sessions::forget_remembered(user.id, request.session()?, device.as_deref()).await?;
         sessions::end_current(user.id, request.session()?, Reason::Logout).await?;
-        if let Some(device) = request.cookie(sign_in::DEVICE_COOKIE) {
+        if let Some(device) = device {
             push::detach_device(user.id, &device).await?;
         }
     }

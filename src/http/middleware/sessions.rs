@@ -51,12 +51,17 @@ pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> 
                 .into_response());
         }
         let by_cookie = guard.via_remember().await?;
-        if by_cookie {
+        // A cookie restore may have happened before this request, or ahead of this guard: a
+        // visit with outdated assets is turned around once the cookie has already been read.
+        let restored = by_cookie || sessions::current_id(request.session()?).is_none();
+        let entry = registered(&user, &request, by_cookie).await?;
+        // A cookie that was refused signed nobody in.
+        if restored && matches!(entry, Some(Entry::Open(_))) {
             login::record_sign_in(&user).await?;
             let device = request.cookie(login::DEVICE_COOKIE);
             login::seen_again(&user, device, request.header("user-agent")).await?;
         }
-        match registered(&user, &request, by_cookie).await? {
+        match entry {
             Some(Entry::Open(row)) if row.pending && !BEFORE_CHOOSING.contains(&request.path()) => {
                 if asks_for_page(&request) {
                     request.session()?.put("url.intended", request.full_url());
@@ -97,6 +102,12 @@ async fn registered(user: &User, request: &Request, by_cookie: bool) -> laravel:
     let id = match sessions::current_id(session) {
         Some(id) => id,
         None => {
+            // A sign-in by password or code that never got as far as its row is not one. Any
+            // other session without a row came by remember cookie and is held to its rules.
+            if !by_cookie && session.has(sessions::UNFINISHED) {
+                return Ok(Some(Entry::Ended));
+            }
+            session.forget(sessions::UNFINISHED);
             let device = request.cookie(login::DEVICE_COOKIE).unwrap_or_default();
             let origin = Origin {
                 device: &device,
@@ -104,7 +115,7 @@ async fn registered(user: &User, request: &Request, by_cookie: bool) -> laravel:
                 ip: request.ip(),
                 remembered,
             };
-            let Some(id) = sessions::resume(user.id, &origin, by_cookie).await? else {
+            let Some(id) = sessions::resume(user.id, &origin).await? else {
                 return Ok(Some(Entry::Ended));
             };
             session.put(sessions::KEY, &id);
