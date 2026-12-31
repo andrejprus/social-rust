@@ -126,7 +126,17 @@ pub fn configure() -> ApplicationBuilder {
                 marketing_offer: env.get("REGISTRATION_MARKETING_OFFER").unwrap_or(rules.marketing_offer),
                 receipt_minutes: env.get("REGISTRATION_RECEIPT_MINUTES").unwrap_or(rules.receipt_minutes),
             });
+            let positive = |name: &str, default: i64| env.get(name).filter(|value: &i64| *value > 0).unwrap_or(default);
             config.set(VerificationConfig {
+                link_minutes: positive("VERIFICATION_LINK_MINUTES", 60),
+                preview_minutes: positive("VERIFICATION_PREVIEW_MINUTES", 15),
+                resend_seconds: positive("VERIFICATION_RESEND_SECONDS", 60),
+                window_letters: env
+                    .get("VERIFICATION_LETTERS")
+                    .filter(|letters| *letters > 0)
+                    .unwrap_or(5),
+                window_minutes: positive("VERIFICATION_LETTERS_MINUTES", 60),
+                pending_days: env.get("PENDING_ACCOUNT_DAYS").filter(|days: &i64| *days > 0),
                 purge_after_days: env.get("UNVERIFIED_ACCOUNT_DAYS").unwrap_or(7),
             });
             config.set(AccountsConfig {

@@ -31,6 +31,13 @@ pub struct User {
     /// The one form of the address, which the database keeps to one account.
     #[serde(skip)]
     pub email_key: String,
+    /// Counts the addresses the account has had. Confirmation letters name the one they were
+    /// made for.
+    #[serde(skip)]
+    pub email_version: i64,
+    /// Until when a registration may still be confirmed; none where no such deadline is set.
+    #[serde(skip)]
+    pub pending_until: Option<Timestamp>,
     pub email_verified_at: Option<Timestamp>,
     #[serde(skip)]
     pub password: PasswordHash,
@@ -54,11 +61,15 @@ pub struct User {
     pub updated_at: Timestamp,
 }
 
-/// Whatever writes an address writes its key with it, so no writer can leave them apart.
+/// Whatever writes an address writes its key with it, so no writer can leave them apart, and a
+/// different address is a new version.
 impl Hooks for User {
     async fn creating(user: &mut Draft<Self>) -> laravel::Result<()> {
         if let Some(key) = user.get(User::email).map(|email| normalize_email(email)) {
             user.set(User::email_key, key);
+        }
+        if user.get(User::email_version).is_none() {
+            user.set(User::email_version, 1);
         }
 
         Ok(())
@@ -66,7 +77,11 @@ impl Hooks for User {
 
     async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
         if changes.has(User::email) {
-            self.email_key = normalize_email(&self.email);
+            let key = normalize_email(&self.email);
+            if key != self.email_key {
+                self.email_version += 1;
+                self.email_key = key;
+            }
         }
 
         Ok(())

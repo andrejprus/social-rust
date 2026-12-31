@@ -1,0 +1,199 @@
+//! Asking for a confirmation letter, and how often it may be asked.
+
+use laravel::config;
+use laravel::lang;
+use laravel::model::{create, update};
+use laravel::time::{Timestamp, ToSpan};
+
+use super::delivery::{self, FAILED, PENDING, SENDING, SendVerificationEmail};
+use super::{VerificationIssue, address_mark, find_or_start, pending_passed};
+use crate::config::verification::VerificationConfig;
+use crate::domain::lost_jobs::LOST_AFTER_MINUTES;
+use crate::models::User;
+
+const RECOVERY_BATCH: u64 = 100;
+
+/// Why a letter is asked for. Each names itself, so that a repeat of it makes no second letter.
+pub enum Command {
+    Registration,
+    /// The owner asked again, with the id their screen was given.
+    Resend(String),
+    /// The address was corrected.
+    Correction,
+}
+
+impl Command {
+    fn key(&self, user: &User) -> String {
+        match self {
+            Self::Registration => format!("registration:{}", user.id),
+            Self::Resend(id) => format!("resend:{}:{}:{id}", user.id, user.email_version),
+            Self::Correction => format!("correction:{}:{}", user.id, user.email_version),
+        }
+    }
+}
+
+/// What asking came to.
+pub enum Requested {
+    /// A letter is noted as due.
+    Queued(Intent),
+    /// This very command was taken before.
+    Repeated,
+    /// Too soon after the last letter, or too many of late.
+    Wait(Timestamp),
+    Verified,
+    /// The account is blocked or past its deadline.
+    Closed,
+}
+
+/// A letter that is noted as due and not yet handed to the queue.
+pub struct Intent {
+    issue_id: u64,
+}
+
+impl Intent {
+    pub async fn dispatch(self) -> laravel::Result<()> {
+        SendVerificationEmail {
+            issue_id: self.issue_id,
+        }
+        .dispatch()
+        .await?;
+
+        Ok(())
+    }
+}
+
+/// Notes that a letter is due. One transaction reads the account, counts its letters and writes,
+/// so simultaneous requests cannot pass the limit together. It may belong in the transaction
+/// that creates the account; dispatch only once that has committed.
+pub async fn request(user_id: u64, command: Command) -> laravel::Result<Requested> {
+    laravel::db::transaction(async |_| {
+        let user = User::find_or_fail(user_id).await?;
+        if user.email_verified_at.is_some() {
+            return Ok::<_, laravel::Error>(Requested::Verified);
+        }
+        if user.is_frozen() || pending_passed(&user) {
+            return Ok(Requested::Closed);
+        }
+        let key = command.key(&user);
+        if VerificationIssue::first_where(VerificationIssue::request_key.eq(key.clone()))
+            .await?
+            .is_some()
+        {
+            return Ok(Requested::Repeated);
+        }
+        let now = laravel::now().timestamp();
+        if let Some(until) = next_allowed(user.id).await?.filter(|until| *until > now) {
+            return Ok(Requested::Wait(until));
+        }
+        let mut record = find_or_start(&user).await?;
+        if record.email != user.email {
+            update!(record { email: &user.email }).await?;
+        }
+        // A letter that has not left yet gives way to this one.
+        delivery::cancel_waiting(user.id).await?;
+        let issue = create!(VerificationIssue {
+            public_id: laravel::str::random(32),
+            user_id: user.id,
+            email_version: user.email_version,
+            email_mark: address_mark(&user.email_key)?,
+            request_key: key,
+            requested_at: now,
+            locale: Some(lang::locale()),
+            state: PENDING,
+            attempts: 0_i64,
+            queued_at: Some(now),
+        })
+        .await?;
+
+        Ok(Requested::Queued(Intent { issue_id: issue.id }))
+    })
+    .await
+}
+
+/// Queues a new letter if the limits allow one now. Returns whether it did.
+pub async fn send_link(user: &User) -> laravel::Result<bool> {
+    match request(user.id, Command::Resend(laravel::str::random(32))).await? {
+        Requested::Queued(intent) => intent.dispatch().await.map(|()| true),
+        _ => Ok(false),
+    }
+}
+
+/// The newest letter asked for.
+pub async fn latest(user_id: u64) -> laravel::Result<Option<VerificationIssue>> {
+    VerificationIssue::query()
+        .filter(VerificationIssue::user_id.eq(user_id))
+        .order_by(VerificationIssue::id.desc())
+        .first()
+        .await
+}
+
+/// The moment from which the next letter may be asked for; none if no letter was ever sent. A
+/// pause after each letter, and no more than a set number within a sliding window.
+pub async fn next_allowed(user_id: u64) -> laravel::Result<Option<Timestamp>> {
+    let config = config();
+    let rules = config.section::<VerificationConfig>();
+    let letters = VerificationIssue::query()
+        .filter(VerificationIssue::user_id.eq(user_id))
+        .order_by(VerificationIssue::id.desc())
+        .limit(u64::from(rules.window_letters))
+        .get()
+        .await?;
+    let letters: Vec<_> = letters.into_iter().map(|issue| issue.requested_at).collect();
+    let Some(last) = letters.first() else {
+        return Ok(None);
+    };
+    let paused = *last + rules.resend_seconds.seconds();
+    let windowed = letters
+        .get(rules.window_letters.saturating_sub(1) as usize)
+        .map(|oldest| *oldest + rules.window_minutes.minutes());
+
+    Ok(Some(windowed.map_or(paused, |windowed| windowed.max(paused))))
+}
+
+/// Whole seconds until another letter may be asked for.
+pub async fn resend_wait(user_id: u64) -> laravel::Result<i64> {
+    let now = laravel::now().timestamp();
+
+    Ok(next_allowed(user_id)
+        .await?
+        .map_or(0, |until| {
+            let millis = until.as_millisecond() - now.as_millisecond();
+
+            millis.div_euclid(1000) + i64::from(millis.rem_euclid(1000) > 0)
+        })
+        .max(0))
+}
+
+/// Asks again for letters that are still waiting: the job was lost, or never queued. One that
+/// may have left already is not sent again, and none gets more time than it had.
+pub async fn send_undelivered() -> laravel::Result<u64> {
+    let now = laravel::now().timestamp();
+    let waiting = VerificationIssue::query()
+        .filter(VerificationIssue::queued_at.lt(Some(now - LOST_AFTER_MINUTES.minutes())))
+        .limit(RECOVERY_BATCH)
+        .get()
+        .await?;
+    let mut asked = 0;
+    for issue in waiting.into_iter() {
+        if issue.state == SENDING {
+            if issue.claimed_until.is_none_or(|until| until <= now) {
+                delivery::give_up_unknown(&issue).await?;
+            }
+            continue;
+        }
+        if issue.expires_at.is_some() && issue.has_expired() {
+            delivery::settle(issue.id, issue.attempts, FAILED, Some("expired")).await?;
+            continue;
+        }
+        update!(
+            VerificationIssue::query().filter(VerificationIssue::id.eq(issue.id)) {
+                queued_at: Some(now),
+            }
+        )
+        .await?;
+        SendVerificationEmail { issue_id: issue.id }.dispatch().await?;
+        asked += 1;
+    }
+
+    Ok(asked)
+}

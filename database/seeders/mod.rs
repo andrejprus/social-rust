@@ -43,7 +43,9 @@ use laravel::time::ToSpan;
 use laravel::time::civil::Date;
 
 use crate::domain::discovery::index;
-use crate::domain::email_verification::EmailVerification;
+use crate::domain::email_verification::{
+    AccountEvent, EMAIL_VERIFIED, EmailVerification, VerificationAttempt, VerificationIssue, address_mark,
+};
 use crate::domain::registration;
 use crate::models::{
     AccountStatus, Audience, ConsentRecord, HandleDispute, HandleHistory, LoginDevice, NameOrder, NewsletterRequest,
@@ -207,6 +209,8 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
     )
     .await?;
 
+    seed_letter(&user).await?;
+
     let [card, bio, born, gender] = demo.audiences.map(Audience::as_str);
     match Profile::first_where(Profile::user_id.eq(user.id)).await? {
         Some(mut profile) => {
@@ -320,6 +324,56 @@ async fn seed_confirmed_address(user: u64, email: &str) -> laravel::Result<()> {
     Ok(())
 }
 
+/// The letter that confirmed the address, with its delivery and the event it led to.
+async fn seed_letter(user: &User) -> laravel::Result<()> {
+    if VerificationIssue::first_where(VerificationIssue::user_id.eq(user.id))
+        .await?
+        .is_some()
+    {
+        return Ok(());
+    }
+    let at = user.email_verified_at.unwrap_or_else(|| laravel::now().timestamp());
+    let issue = create!(VerificationIssue::factory() {
+        user_id: user.id,
+        email_version: user.email_version,
+        email_mark: address_mark(&user.email_key)?,
+        request_key: format!("registration:{}", user.id),
+        requested_at: at,
+        issued_at: at,
+        expires_at: at + 1.hours(),
+        delivered_at: at,
+        used_at: at,
+        locale: Some("en".to_owned()),
+        provider_id: Some("seeded".to_owned()),
+    })
+    .await?;
+    create!(VerificationAttempt {
+        issue_id: issue.id,
+        number: 1_i64,
+        category: "accepted",
+        code: Some(250),
+        attempted_at: at,
+        recorded_at: at,
+    })
+    .await?;
+    let noted = AccountEvent::query()
+        .filter(AccountEvent::user_id.eq(user.id))
+        .filter(AccountEvent::email_version.eq(user.email_version));
+    if noted.first().await?.is_none() {
+        create!(AccountEvent {
+            event_id: laravel::str::random(32),
+            kind: EMAIL_VERIFIED,
+            user_id: user.id,
+            email_version: user.email_version,
+            occurred_at: at,
+            published_at: Some(at),
+        })
+        .await?;
+    }
+
+    Ok(())
+}
+
 /// One known browser and the notice about it.
 async fn seed_sign_in_history(user: u64) -> laravel::Result<()> {
     const BROWSER: &str = "Demo browser";
@@ -357,19 +411,35 @@ pub async fn verification_states() -> laravel::Result<()> {
     // Nothing sent yet.
     accounts().await?;
     for factory in [
-        EmailVerification::factory(),
-        EmailVerification::factory().expired(),
-        EmailVerification::factory().failed(),
+        VerificationIssue::factory(),
+        VerificationIssue::factory().expired(),
+        VerificationIssue::factory().failed(),
     ] {
         let user = accounts().await?;
-        let (id, email) = (user.id, user.email.clone());
+        let (id, email, version, mark) = (
+            user.id,
+            user.email.clone(),
+            user.email_version,
+            address_mark(&user.email_key)?,
+        );
+        create!(EmailVerification::factory() {
+            user_id: id,
+            email: email.clone(),
+        })
+        .await?;
         factory
-            .state(move |record, _| record.user_id(id).email(email.clone()))
+            .state(move |issue, _| issue.user_id(id).email_version(version).email_mark(mark.clone()))
             .create()
             .await?;
     }
-    // Conflicting: the record still holds an earlier address.
+    // Conflicting: the letter was made for an earlier address.
     let user = accounts().await?;
+    create!(VerificationIssue::factory() {
+        user_id: user.id,
+        email_version: user.email_version,
+        email_mark: address_mark("earlier@example.com")?,
+    })
+    .await?;
     create!(EmailVerification::factory() { user_id: user.id }).await?;
 
     Ok(())

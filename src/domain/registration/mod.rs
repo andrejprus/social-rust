@@ -3,12 +3,14 @@
 use laravel::auth::events::Registered;
 use laravel::model::create;
 use laravel::time::civil::Date;
+use laravel::time::{Dates, ToSpan};
 use laravel::validation::{Field, InvalidInput, RuleError, ValidationRule};
 use laravel::{db, lang};
 
 use crate::config::registration::RegistrationConfig;
+use crate::config::verification::VerificationConfig;
 use crate::domain::credentials;
-use crate::domain::email_verification::{self, Intent};
+use crate::domain::email_verification::{self, Command, Intent, Requested};
 use crate::domain::invitations;
 use crate::domain::legal;
 use crate::domain::passwords::{Secret, hashing};
@@ -120,6 +122,10 @@ pub async fn register_with(
             newsletter: false,
             status: AccountStatus::PendingEmail,
             password_changed_at: Some(laravel::now().timestamp()),
+            pending_until: laravel::config()
+                .section::<VerificationConfig>()
+                .pending_days
+                .map(|days| laravel::now().plus((24 * days).hours()).timestamp()),
         })
         .await?;
         create!(ProfileDraft {
@@ -164,7 +170,10 @@ pub async fn register_with(
         let user = User::find_or_fail(user.id).await?;
         // With the account or not at all, or an abandoned one would never be purged.
         email_verification::mark_registered(&user).await?;
-        let intent = email_verification::prepare(&user).await?;
+        let intent = match email_verification::request(user.id, Command::Registration).await? {
+            Requested::Queued(intent) => Some(intent),
+            _ => None,
+        };
         if let Some((invitation, version)) = attached.invitation {
             invitations::claim(user.id, invitation, version).await?;
         }

@@ -1,11 +1,15 @@
 # Changelog
 
-**Current version 06.34**
+**Current version 06.38**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.38** · No account is sent more than five confirmation emails within an hour, with at least a minute between them
+- **06.37** · An email the mail server refused, or that may already have left, is no longer sent again on its own
+- **06.36** · A confirmation link stops working when the email address changes, even if the old address comes back
+- **06.35** · Every confirmation email has its own link, whose 60 minutes start when the email is prepared, and waiting or retrying never extends them
 - **06.34** · Removing unconfirmed accounts on an operator's order now counts them correctly and deletes their files
 - **06.33** · Machines with more cores check more passwords at once, so a rush of sign-ins is turned away less often
 - **06.32** · Re-running the demo seed keeps a newer last sign-in time

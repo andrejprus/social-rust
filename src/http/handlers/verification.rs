@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::url::InvalidSignature;
 use serde::Serialize;
 
-use crate::domain::email_verification::{self as verification, Confirmation};
+use crate::domain::email_verification::{self as verification, Confirmation, Standing, VerificationIssue};
 use crate::models::User;
 
 /// The one-time permission to confirm, left in the session by opening a link.
@@ -43,13 +43,13 @@ struct Screen {
 }
 
 async fn screen(user: &User, state: State) -> laravel::Result<Screen> {
-    let record = verification::find(user).await?;
-
     Ok(Screen {
         state,
         email: user.email.clone(),
-        resend_in: verification::resend_wait(record.as_ref()),
-        failed: record.is_some_and(|record| record.failed_at.is_some()),
+        resend_in: verification::resend_wait(user.id).await?,
+        failed: verification::latest(user.id)
+            .await?
+            .is_some_and(|issue| issue.is_undelivered()),
         token: None,
         link: None,
     })
@@ -65,9 +65,9 @@ async fn show(user: &User, state: State) -> laravel::Result<Response> {
 
 #[laravel::auth::page(verification_notice)]
 pub async fn notice(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
-    let state = match verification::find(&user).await? {
+    let state = match verification::latest(user.id).await? {
         _ if user.email_verified_at.is_some() => State::Confirmed,
-        Some(record) if verification::has_expired(&record) => State::Expired,
+        Some(issue) if issue.has_expired() => State::Expired,
         _ => State::Waiting,
     };
 
@@ -92,14 +92,18 @@ pub async fn resend(Authenticated(user): Authenticated<User>) -> laravel::Result
 #[laravel::auth::page(verify_email)]
 pub async fn preview(
     Authenticated(user): Authenticated<User>,
-    Params((id, nonce)): Params<(String, String)>,
+    Params((id, hash)): Params<(String, String)>,
     request: Request,
 ) -> laravel::Result<Response> {
     let signature = request.validate_signature(&[]);
     if matches!(signature, Err(error) if error != InvalidSignature::Expired) {
         return show(&user, State::Invalid).await;
     }
-    if id != user.id.to_string() {
+    let found = VerificationIssue::first_where(VerificationIssue::public_id.eq(id)).await?;
+    let Some(issue) = found.filter(|issue| issue.link_hash() == hash) else {
+        return show(&user, State::Invalid).await;
+    };
+    if issue.user_id != user.id {
         // Nothing about the link's owner is shown; the link is only offered for another sign-in.
         let link = match request.uri().query() {
             Some(query) => format!("{}?{query}", request.path()),
@@ -111,24 +115,23 @@ pub async fn preview(
             ..screen(&user, State::Mismatch).await?
         }));
     }
-    let record = verification::find(&user).await?;
-    let current = record.is_some_and(|record| verification::is_current(&record, &user, &nonce));
-    if !current {
-        return show(&user, State::Invalid).await;
-    }
-    if user.email_verified_at.is_some() {
-        return show(&user, State::Confirmed).await;
-    }
-    if signature.is_err() {
-        return show(&user, State::Expired).await;
+    let state = match verification::standing(&issue, &user)? {
+        Standing::Verified => State::Confirmed,
+        Standing::Expired => State::Expired,
+        Standing::Open if signature.is_err() => State::Expired,
+        Standing::Open => State::Preview,
+        Standing::Revoked | Standing::Unavailable | Standing::RegistrationExpired => State::Invalid,
+    };
+    if !matches!(state, State::Preview) {
+        return show(&user, state).await;
     }
 
     let token = laravel::str::random(40);
-    request.session()?.put(CONTEXT, (user.id, nonce, token.clone()));
+    request.session()?.put(CONTEXT, (issue.id, token.clone()));
 
     Ok(render(Screen {
         token: Some(token),
-        ..screen(&user, State::Preview).await?
+        ..screen(&user, state).await?
     }))
 }
 
@@ -137,14 +140,15 @@ pub async fn confirm(
     session: Session,
     Valid(form): Valid<Confirm>,
 ) -> laravel::Result<Redirect> {
-    let context = session.pull::<(u64, String, String)>(CONTEXT);
-    let outcome = match context {
-        Some((owner, nonce, token)) if owner == user.id && token == form.token => {
-            verification::confirm(&user, &nonce).await?
-        }
+    let issue = match session.pull::<(u64, String)>(CONTEXT) {
+        Some((issue, token)) if token == form.token => VerificationIssue::find(issue).await?,
+        _ => None,
+    };
+    let outcome = match issue.filter(|issue| issue.user_id == user.id) {
+        Some(issue) => verification::confirm(&user, &issue).await?,
         // A repeated submission finds the context used up.
-        _ if user.email_verified_at.is_some() => Confirmation::Confirmed,
-        _ => Confirmation::Superseded,
+        None if user.email_verified_at.is_some() => Confirmation::Confirmed,
+        None => Confirmation::Superseded,
     };
 
     Ok(match outcome {
