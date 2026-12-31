@@ -77,8 +77,6 @@ export function PasswordField({
     const [capsLock, setCapsLock] = useState(false);
     const [left, setLeft] = useState(false);
     const [submitted, setSubmitted] = useState(false);
-    /** The server's message about a value that has been edited since. */
-    const [outdated, setOutdated] = useState<string>();
     const [refusedLines, setRefusedLines] = useState(false);
     /** The value from before a composed character, which the rules keep judging until it is done. */
     const [composedFrom, setComposedFrom] = useState<string | null>(null);
@@ -124,7 +122,6 @@ export function PasswordField({
         };
         const sending = () => {
             setSubmitted(true);
-            setOutdated(undefined);
             setRefusedLines(false);
         };
         // Nothing secret is left in a page that the browser may keep for going back to.
@@ -157,7 +154,6 @@ export function PasswordField({
         setCapsLock(event.getModifierState?.('CapsLock') ?? false);
 
     const change = (next: string) => {
-        setOutdated(error);
         setRefusedLines(false);
         onChange(next);
     };
@@ -192,7 +188,8 @@ export function PasswordField({
               { text: t('password.rule_login'), met: !sameAsAny(judged, login) },
           ]
         : [];
-    const message = (error !== outdated ? error : undefined) ?? (mismatch ? t('password.mismatch') : undefined);
+    // The page drops the server's message once the value is edited.
+    const message = error ?? (mismatch ? t('password_confirmation.mismatch') : undefined);
     const described = [message && `${id}-error`, policy && `${id}-rules`, capsLock && `${id}-caps`]
         .filter(Boolean)
         .join(' ');

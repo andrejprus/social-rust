@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 06.08**
+**Current version 06.10**
 
 ## 2026-12-31
 
 ### Security
 
+- **06.10** · After a second refusal the first field with a problem takes the focus again
+- **06.09** · A password message about something you have since corrected no longer comes back while the form is sent
 - **06.08** · The eye button says for how long the password will be shown
 - **06.07** · A wrong present password no longer empties the new password you typed in settings
 - **06.05** · Pasting text with a line break is refused with a reason, and password fields are emptied when you leave the page

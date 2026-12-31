@@ -32,26 +32,29 @@ export function Form({
     const id = useId();
     const Heading = `h${level}` as const;
     const form = useRef<HTMLFormElement>(null);
-    /** Sent, and the person has not touched the form since. */
     const sent = useRef(false);
 
-    // When the answer marks a field as wrong, the first such field takes the focus.
+    // When the answer to this form marks fields as wrong, the first of them takes the focus. The
+    // event comes before the messages are on screen, so the field is looked for a frame later.
     useEffect(() => {
-        const node = form.current;
-        if (!node) return;
-        const observer = new MutationObserver(() => {
-            const wrong = sent.current && node.querySelector<HTMLElement>('[aria-invalid="true"]');
-            if (!wrong) return;
+        const refused = () => {
+            if (!sent.current) return;
             sent.current = false;
-            wrong.focus();
-        });
-        observer.observe(node, { subtree: true, childList: true, attributeFilter: ['aria-invalid'] });
+            window.requestAnimationFrame(() =>
+                form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+            );
+        };
+        const finished = () => {
+            sent.current = false;
+        };
+        document.addEventListener('inertia:error', refused);
+        document.addEventListener('inertia:finish', finished);
 
-        return () => observer.disconnect();
+        return () => {
+            document.removeEventListener('inertia:error', refused);
+            document.removeEventListener('inertia:finish', finished);
+        };
     }, []);
-    const untouched = () => {
-        sent.current = false;
-    };
 
     return (
         <>
@@ -68,8 +71,6 @@ export function Form({
             <form
                 {...props}
                 ref={form}
-                onPointerDownCapture={untouched}
-                onKeyDownCapture={untouched}
                 noValidate
                 aria-labelledby={id}
                 className={`form-stack ${className}`}

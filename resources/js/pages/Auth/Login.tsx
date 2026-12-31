@@ -42,7 +42,10 @@ export default function Login() {
                     autoComplete="current-password"
                     required
                     value={form.data.password}
-                    onChange={(value) => form.setData('password', value)}
+                    onChange={(value) => {
+                        form.setData('password', value);
+                        form.clearErrors('password');
+                    }}
                     error={form.errors.password}
                 />
                 <Checkbox

@@ -199,6 +199,7 @@ export default function Register({ closed, age, passwordPolicy, terms, marketing
                     onChange={(value) => {
                         edits.current += 1;
                         form.setData('password', value);
+                        form.clearErrors('password', 'password_confirmation');
                     }}
                     error={form.errors.password}
                 />
@@ -212,6 +213,7 @@ export default function Register({ closed, age, passwordPolicy, terms, marketing
                     onChange={(value) => {
                         edits.current += 1;
                         form.setData('password_confirmation', value);
+                        form.clearErrors('password_confirmation');
                     }}
                     error={form.errors.password_confirmation}
                 />

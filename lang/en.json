@@ -1082,7 +1082,6 @@
     "password.hide": "Hide password",
     "password.hint": "Spaces count, and capital and small letters differ.",
     "password.met": "Done:",
-    "password.mismatch": "The passwords do not match.",
     "password.over_limit": "The password is too long. Shorten it before you submit.",
     "password.requirements": "Password requirements",
     "password.rule_common": "Not a commonly used password (checked when you submit)",

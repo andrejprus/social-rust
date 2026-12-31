@@ -93,7 +93,10 @@ export default function ResetPassword({
                     policy={passwordPolicy}
                     login={form.data.email}
                     value={form.data.password}
-                    onChange={(value) => form.setData('password', value)}
+                    onChange={(value) => {
+                        form.setData('password', value);
+                        form.clearErrors('password', 'password_confirmation');
+                    }}
                     error={form.errors.password}
                 />
                 <PasswordField
@@ -103,7 +106,10 @@ export default function ResetPassword({
                     required
                     repeats={form.data.password}
                     value={form.data.password_confirmation}
-                    onChange={(value) => form.setData('password_confirmation', value)}
+                    onChange={(value) => {
+                        form.setData('password_confirmation', value);
+                        form.clearErrors('password_confirmation');
+                    }}
                     error={form.errors.password_confirmation}
                 />
                 <Button icon="key" busy={form.processing} disabled={form.data.token === ''} className="w-full">

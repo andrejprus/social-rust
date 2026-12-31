@@ -1,5 +1,6 @@
 /// What is asked of a new password. A value that cannot be read is `None`: new passwords are then
-/// refused until it is put right, while signing in goes on.
+/// refused until it is put right, while signing in goes on. Only the reveal time falls back to a
+/// default.
 pub struct PasswordsConfig {
     /// The fewest characters (Unicode scalar values).
     pub min_length: Option<usize>,

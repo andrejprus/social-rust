@@ -40,6 +40,8 @@ pub struct PasswordPolicy {
     pub reveal_seconds: u32,
 }
 
+const REVEAL_SECONDS: u32 = 10;
+
 /// Changed with the list of common passwords.
 const LIST_VERSION: &str = "2026-12-31";
 
@@ -55,7 +57,11 @@ pub fn policy() -> Option<PasswordPolicy> {
 
 fn build(config: &PasswordsConfig) -> Option<PasswordPolicy> {
     let (min_length, max_length, max_bytes) = (config.min_length?, config.max_length?, config.max_bytes?);
-    let reveal_seconds = config.reveal_seconds.filter(|seconds| *seconds > 0)?;
+    // An unusable time to show a password is no reason to refuse one.
+    let reveal_seconds = config
+        .reveal_seconds
+        .filter(|seconds| *seconds > 0)
+        .unwrap_or(REVEAL_SECONDS);
     let room = max_length.checked_mul(4)?;
     if min_length < LEAST_MIN_LENGTH || min_length > max_length || max_bytes < room || max_bytes > TRANSPORT_MAX_BYTES {
         return None;

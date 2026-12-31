@@ -229,7 +229,10 @@ export default function Sessions({ sessions }: { sessions: SessionView[] }) {
                     autoComplete="current-password"
                     required
                     value={others.data.password}
-                    onChange={(value) => others.setData('password', value)}
+                    onChange={(value) => {
+                        others.setData('password', value);
+                        others.clearErrors('password');
+                    }}
                     error={others.errors.password}
                 />
                 <Button icon="logout" variant="secondary" busy={others.processing}>

@@ -2710,7 +2710,6 @@
     "password.hint": "Tarpai skaičiuojami, didžiosios ir mažosios raidės skiriasi.",
     "password.incomplete_link": "Šis puslapis prarado slaptąją nuorodos dalį. Dar kartą atverkite nuorodą iš laiško arba paprašykite naujos.",
     "password.met": "Įvykdyta:",
-    "password.mismatch": "Slaptažodžiai nesutampa.",
     "password.over_limit": "Slaptažodis per ilgas. Prieš pateikdami jį sutrumpinkite.",
     "password.requirements": "Slaptažodžio reikalavimai",
     "password.reset_submit": "Nustatyti naują slaptažodį",

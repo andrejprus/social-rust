@@ -36,7 +36,10 @@ export default function ConfirmPassword({ needsCode = false, renewal = false }: 
                     required
                     autoFocus
                     value={form.data.password}
-                    onChange={(value) => form.setData('password', value)}
+                    onChange={(value) => {
+                        form.setData('password', value);
+                        form.clearErrors('password');
+                    }}
                     error={form.errors.password}
                 />
                 {needsCode && (

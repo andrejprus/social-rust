@@ -168,7 +168,10 @@ export default function Security({
                     autoComplete="current-password"
                     required
                     value={password.data.current_password}
-                    onChange={(value) => password.setData('current_password', value)}
+                    onChange={(value) => {
+                        password.setData('current_password', value);
+                        password.clearErrors('current_password');
+                    }}
                     error={password.errors.current_password}
                 />
                 <PasswordField
@@ -179,7 +182,10 @@ export default function Security({
                     policy={passwordPolicy}
                     login={[user.email, user.handle ?? '']}
                     value={password.data.password}
-                    onChange={(value) => password.setData('password', value)}
+                    onChange={(value) => {
+                        password.setData('password', value);
+                        password.clearErrors('password', 'password_confirmation');
+                    }}
                     error={password.errors.password}
                 />
                 <PasswordField
@@ -189,7 +195,10 @@ export default function Security({
                     required
                     repeats={password.data.password}
                     value={password.data.password_confirmation}
-                    onChange={(value) => password.setData('password_confirmation', value)}
+                    onChange={(value) => {
+                        password.setData('password_confirmation', value);
+                        password.clearErrors('password_confirmation');
+                    }}
                     error={password.errors.password_confirmation}
                 />
                 <Button icon="save" busy={password.processing}>
