@@ -81,8 +81,12 @@ fn owned(password: &Secret) -> String {
 
 fn check_bcrypt(password: &str, stored: &str, floor: u32) -> bool {
     let matches = bcrypt::verify(password, stored).unwrap_or(false);
-    if cost(stored).is_some_and(|cost| cost < floor) {
-        spend_bcrypt(password, floor);
+    // Only what is missing to one hash at the floor: a cost and each above it, up to the floor,
+    // add up to exactly that.
+    if let Some(cost) = cost(stored) {
+        for missing in cost..floor {
+            spend_bcrypt(password, missing);
+        }
     }
 
     // bcrypt reads no further than this, so a longer one would be taken for its beginning.

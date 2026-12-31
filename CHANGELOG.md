@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 06.39**
+**Current version 06.40**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.40** · With a raised password cost, a wrong password for an older account takes no longer than for an unknown name
 - **06.39** · A two-step sign-in begun just before an update keeps the browser remembered when that was asked for
 - **06.38** · No account is sent more than five confirmation emails within an hour, with at least a minute between them
 - **06.37** · An email the mail server refused, or that may already have left, is no longer sent again on its own
