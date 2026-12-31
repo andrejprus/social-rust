@@ -1,5 +1,6 @@
 //! Signing in: who is meant, how often it may be tried, and what follows.
 
+pub mod admission;
 pub mod flow;
 
 use std::net::IpAddr;
@@ -258,7 +259,7 @@ pub async fn check(
     };
     // Before anything is cleared: a limit that lifted for the right password only would say
     // which one it is.
-    if user.frozen().is_some() {
+    if admission::admit(&user).is_err() {
         return Ok(Err(refused("frozen")));
     }
     for key in [Some(&burst), Some(&typed), account_key.as_ref()].into_iter().flatten() {
@@ -281,7 +282,7 @@ pub async fn check(
 
     Ok(match renewed {
         None => Err(refused("changed_meanwhile")),
-        Some(user) if user.frozen().is_some() => Err(refused("frozen")),
+        Some(user) if admission::admit(&user).is_err() => Err(refused("frozen")),
         Some(user) => Ok(user),
     })
 }

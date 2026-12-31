@@ -74,6 +74,10 @@ pub struct DeviceSession {
     pub expires_at: Timestamp,
     pub revoked_at: Option<Timestamp>,
     pub revoked_reason: Option<String>,
+    /// The account's when the session began; a session of an older one is over.
+    #[serde(skip)]
+    #[default]
+    pub security_version: i64,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

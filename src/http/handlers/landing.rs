@@ -73,7 +73,7 @@ pub async fn complete(user: &User, request: &Request) -> laravel::Result<Redirec
     };
     // No choice noted, as for a challenge begun before the choice was kept, revokes nothing.
     let remember = request.session()?.pull::<bool>(REMEMBER_CHOICE).unwrap_or(true);
-    let session = sessions::start(user.id, &origin, remember).await?;
+    let session = sessions::start(user, &origin, remember).await?;
     request.session()?.put(sessions::KEY, session);
     request.session()?.forget(sessions::UNFINISHED);
 

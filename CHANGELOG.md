@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 06.96**
+**Current version 06.97**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.97** · Sessions that began before an account was barred or let back in are ended
 - **06.96** · The limit on a frozen account is no longer lifted by the right password, so it cannot be used to test passwords
 - **06.95** · Refreshing an expired log in page no longer says you were signed out
 - **06.94** · A request still running while you log in or out can no longer bring back the old session

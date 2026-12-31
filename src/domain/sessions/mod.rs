@@ -13,7 +13,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
 use crate::config::security::SecurityConfig;
-use crate::models::{DeviceSession, LoginDevice};
+use crate::models::{DeviceSession, LoginDevice, User};
 
 /// Where the session keeps the public id of its row.
 pub const KEY: &str = "device_session";
@@ -120,14 +120,15 @@ async fn is_full(user: u64) -> laravel::Result<bool> {
 }
 
 async fn create_row(
-    user: u64,
+    user: &User,
     origin: &Origin<'_>,
     expires_at: Timestamp,
     pending: bool,
 ) -> laravel::Result<DeviceSession> {
     create!(DeviceSession {
         public_id: laravel::str::random(ID_LENGTH),
-        user_id: user,
+        user_id: user.id,
+        security_version: user.security_version,
         device: origin.device,
         browser: agent::browser(origin.user_agent),
         os: agent::os(origin.user_agent),
@@ -152,8 +153,9 @@ async fn known(user: u64, device: &str) -> laravel::Result<Option<LoginDevice>> 
 /// A row for a sign-in by password. One browser has one session, so what it had before ends.
 /// Only a sign-in that asks to be remembered lets this browser stay signed in; any other takes
 /// that back.
-pub async fn start(user: u64, origin: &Origin<'_>, remember: bool) -> laravel::Result<String> {
+pub async fn start(account: &User, origin: &Origin<'_>, remember: bool) -> laravel::Result<String> {
     db::transaction(async |_| {
+        let user = account.id;
         let signed_in = now();
         update!(
             LoginDevice::query()
@@ -177,7 +179,7 @@ pub async fn start(user: u64, origin: &Origin<'_>, remember: bool) -> laravel::R
 
         let pending = is_full(user).await?;
 
-        Ok(create_row(user, origin, absolute_from(signed_in), pending)
+        Ok(create_row(account, origin, absolute_from(signed_in), pending)
             .await?
             .public_id)
     })
@@ -189,8 +191,9 @@ pub async fn start(user: u64, origin: &Origin<'_>, remember: bool) -> laravel::R
 ///
 /// Requests sent together each restore a session of their own and only one cookie survives, so
 /// they share the row instead of replacing each other's.
-pub async fn resume(user: u64, origin: &Origin<'_>) -> laravel::Result<Option<String>> {
+pub async fn resume(account: &User, origin: &Origin<'_>) -> laravel::Result<Option<String>> {
     db::transaction(async |_| {
+        let user = account.id;
         let Some(mut device) = known(user, origin.device).await? else {
             return Ok(None);
         };
@@ -222,7 +225,7 @@ pub async fn resume(user: u64, origin: &Origin<'_>) -> laravel::Result<Option<St
 
         let pending = is_full(user).await?;
 
-        Ok(Some(create_row(user, origin, expires_at, pending).await?.public_id))
+        Ok(Some(create_row(account, origin, expires_at, pending).await?.public_id))
     })
     .await
 }
@@ -237,8 +240,8 @@ pub enum Entry {
 }
 
 /// Looks the session up and notes its use.
-pub async fn enter(user: u64, public_id: &str, remembered: bool) -> laravel::Result<Entry> {
-    let Some(mut row) = find(user, public_id).await? else {
+pub async fn enter(account: &User, public_id: &str, remembered: bool) -> laravel::Result<Entry> {
+    let Some(mut row) = find(account.id, public_id).await? else {
         return Ok(Entry::Ended);
     };
     if let Some(reason) = row.revoked_reason.as_deref() {
@@ -246,6 +249,11 @@ pub async fn enter(user: u64, public_id: &str, remembered: bool) -> laravel::Res
             .iter()
             .any(|expired| expired.as_str() == reason);
         return Ok(if ran_out { Entry::Lapsed } else { Entry::Ended });
+    }
+    // Made before the account was barred or let back in.
+    if row.security_version != account.security_version {
+        end(row.id, Reason::Frozen).await?;
+        return Ok(Entry::Ended);
     }
     let lapsed = if row.expires_at <= now() {
         Some(Reason::ExpiredAbsolute)

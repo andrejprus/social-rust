@@ -126,7 +126,7 @@ async fn registered(user: &User, request: &Request, by_cookie: bool) -> laravel:
                 ip: request.ip(),
                 remembered,
             };
-            let Some(id) = sessions::resume(user.id, &origin).await? else {
+            let Some(id) = sessions::resume(user, &origin).await? else {
                 return Ok(Some(Entry::Ended));
             };
             session.put(sessions::KEY, &id);
@@ -134,7 +134,7 @@ async fn registered(user: &User, request: &Request, by_cookie: bool) -> laravel:
         }
     };
 
-    sessions::enter(user.id, &id, remembered).await.map(Some)
+    sessions::enter(user, &id, remembered).await.map(Some)
 }
 
 /// Signs this browser out of a session that is over.

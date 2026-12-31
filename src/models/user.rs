@@ -57,6 +57,10 @@ pub struct User {
     pub frozen_until: Option<Timestamp>,
     /// Sign-in works; only what the account is entered with cannot be changed.
     pub credentials_frozen_until: Option<Timestamp>,
+    /// Raised when the account is barred or let back in; what was given out before is refused.
+    #[serde(skip)]
+    #[default]
+    pub security_version: i64,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -76,6 +80,9 @@ impl Hooks for User {
     }
 
     async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
+        if changes.has(User::frozen_until) {
+            self.security_version += 1;
+        }
         if changes.has(User::email) {
             let key = normalize_email(&self.email);
             if key != self.email_key {
