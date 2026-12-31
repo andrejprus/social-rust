@@ -293,12 +293,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.79**
+**Current version 06.80**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.80** · Resetting the password of a never confirmed account no longer keeps a wish for news somebody else may have left there
 - **06.79** · Correcting a mistyped address is limited, so that it cannot be used to check who has an account
 - **06.78** · The log in button on the page of an expired confirmation link works however long the page was open
 - **06.77** · Messages after opening a confirmation letter show again where they belong, such as a mistyped password at log in

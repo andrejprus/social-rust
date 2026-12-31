@@ -14,6 +14,7 @@ use laravel::{db, lang, str};
 
 use crate::config::accounts::AccountsConfig;
 use crate::domain::passwords::{Secret, hashing};
+use crate::domain::registration::newsletter;
 use crate::domain::security::{self, SecurityEvent};
 use crate::domain::sessions::{self, Reason};
 use crate::domain::{credentials, passwords};
@@ -239,11 +240,15 @@ pub async fn complete(
             return Err(invalid_link());
         }
         let mut user = User::find_or_fail(user.id).await?;
-        // A second step set up on an address nobody had shown to be theirs may be someone
-        // else's; the link proves whose the mailbox is.
-        if user.email_verified_at.is_none() && user.two_factor.is_some() {
-            update!(User::query().filter(User::id.eq(user.id)) { two_factor: None }).await?;
-            user.two_factor = None;
+        // What was set up on an address nobody had shown to be theirs may be someone else's
+        // doing; the link proves whose the mailbox is. A second step would lock the owner out,
+        // and news asked for would be taken for the owner's consent at confirmation.
+        if user.email_verified_at.is_none() {
+            newsletter::cancel(user.id).await?;
+            if user.two_factor.is_some() {
+                update!(User::query().filter(User::id.eq(user.id)) { two_factor: None }).await?;
+                user.two_factor = None;
+            }
         }
         // The handle may have changed while the hash was made; refusing here leaves the link usable.
         if passwords::matches_account(password.as_str(), &user).await? {
