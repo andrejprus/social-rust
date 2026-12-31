@@ -238,7 +238,13 @@ pub async fn complete(
         if stored != 1 {
             return Err(invalid_link());
         }
-        let user = User::find_or_fail(user.id).await?;
+        let mut user = User::find_or_fail(user.id).await?;
+        // A second step set up on an address nobody had shown to be theirs may be someone
+        // else's; the link proves whose the mailbox is.
+        if user.email_verified_at.is_none() && user.two_factor.is_some() {
+            update!(User::query().filter(User::id.eq(user.id)) { two_factor: None }).await?;
+            user.two_factor = None;
+        }
         // The handle may have changed while the hash was made; refusing here leaves the link usable.
         if passwords::matches_account(password.as_str(), &user).await? {
             invalid!(password => lang::get!("password.same_as_login"));

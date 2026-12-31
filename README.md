@@ -289,12 +289,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.44**
+**Current version 06.45**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.45** · Resetting the password of an account whose address was never confirmed turns off a second step that may have been set up by someone else
 - **06.44** · Tabbing out of the repeated password raises the mismatch note again
 - **06.43** · Looking up an address and comparing authors or sets no longer fail when pressed before the page has finished loading
 - **06.42** · Changing the password, ending other sessions, deleting the account and the privacy check can no longer be sent before the page has finished loading
