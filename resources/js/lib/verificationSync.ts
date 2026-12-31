@@ -49,7 +49,8 @@ export function useVerificationSync(active: boolean) {
             setStale(true);
         };
         router.reload({
-            only: ['verification', 'user'],
+            // Nothing but the masked state: the shared account props carry the address in full.
+            only: ['verification'],
             headers: { ...BACKGROUND, [SIGNED_IN]: '1' },
             preserveErrors: true,
             onSuccess: () => {

@@ -289,12 +289,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.70**
+**Current version 06.72**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.72** · Refreshing the confirmation screen no longer brings the full email address with it
+- **06.71** · Help on a missing email no longer points to a contact page that has no way to reach anyone
 - **06.70** · Search engines are asked not to list the email confirmation screens
 - **06.69** · The help for a missing confirmation email no longer repeats the link for correcting the address
 - **06.68** · The cleanup of unconfirmed registrations looks only at deadlines stored with them, reports before removing and goes on past a failure

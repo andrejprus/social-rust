@@ -1,8 +1,6 @@
-import { Link } from '@inertiajs/react';
 import { useId, useState } from 'react';
 
 import { useT } from '../lib/i18n';
-import { AppIcon } from './AppIcon';
 import { Button } from './ui';
 
 /** What every confirmation email comes from and leads to. */
@@ -42,12 +40,6 @@ export function VerificationHelp({ sender, address, owner }: { sender: Sender; a
                     <li>{t('verify.help_domain', { domain: sender.domain })}</li>
                     <li>{t(owner ? 'verify.help_next' : 'verify.help_next_guest')}</li>
                 </ol>
-                <p>
-                    <Link href="/contact" className="link">
-                        <AppIcon name="mail" />
-                        {t('verify.help_contact')}
-                    </Link>
-                </p>
             </div>
         </div>
     );
