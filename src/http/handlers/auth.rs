@@ -130,6 +130,8 @@ pub async fn show_register(
                 "minimum": rule.minimum,
                 "latest": rule.latest_birth_date(rule.today()).to_string(),
                 "version": rule.version(),
+                "zone": rule.zone_name,
+                "leapDay": if rule.leap_day_is_march_first { "march" } else { "february" },
             })),
             "passwordPolicy" => POLICY,
         },

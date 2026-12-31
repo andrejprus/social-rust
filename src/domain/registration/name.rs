@@ -25,10 +25,10 @@ pub enum NameError {
 impl NameError {
     pub fn message(self) -> String {
         match self {
-            Self::Required => laravel::lang::get!("registration.name_required"),
-            Self::LineBreak => laravel::lang::get!("registration.name_line_break"),
-            Self::Invisible => laravel::lang::get!("registration.name_invisible"),
-            Self::Control => laravel::lang::get!("registration.name_control"),
+            Self::Required => laravel::lang::get!("display_name.required"),
+            Self::LineBreak => laravel::lang::get!("display_name.line_break"),
+            Self::Invisible => laravel::lang::get!("display_name.invisible"),
+            Self::Control => laravel::lang::get!("display_name.control"),
             Self::TooLong => laravel::lang::get!("validation_rule.too_long", max = NAME_CHARACTERS),
         }
     }

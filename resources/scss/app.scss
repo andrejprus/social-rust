@@ -311,7 +311,7 @@
     }
 
     .control-button {
-        @apply flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted hover:bg-sunken hover:text-ink disabled:cursor-default disabled:opacity-40;
+        @apply flex h-11 w-[min(2.75rem,14vw)] shrink-0 cursor-pointer items-center justify-center rounded-control text-muted hover:bg-sunken hover:text-ink disabled:cursor-default disabled:opacity-40;
     }
 
     .check {
@@ -1524,7 +1524,7 @@
     }
 
     .guest-brand {
-        @apply flex flex-col items-center gap-3 text-center lg:items-start lg:text-left;
+        @apply flex min-w-0 flex-col items-center gap-3 text-center wrap-anywhere lg:items-start lg:text-left;
     }
 
     .guest-wordmark {
@@ -1554,7 +1554,7 @@
     }
 
     .guest-actions {
-        @apply order-last flex w-full gap-2 sm:order-none sm:ml-auto sm:w-auto;
+        @apply order-last flex w-full flex-wrap gap-2 sm:order-none sm:ml-auto sm:w-auto;
     }
 
     .guest-action {
@@ -1563,7 +1563,7 @@
 
     /* Beside the account buttons from 40rem; alone at the end of the first row below it. */
     .guest-theme {
-        @apply ml-auto flex;
+        @apply ml-auto flex min-w-0 flex-wrap justify-end;
     }
 
     .guest-actions + .guest-theme {
@@ -1619,7 +1619,7 @@
     }
 
     .footer-link {
-        @apply flex min-h-11 items-center gap-2 rounded-control text-sm text-muted hover:text-ink hover:underline aria-[current=page]:font-bold aria-[current=page]:text-ink;
+        @apply flex min-h-11 min-w-0 items-center gap-2 rounded-control text-sm wrap-anywhere text-muted hover:text-ink hover:underline aria-[current=page]:font-bold aria-[current=page]:text-ink;
     }
 
     .footer-base {

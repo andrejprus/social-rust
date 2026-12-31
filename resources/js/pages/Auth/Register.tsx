@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { Form } from '../../components/Form';
 import { DatePicker } from '../../components/DatePicker';
 import { Checkbox } from '../../components/Choice';
+import { Dialog } from '../../components/Dialog';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
 import { Button, ErrorText, Field } from '../../components/ui';
 import { AppIcon } from '../../components/AppIcon';
+import { trimName } from '../../lib/displayName';
 import { suggestEmail } from '../../lib/emailTypo';
 import { useT } from '../../lib/i18n';
 import { useRetranslatedErrors } from '../../lib/retranslate';
@@ -18,7 +20,7 @@ export default function Register({
     passwordPolicy,
 }: {
     closed: string | null;
-    age: { minimum: number; latest: string; version: string } | null;
+    age: { minimum: number; latest: string; version: string; zone: string; leapDay: 'march' | 'february' } | null;
     passwordPolicy: PasswordPolicy;
 }) {
     const t = useT();
@@ -36,7 +38,8 @@ export default function Register({
     useRetranslatedErrors(form.errors, form.setError);
     // Offered for the address as it was left, and gone as soon as it is edited.
     const meant = leftEmail === form.data.email ? suggestEmail(leftEmail) : null;
-    const name = form.data.display_name.trim();
+    const name = trimName(form.data.display_name);
+    const [aboutAge, setAboutAge] = useState(false);
     const refused = (form.errors as Record<string, string | undefined>).registration;
 
     if (closed || !age) {
@@ -79,26 +82,35 @@ export default function Register({
                     label={t('field.display_name')}
                     name="display_name"
                     icon="user"
-                    autoComplete="name"
+                    autoComplete="nickname"
                     required
+                    hint={t('auth.name_hint')}
                     value={form.data.display_name}
                     onChange={(event) => form.setData('display_name', event.target.value)}
+                    // Only once the field is left: rewriting it while typing moves the cursor.
+                    onBlur={() => name !== form.data.display_name && form.setData('display_name', name)}
                     error={form.errors.display_name}
                 />
-                <p className="muted">{t('auth.name_hint')}</p>
-                {name && (
-                    <p className="muted break-words" aria-live="polite">
-                        {t('auth.friends_see', { name })}
+                <div className="flex items-center gap-3">
+                    <span className="avatar">
+                        <AppIcon name="user" />
+                    </span>
+                    <p className="min-w-0 wrap-anywhere">
+                        {name ? <bdi dir="auto">{name}</bdi> : <span className="muted">{t('auth.name_example')}</span>}
                     </p>
-                )}
+                </div>
                 <Field
                     label={t('field.email')}
                     name="email"
                     onBlur={() => setLeftEmail(form.data.email)}
                     icon="mail"
                     type="email"
-                    autoComplete="username"
+                    inputMode="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     required
+                    hint={t('auth.email_purpose')}
                     value={form.data.email}
                     onChange={(event) => form.setData('email', event.target.value)}
                     error={form.errors.email}
@@ -131,16 +143,21 @@ export default function Register({
                     onChange={(value) => form.setData('password_confirmation', value)}
                     error={form.errors.password_confirmation}
                 />
-                <p className="muted">{t('auth.age_rule', { age: age.minimum })}</p>
                 <DatePicker
                     icon="birthday"
                     label={t('field.birth_date')}
                     name="birth_date"
                     autoComplete="bday"
+                    hint={`${t('registration.age.minimum', { age: age.minimum })} ${t('registration.age.purpose')}`}
                     value={form.data.birth_date}
                     onChange={(value) => form.setData('birth_date', value)}
                     error={form.errors.birth_date}
                 />
+                <p>
+                    <Button type="button" variant="link" icon="about" onClick={() => setAboutAge(true)}>
+                        {t('registration.age.details')}
+                    </Button>
+                </p>
                 <div>
                     <Checkbox
                         label={t('auth.accept_terms')}
@@ -170,6 +187,11 @@ export default function Register({
                     {t('auth.create_account')}
                 </Button>
             </Form>
+            <Dialog open={aboutAge} title={t('registration.age.details')} onClose={() => setAboutAge(false)}>
+                <p>{t('registration.age.minimum', { age: age.minimum })}</p>
+                <p>{t('registration.age.counted', { zone: age.zone })}</p>
+                <p>{t(age.leapDay === 'march' ? 'registration.age.leap_march' : 'registration.age.leap_february')}</p>
+            </Dialog>
             <p className="text-center">
                 <Link href="/login" className="link">
                     <AppIcon name="login" />

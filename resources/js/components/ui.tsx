@@ -14,7 +14,7 @@ import { clearControl } from '../lib/control';
 import { useLatched } from '../lib/loading';
 import type { User } from '../types';
 import { AppIcon, type IconName } from './AppIcon';
-import { ClearButton, errorId, FieldShell } from './FieldShell';
+import { ClearButton, describedBy, errorId, FieldShell } from './FieldShell';
 import { Spinner } from './Loading';
 
 export { ErrorText } from './FieldShell';
@@ -84,15 +84,16 @@ export function Field({
     error,
     hideLabel = false,
     icon,
+    hint,
     onInput,
     ...props
-}: InputHTMLAttributes<HTMLInputElement> & TextProps) {
+}: InputHTMLAttributes<HTMLInputElement> & TextProps & { hint?: ReactNode }) {
     const id = useId();
     const input = useRef<HTMLInputElement>(null);
     const [filled, setTyped] = useFilled(props.value, props.defaultValue);
 
     return (
-        <FieldShell id={id} label={label} error={error} hideLabel={hideLabel}>
+        <FieldShell id={id} label={label} error={error} hideLabel={hideLabel} hint={hint}>
             <div className="control">
                 <AppIcon name={icon} className="control-icon" />
                 <input
@@ -101,7 +102,7 @@ export function Field({
                     className="input"
                     placeholder={hideLabel ? label : undefined}
                     aria-invalid={error ? true : undefined}
-                    aria-describedby={error ? errorId(id) : undefined}
+                    aria-describedby={describedBy(id, hint, error)}
                     onInput={(event) => {
                         setTyped(event.currentTarget.value);
                         onInput?.(event);

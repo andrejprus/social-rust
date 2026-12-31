@@ -216,12 +216,6 @@
     "audience.members": "Nariai",
     "audience.only_me": "Tik aš",
     "auth.accept_terms": "Sutinku su paslaugų teikimo sąlygomis ir privatumo politika",
-    "auth.age_rule": {
-        "one": "Norint užsiregistruoti, turi būti suėję bent :age metai.",
-        "few": "Norint užsiregistruoti, turi būti suėję bent :age metai.",
-        "many": "Norint užsiregistruoti, turi būti suėję bent :age metų.",
-        "other": "Norint užsiregistruoti, turi būti suėję bent :age metų."
-    },
     "auth.back_to_login": "Grįžti į prisijungimą",
     "auth.check_email": "Patikrinkite el. paštą",
     "auth.check_email_again": "Prisijunkite, kad išsiųstumėte dar kartą arba pataisytumėte adresą",
@@ -230,7 +224,6 @@
     "auth.create_account": "Sukurti paskyrą",
     "auth.email_did_you_mean": "Gal turėjote omenyje :email?",
     "auth.forgot_password": "Pamiršote slaptažodį?",
-    "auth.friends_see": "Draugai jus matys taip: :name",
     "auth.frozen": "Ši paskyra laikinai įšaldyta iki :until. Ji neištrinta.",
     "auth.have_account": "Jau turite paskyrą? Prisijunkite",
     "auth.login": "Prisijungti",
@@ -4167,10 +4160,10 @@
     "language.choose": "Pasirinkti kalbą",
     "language.unavailable": "Šios kalbos šiuo metu nepavyksta įkelti.",
     "attribute.display_name": "vardas",
-    "registration.name_required": "Įveskite vardą.",
-    "registration.name_line_break": "Vardas turi tilpti vienoje eilutėje.",
-    "registration.name_invisible": "Įrašykite į vardą bent vieną matomą ženklą.",
-    "registration.name_control": "Varde yra paslėptų valdymo ženklų. Įveskite jį iš naujo.",
+    "display_name.required": "Įveskite vardą.",
+    "display_name.line_break": "Vardas turi tilpti vienoje eilutėje.",
+    "display_name.invisible": "Įrašykite į vardą bent vieną matomą ženklą.",
+    "display_name.control": "Varde yra paslėptų valdymo ženklų. Įveskite jį iš naujo.",
     "registration.email_required": "Įveskite el. pašto adresą.",
     "registration.email_format": "Įrašykite adresą tokiu pavidalu: name@example.org.",
     "registration.email_unsupported": "Mūsų paštas negali pasiekti tokio adreso. Nurodykite adresą lotyniškomis raidėmis, be kabučių ir skliaustų.",
@@ -4185,5 +4178,18 @@
     "registration.repeated_field": "Šis laukas atsiųstas du kartus. Išsiųskite formą dar kartą.",
     "field.display_name": "Vardas",
     "auth.name_hint": "Taip jus matys kiti. Galima bet kuria kalba, pavardė neprivaloma.",
-    "registration.closed": "Registracija šiuo metu uždaryta."
+    "registration.closed": "Registracija šiuo metu uždaryta.",
+    "registration.age.minimum": {
+        "one": "Registruotis galima nuo :age metų.",
+        "few": "Registruotis galima nuo :age metų.",
+        "many": "Registruotis galima nuo :age metų.",
+        "other": "Registruotis galima nuo :age metų."
+    },
+    "registration.age.purpose": "Gimimo datos prašome amžiui patikrinti. Kiti jos nemato, kol patys nenusprendžiate ją rodyti.",
+    "registration.age.details": "Kaip skaičiuojamas amžius",
+    "registration.age.counted": "Amžius skaičiuojamas pilnais metais registracijos dieną pagal :zone laiko juostos kalendorių.",
+    "registration.age.leap_march": "Gimėte vasario 29 d.? Metais, kuriais tokios dienos nėra, metais vyresni tampate kovo 1 d.",
+    "registration.age.leap_february": "Gimėte vasario 29 d.? Metais, kuriais tokios dienos nėra, metais vyresni tampate vasario 28 d.",
+    "auth.name_example": "Čia bus rodomas jūsų vardas",
+    "auth.email_purpose": "Reikalingas prisijungti, paskyrai patvirtinti ir prieigai atkurti. Kiti jo jūsų profilyje nemato."
 }

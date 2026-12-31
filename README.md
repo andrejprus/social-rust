@@ -275,12 +275,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.79**
+**Current version 05.81**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **05.81** · Entry screens fit a phone with large text
+- **05.80** · Sign-up shows how your name will look, says what the email address is for and explains how the age is counted
 - **05.79** · Sign-up can be closed with a reason, and its screens are never cached or listed by search engines
 - **05.78** · Email addresses and dates of birth are checked more exactly, and each address belongs to one account however its domain is written
 - **05.77** · Sign-up asks for one name in any language, a surname being optional, and gender is asked in the questionnaire instead

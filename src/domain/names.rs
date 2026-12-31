@@ -114,7 +114,7 @@ impl ValidationRule for NoControls {
                     .chars()
                     .any(|c| c.is_control() || matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')) =>
             {
-                Err(field.reject(laravel::lang::get!("registration.name_control")))
+                Err(field.reject(laravel::lang::get!("display_name.control")))
             }
             _ => Ok(()),
         }

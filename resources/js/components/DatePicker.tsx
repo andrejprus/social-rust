@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { clearControl, useDismiss } from '../lib/control';
 import { maskDate, padDate, parseDate, today } from '../lib/date';
 import { useT } from '../lib/i18n';
 import { AppIcon, type IconName } from './AppIcon';
 import { Calendar } from './Calendar';
-import { ClearButton, errorId, FieldShell } from './FieldShell';
+import { ClearButton, describedBy, FieldShell } from './FieldShell';
 import { IconButton } from './IconButton';
 
 /**
@@ -23,6 +23,7 @@ export function DatePicker({
     min = '1900-01-01',
     max,
     disabled = false,
+    hint,
 }: {
     label: string;
     icon: IconName;
@@ -35,6 +36,7 @@ export function DatePicker({
     /** The visitor's today when left out. */
     max?: string;
     disabled?: boolean;
+    hint?: ReactNode;
 }) {
     const t = useT();
     const id = useId();
@@ -76,7 +78,7 @@ export function DatePicker({
     const message = error ?? (left && value !== '' ? problem(value) : undefined);
 
     return (
-        <FieldShell id={id} label={label} error={message}>
+        <FieldShell id={id} label={label} error={message} hint={hint}>
             <div
                 className="popup-anchor"
                 ref={root}
@@ -103,7 +105,7 @@ export function DatePicker({
                         disabled={disabled}
                         value={value}
                         aria-invalid={message ? true : undefined}
-                        aria-describedby={message ? errorId(id) : undefined}
+                        aria-describedby={describedBy(id, hint, message)}
                         onChange={(event) => {
                             const text = event.target.value;
                             // Deleting must not bring a dash straight back.

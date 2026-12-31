@@ -5,6 +5,11 @@ import { AppIcon } from './AppIcon';
 import { IconButton } from './IconButton';
 
 export const errorId = (id: string) => `${id}-error`;
+export const hintId = (id: string) => `${id}-hint`;
+
+/** What `aria-describedby` of a control names: its hint, then what is wrong with it. */
+export const describedBy = (id: string, hint: ReactNode, error?: string) =>
+    [hint && hintId(id), error && errorId(id)].filter(Boolean).join(' ') || undefined;
 
 export function ErrorText({ id, children }: { id?: string; children?: string }) {
     return children ? (
@@ -21,12 +26,15 @@ export function FieldShell({
     label,
     error,
     hideLabel = false,
+    hint,
     children,
 }: {
     id: string;
     label: string;
     error?: string;
     hideLabel?: boolean;
+    /** What to know before typing, read out with the control. */
+    hint?: ReactNode;
     children: ReactNode;
 }) {
     return (
@@ -34,6 +42,11 @@ export function FieldShell({
             <label id={`${id}-label`} htmlFor={id} className={hideLabel ? 'sr-only' : 'label'}>
                 {label}
             </label>
+            {hint && (
+                <p id={hintId(id)} className="muted">
+                    {hint}
+                </p>
+            )}
             {children}
             <ErrorText id={errorId(id)}>{error}</ErrorText>
         </div>
