@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 07.01**
+**Current version 07.04**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **07.04** · A name nobody has now waits the same as a real one
+- **07.03** · A pause for too many tries counts down on the log in form and never sends anything by itself
+- **07.02** · Wrong passwords are counted per account across email and handle, and a completed log in clears the count
 - **07.01** · Confirming your address gives your session a new identifier
 - **07.00** · Two tabs logging in to different accounts at the same moment now let only one of them in
 - **06.99** · Staying signed in starts once the email address is confirmed

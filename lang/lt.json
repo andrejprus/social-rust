@@ -4307,5 +4307,7 @@
     "auth.login.temporary_unavailable": "Šiuo metu prisijungti nepavyksta. Įvesti duomenys čia niekuo dėti. Bandykite po akimirkos.",
     "auth.login.still_checking": "Šis prisijungimas dar tikrinamas. Prieš bandydami dar kartą, palaukite.",
     "auth.login.form_expired": "Forma buvo atverta per ilgai arba jau išsiųsta. Įveskite slaptažodį ir prisijunkite dar kartą.",
-    "password.unavailable": "Šiuo metu slaptažodžių patikrinti negalima. Bandykite po akimirkos."
+    "password.unavailable": "Šiuo metu slaptažodžių patikrinti negalima. Bandykite po akimirkos.",
+    "auth.login_paused": "Prisijungimas trumpam pristabdytas. Mygtukas vėl veiks, kai laukimas baigsis.",
+    "auth.login_resumed": "Dabar vėl galite prisijungti."
 }

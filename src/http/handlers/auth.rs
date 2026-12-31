@@ -12,6 +12,7 @@ use crate::domain::email_verification;
 use crate::domain::legal;
 use crate::domain::login::completion::{self, Denied, Pending, Proof};
 use crate::domain::login::flow::{self, Claim, Outcome};
+use crate::domain::login::limits;
 use crate::domain::login::{self as sign_in, LoginIdentifier};
 use crate::domain::notifications::push;
 use crate::domain::passwords::{self, Confirmation, ExistingPassword, NewPassword, Secret, hashing};
@@ -32,6 +33,16 @@ use crate::models::User;
 const ADDRESS_ATTEMPTS_PER_HOUR: u32 = 5;
 /// Where the framework keeps a second factor that was asked for and not yet given.
 const TWO_FACTOR_CHALLENGE: &str = "auth.two_factor_challenge";
+/// Flashed with a refusal for coming too often: when the next sending may be made.
+const PAUSED_UNTIL: &str = "login_paused_until";
+
+/// The pause still to be waited out, counted when the page is made so that the way to it is not.
+fn pause(session: &Session) -> Option<serde_json::Value> {
+    let until = session.get::<i64>(PAUSED_UNTIL)?;
+    let seconds = until - laravel::now().timestamp().as_second();
+
+    (seconds > 0).then(|| json!({ "until": until, "seconds": seconds }))
+}
 
 #[laravel::input]
 #[validate(anyone)]
@@ -97,6 +108,7 @@ pub async fn show_login(inertia: Inertia, session: Session) -> laravel::Result<R
         "verifying" => verifying,
         "rememberDays" => sign_in::remember_days(),
         "attempt" => flow::selector(&session)?,
+        "pause" => pause(&session),
     }))
 }
 
@@ -110,6 +122,7 @@ pub async fn root(auth: Auth<User>, inertia: Inertia, session: Session) -> larav
     Ok(sign_in_page(props! {
         "rememberDays" => sign_in::remember_days(),
         "attempt" => flow::selector(&session)?,
+        "pause" => pause(&session),
     }))
 }
 
@@ -203,7 +216,12 @@ fn answer(request: &Request, outcome: &Outcome) -> Response {
     if !wants_json(request) {
         let mut errors = InvalidInput::new();
         errors.add("credentials", message);
-        return Redirect::back().with_errors(&errors).status(303).into_response();
+        let mut back = Redirect::back().with_errors(&errors).status(303);
+        if let Outcome::Throttled { seconds } = outcome {
+            let until = laravel::now().timestamp().as_second() + i64::try_from(*seconds).unwrap_or(0);
+            back = back.with(PAUSED_UNTIL, until);
+        }
+        return back.into_response();
     }
     let mut body = json!({ "code": code, "message": message });
     let response = match outcome {
@@ -238,12 +256,12 @@ async fn sign_in_with(
     remember: bool,
     attempt: &str,
 ) -> laravel::Result<Checked> {
-    let device = request.cookie(sign_in::DEVICE_COOKIE);
-    let user = match sign_in::check(&identifier, &form.password, request.ip(), device.as_deref()).await? {
+    let user = match sign_in::check(&identifier, &form.password, request.ip(), attempt).await? {
         Ok(user) => user,
         Err(sign_in::Refusal::Credentials) => return Ok(Checked::Settled(Outcome::Refused)),
+        // Nothing was looked at, so the same sending may be made again after the wait.
         Err(sign_in::Refusal::Throttled { seconds }) => {
-            return Ok(Checked::Settled(Outcome::Throttled { seconds }));
+            return Ok(Checked::Undecided(Outcome::Throttled { seconds }));
         }
     };
     // Another request with this session is signing somebody in.
@@ -274,7 +292,8 @@ async fn sign_in_with(
         security_version: user.security_version,
         remember,
         new_hash: hashing::upgrade_of(&user, &form.password).await,
-        device,
+        series_mark: Some(limits::mark(&user).await?),
+        device: request.cookie(sign_in::DEVICE_COOKIE),
         user_agent: request.header("user-agent"),
         ip: request.ip(),
     })
@@ -301,6 +320,15 @@ async fn sign_in_with(
 pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Response> {
     if let Some(user) = auth.user().await? {
         return already_signed_in(&request, &user).await;
+    }
+    // First, so that every sending counts against where it comes from, a refused one too.
+    match sign_in::admit(request.ip()).await {
+        Ok(Ok(())) => {}
+        Ok(Err(seconds)) => return Ok(answer(&request, &Outcome::Throttled { seconds })),
+        Err(error) => {
+            tracing::error!(%error, "sign-in limits could not be asked");
+            return Ok(answer(&request, &Outcome::Unavailable));
+        }
     }
     let remember = remember_choice(&request)?;
     let form: Login = request.validate().await?;

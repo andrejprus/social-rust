@@ -49,6 +49,8 @@ Locally, mail goes unencrypted to the server on `SMTP_HOST` and `SMTP_PORT`. For
 
 One field takes the email address or the current handle, the other the password; a leading `@`, spaces around the text and capitals in a handle or in the domain of an address do not matter. “Remember me” lasts 30 days at the longest (less where `SESSION_ABSOLUTE_HOURS` is shorter) and the form says what that means on a shared computer. A sign-in form sent from a tab that was left open while another tab signed in changes nothing and says so.
 
+Three counters protect the form, each a sliding window of 15 minutes: every sending from one network (`LOGIN_SOURCE_LIMIT`, 50), every try of one typed address or handle whoever sends it (`LOGIN_INPUT_LIMIT`, 20, and at most 5 a minute from one network), and the wrong passwords of one account, by address and handle together (`LOGIN_FAILURE_LIMIT`, 10). The first two answer with a pause and the time left, which the form counts down without sending anything by itself; the third is never announced. A completed sign-in, the second factor included, ends the account's run of failures. Each counter has its own `_MINUTES` setting.
+
 A wrong pair, an unknown name, a frozen account and a full limit on an account all get the same answer; only the log says which, and never with what was typed. Each copy of the form can be sent once: a second delivery of it is told how the first went, a form older than two hours or from another session is refused, and a failure of the application itself is answered as temporary, never as a wrong password. A request that was still running when the browser signed in or out cannot put the old session cookie back. A program that asks for JSON gets `invalid_credentials` (422), `login_throttled` (429 with `Retry-After`), `challenge_required`, `signed_in` with `next_path` (200) or `temporary_unavailable` (503). `POST /login/cancel` gives up a sign-in that is waiting for its second factor.
 
 A sign-in by password or second factor is stored in one transaction: the record of the sign-in (`login_events`), the browser and the session row, after the account is read again. A failure leaves nothing signed in, and one sending of the form lets in once. Staying signed in is offered to accounts whose address is confirmed. Where two tabs send two accounts at the same moment, one of them gets in.
@@ -297,12 +299,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 07.01**
+**Current version 07.04**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **07.04** · A name nobody has now waits the same as a real one
+- **07.03** · A pause for too many tries counts down on the log in form and never sends anything by itself
+- **07.02** · Wrong passwords are counted per account across email and handle, and a completed log in clears the count
 - **07.01** · Confirming your address gives your session a new identifier
 - **07.00** · Two tabs logging in to different accounts at the same moment now let only one of them in
 - **06.99** · Staying signed in starts once the email address is confirmed

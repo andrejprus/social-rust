@@ -4187,5 +4187,7 @@
     "auth.login.temporary_unavailable": "Logging in is not possible right now. Nothing is wrong with what you typed. Try again in a moment.",
     "auth.login.still_checking": "This log in is still being checked. Wait a moment before trying again.",
     "auth.login.form_expired": "This form was open too long or had already been sent. Enter your password and log in again.",
-    "password.unavailable": "Passwords cannot be checked just now. Try again in a moment."
+    "password.unavailable": "Passwords cannot be checked just now. Try again in a moment.",
+    "auth.login_paused": "Logging in is paused for a moment. The button works again when the wait is over.",
+    "auth.login_resumed": "You can log in again now."
 }

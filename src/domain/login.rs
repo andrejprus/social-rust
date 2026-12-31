@@ -3,16 +3,17 @@
 pub mod admission;
 pub mod completion;
 pub mod flow;
+pub mod limits;
 
 use std::net::IpAddr;
 
 use laravel::model::{create, update};
-use laravel::rate_limit::{self, Limit};
-use laravel::time::{Timestamp, ToSpan};
+use laravel::time::Timestamp;
 use laravel::{db, lang, mail};
-use laravel_cache::rate_limit::{Bucket, TooManyAttempts};
+use laravel_cache::rate_limit::TooManyAttempts;
 
 use crate::config::security::SecurityConfig;
+use crate::domain::login::limits::Series;
 use crate::domain::notifications::{self, About, Kind};
 use crate::domain::passwords::Secret;
 use crate::domain::passwords::hashing;
@@ -21,15 +22,12 @@ use crate::domain::{handles, profiles};
 use crate::mail::new_device::NewDeviceEmail;
 use crate::models::{LoginDevice, SecurityNotice, User};
 
-/// Attempts within `WINDOW_MINUTES`, both on one typed name from one network, which is said out
-/// loud, and on one account, which is not: one count there for each browser the owner has signed
-/// in from, and one shared by everyone else.
+/// Wrong passwords of one account within a window, unless configured otherwise.
 pub const ACCOUNT_LIMIT: u32 = 10;
-/// Attempts from one network, on any accounts, within `WINDOW_MINUTES`.
+/// Tries of one typed name within a window, unless configured otherwise.
+pub const INPUT_LIMIT: u32 = 20;
+/// Sendings from one network, on any accounts, within a window, unless configured otherwise.
 pub const SOURCE_LIMIT: u32 = 50;
-/// Attempts on one typed name from one network within a minute.
-const BURST_LIMIT: u32 = 5;
-const WINDOW_MINUTES: i32 = 15;
 
 /// How long a browser that asked to be remembered can stay signed in.
 pub const REMEMBER_DAYS: u32 = 30;
@@ -175,94 +173,48 @@ pub fn wait(refused: &TooManyAttempts) -> u64 {
         .max(1)
 }
 
-/// Gives back what an attempt took that was never decided, because something of ours failed.
-async fn give_back(taken: &[Bucket]) {
-    for bucket in taken {
-        // The failure that brought us here is the one to report.
-        let _ = bucket.give_back().await;
-    }
+/// Counts one sending of the form from where it comes, before anything else is done with it.
+/// `Err` holds the seconds to wait.
+pub async fn admit(source: IpAddr) -> laravel::Result<Result<(), u64>> {
+    limits::admit_source(&network(source)).await
 }
 
 /// Checks the credentials without signing anyone in. A frozen account is refused like a wrong
-/// password: its own words would confirm the password. `device` is what the browser's device
-/// cookie holds.
+/// password: its own words would confirm the password. `attempt` is what this sending is known
+/// by.
 ///
-/// A visible pause follows only from what was typed and where it came from. The limit on an
-/// account answers like a wrong password, after the same work: said out loud, it would show that
-/// an address and a handle belong together. The one on the network stays counted whatever
-/// happens; the others are given back when the check itself fails.
+/// A visible pause follows only from what was typed and where it came from. The run of failures
+/// of an account answers like a wrong password, after the same work: said out loud, it would show
+/// that an address and a handle belong together.
 pub async fn check(
     identifier: &LoginIdentifier,
     password: &Secret,
     source: IpAddr,
-    device: Option<&str>,
+    attempt: &str,
 ) -> laravel::Result<Result<User, Refusal>> {
-    let window = |max| Limit::per(max, WINDOW_MINUTES.minutes());
-    let source = network(source);
-    if let Err(refused) = rate_limit::attempt(&format!("login-source:{source}"), window(SOURCE_LIMIT)).await? {
-        return Ok(Err(Refusal::Throttled {
-            seconds: wait(&refused),
-        }));
-    }
-
-    let name = identifier.key().to_owned();
-    let account = identifier.find().await?;
-    // A browser that has signed in to the account before counts apart, so that strangers cannot
-    // use up the owner's allowance.
-    let known = match (&account, device) {
-        (Some(user), Some(device)) if is_known(user, device).await? => Some(device),
-        _ => None,
+    let typed = match limits::admit_input(identifier, &network(source)).await? {
+        Ok(typed) => typed,
+        Err(seconds) => return Ok(Err(Refusal::Throttled { seconds })),
     };
-    let who = known.map_or_else(|| name.clone(), |device| format!("{name}|{device}"));
-    let burst = format!("login-minute:{who}|{source}");
-    let typed = format!("login-input:{who}|{source}");
-    let account_key = account.as_ref().map(|user| match known {
-        Some(device) => format!("login-device:{}:{device}", user.id),
-        None => format!("login-account:{}", user.id),
-    });
-
-    let mut taken = Vec::new();
-    for (key, limit) in [
-        (&burst, Limit::per_minute(BURST_LIMIT)),
-        (&typed, window(ACCOUNT_LIMIT)),
-    ] {
-        match Bucket::new(key, limit).attempt().await? {
-            Ok((_, bucket)) => taken.push(bucket),
-            Err(refused) => {
-                return Ok(Err(Refusal::Throttled {
-                    seconds: wait(&refused),
-                }));
-            }
-        }
-    }
-    let mut open = true;
-    if let Some(key) = &account_key {
-        match Bucket::new(key, window(ACCOUNT_LIMIT)).attempt().await? {
-            Ok((_, bucket)) => taken.push(bucket),
-            Err(_) => open = false,
-        }
-    }
-
-    // An unknown name and a closed account are still checked, so that they take as long as a
-    // wrong password.
-    let matches = match hashing::verify(password, account.as_ref().map(|user| &user.password)).await {
-        Ok(matches) => matches,
+    let checked = check_password(identifier, password, attempt).await;
+    let checked = match checked {
+        Ok(checked) => checked,
         Err(error) => {
-            give_back(&taken).await;
+            // The failure that brought us here is the one to report.
+            let _ = typed.give_back().await;
             return Err(error);
         }
     };
-    let Some(user) = account.filter(|_| matches && open) else {
-        return Ok(Err(refused(if open { "no_match" } else { "account_limit" })));
+    let user = match checked {
+        Ok(user) => user,
+        Err(reason) => return Ok(Err(refused(reason))),
     };
     // Before anything is cleared: a limit that lifted for the right password only would say
     // which one it is.
     if admission::admit(&user).is_err() {
         return Ok(Err(refused("frozen")));
     }
-    for key in [Some(&burst), Some(&typed), account_key.as_ref()].into_iter().flatten() {
-        rate_limit::clear(key).await?;
-    }
+    typed.end_burst().await?;
 
     // The account is read again: a reset that finished while the password was being checked
     // must not be let in with the old one. A new hash may be the same password written again,
@@ -278,6 +230,40 @@ pub async fn check(
         Some(user) if admission::admit(&user).is_err() => Err(refused("frozen")),
         Some(user) => Ok(user),
     })
+}
+
+/// The password against the account that goes by the name, within its run of failures. `Err`
+/// holds the reason for the log.
+async fn check_password(
+    identifier: &LoginIdentifier,
+    password: &Secret,
+    attempt: &str,
+) -> laravel::Result<Result<User, &'static str>> {
+    let account = identifier.find().await?;
+    let series = Series::of(account.as_ref(), identifier).await?;
+    if !series.hold(attempt).await? {
+        // The same work as a wrong password, and no look at the account's.
+        hashing::verify(password, None).await?;
+        return Ok(Err("account_limit"));
+    }
+    // An unknown name is still checked, so that it takes as long as a wrong password.
+    let matches = match hashing::verify(password, account.as_ref().map(|user| &user.password)).await {
+        Ok(matches) => matches,
+        Err(error) => {
+            let _ = series.release(attempt).await;
+            return Err(error);
+        }
+    };
+    let Some(user) = account.filter(|_| matches) else {
+        series.fail(attempt).await?;
+        return Ok(Err("no_match"));
+    };
+    // A check that outlived its place says nothing any more.
+    if !series.release(attempt).await? {
+        return Err(laravel::abort_with(503, "a password check took too long"));
+    }
+
+    Ok(Ok(user))
 }
 
 /// The last sign-in of an account, which never goes back.

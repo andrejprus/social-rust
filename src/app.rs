@@ -20,10 +20,10 @@ use crate::config::passwords::PasswordsConfig;
 use crate::config::posts::PostsConfig;
 use crate::config::reaction_sets::ReactionSetsConfig;
 use crate::config::registration::RegistrationConfig;
-use crate::config::security::SecurityConfig;
+use crate::config::security::{LoginWindow, SecurityConfig};
 use crate::config::ssr::SsrConfig;
 use crate::config::verification::VerificationConfig;
-use crate::domain::login::REMEMBER_DAYS;
+use crate::domain::login::{ACCOUNT_LIMIT, INPUT_LIMIT, REMEMBER_DAYS, SOURCE_LIMIT};
 use crate::http::middleware::stale_session::keep_newer_cookie;
 use crate::http::middleware::{HandleInertiaRequests, guard_sessions, localize, refresh_own_choices};
 use crate::mail::smtp::{SmtpConfig, SmtpTransport};
@@ -169,6 +169,18 @@ pub fn configure() -> ApplicationBuilder {
                 email_change_hours: env.get("EMAIL_CHANGE_HOURS").unwrap_or(24),
                 code_minutes: env.get("CODE_MINUTES").unwrap_or(30),
                 email_revert_days: env.get("EMAIL_REVERT_DAYS").unwrap_or(7),
+                login_source: LoginWindow {
+                    tries: env.get("LOGIN_SOURCE_LIMIT").unwrap_or(SOURCE_LIMIT),
+                    minutes: env.get("LOGIN_SOURCE_MINUTES").unwrap_or(15),
+                },
+                login_input: LoginWindow {
+                    tries: env.get("LOGIN_INPUT_LIMIT").unwrap_or(INPUT_LIMIT),
+                    minutes: env.get("LOGIN_INPUT_MINUTES").unwrap_or(15),
+                },
+                login_failures: LoginWindow {
+                    tries: env.get("LOGIN_FAILURE_LIMIT").unwrap_or(ACCOUNT_LIMIT),
+                    minutes: env.get("LOGIN_FAILURE_MINUTES").unwrap_or(15),
+                },
             });
             config.set(SsrConfig {
                 url: env

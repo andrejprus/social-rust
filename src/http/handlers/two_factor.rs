@@ -9,6 +9,7 @@ use serde_json::json;
 use crate::domain::login as sign_in;
 use crate::domain::login::admission;
 use crate::domain::login::completion::{self, Completed, Denied, Pending, Proof};
+use crate::domain::login::limits;
 use crate::domain::notifications::push;
 use crate::domain::passwords::hashing;
 use crate::domain::security::{self, SecurityEvent};
@@ -106,6 +107,8 @@ async fn second_step(
         security_version: pending.security_version,
         remember: pending.remember,
         new_hash: None,
+        // The failures of the password before it are forgiven only now that the code was right.
+        series_mark: Some(limits::mark(&user).await?),
         device: request.cookie(sign_in::DEVICE_COOKIE),
         user_agent: request.header("user-agent"),
         ip: request.ip(),

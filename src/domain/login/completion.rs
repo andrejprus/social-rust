@@ -44,6 +44,8 @@ pub struct Proof<'a> {
     pub remember: bool,
     /// The password in the form it should be stored in from now on.
     pub new_hash: Option<PasswordHash>,
+    /// What the failures before this sign-in are forgiven up to.
+    pub series_mark: Option<i64>,
     /// What the browser's device cookie holds.
     pub device: Option<String>,
     pub user_agent: Option<&'a str>,
@@ -141,6 +143,7 @@ async fn write(proof: &Proof<'_>, device: &str) -> laravel::Result<Result<Comple
         kind: "password",
         scope: scope.as_str(),
         identifier_kind: proof.identifier.map(|identifier| identifier.kind().to_owned()),
+        series_mark: proof.series_mark,
     })
     .await?;
     let rehashed = match &proof.new_hash {

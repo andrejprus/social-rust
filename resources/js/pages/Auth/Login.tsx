@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { AppIcon } from '../../components/AppIcon';
 import { Checkbox } from '../../components/Choice';
 import { Form } from '../../components/Form';
+import { LoginPause, usePause, type Pause } from '../../components/LoginPause';
 import { PasswordField, clearSecrets } from '../../components/PasswordField';
 import { Button, buttonClass, ErrorText, Field } from '../../components/ui';
 import { useAction } from '../../lib/action';
@@ -24,19 +25,23 @@ interface Props {
     rememberDays: number;
     /** What lets this copy of the form be sent once. */
     attempt: string;
+    /** Set after too many sendings. */
+    pause?: Pause | null;
 }
 
-export default function Login({ verifying, rememberDays, attempt }: Props) {
+export default function Login({ verifying, rememberDays, attempt, pause }: Props) {
     const t = useT();
     const action = useAction();
     const form = useForm({ email: '', password: '', remember: false });
     const formId = useId();
     const warningId = useId();
+    const pauseId = useId();
+    const left = usePause(pause);
     const remember = useRef<HTMLInputElement>(null);
     const latest = useRef(form);
     useDesktopFocus('email');
-    // Said of the pair, so it is filed under a name no field has.
-    const refusal = (form.errors as { credentials?: string }).credentials;
+    // Said of the pair, so it is filed under a name no field has. A pause says it itself.
+    const refusal = pause ? undefined : (form.errors as { credentials?: string }).credentials;
     const edited = (field: 'email' | 'password') => form.clearErrors(field, 'credentials' as typeof field);
 
     useEffect(() => {
@@ -95,12 +100,15 @@ export default function Login({ verifying, rememberDays, attempt }: Props) {
                 intro={<p className="muted">{t('auth.login_intro')}</p>}
                 action="/login"
                 onSubmit={() => {
+                    // Never by itself when the wait ends, and not before it does.
+                    if (left > 0) return;
                     // Read at the moment of sending: each answer brings the form a new one.
                     form.transform((data) => ({ ...data, attempt }));
                     form.post('/login', { onFinish: () => clearSecrets(form, 'password') });
                 }}
             >
                 {refusal && <ErrorText>{refusal}</ErrorText>}
+                {pause && <LoginPause key={pause.until} id={pauseId} left={left} />}
                 <Field
                     label={t('field.login')}
                     hint={t('auth.login_hint')}
@@ -176,7 +184,13 @@ export default function Login({ verifying, rememberDays, attempt }: Props) {
                         </div>
                     )}
                 </div>
-                <Button icon="login" busy={form.processing} className="w-full">
+                <Button
+                    icon="login"
+                    busy={form.processing}
+                    disabled={left > 0}
+                    aria-describedby={left > 0 ? pauseId : undefined}
+                    className="w-full"
+                >
                     {t('auth.login')}
                 </Button>
             </Form>
