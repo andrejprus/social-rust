@@ -1,0 +1,65 @@
+//! Argon2id records: which of them are checked at all, and the work itself, which is kept off the
+//! threads that serve requests and is done only a few at a time.
+
+use std::sync::LazyLock;
+use std::thread;
+use std::time::Duration;
+
+pub use argon2::password_hash::phc::PasswordHash as Record;
+use argon2::{Argon2, Params, PasswordVerifier};
+use tokio::sync::Semaphore;
+use tokio::task;
+
+/// The costliest record that is checked, so that a stored one cannot make the server spend more.
+const MAX_MEMORY_KIB: u32 = 64 * 1024;
+const MAX_PASSES: u32 = 5;
+const MAX_LANES: u32 = 4;
+
+/// How long one check or hash waits for its turn before the request is given up on.
+const MAX_WAIT: Duration = Duration::from_secs(20);
+
+/// Each one holds its memory while it runs.
+static SLOTS: LazyLock<Semaphore> =
+    LazyLock::new(|| Semaphore::new(thread::available_parallelism().map_or(2, |cores| cores.get().min(4))));
+
+/// The record in `stored`, if it is Argon2id of the current version within the costs above.
+pub fn record(stored: &str) -> Option<Record> {
+    let record = Record::new(stored).ok()?;
+    if record.algorithm.as_str() != "argon2id" || record.version != Some(19) {
+        return None;
+    }
+    let params = Params::try_from(&record).ok()?;
+    let affordable = params.m_cost() <= MAX_MEMORY_KIB && params.t_cost() <= MAX_PASSES && params.p_cost() <= MAX_LANES;
+
+    (affordable && record.salt.is_some() && record.hash.is_some()).then_some(record)
+}
+
+/// Whether `password` opens `record`, by the costs written in the record.
+pub async fn check(password: String, record: Record) -> laravel::Result<bool> {
+    run(move || Argon2::default().verify_password(password.as_bytes(), &record).is_ok()).await
+}
+
+/// Takes the time of a check at today's costs, for where there is no record to check against.
+pub async fn spend(password: String) -> laravel::Result<()> {
+    run(move || {
+        let mut unused = [0; Params::DEFAULT_OUTPUT_LEN];
+        // Only the time matters.
+        let _ = Argon2::default().hash_password_into(password.as_bytes(), &[0; 16], &mut unused);
+    })
+    .await
+}
+
+async fn run<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> laravel::Result<T> {
+    let Ok(slot) = tokio::time::timeout(MAX_WAIT, SLOTS.acquire()).await else {
+        return Err(laravel::abort_with(503, "Passwords cannot be checked just now."));
+    };
+    let slot = slot?;
+    // The slot goes with the work, which carries on when the request that asked for it is dropped.
+    let done = task::spawn_blocking(move || {
+        let _slot = slot;
+        work()
+    })
+    .await?;
+
+    Ok(done)
+}

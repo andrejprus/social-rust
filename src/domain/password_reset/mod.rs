@@ -200,7 +200,7 @@ pub async fn complete(
         return Err(invalid_link());
     };
     // Only for someone who holds a valid token, so this answers no guesses.
-    if hashing::verify(password, Some(&user.password)).await {
+    if hashing::verify(password, Some(&user.password)).await? {
         invalid!(password => lang::get!("password.same_as_current"));
     }
     if passwords::matches_account(password.as_str(), &user).await? {

@@ -159,7 +159,7 @@ pub async fn check(
     }
 
     // An unknown name is still checked, so that it takes as long as a wrong password.
-    let matches = hashing::verify(password, account.as_ref().map(|user| &user.password)).await;
+    let matches = hashing::verify(password, account.as_ref().map(|user| &user.password)).await?;
     let Some(user) = account.filter(|_| matches) else {
         return Ok(Err(Refusal::Credentials));
     };

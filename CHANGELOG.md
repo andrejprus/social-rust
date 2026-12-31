@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 05.97**
+**Current version 05.98**
 
 ## 2026-12-31
 
 ### Security
 
+- **05.98** · Passwords kept in the Argon2id form can now be checked, ahead of storing them that way
 - **05.97** · A password of spaces counts as typed, a line break is named as the problem, and no password is sent before you submit the form
 - **05.96** · Logging in and confirming no longer take a longer text that only begins like your password
 - **05.95** · The password change form checks your present password before it says anything about the new one, and tries of the present password are limited

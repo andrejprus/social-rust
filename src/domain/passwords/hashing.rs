@@ -10,22 +10,63 @@ use laravel::{lang, time::ToSpan};
 
 use crate::domain::notifications::push;
 use crate::domain::password_reset;
-use crate::domain::passwords::Secret;
+use crate::domain::passwords::{Secret, argon};
 use crate::domain::sessions::{self, Reason};
 use crate::models::User;
 
 /// Tries of one account's present password within a minute.
 const PRESENT_TRIES: u32 = 5;
 
+/// What a stored hash turns out to be. Every other text opens nothing and is left as it is.
+enum Stored {
+    Bcrypt,
+    Argon(Box<argon::Record>),
+    Unreadable,
+}
+
+/// A bcrypt hash of more work than this, or than the configured cost, is not checked.
+const MAX_BCRYPT_COST: u32 = 16;
+
+fn read(stored: &PasswordHash) -> Stored {
+    if let Some(record) = argon::record(stored.as_str()) {
+        return Stored::Argon(Box::new(record));
+    }
+    match cost(stored.as_str()) {
+        Some(cost) if cost <= MAX_BCRYPT_COST.max(laravel::config().hashing.rounds) => Stored::Bcrypt,
+        _ => Stored::Unreadable,
+    }
+}
+
 /// Whether the password opens the account that holds `stored`. A check against nothing, or against
-/// a hash made more cheaply than today's, takes as long as one against a current hash.
-pub async fn verify(password: &Secret, stored: Option<&PasswordHash>) -> bool {
-    let Some(stored) = stored else {
-        spend(password).await;
-        return false;
-    };
+/// either form of hash, does the same work, so that the time taken tells nothing about the account.
+/// An error means that it could not be found out, not that the password is wrong.
+pub async fn verify(password: &Secret, stored: Option<&PasswordHash>) -> laravel::Result<bool> {
+    let record = stored.map(read);
+    if matches!(record, Some(Stored::Unreadable)) {
+        tracing::warn!("a stored password hash cannot be checked");
+    }
+    match (record, stored) {
+        (Some(Stored::Bcrypt), Some(stored)) => {
+            let (matches, spent) = tokio::join!(check_bcrypt(password, stored), argon::spend(owned(password)));
+            spent.map(|()| matches)
+        }
+        (Some(Stored::Argon(record)), _) => {
+            tokio::join!(spend_bcrypt(password), argon::check(owned(password), *record)).1
+        }
+        _ => {
+            let spent = tokio::join!(spend_bcrypt(password), argon::spend(owned(password))).1;
+            spent.map(|()| false)
+        }
+    }
+}
+
+fn owned(password: &Secret) -> String {
+    password.as_str().to_owned()
+}
+
+async fn check_bcrypt(password: &Secret, stored: &PasswordHash) -> bool {
     let matches = if needs_upgrade(stored) {
-        tokio::join!(hash::check(password, stored), spend(password)).0
+        tokio::join!(hash::check(password, stored), spend_bcrypt(password)).0
     } else {
         hash::check(password, stored).await
     };
@@ -34,7 +75,7 @@ pub async fn verify(password: &Secret, stored: Option<&PasswordHash>) -> bool {
     matches && password.as_str().len() <= MAX_PASSWORD_BYTES
 }
 
-async fn spend(password: &Secret) {
+async fn spend_bcrypt(password: &Secret) {
     let mut end = password.as_str().len().min(MAX_PASSWORD_BYTES);
     while !password.as_str().is_char_boundary(end) {
         end -= 1;
@@ -71,7 +112,7 @@ pub async fn verify_present(user: &User, password: &Secret) -> laravel::Result<O
     if let Err(refused) = rate_limit::attempt(&key, Limit::per(PRESENT_TRIES, 1.minutes())).await? {
         return Ok(Some(Refused::Wait(refused.retry_after().as_secs().max(1))));
     }
-    if !verify(password, Some(&user.password)).await {
+    if !verify(password, Some(&user.password)).await? {
         return Ok(Some(Refused::Wrong));
     }
     rate_limit::clear(&key).await?;
@@ -120,7 +161,7 @@ pub async fn renew(user: User, password: &Secret, keep: Keep<'_>) -> laravel::Re
         return Ok(None);
     };
     let expected = written.as_ref().unwrap_or(&user.password);
-    if fresh.password != *expected && !verify(password, Some(&fresh.password)).await {
+    if fresh.password != *expected && !verify(password, Some(&fresh.password)).await? {
         return Ok(None);
     }
 

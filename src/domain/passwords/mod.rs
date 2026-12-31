@@ -1,6 +1,7 @@
 //! What a new password must satisfy. Signing in never applies these rules, so older passwords keep
 //! working.
 
+mod argon;
 pub mod hashing;
 mod secret;
 
