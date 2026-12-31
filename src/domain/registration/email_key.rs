@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use laravel::db::{self, col};
 use laravel::model::update;
 
 use super::normalize_email;
@@ -10,21 +11,33 @@ use crate::models::User;
 
 const BATCH: u64 = 200;
 
+/// The IDs and addresses of accounts, read by name: a migration runs this while the table does
+/// not have the later columns of the model yet.
+async fn addresses(after: u64, keyless: bool) -> laravel::Result<Vec<(i64, String)>> {
+    let mut query = db::table("users")
+        .select(["id", "email"])
+        .filter(col("id").gt(after))
+        .order_by(col("id"))
+        .limit(BATCH);
+    if keyless {
+        query = query.filter(col("email_key").eq(""));
+    }
+
+    query.get().await
+}
+
 /// The accounts that would share a key, by their IDs only: no address leaves the database.
 pub async fn email_key_collisions() -> laravel::Result<Vec<Vec<u64>>> {
     let mut keys: BTreeMap<String, Vec<u64>> = BTreeMap::new();
     let mut after = 0;
     loop {
-        let users = User::query()
-            .filter(User::id.gt(after))
-            .order_by(User::id)
-            .limit(BATCH)
-            .get()
-            .await?;
-        let Some(last) = users.iter().last() else { break };
-        after = last.id;
-        for user in users.iter() {
-            keys.entry(normalize_email(&user.email)).or_default().push(user.id);
+        let users = addresses(after, false).await?;
+        let Some((last, _)) = users.last() else { break };
+        after = u64::try_from(*last)?;
+        for (id, email) in &users {
+            keys.entry(normalize_email(email))
+                .or_default()
+                .push(u64::try_from(*id)?);
         }
     }
 
@@ -44,27 +57,23 @@ pub async fn backfill_email_keys() -> laravel::Result<u64> {
 
     let mut written = 0;
     loop {
-        let users = User::query()
-            .filter(User::email_key.eq(""))
-            .order_by(User::id)
-            .limit(BATCH)
-            .get()
-            .await?;
+        let users = addresses(0, true).await?;
         if users.is_empty() {
             return Ok(written);
         }
-        for user in users.iter() {
-            let key = normalize_email(&user.email);
-            if key != user.email {
+        for (id, email) in users {
+            let id = u64::try_from(id)?;
+            let key = normalize_email(&email);
+            if key != email {
                 update!(
-                    EmailVerification::query().filter(EmailVerification::user_id.eq(user.id)) {
+                    EmailVerification::query().filter(EmailVerification::user_id.eq(id)) {
                         email: &key,
                     }
                 )
                 .await?;
             }
             written += update!(
-                User::query().filter(User::id.eq(user.id)) {
+                User::query().filter(User::id.eq(id)) {
                     email: &key,
                     email_key: &key,
                 }

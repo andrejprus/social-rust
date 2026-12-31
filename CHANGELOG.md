@@ -1,8 +1,14 @@
 # Changelog
 
-**Current version 06.45**
+**Current version 06.46**
 
 ## 2026-12-31
+
+### Setup
+
+- **06.46** · Setting up a new database, or bringing an old one up to date, no longer stops at the address keys
+- **05.88** · Running the demo data again leaves the passwords of existing demo accounts as they are
+- **05.68** · The example settings list how long a changed email address can be disputed
 
 ### Authentication
 
@@ -95,11 +101,6 @@
 - **05.91** · A browser with cookies turned off is told why the form cannot be sent
 - **05.90** · When the form cannot be shown, a button tries again
 - **05.89** · The repeated password is compared after you leave that field, not while you are still typing it
-
-### Setup
-
-- **05.88** · Running the demo data again leaves the passwords of existing demo accounts as they are
-- **05.68** · The example settings list how long a changed email address can be disputed
 
 ### Localization
 
