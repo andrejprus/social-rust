@@ -1,33 +1,26 @@
-import { Link, router, useForm } from '@inertiajs/react';
-import { useEffect, useId, useState } from 'react';
+import { Link, router } from '@inertiajs/react';
 
 import { AppIcon, type IconName } from '../../components/AppIcon';
-import { ThrottleNotice } from '../../components/ThrottleNotice';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
+import { VerificationResend } from '../../components/VerificationResend';
 import { useAction } from '../../lib/action';
 import { useT, type Key } from '../../lib/i18n';
 import { useQuietPoll } from '../../lib/poll';
-import { throttle } from '../../lib/throttle';
 import { inGuest } from '../../layouts/frames';
 
 export interface Verification {
-    state: 'waiting' | 'expired' | 'confirmed' | 'preview' | 'invalid' | 'mismatch';
+    state: 'waiting' | 'expired' | 'confirmed';
     email: string;
     resendIn: number;
     failed: boolean;
-    token?: string;
-    link?: string;
 }
 
 export const POLL_MS = 5000;
 
 const screens: Record<Verification['state'], { icon: IconName; title: Key; text: Key }> = {
     waiting: { icon: 'mail-check', title: 'verify.title', text: 'verify.text' },
-    preview: { icon: 'mail-check', title: 'verify.title', text: 'verify.preview_text' },
     expired: { icon: 'joined', title: 'verify.expired_title', text: 'verify.expired_text' },
     confirmed: { icon: 'success', title: 'verify.confirmed_title', text: 'verify.confirmed_text' },
-    invalid: { icon: 'error', title: 'verify.invalid_title', text: 'verify.invalid_text' },
-    mismatch: { icon: 'error', title: 'verify.mismatch_title', text: 'verify.mismatch_text' },
 };
 
 function LogoutButton() {
@@ -47,69 +40,14 @@ function LogoutButton() {
     );
 }
 
-function Resend({ wait }: { wait: number }) {
-    const t = useT();
-    const form = useForm({});
-    const [seconds, setSeconds] = useState(wait);
-
-    useEffect(() => setSeconds(wait), [wait]);
-    useEffect(() => {
-        if (seconds <= 0) return;
-        const timer = window.setTimeout(() => setSeconds(seconds - 1), 1000);
-
-        return () => window.clearTimeout(timer);
-    }, [seconds]);
-    const id = useId();
-    const submit = () => {
-        throttle.sending(id);
-        form.post('/email/resend');
-    };
-
-    return (
-        <div>
-            <Button
-                type="button"
-                onClick={submit}
-                icon="send"
-                busy={form.processing}
-                disabled={seconds > 0}
-                className="w-full"
-            >
-                {seconds > 0 ? t('verify.resend_in', { seconds }) : t('verify.resend')}
-            </Button>
-            <ThrottleNotice id={id} />
-        </div>
-    );
-}
-
-function Confirm({ token }: { token: string }) {
-    const t = useT();
-    const form = useForm({ token });
-    const submit = () => form.post('/email/confirm');
-
-    return (
-        <div>
-            <Button type="button" onClick={submit} icon="check" busy={form.processing} className="w-full">
-                {t('verify.confirm')}
-            </Button>
-            <ErrorText>{form.errors.token}</ErrorText>
-        </div>
-    );
-}
-
 export default function VerifyEmail({ verification }: { verification: Verification }) {
     const t = useT();
-    const { state, email, resendIn, failed, token, link } = verification;
+    const { state, email, resendIn, failed } = verification;
     const screen = screens[state];
-    const unconfirmed = state === 'waiting' || state === 'expired';
+    const unconfirmed = state !== 'confirmed';
 
     // Notices a confirmation made in another tab or on another device.
     useQuietPoll(POLL_MS, { only: ['verification', 'user'] }, unconfirmed);
-
-    // Signing out first makes the link ask for a login and then open for its owner.
-    const action = useAction();
-    const switchAccount = () =>
-        router.post('/logout', {}, action.track('switch', { onSuccess: () => router.visit(link!) }));
 
     return (
         <>
@@ -122,27 +60,19 @@ export default function VerifyEmail({ verification }: { verification: Verificati
             {unconfirmed && failed && <ErrorText>{t('verify.failed')}</ErrorText>}
             {state === 'waiting' && <p className="muted">{t('verify.check_spam')}</p>}
 
-            {state === 'preview' && <Confirm token={token!} />}
-            {(unconfirmed || state === 'invalid') && <Resend wait={resendIn} />}
-            {state === 'mismatch' && (
-                <Button type="button" className="w-full" busy={action.running !== null} onClick={switchAccount}>
-                    {t('verify.switch')}
-                </Button>
-            )}
-            {(state === 'confirmed' || state === 'mismatch') && (
-                <Link href="/" className={`${buttonClass(state === 'confirmed' ? 'primary' : 'secondary')} w-full`}>
+            {unconfirmed && <VerificationResend wait={resendIn} />}
+            {!unconfirmed && (
+                <Link href="/" className={`${buttonClass('primary')} w-full`}>
                     {t('verify.continue')}
                 </Link>
             )}
 
-            {state !== 'confirmed' && (
+            {unconfirmed && (
                 <div className="flex flex-wrap justify-between gap-2">
-                    {state !== 'mismatch' && (
-                        <Link href="/settings/security" className="link">
-                            <AppIcon name="edit" />
-                            {t('verify.change_email')}
-                        </Link>
-                    )}
+                    <Link href="/settings/security" className="link">
+                        <AppIcon name="edit" />
+                        {t('verify.change_email')}
+                    </Link>
                     <LogoutButton />
                 </div>
             )}

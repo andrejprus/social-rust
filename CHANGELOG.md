@@ -1,11 +1,16 @@
 # Changelog
 
-**Current version 06.49**
+**Current version 06.54**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.54** · Confirming twice, from two browsers or two emails at once, confirms the address once
+- **06.53** · An expired, changed, replaced or already used confirmation link says which it is and what to do
+- **06.52** · Opened under another account, a confirmation link offers to switch without showing whose it is
+- **06.51** · Opened signed out, a confirmation link offers to sign in and brings you back to confirm
+- **06.50** · A confirmation link opens a page whose address carries nothing of the link, and confirms only when you press the button
 - **06.49** · The confirmation email is sent wholly in one language
 - **06.48** · The confirmation email has a readable plain text version with the link on its own line, and a larger button
 - **06.47** · The confirmation email says until when to confirm, to the second and in your time zone, and where the link leads

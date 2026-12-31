@@ -373,6 +373,12 @@ pub async fn unfinished(user: &User) -> laravel::Result<Option<Unfinished>> {
 }
 
 /// Whether the path is one of the emailed links that complete the first step.
+/// Whether `path` is the signed link of a letter itself, which is never kept to return to.
+pub fn is_entry_link(path: &str) -> bool {
+    path.strip_prefix("/email/verify/")
+        .is_some_and(|rest| rest.contains('/'))
+}
+
 pub fn is_verification_link(path: &str) -> bool {
     VERIFICATION_LINKS.iter().any(|prefix| path.starts_with(prefix))
 }

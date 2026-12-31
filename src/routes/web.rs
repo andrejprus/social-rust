@@ -19,7 +19,7 @@ use crate::http::handlers::{
     post_link_cards, post_mentions, post_polls, post_schedule, posts, presence, privacy, privacy_check,
     privacy_exceptions, privacy_posts, privacy_reach, profile, profile_background, promotions, push, reaction_items,
     reaction_sets, reaction_settings, reactions, recovery, session_extension, session_limit, sessions, starter_sets,
-    thread_follows, thread_settings, two_factor, verification, welcome,
+    thread_follows, thread_settings, two_factor, verification, verification_link, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -42,6 +42,7 @@ pub fn routes(route: &mut Router) {
     // Open to the signed in too: a link that silently led elsewhere would look broken.
     route.get("/reset-password/{token}", passwords::show_reset_password);
     route.group(invited);
+    route.group(confirmation_links);
     route
         .post("/register/locale", locale::store)
         .middleware(Throttle::per_minute(30).bucket("locale"));
@@ -65,6 +66,21 @@ pub fn routes(route: &mut Router) {
         .group(members);
 
     route.fallback(async || laravel::abort(404));
+}
+
+/// Where a confirmation letter leads, signed in or not. Opening any of it changes nothing about
+/// an account.
+fn confirmation_links(route: &mut Router) {
+    route.get("/email/verify/preview", verification_link::preview);
+    route
+        .get("/email/verify/{id}/{hash}", verification_link::entry)
+        .middleware(Throttle::per_minute(20).bucket("verification-preview"));
+    route
+        .post("/email/verify/sign-in", verification_link::sign_in_first)
+        .middleware(Throttle::per_minute(20).bucket("verification-sign-in"));
+    route
+        .post("/email/verify/cancel", verification_link::cancel)
+        .middleware(Throttle::per_minute(20).bucket("verification-cancel"));
 }
 
 /// Addresses that moved. Each leads to its present form, whose own guard decides who gets in.
@@ -121,8 +137,8 @@ fn signed_in(route: &mut Router) {
         .post("/email/resend", verification::resend)
         .middleware(Throttle::per_minute(6).bucket("verification-resend"));
     route
-        .get("/email/verify/{id}/{hash}", verification::preview)
-        .middleware(Throttle::per_minute(20).bucket("verification-preview"));
+        .post("/email/switch-account", verification_link::switch)
+        .middleware(Throttle::per_minute(10).bucket("verification-switch"));
     route
         .post("/email/confirm", verification::confirm)
         .middleware(Throttle::per_minute(10).bucket("verification-confirm"));

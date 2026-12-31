@@ -63,8 +63,11 @@ pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> 
             let device = request.cookie(login::DEVICE_COOKIE);
             login::seen_again(&user, device, request.header("user-agent")).await?;
         }
+        // The link of a letter is for signed in and guests alike, and is never stored: it goes on
+        // as a guest's where the session is over.
+        let link = login::is_entry_link(request.path());
         match entry {
-            Some(Entry::Open(row)) if row.pending && !BEFORE_CHOOSING.contains(&request.path()) => {
+            Some(Entry::Open(row)) if row.pending && !link && !BEFORE_CHOOSING.contains(&request.path()) => {
                 // Recording the offer would put it in place of the page the person was heading to.
                 if asks_for_page(&request) && request.path() != RENEWAL_PAGE {
                     request.session()?.put("url.intended", request.full_url());
@@ -73,6 +76,11 @@ pub async fn guard_sessions(guard: Auth<User>, request: Request, next: Next) -> 
                 return Ok(Redirect::to(LIMIT_PAGE).into_response());
             }
             Some(Entry::Open(row)) => inertia::share("session", sessions::deadlines(&row))?,
+            Some(Entry::Ended | Entry::Lapsed) if link => {
+                end_here(&guard, &user, &request).await?;
+
+                return Ok(next.run(request).await);
+            }
             Some(Entry::Ended) => return sign_out(&guard, &user, &request, true).await,
             Some(Entry::Lapsed) => return sign_out(&guard, &user, &request, false).await,
             None => {}
@@ -129,14 +137,21 @@ async fn registered(user: &User, request: &Request, by_cookie: bool) -> laravel:
     sessions::enter(user.id, &id, remembered).await.map(Some)
 }
 
-/// `ended` where somebody ended the session, which the other tabs of the browser are told.
-async fn sign_out(guard: &Auth<User>, user: &User, request: &Request, ended: bool) -> laravel::Result<Response> {
+/// Signs this browser out of a session that is over.
+async fn end_here(guard: &Auth<User>, user: &User, request: &Request) -> laravel::Result<()> {
     if let Some(device) = request.cookie(login::DEVICE_COOKIE) {
         push::detach_device(user.id, &device).await?;
     }
     guard.logout_current_device().await?;
     // What this session showed is not read back with the Back button.
     inertia::clear_history()?;
+
+    Ok(())
+}
+
+/// `ended` where somebody ended the session, which the other tabs of the browser are told.
+async fn sign_out(guard: &Auth<User>, user: &User, request: &Request, ended: bool) -> laravel::Result<Response> {
+    end_here(guard, user, request).await?;
     if ended {
         request.session()?.flash("signed_out", true);
     }

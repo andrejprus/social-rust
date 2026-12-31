@@ -14,7 +14,8 @@ use crate::models::User;
 pub const REMEMBER_CHOICE: &str = "remember_choice";
 
 /// Where `Authenticate` keeps the page a guest asked for.
-const INTENDED: &str = "url.intended";
+/// The session key the framework keeps the page asked for under.
+pub const INTENDED: &str = "url.intended";
 
 pub fn device_cookie(device: String) -> Cookie {
     Cookie::new(DEVICE_COOKIE, device).forever()

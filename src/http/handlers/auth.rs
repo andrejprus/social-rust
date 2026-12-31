@@ -20,6 +20,7 @@ use crate::http::handlers::feed;
 use crate::http::handlers::invitation_landing;
 use crate::http::handlers::landing;
 use crate::http::handlers::raw_input;
+use crate::http::handlers::verification_link;
 use crate::http::middleware::leaving;
 use crate::models::User;
 
@@ -80,10 +81,14 @@ const ONCE: [&str; 7] = [
 ];
 
 #[laravel::auth::page(login)]
-pub async fn show_login(inertia: Inertia) -> Page {
+pub async fn show_login(inertia: Inertia, session: Session) -> Page {
     // Also after a session that ended by itself: its pages are not to be read back.
     inertia.clear_history();
-    inertia::render("Auth/Login", props! {})
+    // Said only while signing in still leads back to the confirmation it was opened for.
+    let verifying = session
+        .get::<String>(verification_link::SIGNING_IN)
+        .filter(|flow| session.get::<String>(landing::INTENDED) == Some(verification_link::page_of(flow)));
+    inertia::render("Auth/Login", props! { "verifying" => verifying })
 }
 
 /// The front page: the sign-in screen for guests, the feed for everyone else.

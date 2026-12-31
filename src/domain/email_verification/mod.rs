@@ -1,6 +1,7 @@
 //! Confirming that an account owns its email address.
 
 mod delivery;
+pub mod flow;
 mod issue;
 mod purge;
 mod record;
@@ -8,7 +9,7 @@ mod request;
 
 use laravel::auth::events::EmailVerified;
 use laravel::model::{create, update};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 
 use crate::domain::registration::newsletter;
 use crate::models::User;
@@ -23,9 +24,15 @@ pub use request::{
     Command, Intent, Requested, latest, next_allowed, request, resend_wait, send_link, send_undelivered,
 };
 
+/// Tries of a confirmation against a writer that holds the database.
+const CONFIRM_ATTEMPTS: u32 = 3;
+const EVENT_BATCH: u64 = 100;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Confirmation {
     Confirmed,
+    /// Confirmed before, by this request's account.
+    Already,
     Expired,
     Superseded,
 }
@@ -151,42 +158,39 @@ pub async fn replace_address(user: &mut User, email: &str) -> laravel::Result<()
     withdraw(user.id, issue::ADDRESS_CHANGED).await
 }
 
-/// Confirms the address a letter was made for. Only the request that actually changes the
-/// account records the time and raises `EmailVerified`.
+/// Confirms the address a letter was made for. One transaction takes the time, checks every
+/// condition and changes the account only if it still stands as read, so that of any number of
+/// requests one makes the change, and one event is noted for it.
 pub async fn confirm(user: &User, issue: &VerificationIssue) -> laravel::Result<Confirmation> {
-    match standing(issue, user)? {
-        Standing::Open => {}
-        Standing::Verified => return Ok(Confirmation::Confirmed),
-        Standing::Expired => return Ok(Confirmation::Expired),
-        Standing::Revoked | Standing::Unavailable | Standing::RegistrationExpired => {
-            return Ok(Confirmation::Superseded);
+    let (id, letter) = (user.id, issue.id);
+    let outcome = laravel::db::transaction_with_attempts(CONFIRM_ATTEMPTS, async |_| {
+        let user = User::find_or_fail(id).await?;
+        let Some(issue) = VerificationIssue::find(letter).await? else {
+            return Ok::<_, laravel::Error>(Confirmation::Superseded);
+        };
+        match standing(&issue, &user)? {
+            Standing::Open => {}
+            Standing::Verified => return Ok(Confirmation::Already),
+            Standing::Expired => return Ok(Confirmation::Expired),
+            Standing::Revoked | Standing::Unavailable | Standing::RegistrationExpired => {
+                return Ok(Confirmation::Superseded);
+            }
         }
-    }
-
-    let record = find_or_start(user).await?;
-    let (id, version, letter) = (user.id, user.email_version, issue.id);
-    laravel::db::transaction(async |_| {
-        let now = laravel::now().timestamp();
+        // Taken here, after waiting for the right to write, and kept to the second everywhere.
+        let now = Timestamp::from_second(laravel::now().timestamp().as_second())?;
         let changed = update!(
             User::query()
                 .filter(User::id.eq(id))
-                .filter(User::email_version.eq(version))
-                .filter(User::email_verified_at.is_null()) {
-                email_verified_at: now,
+                .filter(User::email_version.eq(issue.email_version))
+                .filter(User::email_verified_at.is_null())
+                .filter(User::frozen_until.is_null() | User::frozen_until.le(Some(now)))
+                .filter(User::pending_until.is_null() | User::pending_until.gt(Some(now))) {
+                email_verified_at: Some(now),
             }
         )
         .await?;
-        let user = User::find_or_fail(id).await?;
-
-        if changed == 0 {
-            // Either another request confirmed it first, or the address changed meanwhile.
-            let confirmed = user.email_version == version && user.email_verified_at.is_some();
-
-            return Ok::<_, laravel::Error>(if confirmed {
-                Confirmation::Confirmed
-            } else {
-                Confirmation::Superseded
-            });
+        if changed != 1 {
+            return Ok(Confirmation::Superseded);
         }
         update!(
             VerificationIssue::query().filter(VerificationIssue::id.eq(letter)) {
@@ -195,14 +199,60 @@ pub async fn confirm(user: &User, issue: &VerificationIssue) -> laravel::Result<
         )
         .await?;
         delivery::cancel_waiting(id).await?;
-        remember_first_verification(record.id, now).await?;
+        remember_first_verification(find_or_start(&user).await?.id, now).await?;
         // News asked for while registering starts only now, with the address shown to be theirs.
-        newsletter::confirm(user.id).await?;
-        laravel::event::dispatch(EmailVerified { user }).await?;
+        newsletter::confirm(id).await?;
+        create!(AccountEvent {
+            event_id: laravel::str::random(32),
+            kind: EMAIL_VERIFIED,
+            user_id: id,
+            email_version: issue.email_version,
+            occurred_at: now,
+        })
+        .await?;
 
         Ok(Confirmation::Confirmed)
     })
-    .await
+    .await?;
+    // The confirmation stands whether or not it is told now; the recovery tells it later.
+    if outcome == Confirmation::Confirmed
+        && let Err(error) = publish_events(Some(user.id)).await
+    {
+        tracing::warn!(user_id = user.id, %error, "a confirmation waits to be told");
+    }
+
+    Ok(outcome)
+}
+
+/// Tells the application of confirmations noted and not yet told: the account's, or all those
+/// left behind by a request that stopped after storing them. A listener may hear one twice, never
+/// none, and tells them apart by the account and its address.
+pub async fn publish_events(user_id: Option<u64>) -> laravel::Result<u64> {
+    let mut waiting = AccountEvent::query()
+        .filter(AccountEvent::published_at.is_null())
+        .filter(AccountEvent::kind.eq(EMAIL_VERIFIED))
+        .order_by(AccountEvent::id)
+        .limit(EVENT_BATCH);
+    waiting = match user_id {
+        Some(id) => waiting.filter(AccountEvent::user_id.eq(id)),
+        // A request that has just stored one is telling it itself.
+        None => waiting.filter(AccountEvent::occurred_at.lt(laravel::now().timestamp() - 1.minutes())),
+    };
+    let mut told = 0;
+    for event in waiting.get().await?.into_iter() {
+        if let Some(user) = User::find(event.user_id).await? {
+            laravel::event::dispatch(EmailVerified { user }).await?;
+        }
+        update!(
+            AccountEvent::query().filter(AccountEvent::id.eq(event.id)) {
+                published_at: Some(laravel::now().timestamp()),
+            }
+        )
+        .await?;
+        told += 1;
+    }
+
+    Ok(told)
 }
 
 async fn remember_first_verification(record: u64, at: Timestamp) -> laravel::Result<()> {

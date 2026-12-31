@@ -12,7 +12,7 @@ use super::{Standing, VerificationAttempt, VerificationIssue, standing};
 use crate::config::verification::VerificationConfig;
 use crate::domain::legal;
 use crate::domain::notifications::settings;
-use crate::http::handlers::verification;
+use crate::http::handlers::verification_link;
 use crate::mail::smtp::{SENDING_ID, SendError};
 use crate::models::User;
 use crate::translations;
@@ -194,7 +194,7 @@ fn link(issue: &VerificationIssue, expires: Timestamp) -> laravel::Result<Option
         return Ok(None);
     }
     let url = laravel::url::temporary_signed_route(
-        verification::preview,
+        verification_link::entry,
         expires,
         (issue.public_id.clone(), issue.link_hash()),
     )?;

@@ -18,6 +18,7 @@ export const routeIcons: Record<string, IconName> = {
     '/settings/password/renewal': 'lock',
     '/consent': 'shield',
     '/email/verify': 'mail-check',
+    '/email/verify/preview': 'mail-check',
     '/email/verify/{id}/{hash}': 'mail-check',
     '/terms': 'terms',
     '/privacy': 'privacy',

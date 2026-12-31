@@ -82,5 +82,8 @@ async fn announcements() -> laravel::Result<u64> {
 
 /// How many jobs were asked for again.
 pub async fn ask_again() -> laravel::Result<u64> {
-    Ok(narrowing().await? + announcements().await? + email_verification::send_undelivered().await?)
+    Ok(narrowing().await?
+        + announcements().await?
+        + email_verification::send_undelivered().await?
+        + email_verification::publish_events(None).await?)
 }
