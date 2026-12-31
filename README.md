@@ -293,12 +293,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.82**
+**Current version 06.83**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.83** · The cleanup of unconfirmed registrations goes on past an account it cannot check and reports files it could not remove
 - **06.82** · An email already sent or cancelled is no longer queued again or marked as failed afterwards
 - **06.81** · A confirmation email that could not be prepared is tried again instead of being lost
 - **06.80** · Resetting the password of a never confirmed account no longer keeps a wish for news somebody else may have left there

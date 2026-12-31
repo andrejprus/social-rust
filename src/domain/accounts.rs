@@ -25,6 +25,7 @@ pub fn visible() -> Condition {
 }
 
 /// The stored files of an account. Read them while its rows are still there.
+#[derive(Debug)]
 pub(crate) struct Files {
     avatar: Option<String>,
     pictures: Vec<String>,

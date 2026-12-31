@@ -77,8 +77,12 @@ async fn remove(user: &User, cutoff: Timestamp) -> laravel::Result<bool> {
         Ok(true)
     })
     .await?;
+    // The account is gone either way; files that stay are named for someone to remove.
     if removed {
-        accounts::delete_files(files).await?;
+        let kept = format!("{files:?}");
+        if let Err(error) = accounts::delete_files(files).await {
+            tracing::error!(user_id = user.id, files = %kept, %error, "files of a removed account stay");
+        }
     }
 
     Ok(removed)
@@ -112,9 +116,17 @@ async fn sweep(delete: bool) -> laravel::Result<Sweep> {
             after = user.id;
             report.due += 1;
             report.oldest = report.oldest.into_iter().chain(user.pending_until).min();
-            if is_protected(&user).await? {
-                report.kept += 1;
-                continue;
+            match is_protected(&user).await {
+                Ok(false) => {}
+                Ok(true) => {
+                    report.kept += 1;
+                    continue;
+                }
+                Err(error) => {
+                    tracing::warn!(user_id = user.id, %error, "an unconfirmed account could not be checked");
+                    report.failed += 1;
+                    continue;
+                }
             }
             report.removable += 1;
             if !delete {
