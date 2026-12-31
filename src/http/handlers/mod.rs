@@ -46,6 +46,7 @@ pub mod notification_snooze;
 pub mod notifications;
 pub mod onboarding;
 pub mod pages;
+pub mod password_renewal;
 pub mod passwords;
 pub mod people;
 pub mod placeholders;

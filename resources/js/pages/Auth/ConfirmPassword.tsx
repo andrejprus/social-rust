@@ -7,18 +7,26 @@ import { AppIcon } from '../../components/AppIcon';
 import { useT } from '../../lib/i18n';
 import { inGuest } from '../../layouts/frames';
 
-export default function ConfirmPassword({ needsCode = false }: { needsCode?: boolean }) {
+interface Props {
+    needsCode?: boolean;
+    /** The same question, asked to store the password in a newer form; it may be put off. */
+    renewal?: boolean;
+}
+
+export default function ConfirmPassword({ needsCode = false, renewal = false }: Props) {
     const t = useT();
     const form = useForm({ password: '', code: '' });
 
     return (
         <>
             <Form
-                title={t('confirm.title')}
+                title={t(renewal ? 'password.renewal_title' : 'confirm.title')}
                 level={1}
-                intro={<p className="muted">{t('confirm.text')}</p>}
+                intro={<p className="muted">{t(renewal ? 'password.renewal_text' : 'confirm.text')}</p>}
                 onSubmit={() => {
-                    form.post('/confirm-password', { onFinish: () => clearSecrets(form, 'password', 'code') });
+                    form.post(renewal ? '/settings/password/renewal' : '/confirm-password', {
+                        onFinish: () => clearSecrets(form, 'password', 'code'),
+                    });
                 }}
             >
                 <PasswordField
@@ -48,13 +56,23 @@ export default function ConfirmPassword({ needsCode = false }: { needsCode?: boo
                 </Button>
             </Form>
             <p className="text-center">
-                <Link href="/" className="link">
-                    <AppIcon name="clear" />
-                    {t('common.cancel')}
-                </Link>
+                {renewal ? (
+                    <Link href="/settings/password/renewal" method="delete" as="button" className="link">
+                        <AppIcon name="clear" />
+                        {t('password.renewal_skip')}
+                    </Link>
+                ) : (
+                    <Link href="/" className="link">
+                        <AppIcon name="clear" />
+                        {t('common.cancel')}
+                    </Link>
+                )}
             </p>
         </>
     );
 }
 
-ConfirmPassword.layout = inGuest((_, t) => ({ title: t('confirm.title'), variant: 'focused' }));
+ConfirmPassword.layout = inGuest<Props>(({ renewal }, t) => ({
+    title: t(renewal ? 'password.renewal_title' : 'confirm.title'),
+    variant: 'focused',
+}));

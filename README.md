@@ -57,6 +57,10 @@ The security, two-factor and account deletion screens, their changes and ending 
 
 A new email address is first agreed to from the present mailbox with a mailed code (not asked of an account whose address was never confirmed) and then proved with a code from the new one; only then does it become the login. A change has to be finished within `EMAIL_CHANGE_HOURS` (24) and a code works for `CODE_MINUTES` (30). The answers are the same whether or not the new address belongs to another account. The left address is mailed a signed link that stays valid for `EMAIL_REVERT_DAYS` (7): sending its form restores the address, signs everybody out, switches the password off, mails a reset link and freezes credential changes for 24 hours. Until then no other account and no new sign-up can take the left address. An address that was never confirmed gets no such link. Backup addresses (each proved by its own code) receive the security notices and can be swapped with the main address by one code from the present one; they never sign anybody in. A backup mailbox that refuses mail for good has to be proved again. A phone number in E.164 form may be kept; it is never verified, shown only by its last digits and nobody is found by it. The security page lists the changes of the address with filters by type, stage and dates, and checks new addresses, passwords and numbers while they are typed.
 
+## Password storage
+
+An outdated password hash is written again only after the whole sign-in has passed: the password, the account's standing and, where it is on, the second factor. The write replaces the hash only while it is still the one that was verified, so a password changed or reset in between wins, and it only ever raises the cost. Because sessions are tied to the hash, the other devices of the account are signed out and recorded as such; the date of the last password change does not move. With two-factor authentication the password is no longer at hand after the code, so it is asked for once more (and can be put off), and confirming the password later renews the hash as well.
+
 ## Password reset
 
 Reset links have the form `/reset-password/{public id}#token=...&email=...`, so the token stays out of request logs. A link works once: its row is claimed in the same SQLite transaction that stores the new password hash. The token's keyed hash lives in the cache, so keep `CACHE_STORE` a shared store (`redis`). Emptying the cache only invalidates open links.
@@ -275,9 +279,23 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.91**
+**Current version 05.93**
 
 ### 2026-12-31
+
+#### Security
+
+- **05.93** · After a second factor you may be asked for your password once more so that it can be stored more securely; you can put it off
+- **05.92** · A password changed or reset while someone was signing in can no longer be overwritten by the old one, and the stored form of a password is renewed only once the whole sign-in has passed
+- **05.74** · Typing your present address as a backup is pointed out at once, and checking contacts while typing stays quiet when the password has to be entered again
+- **05.73** · New addresses, passwords and phone numbers are checked as you type them
+- **05.72** · The security page lists every change of your address, filtered by type, stage and dates
+- **05.71** · You can keep a private phone number, shown only by its last digits
+- **05.70** · Verified backup addresses receive your security notices, and one that bounces has to be verified again
+- **05.69** · You can add backup email addresses, verify each with its own code and make one your main address
+- **05.67** · An address you left is kept for your account while you can still take it back
+- **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
+- **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
 
 #### Registration
 
@@ -308,18 +326,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 - **05.76** · The whole interface is translated into Russian and Lithuanian, and follows the browser's language until another is chosen
 - **05.75** · Guests pick English, Russian or Lithuanian in the bar of every entry screen, and what they typed stays in the form
-
-#### Security
-
-- **05.74** · Typing your present address as a backup is pointed out at once, and checking contacts while typing stays quiet when the password has to be entered again
-- **05.73** · New addresses, passwords and phone numbers are checked as you type them
-- **05.72** · The security page lists every change of your address, filtered by type, stage and dates
-- **05.71** · You can keep a private phone number, shown only by its last digits
-- **05.70** · Verified backup addresses receive your security notices, and one that bounces has to be verified again
-- **05.69** · You can add backup email addresses, verify each with its own code and make one your main address
-- **05.67** · An address you left is kept for your account while you can still take it back
-- **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
-- **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
 
 ### 2026-12-30
 

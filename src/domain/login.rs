@@ -2,7 +2,6 @@
 
 use std::net::IpAddr;
 
-use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::model::{create, update};
 use laravel::rate_limit::{self, Limit};
@@ -10,6 +9,7 @@ use laravel::time::{Timestamp, ToSpan};
 use laravel::{db, lang, mail};
 
 use crate::domain::notifications::{self, About, Kind};
+use crate::domain::passwords::hashing::{self, Keep};
 use crate::domain::registration::normalize_email;
 use crate::domain::{handles, profiles};
 use crate::mail::new_device::NewDeviceEmail;
@@ -20,6 +20,8 @@ use crate::models::{LoginDevice, SecurityNotice, User};
 pub const ACCOUNT_LIMIT: u32 = 10;
 /// Attempts from one network, on any accounts, within `WINDOW_MINUTES`.
 pub const SOURCE_LIMIT: u32 = 50;
+/// Attempts from one network on one account within a minute.
+const BURST_LIMIT: u32 = 5;
 const WINDOW_MINUTES: i32 = 15;
 
 pub const DEVICE_COOKIE: &str = "device";
@@ -123,8 +125,10 @@ async fn account_key(account: Option<&User>, name: &str, device: Option<&str>) -
 
 /// Checks the credentials without signing anyone in. A freeze is only mentioned to someone who
 /// knows the password. `device` is what the browser's device cookie holds.
+///
+/// Where no second factor follows, an outdated hash is renewed here: everything that could refuse
+/// the sign-in has passed by then. With a second factor it waits until the owner is in.
 pub async fn check(
-    auth: &Auth<User>,
     input: &str,
     password: &Password,
     source: IpAddr,
@@ -146,16 +150,42 @@ pub async fn check(
         return Ok(Err(Refusal::Throttled { seconds }));
     }
 
+    let who = account.as_ref().map_or(name.clone(), |user| user.id.to_string());
+    let burst = format!("login-minute:{who}|{}", network(source));
+    let limit = Limit::per_minute(BURST_LIMIT);
+    if let Err(refused) = rate_limit::attempt(&burst, limit).await? {
+        let seconds = refused.retry_after().as_secs().max(1);
+        return Ok(Err(Refusal::Throttled { seconds }));
+    }
+
     // An unknown name is still checked, so that it takes as long as a wrong password.
-    let login = account.as_ref().map_or(name.as_str(), |user| user.email.as_str());
-    let Some(user) = auth.validate(login, password).await? else {
+    let matches = hashing::verify(password, account.as_ref().map(|user| &user.password)).await;
+    let Some(user) = account.filter(|_| matches) else {
         return Ok(Err(Refusal::Credentials));
     };
     rate_limit::clear(&key).await?;
+    rate_limit::clear(&burst).await?;
+    if let Some(until) = user.frozen() {
+        return Ok(Err(Refusal::Frozen { until }));
+    }
 
-    Ok(match user.frozen() {
-        Some(until) => Err(Refusal::Frozen { until }),
-        None => Ok(user),
+    // The account is read again: a reset that finished while the password was being checked
+    // must not be let in with the old one.
+    let renewed = if user.two_factor.is_some() {
+        User::find(user.id)
+            .await?
+            .filter(|fresh| fresh.password == user.password)
+    } else {
+        let keep = Keep { session: None, device };
+        hashing::renew(user, password, keep).await?
+    };
+
+    Ok(match renewed {
+        None => Err(Refusal::Credentials),
+        Some(user) => match user.frozen() {
+            Some(until) => Err(Refusal::Frozen { until }),
+            None => Ok(user),
+        },
     })
 }
 

@@ -3,9 +3,11 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 use laravel::validation::invalid;
 
 use crate::http::handlers::feed;
+use crate::http::handlers::password_renewal;
 use crate::http::middleware::REPEAT;
 use crate::models::User;
 
@@ -31,8 +33,9 @@ pub async fn confirm(
     two_factor: TwoFactor<User>,
     Authenticated(user): Authenticated<User>,
     session: Session,
-    form: Valid<ConfirmPassword>,
+    valid: ValidRequest<ConfirmPassword>,
 ) -> laravel::Result<Redirect> {
+    let (form, request) = valid.into_parts();
     if user.two_factor.is_some() {
         // The password first, so that a wrong one never uses up a recovery code.
         if !auth.check_password(&form.password).await? {
@@ -44,6 +47,8 @@ pub async fn confirm(
         two_factor.verify(&user, code).await?;
     }
     auth.confirm_password(&form.password).await?;
+    // Verified and at hand: the moment to store it in the newer form, where that is due.
+    password_renewal::while_signed_in(&auth, &request, &form.password).await?;
 
     let back = Redirect::intended(feed::show, ());
 

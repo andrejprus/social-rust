@@ -1,8 +1,22 @@
 # Changelog
 
-**Current version 05.91**
+**Current version 05.93**
 
 ## 2026-12-31
+
+### Security
+
+- **05.93** · After a second factor you may be asked for your password once more so that it can be stored more securely; you can put it off
+- **05.92** · A password changed or reset while someone was signing in can no longer be overwritten by the old one, and the stored form of a password is renewed only once the whole sign-in has passed
+- **05.74** · Typing your present address as a backup is pointed out at once, and checking contacts while typing stays quiet when the password has to be entered again
+- **05.73** · New addresses, passwords and phone numbers are checked as you type them
+- **05.72** · The security page lists every change of your address, filtered by type, stage and dates
+- **05.71** · You can keep a private phone number, shown only by its last digits
+- **05.70** · Verified backup addresses receive your security notices, and one that bounces has to be verified again
+- **05.69** · You can add backup email addresses, verify each with its own code and make one your main address
+- **05.67** · An address you left is kept for your account while you can still take it back
+- **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
+- **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
 
 ### Registration
 
@@ -33,18 +47,6 @@
 
 - **05.76** · The whole interface is translated into Russian and Lithuanian, and follows the browser's language until another is chosen
 - **05.75** · Guests pick English, Russian or Lithuanian in the bar of every entry screen, and what they typed stays in the form
-
-### Security
-
-- **05.74** · Typing your present address as a backup is pointed out at once, and checking contacts while typing stays quiet when the password has to be entered again
-- **05.73** · New addresses, passwords and phone numbers are checked as you type them
-- **05.72** · The security page lists every change of your address, filtered by type, stage and dates
-- **05.71** · You can keep a private phone number, shown only by its last digits
-- **05.70** · Verified backup addresses receive your security notices, and one that bounces has to be verified again
-- **05.69** · You can add backup email addresses, verify each with its own code and make one your main address
-- **05.67** · An address you left is kept for your account while you can still take it back
-- **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
-- **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
 
 ## 2026-12-30
 

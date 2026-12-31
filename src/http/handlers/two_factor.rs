@@ -8,10 +8,12 @@ use serde_json::json;
 
 use crate::domain::login as sign_in;
 use crate::domain::notifications::push;
+use crate::domain::passwords::hashing;
 use crate::domain::security::{self, SecurityEvent};
 use crate::domain::sessions::{self, Reason};
 use crate::http::handlers::auth;
 use crate::http::handlers::landing;
+use crate::http::handlers::password_renewal;
 use crate::models::User;
 
 #[laravel::input]
@@ -45,6 +47,10 @@ pub async fn challenge(two_factor: TwoFactor<User>, inertia: Inertia, request: R
     }
     let user = two_factor.challenge(&form.code).await?;
     inertia.clear_history();
+    // The password is no longer at hand, so an outdated hash asks for it once more.
+    if hashing::needs_upgrade(&user.password) {
+        request.session()?.put(password_renewal::OFFERED, true);
+    }
 
     landing::complete(&user, &request).await
 }

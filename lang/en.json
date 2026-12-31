@@ -4080,5 +4080,9 @@
     "auth.check_email_fix": "Correct the address",
     "registration.slow": "Still creating your account. Please wait.",
     "registration.retry": "No answer arrived, so it is not known whether this went through. Send it again: it will not be done twice.",
-    "registration.cookies": "Cookies are turned off in this browser, so the form cannot be sent. Allow cookies for this site and reload the page."
+    "registration.cookies": "Cookies are turned off in this browser, so the form cannot be sent. Allow cookies for this site and reload the page.",
+    "session.reason.storage_updated": "Signed out when the way the password is stored was updated",
+    "password.renewal_title": "Enter your password once more",
+    "password.renewal_text": "We can now store your password more securely. Your password stays the same. Your other devices will be signed out.",
+    "password.renewal_skip": "Not now"
 }

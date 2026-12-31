@@ -14,12 +14,12 @@ use crate::http::handlers::{
     feed_set_covers, feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources, follows,
     friend_requests, friend_settings, friends, handle, insights, introductions, invitation_landing, invitations,
     locale, name, navigation_preferences, notification_decision, notification_deliveries, notification_pin,
-    notification_read, notification_settings, notification_snooze, notifications, onboarding, pages, passwords, people,
-    placeholders, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions,
-    post_polls, post_schedule, posts, presence, privacy, privacy_check, privacy_exceptions, privacy_posts,
-    privacy_reach, profile, profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings,
-    reactions, recovery, session_extension, session_limit, sessions, starter_sets, thread_follows, thread_settings,
-    two_factor, verification, welcome,
+    notification_read, notification_settings, notification_snooze, notifications, onboarding, pages, password_renewal,
+    passwords, people, placeholders, post_audience, post_coauthors, post_drafts, post_expiry, post_life,
+    post_link_cards, post_mentions, post_polls, post_schedule, posts, presence, privacy, privacy_check,
+    privacy_exceptions, privacy_posts, privacy_reach, profile, profile_background, promotions, push, reaction_items,
+    reaction_sets, reaction_settings, reactions, recovery, session_extension, session_limit, sessions, starter_sets,
+    thread_follows, thread_settings, two_factor, verification, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -108,6 +108,13 @@ fn signed_in(route: &mut Router) {
     route
         .post("/confirm-password", confirmation::confirm)
         .middleware(Throttle::per_minute(5).bucket("confirm-password"));
+
+    // Offered after a second factor, when the stored form of the password is outdated.
+    route.get("/settings/password/renewal", password_renewal::show);
+    route
+        .post("/settings/password/renewal", password_renewal::store)
+        .middleware(Throttle::per_minute(5).bucket("password-renewal"));
+    route.delete("/settings/password/renewal", password_renewal::destroy);
 
     route.get("/email/verify", verification::notice);
     route

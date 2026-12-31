@@ -32,6 +32,8 @@ pub enum Reason {
     PasswordChanged,
     PasswordReset,
     TwoFactorChanged,
+    /// The password was written in a newer form, which signs other browsers out.
+    StorageUpdated,
     EmailChanged,
     Disputed,
     Frozen,
@@ -51,6 +53,7 @@ impl Reason {
             Self::PasswordChanged => "password_changed",
             Self::PasswordReset => "password_reset",
             Self::TwoFactorChanged => "two_factor_changed",
+            Self::StorageUpdated => "storage_updated",
             Self::EmailChanged => "email_changed",
             Self::Disputed => "disputed",
             Self::Frozen => "frozen",

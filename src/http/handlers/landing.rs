@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use crate::domain::login::{self, DEVICE_COOKIE, Unfinished};
 use crate::domain::notifications::push;
 use crate::domain::sessions::{self, Origin};
+use crate::http::handlers::password_renewal;
 use crate::http::handlers::verification;
 use crate::models::User;
 
@@ -34,6 +35,13 @@ pub async fn destination(user: &User, request: &Request) -> laravel::Result<Redi
         Some(Unfinished::Questionnaire) => Some(Redirect::to("/onboarding")),
         None => None,
     };
+
+    if step.is_none() && session.has(password_renewal::OFFERED) {
+        if let Some(path) = intended {
+            session.put(INTENDED, path);
+        }
+        return Ok(redirect!(password_renewal::show));
+    }
 
     Ok(match (step, intended) {
         (Some(step), intended) => {

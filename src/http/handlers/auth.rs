@@ -97,7 +97,7 @@ pub async fn root(auth: Auth<User>) -> laravel::Result<Response> {
 pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {
     let form: Login = request.validate().await?;
     let device = request.cookie(sign_in::DEVICE_COOKIE);
-    let user = match sign_in::check(&auth, &form.email, &form.password, request.ip(), device.as_deref()).await? {
+    let user = match sign_in::check(&form.email, &form.password, request.ip(), device.as_deref()).await? {
         Ok(user) => user,
         Err(refusal) => invalid!(email => refusal.message()),
     };

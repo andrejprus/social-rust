@@ -1,6 +1,8 @@
 //! What a new password must satisfy. Signing in never applies these rules, so older passwords keep
 //! working.
 
+pub mod hashing;
+
 use std::collections::HashSet;
 use std::sync::LazyLock;
 

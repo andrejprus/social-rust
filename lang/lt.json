@@ -4200,5 +4200,9 @@
     "auth.check_email_fix": "Pataisyti adresą",
     "registration.slow": "Paskyra vis dar kuriama. Palaukite.",
     "registration.retry": "Atsakymas negautas, todėl nežinia, ar pavyko. Siųskite dar kartą: du kartus tai nebus padaryta.",
-    "registration.cookies": "Šioje naršyklėje slapukai išjungti, todėl formos išsiųsti negalima. Leiskite šios svetainės slapukus ir įkelkite puslapį iš naujo."
+    "registration.cookies": "Šioje naršyklėje slapukai išjungti, todėl formos išsiųsti negalima. Leiskite šios svetainės slapukus ir įkelkite puslapį iš naujo.",
+    "session.reason.storage_updated": "Baigta atnaujinus slaptažodžio saugojimo būdą",
+    "password.renewal_title": "Įveskite slaptažodį dar kartą",
+    "password.renewal_text": "Dabar jūsų slaptažodį galime saugoti saugiau. Pats slaptažodis nepasikeis. Kituose įrenginiuose reikės prisijungti iš naujo.",
+    "password.renewal_skip": "Ne dabar"
 }
