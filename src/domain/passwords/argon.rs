@@ -34,9 +34,9 @@ pub fn record(stored: &str) -> Option<Record> {
     (affordable && record.salt.is_some() && record.hash.is_some()).then_some(record)
 }
 
-/// Whether `password` opens `record`, by the costs written in the record.
-pub async fn check(password: String, record: Record) -> laravel::Result<bool> {
-    run(move || Argon2::default().verify_password(password.as_bytes(), &record).is_ok()).await
+/// Whether `password` opens `record`, by the costs written in the record. Slow: only inside `run`.
+pub fn matches(password: &str, record: &Record) -> bool {
+    Argon2::default().verify_password(password.as_bytes(), record).is_ok()
 }
 
 /// Argon2id of version 19 with 19 MiB of memory, 2 passes and 1 lane, which is what the library
@@ -65,16 +65,16 @@ pub fn is_below_current(record: &Record) -> bool {
 }
 
 /// Takes the time of a check at today's costs, for where there is no record to check against.
-pub async fn spend(password: String) -> laravel::Result<()> {
-    run(move || {
-        let mut unused = [0; Params::DEFAULT_OUTPUT_LEN];
-        // Only the time matters.
-        let _ = Argon2::default().hash_password_into(password.as_bytes(), &[0; 16], &mut unused);
-    })
-    .await
+/// Slow: only inside `run`.
+pub fn spend(password: &str) {
+    let mut unused = [0; Params::DEFAULT_OUTPUT_LEN];
+    // Only the time matters.
+    let _ = Argon2::default().hash_password_into(password.as_bytes(), &[0; 16], &mut unused);
 }
 
-async fn run<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> laravel::Result<T> {
+/// Runs the slow work of one check or hash where it holds up no request, once one of the few slots
+/// is free.
+pub async fn run<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> laravel::Result<T> {
     let Ok(slot) = tokio::time::timeout(MAX_WAIT, SLOTS.acquire()).await else {
         return Err(laravel::abort_with(503, "Passwords cannot be checked just now."));
     };

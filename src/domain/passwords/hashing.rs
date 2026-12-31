@@ -2,16 +2,17 @@
 
 use laravel::auth::events::PasswordUpdated;
 use laravel::db;
-use laravel::hash::{self, MAX_PASSWORD_BYTES, PasswordHash};
+use laravel::hash::{MAX_PASSWORD_BYTES, PasswordHash};
 use laravel::model::update;
 use laravel::rate_limit::{self, Limit};
 use laravel::time::Timestamp;
+use laravel::validation::invalid;
 use laravel::{lang, time::ToSpan};
 use laravel_cache::rate_limit::Bucket;
 
 use crate::domain::notifications::push;
 use crate::domain::password_reset;
-use crate::domain::passwords::{Secret, argon};
+use crate::domain::passwords::{self, Secret, argon};
 use crate::domain::sessions::{self, Reason};
 use crate::models::User;
 
@@ -28,6 +29,10 @@ enum Stored {
 /// A bcrypt hash of more work than this, or than the configured cost, is not checked.
 const MAX_BCRYPT_COST: u32 = 16;
 
+/// The cost the older hashes were written with. No check spends less on bcrypt, so that lowering
+/// the configured cost cannot make an unknown name answer sooner than an account.
+const LEGACY_BCRYPT_COST: u32 = 12;
+
 fn read(stored: &PasswordHash) -> Stored {
     if let Some(record) = argon::record(stored.as_str()) {
         return Stored::Argon(Box::new(record));
@@ -42,48 +47,52 @@ fn read(stored: &PasswordHash) -> Stored {
 /// either form of hash, does the same work, so that the time taken tells nothing about the account.
 /// An error means that it could not be found out, not that the password is wrong.
 pub async fn verify(password: &Secret, stored: Option<&PasswordHash>) -> laravel::Result<bool> {
-    let record = stored.map(read);
-    if matches!(record, Some(Stored::Unreadable)) {
+    let record = stored.map(|stored| (read(stored), stored.as_str().to_owned()));
+    if matches!(record, Some((Stored::Unreadable, _))) {
         tracing::warn!("a stored password hash cannot be checked");
     }
-    match (record, stored) {
-        (Some(Stored::Bcrypt), Some(stored)) => {
-            let (matches, spent) = tokio::join!(check_bcrypt(password, stored), argon::spend(owned(password)));
-            spent.map(|()| matches)
+    let password = owned(password);
+    // Read here: the work below runs where the settings cannot be reached.
+    let cost = laravel::config().hashing.rounds.max(LEGACY_BCRYPT_COST);
+
+    // Both kinds of work go one after the other into one slot, so the slots bound all of it.
+    argon::run(move || match record {
+        Some((Stored::Bcrypt, stored)) => {
+            let matches = check_bcrypt(&password, &stored, cost);
+            argon::spend(&password);
+            matches
         }
-        (Some(Stored::Argon(record)), _) => {
-            tokio::join!(spend_bcrypt(password), argon::check(owned(password), *record)).1
+        Some((Stored::Argon(record), _)) => {
+            spend_bcrypt(&password, cost);
+            argon::matches(&password, &record)
         }
         _ => {
-            let spent = tokio::join!(spend_bcrypt(password), argon::spend(owned(password))).1;
-            spent.map(|()| false)
+            spend_bcrypt(&password, cost);
+            argon::spend(&password);
+            false
         }
-    }
+    })
+    .await
 }
 
 fn owned(password: &Secret) -> String {
     password.as_str().to_owned()
 }
 
-async fn check_bcrypt(password: &Secret, stored: &PasswordHash) -> bool {
-    let cheaper = cost(stored.as_str()).is_some_and(|cost| cost < laravel::config().hashing.rounds);
-    let matches = if cheaper {
-        tokio::join!(hash::check(password, stored), spend_bcrypt(password)).0
-    } else {
-        hash::check(password, stored).await
-    };
+fn check_bcrypt(password: &str, stored: &str, floor: u32) -> bool {
+    let matches = bcrypt::verify(password, stored).unwrap_or(false);
+    if cost(stored).is_some_and(|cost| cost < floor) {
+        spend_bcrypt(password, floor);
+    }
 
     // bcrypt reads no further than this, so a longer one would be taken for its beginning.
-    matches && password.as_str().len() <= MAX_PASSWORD_BYTES
+    matches && password.len() <= MAX_PASSWORD_BYTES
 }
 
-async fn spend_bcrypt(password: &Secret) {
-    let mut end = password.as_str().len().min(MAX_PASSWORD_BYTES);
-    while !password.as_str().is_char_boundary(end) {
-        end -= 1;
-    }
+fn spend_bcrypt(password: &str, cost: u32) {
+    let read = &password.as_bytes()[..password.len().min(MAX_PASSWORD_BYTES)];
     // Only the time matters.
-    let _ = hash::make(&password.as_str()[..end]).await;
+    let _ = bcrypt::hash(read, cost);
 }
 
 /// A new hash to store: Argon2id, over every byte of the password.
@@ -238,10 +247,16 @@ pub async fn change(user: &User, new: &Secret, keep: &Keep<'_>) -> laravel::Resu
         if changed != 1 {
             return Ok(None);
         }
+        // The address or the handle may have changed while the hash was made. Read after the write
+        // above, which holds them still until this is stored or undone.
+        let stored = User::find_or_fail(user.id).await?;
+        if passwords::matches_account(new.as_str(), &stored).await? {
+            invalid!(password => lang::get!("password.same_as_login"));
+        }
         password_reset::cancel_open(user.id).await?;
         sessions::end_others(user.id, keep.session, Reason::PasswordChanged).await?;
 
-        Ok(Some(User::find_or_fail(user.id).await?))
+        Ok(Some(stored))
     })
     .await?;
     let Some(changed) = changed else {

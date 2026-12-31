@@ -53,7 +53,7 @@ Settings, Sessions lists them with filters by activity, browser and staying sign
 
 Five minutes before a deadline the page warns and offers to stay logged in, which moves the idle deadline only. Logging out in one tab takes the other tabs to the sign-in screen, signed-in pages are sent with `Cache-Control: no-store` and history is encrypted and cleared, so Back shows nothing private. After a session ends, signing in again leads back to the page asked for.
 
-The security, two-factor and account deletion screens, their changes and ending another session ask for the password again after `FRESH_AUTH_MINUTES` (15), with a code where two-factor authentication is on; a change that was held back for this has to be repeated. Logging out all other sessions takes the password in its own form. An account has at most `MAX_SESSIONS` (10, `0` for no limit) open sessions; a further sign-in first chooses which one it replaces.
+The security, two-factor and account deletion screens, their changes and ending another session ask for the password again after `FRESH_AUTH_MINUTES` (15), with a code where two-factor authentication is on; a change that was held back for this has to be repeated. Logging out all other sessions takes the password in its own form. An account has at most `MAX_SESSIONS` (10, `0` for no limit) open sessions; a further sign-in first chooses which one it replaces. Two-factor authentication is set up only with a confirmed email address; turning it off stays possible. A sign-in from another browser of an account that was used before is noted in the account's notices, and mailed only to a confirmed address.
 
 A new email address is first agreed to from the present mailbox with a mailed code (not asked of an account whose address was never confirmed) and then proved with a code from the new one; only then does it become the login. A change has to be finished within `EMAIL_CHANGE_HOURS` (24) and a code works for `CODE_MINUTES` (30). The answers are the same whether or not the new address belongs to another account. The left address is mailed a signed link that stays valid for `EMAIL_REVERT_DAYS` (7): sending its form restores the address, signs everybody out, switches the password off, mails a reset link and freezes credential changes for 24 hours. Until then no other account and no new sign-up can take the left address. An address that was never confirmed gets no such link. Backup addresses (each proved by its own code) receive the security notices and can be swapped with the main address by one code from the present one; they never sign anybody in. A backup mailbox that refuses mail for good has to be proved again. A phone number in E.164 form may be kept; it is never verified, shown only by its last digits and nobody is found by it. The security page lists the changes of the address with filters by type, stage and dates, and checks new addresses and numbers while they are typed.
 
@@ -65,7 +65,7 @@ A form shows the requirements under the label before anything is typed, judges l
 
 ## Password storage
 
-Passwords are stored as Argon2id (version 19, 19 MiB of memory, 2 passes, 1 lane, a random salt for each), so every byte of a password counts. Older bcrypt hashes (`BCRYPT_ROUNDS`) are still checked. A stored hash is checked if it is bcrypt, or Argon2id within 64 MiB of memory, 5 passes and 4 lanes; any other text opens nothing and is left as it is. Argon2id runs off the request threads, a few at a time, and a check takes the same work whatever form the account's hash has, or when there is no account.
+Passwords are stored as Argon2id (version 19, 19 MiB of memory, 2 passes, 1 lane, a random salt for each), so every byte of a password counts. Older bcrypt hashes (`BCRYPT_ROUNDS`) are still checked. A stored hash is checked if it is bcrypt, or Argon2id within 64 MiB of memory, 5 passes and 4 lanes; any other text opens nothing and is left as it is. Hashing, the bcrypt part included, runs off the request threads, a few at a time, and a check takes the same work whatever form the account's hash has, or when there is no account; it never spends less on bcrypt than a cost of 12, whatever `BCRYPT_ROUNDS` says. The address and handle are read again while a new password is stored, so one changed meanwhile cannot become the password.
 
 A bcrypt hash, or a cheaper Argon2id one, is written again only after the whole sign-in has passed: the password, the account's standing and, where it is on, the second factor. The write replaces the hash only while it is still the one that was verified, so a password changed or reset in between wins, and it never lowers the cost. Because sessions are tied to the hash, the other devices of the account are signed out once and recorded as such; the date of the last password change does not move. With two-factor authentication the password is no longer at hand after the code, so it is asked for once more (and can be put off), and confirming the password later renews the hash as well.
 
@@ -289,12 +289,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.25**
+**Current version 06.27**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.27** · A new password can no longer match an address or handle changed while it was being saved
+- **06.26** · Checking a password is limited to a few at a time whatever way it is stored, and takes the same time whether or not the account exists
 - **06.25** · While a new password is being sent, the common-password rule shows that it is being checked
 - **06.24** · Passwords filled in by a password manager are all sent, an over-long one is kept to be shortened, a refused repeat no longer wipes the password, and every password field hides after the same time
 - **06.22** · Common passwords are now refused with a capital first letter or in capitals too

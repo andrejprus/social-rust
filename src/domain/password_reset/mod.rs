@@ -239,6 +239,10 @@ pub async fn complete(
             return Err(invalid_link());
         }
         let user = User::find_or_fail(user.id).await?;
+        // The handle may have changed while the hash was made; refusing here leaves the link usable.
+        if passwords::matches_account(password.as_str(), &user).await? {
+            invalid!(password => lang::get!("password.same_as_login"));
+        }
 
         sessions::end_others(user.id, None, Reason::PasswordReset).await?;
         // Whoever could ask for one may be the reason for the reset.

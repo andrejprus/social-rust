@@ -1,11 +1,13 @@
 # Changelog
 
-**Current version 06.25**
+**Current version 06.27**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.27** · A new password can no longer match an address or handle changed while it was being saved
+- **06.26** · Checking a password is limited to a few at a time whatever way it is stored, and takes the same time whether or not the account exists
 - **06.25** · While a new password is being sent, the common-password rule shows that it is being checked
 - **06.24** · Passwords filled in by a password manager are all sent, an over-long one is kept to be shortened, a refused repeat no longer wipes the password, and every password field hides after the same time
 - **06.22** · Common passwords are now refused with a capital first letter or in capitals too
