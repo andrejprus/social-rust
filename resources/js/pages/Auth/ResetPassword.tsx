@@ -60,7 +60,12 @@ export default function ResetPassword({
                 level={1}
                 icon="mail-forward"
                 onSubmit={() => {
-                    form.post('/reset-password', { onSuccess: clear, onError: clear });
+                    form.post('/reset-password', {
+                        onSuccess: clear,
+                        onError: (errors) => {
+                            if (errors.password || errors.password_confirmation) clear();
+                        },
+                    });
                 }}
             >
                 <Field

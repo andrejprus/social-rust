@@ -1,4 +1,4 @@
-import { useId, type FormHTMLAttributes, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useRef, type FormHTMLAttributes, type ReactNode, type Ref } from 'react';
 
 import { throttle } from '../lib/throttle';
 import { AppIcon, type IconName } from './AppIcon';
@@ -31,6 +31,27 @@ export function Form({
 }: Props) {
     const id = useId();
     const Heading = `h${level}` as const;
+    const form = useRef<HTMLFormElement>(null);
+    /** Sent, and the person has not touched the form since. */
+    const sent = useRef(false);
+
+    // When the answer marks a field as wrong, the first such field takes the focus.
+    useEffect(() => {
+        const node = form.current;
+        if (!node) return;
+        const observer = new MutationObserver(() => {
+            const wrong = sent.current && node.querySelector<HTMLElement>('[aria-invalid="true"]');
+            if (!wrong) return;
+            sent.current = false;
+            wrong.focus();
+        });
+        observer.observe(node, { subtree: true, childList: true, attributeFilter: ['aria-invalid'] });
+
+        return () => observer.disconnect();
+    }, []);
+    const untouched = () => {
+        sent.current = false;
+    };
 
     return (
         <>
@@ -46,11 +67,15 @@ export function Form({
             {intro}
             <form
                 {...props}
+                ref={form}
+                onPointerDownCapture={untouched}
+                onKeyDownCapture={untouched}
                 noValidate
                 aria-labelledby={id}
                 className={`form-stack ${className}`}
                 onSubmit={(event) => {
                     event.preventDefault();
+                    sent.current = true;
                     throttle.sending(id);
                     onSubmit();
                 }}

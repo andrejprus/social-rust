@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 06.05**
+**Current version 06.07**
 
 ## 2026-12-31
 
 ### Security
 
+- **06.07** · A wrong present password no longer empties the new password you typed in settings
 - **06.05** · Pasting text with a line break is refused with a reason, and password fields are emptied when you leave the page
 - **06.04** · A shown password now hides after ten seconds, and only one can be shown at a time
 - **06.03** · The password requirements stand under the label before you type, with a counter, a tip and a note when spaces at the ends count
@@ -28,6 +29,10 @@
 - **05.67** · An address you left is kept for your account while you can still take it back
 - **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
 - **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
+
+### Accessibility
+
+- **06.06** · After a refused form, the first field with a problem takes the focus
 
 ### Registration
 

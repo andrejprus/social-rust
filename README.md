@@ -61,7 +61,7 @@ A new email address is first agreed to from the present mailbox with a mailed co
 
 Sign-up, reset and the password change in settings apply one policy, set by `PASSWORD_MIN_LENGTH` (15, never below 8), `PASSWORD_MAX_LENGTH` (128), `PASSWORD_MAX_BYTES` (512, at least four for every character) and `PASSWORD_REVEAL_SECONDS` (10). Length is counted in Unicode characters, spaces included, and no mix of letters, digits or signs is required. A password may not be, whole, the address of the form or, where the owner is known, the account's address or handle; names and the part of an address before the `@` are allowed. It may not be one of the common passwords in `src/domain/passwords/common-passwords.txt`, compared exactly as typed; the origin and licence of the list are in the file beside it. A policy that makes no sense stops new passwords only: nothing else, signing in included, depends on it, and passwords chosen earlier keep working.
 
-A form shows the requirements under the label before anything is typed, judges length and the address as you type without sending anything, and counts what was used. A shown password is one field at a time and hides after `PASSWORD_REVEAL_SECONDS`, on leaving the tab or on sending. Pasting and password managers work; text with a line break is refused rather than joined. The fields are emptied when the page is left.
+A form shows the requirements under the label before anything is typed, judges length and the address as you type without sending anything, and counts what was used. A shown password is one field at a time and hides after `PASSWORD_REVEAL_SECONDS`, on leaving the tab or on sending. Pasting and password managers work; text with a line break is refused rather than joined. The fields are emptied when the page is left. After a refused form the first wrong field takes the focus, and only the refused secrets are emptied.
 
 ## Password storage
 
@@ -289,12 +289,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.05**
+**Current version 06.07**
 
 ### 2026-12-31
 
 #### Security
 
+- **06.07** · A wrong present password no longer empties the new password you typed in settings
 - **06.05** · Pasting text with a line break is refused with a reason, and password fields are emptied when you leave the page
 - **06.04** · A shown password now hides after ten seconds, and only one can be shown at a time
 - **06.03** · The password requirements stand under the label before you type, with a counter, a tip and a note when spaces at the ends count
@@ -317,6 +318,10 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **05.67** · An address you left is kept for your account while you can still take it back
 - **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
 - **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
+
+#### Accessibility
+
+- **06.06** · After a refused form, the first field with a problem takes the focus
 
 #### Registration
 

@@ -144,7 +144,13 @@ export default function Security({
                         preserveScroll: true,
                         onSuccess: () =>
                             clearSecrets(password, 'current_password', 'password', 'password_confirmation'),
-                        onError: () => clearSecrets(password, 'password', 'password_confirmation'),
+                        // Only what was refused is emptied, so that the rest need not be typed again.
+                        onError: (errors) => {
+                            if (errors.current_password) clearSecrets(password, 'current_password');
+                            if (errors.password || errors.password_confirmation) {
+                                clearSecrets(password, 'password', 'password_confirmation');
+                            }
+                        },
                     });
                 }}
             >
