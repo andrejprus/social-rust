@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 06.87**
+**Current version 06.88**
 
 ## 2026-12-31
+
+### Navigation
+
+- **06.88** · Before the address is confirmed, menus offer only confirming it, the sessions and deleting the account
 
 ### Privacy
 

@@ -4297,5 +4297,8 @@
     "auth.login_already": "Jau esate prisijungę kaip :name, todėl įvesti duomenys nepanaudoti. Norėdami naudoti kitą paskyrą, pirmiausia atsijunkite.",
     "auth.remember_on": "„Prisiminti mane“ įjungta. Ką tai reiškia, paaiškinta po žymimuoju langeliu.",
     "auth.remember_password_note": "Slaptažodžio išsaugojimas naršyklėje – atskiras pasirinkimas. Šis lemia tik tai, ar liksite prisijungę.",
-    "auth.remember_undo": "Neprisiminti manęs"
+    "auth.remember_undo": "Neprisiminti manęs",
+    "nav.confirm_email": "Patvirtinti el. paštą",
+    "nav.sessions": "Seansai",
+    "nav.delete_account": "Ištrinti paskyrą"
 }

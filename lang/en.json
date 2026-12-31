@@ -4177,5 +4177,8 @@
     "auth.login_already": "You are already signed in as :name, so what you typed was not used. To use another account, log out first.",
     "auth.remember_on": "Remember me is on. What that means is explained below the box.",
     "auth.remember_password_note": "Saving the password in your browser is a separate choice. This one only keeps you signed in.",
-    "auth.remember_undo": "Do not remember me"
+    "auth.remember_undo": "Do not remember me",
+    "nav.confirm_email": "Confirm your email",
+    "nav.sessions": "Sessions",
+    "nav.delete_account": "Delete account"
 }

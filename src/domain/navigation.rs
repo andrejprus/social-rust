@@ -357,6 +357,25 @@ const UNFINISHED_ACCOUNT: &[Link] = &[
     },
 ];
 
+/// The same while the address is unconfirmed: confirming it, the sessions and leaving.
+const UNCONFIRMED_ACCOUNT: &[Link] = &[
+    Link {
+        key: "confirm_email",
+        path: "/email/verify",
+        icon: "mail-check",
+    },
+    Link {
+        key: "sessions",
+        path: "/settings/sessions",
+        icon: "devices",
+    },
+    Link {
+        key: "delete_account",
+        path: "/settings/delete-account",
+        icon: "delete",
+    },
+];
+
 /// The Account column of a member, after the profile itself.
 const MEMBER_ACCOUNT: &[Link] = &[
     Link {
@@ -594,7 +613,7 @@ const PERSONAL_SETTINGS: &[Link] = &[
         icon: "forbidden",
     },
 ];
-/// The settings of the account itself, open to whoever is signed in.
+/// The settings of the account itself, once its address is confirmed.
 const ACCOUNT_SETTINGS: &[Link] = &[
     Link {
         key: "security",
@@ -618,11 +637,22 @@ const ACCOUNT_SETTINGS: &[Link] = &[
     },
 ];
 
-fn settings(access: Access) -> Vec<Item> {
+/// The settings an unconfirmed account keeps.
+const UNCONFIRMED_SETTINGS: [&str; 2] = ["sessions", "delete_account"];
+
+fn unconfirmed(account: Option<&Account>) -> bool {
+    account.is_some_and(|account| !account.verified)
+}
+
+fn settings(access: Access, account: Option<&Account>) -> Vec<Item> {
     match access {
         Access::Member => all(PERSONAL_SETTINGS)
             .into_iter()
             .chain(all(ACCOUNT_SETTINGS))
+            .collect(),
+        Access::SignedIn if unconfirmed(account) => all(ACCOUNT_SETTINGS)
+            .into_iter()
+            .filter(|item| UNCONFIRMED_SETTINGS.contains(&item.key))
             .collect(),
         Access::SignedIn => all(ACCOUNT_SETTINGS),
         Access::Guest => Vec::new(),
@@ -700,6 +730,7 @@ fn account_links(access: Access, account: Option<&Account>) -> Vec<Item> {
         })
         .chain(all(MEMBER_ACCOUNT))
         .collect(),
+        (Access::SignedIn, _) if unconfirmed(account) => all(UNCONFIRMED_ACCOUNT),
         (Access::SignedIn, _) => all(UNFINISHED_ACCOUNT),
         _ => all(GUEST_ACCOUNT),
     }
@@ -774,7 +805,7 @@ pub async fn build(account: Option<&Account>) -> laravel::Result<Navigation> {
     };
 
     Ok(Navigation {
-        settings: settings(access),
+        settings: settings(access, account),
         pinned,
         sidebar,
         service: if member { modules(&SERVICE) } else { Vec::new() },
