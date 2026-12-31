@@ -5,7 +5,6 @@ use laravel::hash::{self, Password};
 use laravel::mail::{self, Mailable, Message};
 use laravel::model::create;
 use laravel::rate_limit::{self, Limit};
-use laravel::time::ToSpan;
 use laravel::time::civil::Date;
 use laravel::validation::{Field, RuleError, ValidationRule};
 use laravel::{db, lang};
@@ -14,72 +13,35 @@ use crate::domain::credentials;
 use crate::domain::email_verification;
 use crate::models::{AccountStatus, Audience, ConsentRecord, ProfileDraft, User};
 
-pub const MINIMUM_AGE: i16 = 13;
+mod destination;
+mod email;
+mod email_key;
+mod name;
+mod policy;
+
+pub use destination::{RegistrationDestination, check_integrity, destination};
+pub use email::{ADDRESS_BYTES, EmailAddress, EmailError, EmailRule, LOCAL_BYTES, normalize_email};
+pub use email_key::{backfill_email_keys, email_key_collisions};
+pub use name::{DisplayName, DisplayNameRule, NAME_CHARACTERS, NameError, has_visible_content};
+pub use policy::{
+    AgeRule, BirthDate, BirthDateError, EARLIEST_BIRTH_YEAR, age_rule, check_birth_date, parse_birth_date,
+};
+
 pub const TERMS_VERSION: &str = "2026-12-29";
 pub const PRIVACY_VERSION: &str = "2026-12-29";
 const TAKEN_ADDRESS_NOTES_PER_HOUR: u32 = 1;
 
-/// Rejects text made only of spaces, control or other invisible characters.
+/// Rejects text with nothing to see in it: spaces, control and other invisible characters.
 pub struct VisibleText;
 
 impl ValidationRule for VisibleText {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
         match field.value.and_then(|value| value.as_str()) {
-            Some(value) if !has_visible_character(value) => {
+            Some(value) if !has_visible_content(value) => {
                 Err(field.reject(laravel::lang::get!("validation_rule.visible_text")))
             }
             _ => Ok(()),
         }
-    }
-}
-
-pub fn has_visible_character(value: &str) -> bool {
-    value.chars().any(|c| {
-        !(c.is_whitespace()
-            || c.is_control()
-            || matches!(c,
-                '\u{00AD}' | '\u{034F}' | '\u{061C}' | '\u{115F}' | '\u{1160}' | '\u{17B4}' | '\u{17B5}'
-                | '\u{180B}'..='\u{180F}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'
-                | '\u{2060}'..='\u{206F}' | '\u{2800}' | '\u{3164}' | '\u{FE00}'..='\u{FE0F}'
-                | '\u{FEFF}' | '\u{FFA0}' | '\u{E0000}'..='\u{E007F}'))
-    })
-}
-
-/// The person must have had their `MINIMUM_AGE`th birthday.
-pub struct MinimumAge;
-
-impl ValidationRule for MinimumAge {
-    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
-        let Some(born) = field
-            .value
-            .and_then(|value| value.as_str())
-            .and_then(|value| value.parse::<Date>().ok())
-        else {
-            return Ok(());
-        };
-        if born.year() < 1900 {
-            return Err(field.reject(laravel::lang::get!("validation_rule.birth_date_too_early")));
-        }
-        if old_enough(born, laravel::time::today()) {
-            return Ok(());
-        }
-
-        Err(field.reject(laravel::lang::get!("validation_rule.minimum_age", age = MINIMUM_AGE)))
-    }
-}
-
-pub fn old_enough(born: Date, today: Date) -> bool {
-    today
-        .checked_sub(MINIMUM_AGE.years())
-        .is_ok_and(|latest| born <= latest)
-}
-
-/// Addresses differ by the part before `@` as written; only the domain ignores case.
-pub fn normalize_email(email: &str) -> String {
-    let email = email.trim();
-    match email.rsplit_once('@') {
-        Some((local, domain)) => format!("{local}@{}", domain.to_lowercase()),
-        None => email.to_owned(),
     }
 }
 
@@ -92,12 +54,10 @@ pub fn mask_email(email: &str) -> String {
 }
 
 pub struct NewAccount<'a> {
-    pub first_name: &'a str,
-    pub last_name: &'a str,
+    pub display_name: &'a DisplayName,
     pub email: &'a str,
     pub password: &'a Password,
     pub birth_date: Date,
-    pub gender: Option<String>,
     pub newsletter: bool,
 }
 
@@ -109,13 +69,13 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
 
     db::transaction(async |_| {
         let user = create!(User {
-            first_name: account.first_name,
-            last_name: account.last_name,
-            name: User::full_name(account.first_name, account.last_name),
+            // The one name stands for all three until the owner splits it.
+            first_name: account.display_name.as_str(),
+            last_name: "",
+            name: account.display_name.as_str(),
             email: account.email,
             password: password.clone(),
             birth_date: Some(account.birth_date),
-            gender: account.gender.clone(),
             newsletter: account.newsletter,
             status: AccountStatus::PendingEmail,
             password_changed_at: Some(laravel::now().timestamp()),
@@ -124,6 +84,9 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
         create!(ProfileDraft {
             user_id: user.id,
             version: 1,
+            first_name: Some(account.display_name.as_str().to_owned()),
+            birth_date: Some(account.birth_date),
+            locale: Some(lang::locale()),
             card_audience: Audience::Members.as_str(),
             bio_audience: Audience::Members.as_str(),
             birth_date_audience: Audience::OnlyMe.as_str(),

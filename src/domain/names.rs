@@ -4,24 +4,15 @@ use laravel::db;
 use laravel::model::update;
 use laravel::str::Str;
 use laravel::validation::{Field, RuleError, ValidationRule};
-use unicode_normalization::UnicodeNormalization;
 
 use crate::domain::discovery::index;
 use crate::domain::{handles, profiles};
 use crate::models::{NameOrder, User};
 
-/// A name as it is stored: composed the same way however it was typed, without control characters
-/// and without the marks that turn the direction of the text around it. Joiners stay, as some
-/// scripts need them.
+/// A name as it is stored: the code points that were typed, without the white space around
+/// them. Nothing is composed, re-cased or taken out, so every writing of a name survives.
 pub fn clean(name: &str) -> String {
-    name.nfc()
-        .filter(|c| {
-            !(c.is_control()
-                || matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'))
-        })
-        .collect::<String>()
-        .trim()
-        .to_owned()
+    name.trim().to_owned()
 }
 
 /// One name is enough; the surname may be empty.
@@ -106,6 +97,25 @@ impl ValidationRule for LatinText {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
         match field.value.and_then(|value| value.as_str()) {
             Some(value) if !is_latin(value) => Err(field.reject(laravel::lang::get!("validation_rule.latin_text"))),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Rejects what has no place in a name and would not be seen: control characters and overrides
+/// of the direction of the text around it.
+pub struct NoControls;
+
+impl ValidationRule for NoControls {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        match field.value.and_then(|value| value.as_str()) {
+            Some(value)
+                if value
+                    .chars()
+                    .any(|c| c.is_control() || matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')) =>
+            {
+                Err(field.reject(laravel::lang::get!("registration.name_control")))
+            }
             _ => Ok(()),
         }
     }

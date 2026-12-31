@@ -3,8 +3,9 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::middleware::{
-    changes_relations, one_at_a_time, require_current_terms, require_fresh_password, require_friends_module,
-    require_onboarded, require_open_credentials, throttle_credentials, throttle_live_checks, throttle_registration,
+    changes_relations, leave_registration, one_at_a_time, require_current_terms, require_fresh_password,
+    require_friends_module, require_onboarded, require_open_credentials, throttle_credentials, throttle_live_checks,
+    throttle_registration,
 };
 
 use crate::http::handlers::{
@@ -48,6 +49,7 @@ pub fn routes(route: &mut Router) {
     route.get("/account/changes/{id}/dispute", change_disputes::show);
     route.post("/account/changes/{id}/dispute", change_disputes::store);
 
+    route.middleware(leave_registration).group(registration);
     route.middleware(RedirectIfAuthenticated).group(guest);
     route.middleware(Authenticate).group(signed_in);
     route
@@ -71,14 +73,17 @@ fn former_addresses(route: &mut Router) {
     route.get("/settings", placeholders::former_settings);
 }
 
-fn guest(route: &mut Router) {
-    route.get("/login", auth::show_login);
-    route.post("/login", auth::login);
+/// Signed in or half way through signing in leads to the step the account is at.
+fn registration(route: &mut Router) {
     route.get("/register", auth::show_register);
     route
         .post("/register", auth::register)
-        .middleware(throttle_registration)
-        .precognitive();
+        .middleware(throttle_registration);
+}
+
+fn guest(route: &mut Router) {
+    route.get("/login", auth::show_login);
+    route.post("/login", auth::login);
     route.get("/forgot-password", passwords::show_forgot_password);
     route
         .post("/forgot-password", passwords::send_reset_link)

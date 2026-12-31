@@ -25,20 +25,36 @@ export function GenderAndBirthDate({ birthDate, gender, errors, onBirthDate, onG
                 onChange={onBirthDate}
                 error={errors.birth_date}
             />
-            <Select
-                label={t('field.gender_optional')}
-                name="gender"
-                icon="gender"
-                value={gender}
-                options={[
-                    { value: '', label: t('gender.unspecified'), icon: 'genderless' },
-                    { value: 'female', label: t('gender.female'), icon: 'female' },
-                    { value: 'male', label: t('gender.male'), icon: 'male' },
-                    { value: 'custom', label: t('gender.custom'), icon: 'gender' },
-                ]}
-                onChange={onGender}
-                error={errors.gender}
-            />
+            <GenderSelect value={gender} onChange={onGender} error={errors.gender} />
         </div>
+    );
+}
+
+export function GenderSelect({
+    value,
+    error,
+    onChange,
+}: {
+    value: string;
+    error?: string;
+    onChange: (value: string) => void;
+}) {
+    const t = useT();
+
+    return (
+        <Select
+            label={t('field.gender_optional')}
+            name="gender"
+            icon="gender"
+            value={value}
+            options={[
+                { value: '', label: t('gender.unspecified'), icon: 'genderless' },
+                { value: 'female', label: t('gender.female'), icon: 'female' },
+                { value: 'male', label: t('gender.male'), icon: 'male' },
+                { value: 'custom', label: t('gender.custom'), icon: 'gender' },
+            ]}
+            onChange={onChange}
+            error={error}
+        />
     );
 }

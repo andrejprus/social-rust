@@ -11,13 +11,14 @@ use crate::domain::names;
 use crate::domain::privacy::Relation;
 use crate::domain::privacy::profile::ProfileRules;
 use crate::domain::profiles;
-use crate::domain::registration::has_visible_character;
+use crate::domain::registration::has_visible_content as has_visible_character;
 use crate::domain::welcome;
 use crate::models::{AccountStatus, Audience, Profile, ProfileDraft, Step, User, UserInterest};
 
 pub const NAME_LENGTH: usize = 100;
 pub const HANDLE_LENGTH: usize = handles::MAX_LENGTH;
 pub const BIO_LENGTH: usize = 500;
+pub const GENDERS: [&str; 3] = ["female", "male", "custom"];
 
 /// Invalid fields with their messages.
 pub type Problems = Vec<(&'static str, String)>;
@@ -29,6 +30,8 @@ pub struct Changes {
     pub last_name: Option<String>,
     pub handle: Option<String>,
     pub bio: Option<String>,
+    /// Empty says nothing about it.
+    pub gender: Option<String>,
     pub card_audience: Option<Audience>,
     pub bio_audience: Option<Audience>,
     pub birth_date_audience: Option<Audience>,
@@ -84,8 +87,8 @@ pub fn names<'a>(user: &'a User, draft: &'a ProfileDraft) -> (&'a str, &'a str) 
 }
 
 /// The required items and whether each one is filled in.
-pub async fn required_items(user: &User, draft: &ProfileDraft) -> laravel::Result<[(&'static str, bool); 4]> {
-    let (first, last) = names(user, draft);
+pub async fn required_items(user: &User, draft: &ProfileDraft) -> laravel::Result<[(&'static str, bool); 3]> {
+    let (first, _) = names(user, draft);
 
     let handle = match &draft.handle {
         Some(handle) => check_handle(handle, user.id).await?.is_ok(),
@@ -94,7 +97,6 @@ pub async fn required_items(user: &User, draft: &ProfileDraft) -> laravel::Resul
 
     Ok([
         ("first_name", has_visible_character(first)),
-        ("last_name", has_visible_character(last)),
         ("handle", handle),
         ("privacy", draft.privacy_reviewed_at.is_some()),
     ])
@@ -102,9 +104,9 @@ pub async fn required_items(user: &User, draft: &ProfileDraft) -> laravel::Resul
 
 /// The furthest step that may be opened: nothing behind an unfinished required step.
 pub async fn furthest_step(user: &User, draft: &ProfileDraft) -> laravel::Result<Step> {
-    let [first, last, handle, privacy] = required_items(user, draft).await?.map(|(_, done)| done);
+    let [first, handle, privacy] = required_items(user, draft).await?.map(|(_, done)| done);
 
-    Ok(if !(first && last && handle) {
+    Ok(if !(first && handle) {
         Step::Basics
     } else if !privacy {
         Step::Privacy
@@ -145,11 +147,9 @@ fn too_long(changes: &Changes) -> Problems {
 async fn step_problems(user: &User, draft: &ProfileDraft, step: Step) -> laravel::Result<Problems> {
     let mut problems = Problems::new();
     if step == Step::Basics {
-        let (first, last) = names(user, draft);
-        for (field, value) in [("first_name", first), ("last_name", last)] {
-            if !has_visible_character(value) {
-                problems.push((field, laravel::lang::get!("validation_rule.required_field")));
-            }
+        // One name is enough; a surname may be added.
+        if !has_visible_character(names(user, draft).0) {
+            problems.push(("first_name", laravel::lang::get!("validation_rule.required_field")));
         }
         let typed = draft.handle.as_deref().unwrap_or_default();
         if let Err(problem) = check_handle(typed, user.id).await? {
@@ -172,6 +172,13 @@ fn apply(draft: &mut ProfileDraft, changes: Changes) {
     }
     if let Some(value) = changes.bio {
         draft.bio = Some(value).filter(|bio| !bio.trim().is_empty());
+    }
+    if let Some(value) = changes.gender {
+        draft.gender = Some(if GENDERS.contains(&value.as_str()) {
+            value
+        } else {
+            String::new()
+        });
     }
     if let Some(value) = changes.card_audience {
         draft.card_audience = value.as_str().to_owned();
@@ -255,6 +262,7 @@ pub async fn save(user: &User, step: Step, version: i64, changes: Changes, movem
         .last_name(draft.last_name)
         .handle(draft.handle)
         .bio(draft.bio)
+        .gender(draft.gender)
         .card_audience(draft.card_audience)
         .bio_audience(draft.bio_audience)
         .birth_date_audience(draft.birth_date_audience)

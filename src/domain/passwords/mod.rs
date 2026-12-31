@@ -87,11 +87,12 @@ impl ValidationRule for NewPassword {
         };
         // What the form itself holds; the account is compared where its owner is known.
         let (first, last) = (typed("first_name"), typed("last_name"));
+        let display = typed("display_name");
         let full = format!("{first} {last}");
 
         if password.chars().count() < POLICY.min_length {
             Err(field.reject(Message::new(lang::get!("password.too_short")).with("min", POLICY.min_length.to_string())))
-        } else if matches_identity(password, typed("email"), &[first, last, &full]) {
+        } else if matches_identity(password, typed("email"), &[first, last, &full, display]) {
             Err(field.reject(lang::get!("password.same_as_login")))
         } else if is_common(password) {
             Err(field.reject(lang::get!("password.common")))

@@ -6,6 +6,7 @@ mod language;
 mod live;
 mod modules;
 mod onboarded;
+mod registration;
 mod sessions;
 mod shared;
 
@@ -17,5 +18,6 @@ pub use language::{CHOSEN_LOCALE, localize};
 pub use live::{throttle_credentials, throttle_live_checks, throttle_registration};
 pub use modules::require_friends_module;
 pub use onboarded::require_onboarded;
+pub use registration::leave_registration;
 pub use sessions::{guard_sessions, leaving};
 pub use shared::{changes_relations, one_at_a_time, refresh_own_choices};

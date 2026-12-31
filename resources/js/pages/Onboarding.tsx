@@ -1,3 +1,4 @@
+import { GenderSelect } from '../components/GenderAndBirthDate';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -24,6 +25,7 @@ interface Fields {
     last_name: string;
     handle: string;
     bio: string;
+    gender: string;
     card_audience: Audience;
     bio_audience: Audience;
     birth_date_audience: Audience;
@@ -32,7 +34,7 @@ interface Fields {
 
 const stepFields: Record<Step, (keyof Fields)[]> = {
     basics: ['first_name', 'last_name', 'handle'],
-    about: ['bio'],
+    about: ['bio', 'gender'],
     privacy: ['card_audience', 'bio_audience', 'birth_date_audience', 'gender_audience'],
     summary: [],
 };
@@ -54,7 +56,7 @@ interface Draft {
 
 interface Questionnaire {
     draft: Draft;
-    registration: { email: string; birthDate: string | null; gender: string | null };
+    registration: { email: string; birthDate: string | null };
     preview: { guest: PublicCard | null; member: PublicCard | null; friend: PublicCard | null };
 }
 
@@ -263,6 +265,12 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
         },
         { field: 'handle', to: 'basics', label: t('field.handle'), value: `/u/${values.handle}` },
         { field: 'bio', to: 'about', label: t('field.bio'), value: values.bio || t('onboarding.empty_value') },
+        {
+            field: 'gender',
+            to: 'about',
+            label: t('field.gender'),
+            value: values.gender ? t(`gender.${values.gender}` as Key) : t('gender.unspecified'),
+        },
         ...audienceLabels.map(([name, label]) => ({
             field: name,
             to: 'privacy' as const,
@@ -344,9 +352,13 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                                 <Field
                                     {...text(name)}
                                     icon="user"
-                                    label={required(`field.${name}`)}
-                                    autoComplete={name === 'first_name' ? 'given-name' : 'family-name'}
-                                    aria-required
+                                    label={
+                                        name === 'first_name'
+                                            ? required('field.display_name')
+                                            : t('field.last_name_optional')
+                                    }
+                                    autoComplete={name === 'first_name' ? 'name' : 'family-name'}
+                                    aria-required={name === 'first_name'}
                                     maxLength={100}
                                     onChange={(event) => set(name, event.target.value)}
                                 />
@@ -381,6 +393,13 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                             />
                         </div>
                         <p className="muted">{t('onboarding.purpose_bio')}</p>
+                        <div data-field="gender">
+                            <GenderSelect
+                                value={values.gender}
+                                error={errors.gender}
+                                onChange={(value) => set('gender', value)}
+                            />
+                        </div>
                     </>
                 )}
                 {step === 'privacy' && (
@@ -408,13 +427,7 @@ function ProfileQuestions({ draft, registration, preview }: Questionnaire) {
                             ))}
                         </dl>
                         <p className="muted break-words">
-                            {[
-                                registration.email,
-                                registration.birthDate,
-                                registration.gender && t(`gender.${registration.gender}` as Key),
-                            ]
-                                .filter(Boolean)
-                                .join(' · ')}
+                            {[registration.email, registration.birthDate].filter(Boolean).join(' · ')}
                             <br />
                             {t('onboarding.from_registration')}
                         </p>

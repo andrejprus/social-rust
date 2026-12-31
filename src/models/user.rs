@@ -2,11 +2,13 @@ use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken, TwoFactorCr
 use laravel::crypt::Encrypted;
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::prelude::Enum;
 use laravel::time::civil::Date;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
+
+use crate::domain::registration::normalize_email;
 
 pub const AVATAR_DISK: &str = "avatars";
 pub const AVATAR_PATH: &str = "/avatars";
@@ -18,7 +20,7 @@ pub enum AccountStatus {
     Active,
 }
 
-#[model]
+#[model(hooks)]
 #[derive(Authenticatable, MustVerifyEmail)]
 pub struct User {
     pub id: u64,
@@ -26,6 +28,9 @@ pub struct User {
     pub last_name: String,
     pub name: String,
     pub email: String,
+    /// The one form of the address, which the database keeps to one account.
+    #[serde(skip)]
+    pub email_key: String,
     pub email_verified_at: Option<Timestamp>,
     #[serde(skip)]
     pub password: PasswordHash,
@@ -47,6 +52,25 @@ pub struct User {
     pub credentials_frozen_until: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+/// Whatever writes an address writes its key with it, so no writer can leave them apart.
+impl Hooks for User {
+    async fn creating(user: &mut Draft<Self>) -> laravel::Result<()> {
+        if let Some(key) = user.get(User::email).map(|email| normalize_email(email)) {
+            user.set(User::email_key, key);
+        }
+
+        Ok(())
+    }
+
+    async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
+        if changes.has(User::email) {
+            self.email_key = normalize_email(&self.email);
+        }
+
+        Ok(())
+    }
 }
 
 impl User {

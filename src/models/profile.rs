@@ -1,6 +1,7 @@
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
+use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
 /// Who may see something. Stored as text: a value this version does not know allows nobody.
@@ -163,6 +164,11 @@ pub struct ProfileDraft {
     pub first_name: Option<String>,
     pub last_name: Option<String>,
     pub privacy_reviewed_at: Option<Timestamp>,
+    /// As registration was told them.
+    pub birth_date: Option<Date>,
+    pub locale: Option<String>,
+    /// `None` until the questionnaire is asked; empty where nothing is to be said.
+    pub gender: Option<String>,
     pub completed_at: Option<Timestamp>,
     pub interests_chosen_at: Option<Timestamp>,
     pub created_at: Timestamp,

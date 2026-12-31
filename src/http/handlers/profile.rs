@@ -7,22 +7,28 @@ use laravel::validation::InvalidInput;
 
 use crate::domain::email_verification::ensure_can_publish;
 use crate::domain::handles;
-use crate::domain::names::{self, OneAlphabet};
+use crate::domain::names::{self, NoControls, OneAlphabet};
 use crate::domain::privacy::profile::ProfileRules;
 use crate::domain::privacy::{Relation, center};
 use crate::domain::profiles::{self, Audiences, Change, Identity};
-use crate::domain::registration::{MinimumAge, VisibleText};
+use crate::domain::registration::{BirthDate, VisibleText};
 use crate::models::{OfferedAudience, User};
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdateProfile {
     /// Names and handle are edited on their own screen; absent ones stay as they are.
-    #[validate(max_length(100), VisibleText, OneAlphabet, label = "attribute.first_name")]
+    #[validate(
+        max_length(100),
+        VisibleText,
+        OneAlphabet,
+        NoControls,
+        label = "attribute.first_name"
+    )]
     first_name: Option<String>,
-    #[validate(max_length(100), VisibleText, OneAlphabet, label = "attribute.last_name")]
+    #[validate(max_length(100), VisibleText, OneAlphabet, NoControls, label = "attribute.last_name")]
     last_name: Option<String>,
-    #[validate(required, before_today, MinimumAge, label = "attribute.birth_date")]
+    #[validate(required, before_today, BirthDate, label = "attribute.birth_date")]
     birth_date: Option<Date>,
     #[validate(one_of(["female", "male", "custom"]), label = "attribute.gender")]
     gender: Option<String>,

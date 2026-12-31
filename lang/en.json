@@ -1062,7 +1062,6 @@
     "validation_rule.handle_format": "3 to 30 characters: a-z, 0-9 and underscore.",
     "validation_rule.handle_taken": "This handle is not available.",
     "validation_rule.latin_text": "Use Latin letters in this field.",
-    "validation_rule.minimum_age": "You must be at least :age years old.",
     "validation_rule.one_alphabet": "A word mixes letters from alphabets that look alike.",
     "validation_rule.visible_text": "The :attribute field must contain visible characters.",
     "verify.change_email": "Wrong address? Change it",
@@ -4040,5 +4039,28 @@
     "presence.unknown_handle": "Nobody with that handle can be found.",
     "presence.first_friends": "Only the first :count friends are listed here.",
     "language.choose": "Choose a language",
-    "language.unavailable": "This language cannot be loaded right now."
+    "language.unavailable": "This language cannot be loaded right now.",
+    "attribute.display_name": "name",
+    "registration.name_required": "Enter your name.",
+    "registration.name_line_break": "A name is one line.",
+    "registration.name_invisible": "Add at least one visible character to the name.",
+    "registration.name_control": "The name holds hidden control characters. Type it again.",
+    "registration.email_required": "Enter your email address.",
+    "registration.email_format": "Write the address like name@example.org.",
+    "registration.email_unsupported": "Our mail cannot reach this kind of address. Use one with Latin letters and without quotation marks or brackets.",
+    "registration.email_domain": "The part after @ is not a domain name mail can be sent to.",
+    "registration.email_too_long": "This address is longer than mail allows.",
+    "registration.birth_date_required": "Enter your date of birth.",
+    "registration.birth_date_format": "Write the date as year, month and day, for example 1990-12-10.",
+    "registration.birth_date_no_such_day": "There is no such day in the calendar.",
+    "registration.birth_date_future": "The date of birth cannot be in the future.",
+    "registration.birth_date_too_young": {
+        "one": "You need to be at least :age year old.",
+        "other": "You need to be at least :age years old."
+    },
+    "registration.unavailable": "Registration is not available right now.",
+    "registration.repeated_field": "This field arrived twice. Send the form again.",
+    "field.display_name": "Name",
+    "auth.name_hint": "This is how people see you. Any language; a surname is not required.",
+    "registration.closed": "Registration is closed for now."
 }

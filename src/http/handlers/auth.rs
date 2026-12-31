@@ -1,20 +1,24 @@
+use crate::config::registration::RegistrationConfig;
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
+use laravel::lang;
 use laravel::prelude::*;
-use laravel::time::civil::Date;
+use laravel::validation::InvalidInput;
 use laravel::validation::invalid;
 
 use crate::domain::invitations;
 use crate::domain::login as sign_in;
-use crate::domain::names;
 use crate::domain::notifications::push;
 use crate::domain::passwords::{NewPassword, POLICY};
-use crate::domain::registration::{self, MinimumAge, NewAccount, VisibleText, mask_email, normalize_email};
+use crate::domain::registration::{
+    self, BirthDate, DisplayName, DisplayNameRule, EmailAddress, EmailError, EmailRule, NewAccount, mask_email,
+};
 use crate::domain::sessions::{self, Reason};
 use crate::http::handlers::feed;
 use crate::http::handlers::invitation_landing;
 use crate::http::handlers::landing;
+use crate::http::handlers::raw_input;
 use crate::http::middleware::leaving;
 use crate::models::User;
 
@@ -36,26 +40,32 @@ pub struct Login {
 #[laravel::input]
 #[validate(anyone)]
 pub struct Register {
-    #[validate(required, max_length(100), VisibleText, label = "attribute.first_name")]
-    first_name: String,
-    #[validate(max_length(100), VisibleText, label = "attribute.last_name")]
-    last_name: Option<String>,
-    #[validate(required, email, max_length(255), label = "attribute.email")]
+    #[validate(required, DisplayNameRule, label = "attribute.display_name")]
+    display_name: String,
+    #[validate(required, EmailRule, label = "attribute.email")]
     email: String,
     #[validate(required, NewPassword, label = "attribute.password")]
     password: Password,
     #[validate(required, same(password), label = "attribute.password_confirmation")]
     password_confirmation: Password,
-    #[validate(required, before_today, MinimumAge, label = "attribute.birth_date")]
-    birth_date: Option<Date>,
-    #[validate(one_of(["female", "male", "custom"]), label = "attribute.gender")]
-    gender: Option<String>,
+    #[validate(required, BirthDate, label = "attribute.birth_date")]
+    birth_date: Option<String>,
     #[validate(accepted, label = "attribute.terms")]
     #[serde(default)]
     terms: bool,
     #[serde(default)]
     newsletter: bool,
 }
+
+/// The fields two values of which would leave it unclear what was meant.
+const ONCE: [&str; 6] = [
+    "display_name",
+    "email",
+    "password",
+    "password_confirmation",
+    "birth_date",
+    "terms",
+];
 
 #[laravel::auth::page(login)]
 pub async fn show_login(inertia: Inertia) -> Page {
@@ -89,29 +99,98 @@ pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> lara
     landing::complete(&user, &request).await
 }
 
-pub async fn show_register() -> Page {
-    inertia::render(
+#[laravel::query]
+pub struct SignUpQuery {
+    /// Where to go once the account is in, if it is an address of this application.
+    #[serde(rename = "return")]
+    back: Option<String>,
+}
+
+pub async fn show_register(
+    Query(query): Query<SignUpQuery>,
+    session: Session,
+    request: Request,
+) -> laravel::Result<Response> {
+    if let Some(path) = query
+        .back
+        .and_then(|back| crate::domain::login::internal_path(&back, &request.origin()))
+    {
+        session.put("url.intended", path);
+    }
+    let config = laravel::config();
+    let config = config.section::<RegistrationConfig>();
+    let rule = registration::age_rule();
+
+    Ok(unkept(inertia::render(
         "Auth/Register",
-        props! { "minimumAge" => registration::MINIMUM_AGE, "passwordPolicy" => POLICY },
-    )
+        props! {
+            "closed" => (!config.open).then(|| closed_reason(config)),
+            // Absent when the rule is missing: the form is then not offered at all.
+            "age" => rule.as_ref().map(|rule| serde_json::json!({
+                "minimum": rule.minimum,
+                "latest": rule.latest_birth_date(rule.today()).to_string(),
+                "version": rule.version(),
+            })),
+            "passwordPolicy" => POLICY,
+        },
+    )))
+}
+
+fn closed_reason(config: &RegistrationConfig) -> String {
+    config
+        .closed_reason
+        .clone()
+        .unwrap_or_else(|| lang::get!("registration.closed"))
+}
+
+/// A sign-up screen holds personal words: kept by no cache and listed by no search engine.
+fn unkept(page: impl IntoResponse) -> Response {
+    page.into_response()
+        .with_header("cache-control", "private, no-store")
+        .with_header("x-robots-tag", "noindex")
 }
 
 /// Answers the same whether the address is new or taken, so accounts cannot be probed.
-pub async fn register(session: Session, Valid(form): Valid<Register>) -> laravel::Result<Redirect> {
-    // `required` above guarantees the date.
-    let Some(birth_date) = form.birth_date else {
+pub async fn register(session: Session, request: Request) -> laravel::Result<Redirect> {
+    // Said before the fields are looked at: a closed door needs no corrections.
+    let config = laravel::config();
+    let config = config.section::<RegistrationConfig>();
+    if !config.open {
+        invalid!(registration => closed_reason(config));
+    }
+    if registration::age_rule().is_none() {
+        invalid!(registration => lang::get!("registration.unavailable"));
+    }
+    let form: Register = request.validate().await?;
+    let sent = raw_input::fields(&request);
+    if let Some(repeated) = ONCE
+        .into_iter()
+        .find(|field| sent.iter().filter(|(name, _)| name == field).count() > 1)
+    {
+        let mut errors = InvalidInput::new();
+        errors.add(repeated, lang::get!("registration.repeated_field"));
+        return Err(errors.into());
+    }
+    // Trimming has already dropped a line break at either end of the address.
+    if sent.iter().any(|(name, value)| {
+        name == "email" && value.as_deref().is_some_and(|value| value.contains(['\r', '\n', '\0']))
+    }) {
+        invalid!(email => EmailError::Format.message());
+    }
+    // The rules above guarantee all three.
+    let (Ok(email), Ok(display_name), Some(Ok(birth_date))) = (
+        EmailAddress::parse(&form.email),
+        DisplayName::parse(&form.display_name),
+        form.birth_date.as_deref().map(registration::check_birth_date),
+    ) else {
         laravel::abort!(422);
     };
-    let email = normalize_email(&form.email);
-    let first_name = names::clean(&form.first_name);
-    let last_name = names::clean(form.last_name.as_deref().unwrap_or_default());
+    let email = email.to_string();
     let account = NewAccount {
-        first_name: &first_name,
-        last_name: &last_name,
+        display_name: &display_name,
         email: &email,
         password: &form.password,
         birth_date,
-        gender: form.gender.clone(),
         newsletter: form.newsletter,
     };
     // An invitation goes on with the account, whichever browser confirms the address.
@@ -126,8 +205,11 @@ pub async fn register(session: Session, Valid(form): Valid<Register>) -> laravel
     Ok(redirect!(check_email))
 }
 
-pub async fn check_email(session: Session) -> Page {
-    inertia::render("Auth/CheckEmail", props! { "email" => session.get::<String>(SENT_TO) })
+pub async fn check_email(session: Session) -> Response {
+    unkept(inertia::render(
+        "Auth/CheckEmail",
+        props! { "email" => session.get::<String>(SENT_TO) },
+    ))
 }
 
 pub async fn logout(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {

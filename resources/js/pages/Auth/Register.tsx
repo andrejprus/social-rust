@@ -2,11 +2,10 @@ import { Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { Form } from '../../components/Form';
-import { GenderAndBirthDate } from '../../components/GenderAndBirthDate';
+import { DatePicker } from '../../components/DatePicker';
 import { Checkbox } from '../../components/Choice';
-import { LiveCheck } from '../../components/LiveCheck';
 import { PasswordField, clearSecrets, type PasswordPolicy } from '../../components/PasswordField';
-import { Button, Field } from '../../components/ui';
+import { Button, ErrorText, Field } from '../../components/ui';
 import { AppIcon } from '../../components/AppIcon';
 import { suggestEmail } from '../../lib/emailTypo';
 import { useT } from '../../lib/i18n';
@@ -14,22 +13,22 @@ import { useRetranslatedErrors } from '../../lib/retranslate';
 import { inGuest } from '../../layouts/frames';
 
 export default function Register({
-    minimumAge,
+    closed,
+    age,
     passwordPolicy,
 }: {
-    minimumAge: number;
+    closed: string | null;
+    age: { minimum: number; latest: string; version: string } | null;
     passwordPolicy: PasswordPolicy;
 }) {
     const t = useT();
-    // Fields are checked as they are left; sending the form checks all of them again.
-    const form = useForm('post', '/register', {
-        first_name: '',
-        last_name: '',
+    // Nothing is sent while the form is filled in: only sending it checks it.
+    const form = useForm({
+        display_name: '',
         email: '',
         password: '',
         password_confirmation: '',
         birth_date: '',
-        gender: '',
         terms: false,
         newsletter: false,
     });
@@ -37,7 +36,26 @@ export default function Register({
     useRetranslatedErrors(form.errors, form.setError);
     // Offered for the address as it was left, and gone as soon as it is edited.
     const meant = leftEmail === form.data.email ? suggestEmail(leftEmail) : null;
-    const fullName = `${form.data.first_name.trim()} ${form.data.last_name.trim()}`.trim();
+    const name = form.data.display_name.trim();
+    const refused = (form.errors as Record<string, string | undefined>).registration;
+
+    if (closed || !age) {
+        return (
+            <>
+                <h1 className="title-page label-icon">
+                    <AppIcon name="user-plus" />
+                    {t('auth.create_account')}
+                </h1>
+                <p role="status">{closed ?? t('registration.unavailable')}</p>
+                <p className="text-center">
+                    <Link href="/login" className="link">
+                        <AppIcon name="login" />
+                        {t('auth.have_account')}
+                    </Link>
+                </p>
+            </>
+        );
+    }
 
     return (
         <>
@@ -56,43 +74,27 @@ export default function Register({
                     });
                 }}
             >
-                <div className="form-pair">
-                    <Field
-                        label={t('field.first_name')}
-                        name="first_name"
-                        onBlur={() => form.validate('first_name')}
-                        icon="user"
-                        autoComplete="given-name"
-                        required
-                        maxLength={100}
-                        value={form.data.first_name}
-                        onChange={(event) => form.setData('first_name', event.target.value)}
-                        error={form.errors.first_name}
-                    />
-                    <Field
-                        label={t('field.last_name_optional')}
-                        name="last_name"
-                        onBlur={() => form.validate('last_name')}
-                        icon="user"
-                        autoComplete="family-name"
-                        maxLength={100}
-                        value={form.data.last_name}
-                        onChange={(event) => form.setData('last_name', event.target.value)}
-                        error={form.errors.last_name}
-                    />
-                </div>
-                {fullName && (
+                {refused && <ErrorText>{refused}</ErrorText>}
+                <Field
+                    label={t('field.display_name')}
+                    name="display_name"
+                    icon="user"
+                    autoComplete="name"
+                    required
+                    value={form.data.display_name}
+                    onChange={(event) => form.setData('display_name', event.target.value)}
+                    error={form.errors.display_name}
+                />
+                <p className="muted">{t('auth.name_hint')}</p>
+                {name && (
                     <p className="muted break-words" aria-live="polite">
-                        {t('auth.friends_see', { name: fullName })}
+                        {t('auth.friends_see', { name })}
                     </p>
                 )}
                 <Field
                     label={t('field.email')}
                     name="email"
-                    onBlur={() => {
-                        setLeftEmail(form.data.email);
-                        form.validate('email');
-                    }}
+                    onBlur={() => setLeftEmail(form.data.email)}
                     icon="mail"
                     type="email"
                     autoComplete="username"
@@ -111,11 +113,10 @@ export default function Register({
                 <PasswordField
                     label={t('field.password')}
                     name="password"
-                    onBlur={() => form.validate('password')}
                     autoComplete="new-password"
                     required
                     policy={passwordPolicy}
-                    login={[form.data.email, form.data.first_name, form.data.last_name, fullName]}
+                    login={[form.data.email, ...name.split(/\s+/), name]}
                     value={form.data.password}
                     onChange={(value) => form.setData('password', value)}
                     error={form.errors.password}
@@ -123,7 +124,6 @@ export default function Register({
                 <PasswordField
                     label={t('field.password_confirmation')}
                     name="password_confirmation"
-                    onBlur={() => form.validate('password_confirmation')}
                     autoComplete="new-password"
                     required
                     repeats={form.data.password}
@@ -131,18 +131,15 @@ export default function Register({
                     onChange={(value) => form.setData('password_confirmation', value)}
                     error={form.errors.password_confirmation}
                 />
-                <p className="muted">{t('auth.age_rule', { age: minimumAge })}</p>
-                <GenderAndBirthDate
-                    birthDateRequired
-                    birthDate={form.data.birth_date}
-                    gender={form.data.gender}
-                    errors={form.errors}
-                    onBirthDate={(value) => {
-                        form.setData('birth_date', value);
-                        // Checked once the chosen date is in the form.
-                        setTimeout(() => form.validate('birth_date'));
-                    }}
-                    onGender={(value) => form.setData('gender', value)}
+                <p className="muted">{t('auth.age_rule', { age: age.minimum })}</p>
+                <DatePicker
+                    icon="birthday"
+                    label={t('field.birth_date')}
+                    name="birth_date"
+                    autoComplete="bday"
+                    value={form.data.birth_date}
+                    onChange={(value) => form.setData('birth_date', value)}
+                    error={form.errors.birth_date}
                 />
                 <div>
                     <Checkbox
@@ -169,7 +166,6 @@ export default function Register({
                     checked={form.data.newsletter}
                     onChange={(event) => form.setData('newsletter', event.target.checked)}
                 />
-                <LiveCheck busy={form.validating} />
                 <Button icon="user-plus" busy={form.processing} className="w-full">
                     {t('auth.create_account')}
                 </Button>

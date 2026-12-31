@@ -17,6 +17,7 @@ use crate::config::notifications::NotificationsConfig;
 use crate::config::onboarding::OnboardingConfig;
 use crate::config::posts::PostsConfig;
 use crate::config::reaction_sets::ReactionSetsConfig;
+use crate::config::registration::RegistrationConfig;
 use crate::config::security::SecurityConfig;
 use crate::config::ssr::SsrConfig;
 use crate::config::verification::VerificationConfig;
@@ -106,6 +107,24 @@ pub fn configure() -> ApplicationBuilder {
                 push_per_minute: env.get("NOTIFY_PUSH_PER_MINUTE").unwrap_or(quiet.push_per_minute),
                 delivery_days: env.get("NOTIFY_DELIVERY_DAYS").unwrap_or(quiet.delivery_days),
             });
+            let rules = RegistrationConfig::default();
+            config.set(RegistrationConfig {
+                open: env.get("REGISTRATION_OPEN").unwrap_or(rules.open),
+                closed_reason: env
+                    .get::<String>("REGISTRATION_CLOSED_REASON")
+                    .filter(|reason| !reason.is_empty()),
+                // Set to something that is not a number, such as `none`, means there is no rule.
+                minimum_age: env
+                    .get::<String>("REGISTRATION_MINIMUM_AGE")
+                    .map_or(rules.minimum_age, |age| age.parse().ok()),
+                age_timezone: env.get("REGISTRATION_AGE_TIMEZONE").unwrap_or(rules.age_timezone),
+                leap_day_is_march_first: env
+                    .get::<String>("REGISTRATION_LEAP_DAY")
+                    .is_none_or(|day| day != "02-28"),
+                marketing: env.get("REGISTRATION_MARKETING").unwrap_or(rules.marketing),
+                marketing_offer: env.get("REGISTRATION_MARKETING_OFFER").unwrap_or(rules.marketing_offer),
+                receipt_minutes: env.get("REGISTRATION_RECEIPT_MINUTES").unwrap_or(rules.receipt_minutes),
+            });
             config.set(VerificationConfig {
                 purge_after_days: env.get("UNVERIFIED_ACCOUNT_DAYS").unwrap_or(7),
             });
@@ -165,7 +184,8 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             // The words of a post stay as typed: its formatting counts them, and code keeps
             // its indentation.
-            middleware.replace(TrimStrings::except(["blocks.*", "before.*"]));
+            // A name is trimmed by its own rule, which also says what counts as a space.
+            middleware.replace(TrimStrings::except(["blocks.*", "before.*", "display_name"]));
             middleware.replace(ConvertEmptyStringsToNull::except(["blocks.*", "before.*"]));
             // A local nginx terminates HTTPS and forwards the request.
             middleware.trust_proxies(["127.0.0.1", "::1"]);

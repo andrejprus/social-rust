@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::config::handles::HandleConfig;
-use crate::domain::names::{self, LatinText, Name, OneAlphabet};
+use crate::domain::names::{self, LatinText, Name, NoControls, OneAlphabet};
 use crate::domain::registration::VisibleText;
 use crate::domain::{handles, profiles};
 use crate::models::{NameOrder, User};
@@ -14,9 +14,16 @@ use crate::models::{NameOrder, User};
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdateName {
-    #[validate(required, max_length(100), VisibleText, OneAlphabet, label = "attribute.first_name")]
+    #[validate(
+        required,
+        max_length(100),
+        VisibleText,
+        OneAlphabet,
+        NoControls,
+        label = "attribute.first_name"
+    )]
     first_name: String,
-    #[validate(max_length(100), VisibleText, OneAlphabet, label = "attribute.last_name")]
+    #[validate(max_length(100), VisibleText, OneAlphabet, NoControls, label = "attribute.last_name")]
     last_name: Option<String>,
     #[validate(max_length(200), VisibleText, LatinText, label = "attribute.latin_name")]
     latin_name: Option<String>,

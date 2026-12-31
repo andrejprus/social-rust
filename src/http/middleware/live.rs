@@ -19,16 +19,11 @@ pub async fn throttle_live_checks(request: Request, next: Next) -> laravel::Resu
         .await
 }
 
-/// The sign-up form: few accounts from one address, many checks while filling it in.
+/// The sign-up form: few accounts from one address. It is never checked while it is typed,
+/// which would send the address and the passwords early.
 #[middleware]
 pub async fn throttle_registration(request: Request, next: Next) -> laravel::Result<Response> {
-    let limit = if request.is_precognitive() {
-        Throttle::per_minute(LIVE_PER_MINUTE).bucket("register-live")
-    } else {
-        Throttle::per_minute(10).bucket("register")
-    };
-
-    limit.handle(request, next).await
+    Throttle::per_minute(10).bucket("register").handle(request, next).await
 }
 
 /// Credential forms: checking a new value as it is typed does not use up the attempts to send it.

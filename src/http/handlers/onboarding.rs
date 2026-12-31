@@ -45,6 +45,7 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<R
                     "last_name": last_name,
                     "handle": draft.handle.as_deref().unwrap_or_default(),
                     "bio": draft.bio.as_deref().unwrap_or_default(),
+                    "gender": draft.gender.as_deref().or(user.gender.as_deref()).unwrap_or_default(),
                     "card_audience": OfferedAudience::shown(&draft.card_audience),
                     "bio_audience": OfferedAudience::shown(&draft.bio_audience),
                     "birth_date_audience": OfferedAudience::shown(&draft.birth_date_audience),
@@ -54,7 +55,6 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<R
             "registration" => serde_json::json!({
                 "email": user.email,
                 "birthDate": user.birth_date.map(|date| date.to_string()),
-                "gender": user.gender,
             }),
             "preview" => serde_json::json!({
                 "guest": onboarding::preview(&user, &draft, &Relation::guest()),
@@ -78,6 +78,8 @@ pub struct Draft {
     last_name: Option<String>,
     handle: Option<String>,
     bio: Option<String>,
+    #[validate(one_of(["female", "male", "custom"]), label = "attribute.gender")]
+    gender: Option<String>,
     card_audience: Option<OfferedAudience>,
     bio_audience: Option<OfferedAudience>,
     birth_date_audience: Option<OfferedAudience>,
@@ -101,7 +103,10 @@ impl Draft {
 
         Ok(rules
             .field("first_name", name())
-            .field("last_name", name())
+            .field(
+                "last_name",
+                [Rule::max_length(onboarding::NAME_LENGTH), Rule::custom(VisibleText)],
+            )
             .field("bio", [Rule::max_length(onboarding::BIO_LENGTH)]))
     }
 }
@@ -135,6 +140,7 @@ pub async fn update(
         },
         Step::About => Changes {
             bio: Some(form.bio.unwrap_or_default()),
+            gender: Some(form.gender.unwrap_or_default()),
             ..Changes::default()
         },
         Step::Privacy => Changes {

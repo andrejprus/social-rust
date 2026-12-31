@@ -1,8 +1,14 @@
 # Changelog
 
-**Current version 05.76**
+**Current version 05.79**
 
 ## 2026-12-31
+
+### Authentication
+
+- **05.79** · Sign-up can be closed with a reason, and its screens are never cached or listed by search engines
+- **05.78** · Email addresses and dates of birth are checked more exactly, and each address belongs to one account however its domain is written
+- **05.77** · Sign-up asks for one name in any language, a surname being optional, and gender is asked in the questionnaire instead
 
 ### Localization
 
