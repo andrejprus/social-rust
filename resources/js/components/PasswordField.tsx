@@ -85,7 +85,7 @@ export function PasswordField({
     const length = Array.from(value).length;
     const bytes = new TextEncoder().encode(value).length;
     const tooLong = policy !== undefined && bytes > policy.maxBytes;
-    const mismatch = repeats !== undefined && value !== '' && value !== repeats && (left || !repeats.startsWith(value));
+    const mismatch = repeats !== undefined && value !== '' && value !== repeats && left;
     const rules = policy
         ? [
               { text: t('password.rule_min', { min: policy.minLength }), met: length >= policy.minLength },
@@ -121,7 +121,7 @@ export function PasswordField({
                     onKeyDown={readCapsLock}
                     onKeyUp={readCapsLock}
                     onBlur={() => {
-                        setLeft(true);
+                        if (value !== '') setLeft(true);
                         setCapsLock(false);
                         onBlur?.();
                     }}

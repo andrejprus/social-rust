@@ -1,4 +1,4 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Form } from '../../components/Form';
@@ -15,20 +15,20 @@ import { useRetranslatedErrors } from '../../lib/retranslate';
 import { useSignUp } from '../../lib/signUp';
 import { inGuest } from '../../layouts/frames';
 
-export default function Register({
-    closed,
-    age,
-    passwordPolicy,
-    terms,
-    marketingOffer,
-}: {
+export interface RegistrationPageProps {
     closed: string | null;
     age: { minimum: number; latest: string; version: string; zone: string; leapDay: 'march' | 'february' } | null;
     passwordPolicy: PasswordPolicy;
     terms: { version: string; locale: string; effectiveFrom: string } | null;
     marketingOffer: string | null;
-}) {
+}
+
+export default function Register({ closed, age, passwordPolicy, terms, marketingOffer }: RegistrationPageProps) {
     const t = useT();
+    const [reloading, setReloading] = useState(false);
+    // Without cookies the server cannot tell that the form it gets back is the one it gave out.
+    const [noCookies, setNoCookies] = useState(false);
+    useEffect(() => setNoCookies(window.navigator.cookieEnabled === false), []);
     // Nothing is sent while the form is filled in: only sending it checks it.
     const form = useForm({
         display_name: '',
@@ -81,6 +81,20 @@ export default function Register({
                     {t('auth.create_account')}
                 </h1>
                 <p role="status">{closed ?? t('registration.unavailable')}</p>
+                {!closed && (
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        icon="refresh"
+                        busy={reloading}
+                        className="w-full"
+                        onClick={() =>
+                            router.reload({ onStart: () => setReloading(true), onFinish: () => setReloading(false) })
+                        }
+                    >
+                        {t('state.retry')}
+                    </Button>
+                )}
                 <p className="text-center">
                     <Link href="/login" className="link">
                         <AppIcon name="login" />
@@ -118,6 +132,7 @@ export default function Register({
                     });
                 }}
             >
+                {noCookies && <ErrorText>{t('registration.cookies')}</ErrorText>}
                 {refused && <ErrorText>{refused}</ErrorText>}
                 <Field
                     label={t('field.display_name')}

@@ -1,8 +1,14 @@
 # Changelog
 
-**Current version 05.88**
+**Current version 05.91**
 
 ## 2026-12-31
+
+### Registration
+
+- **05.91** · A browser with cookies turned off is told why the form cannot be sent
+- **05.90** · When the form cannot be shown, a button tries again
+- **05.89** · The repeated password is compared after you leave that field, not while you are still typing it
 
 ### Setup
 

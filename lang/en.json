@@ -4079,5 +4079,6 @@
     "auth.check_email_login": "Log in",
     "auth.check_email_fix": "Correct the address",
     "registration.slow": "Still creating your account. Please wait.",
-    "registration.retry": "No answer arrived, so it is not known whether this went through. Send it again: it will not be done twice."
+    "registration.retry": "No answer arrived, so it is not known whether this went through. Send it again: it will not be done twice.",
+    "registration.cookies": "Cookies are turned off in this browser, so the form cannot be sent. Allow cookies for this site and reload the page."
 }
