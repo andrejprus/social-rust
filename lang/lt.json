@@ -4300,5 +4300,7 @@
     "auth.remember_undo": "Neprisiminti manęs",
     "nav.confirm_email": "Patvirtinti el. paštą",
     "nav.sessions": "Seansai",
-    "nav.delete_account": "Ištrinti paskyrą"
+    "nav.delete_account": "Ištrinti paskyrą",
+    "comments.closed_unconfirmed": "Norėdami atsakyti, patvirtinkite el. pašto adresą.",
+    "comments.closed_questionnaire": "Norėdami atsakyti, užbaikite pildyti profilį."
 }

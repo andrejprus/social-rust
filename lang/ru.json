@@ -4310,5 +4310,7 @@
     "auth.remember_undo": "Не запоминать меня",
     "nav.confirm_email": "Подтвердить эл. почту",
     "nav.sessions": "Сеансы",
-    "nav.delete_account": "Удалить аккаунт"
+    "nav.delete_account": "Удалить аккаунт",
+    "comments.closed_unconfirmed": "Подтвердите адрес эл. почты, чтобы отвечать.",
+    "comments.closed_questionnaire": "Заполните профиль, чтобы отвечать."
 }

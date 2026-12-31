@@ -4180,5 +4180,7 @@
     "auth.remember_undo": "Do not remember me",
     "nav.confirm_email": "Confirm your email",
     "nav.sessions": "Sessions",
-    "nav.delete_account": "Delete account"
+    "nav.delete_account": "Delete account",
+    "comments.closed_unconfirmed": "Confirm your email address to reply.",
+    "comments.closed_questionnaire": "Finish your profile to reply."
 }

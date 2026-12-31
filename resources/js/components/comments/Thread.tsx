@@ -955,10 +955,25 @@ function Branches({
                 {meta.closingNote && <p className="alert-info break-words">{meta.closingNote}</p>}
                 {meta.openRoot !== null && <p className="muted">{t('comments.one_open')}</p>}
                 {meta.closed !== null ? (
-                    <p className="muted label-icon">
-                        <AppIcon name="lock" />
-                        {t(`comments.closed_${meta.closed}`)}
-                    </p>
+                    <>
+                        <p className="muted label-icon">
+                            <AppIcon name="lock" />
+                            {t(`comments.closed_${meta.closed}`)}
+                        </p>
+                        {/* What the reader can do about it, where they were about to write. */}
+                        {meta.closed === 'unconfirmed' && (
+                            <Link href="/email/verify" className="link">
+                                <AppIcon name="mail-check" />
+                                {t('nav.confirm_email')}
+                            </Link>
+                        )}
+                        {meta.closed === 'questionnaire' && (
+                            <Link href="/onboarding" className="link">
+                                <AppIcon name="list-check" />
+                                {t('nav.onboarding')}
+                            </Link>
+                        )}
+                    </>
                 ) : (
                     target?.parent !== 0 && (
                         <div>

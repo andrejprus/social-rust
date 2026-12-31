@@ -85,7 +85,7 @@ export interface DiscussionSettings {
     multiple: boolean;
 }
 
-export type ClosedReason = 'post' | 'audience' | 'not_yet' | 'ended' | 'mentioned';
+export type ClosedReason = 'post' | 'audience' | 'not_yet' | 'ended' | 'mentioned' | 'unconfirmed' | 'questionnaire';
 
 /** What the reader chose about following a discussion or one of its branches. */
 export interface FollowChoice {

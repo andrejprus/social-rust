@@ -24,6 +24,7 @@ use std::ops::Range;
 
 use laravel::db::{Condition, col};
 
+use crate::domain::login as sign_in;
 use crate::domain::posts::{self, audience, expiry};
 use crate::domain::privacy::{self, policy};
 use crate::domain::{accounts, blocking};
@@ -47,6 +48,10 @@ pub enum Closed {
     Ended,
     /// Only those the post names may reply, and the reader is not one of them.
     Mentioned,
+    /// The reader has not confirmed their email address.
+    Unconfirmed,
+    /// The reader has not finished the questionnaire.
+    Questionnaire,
 }
 
 impl Closed {
@@ -57,6 +62,8 @@ impl Closed {
             Self::NotYet => "not_yet",
             Self::Ended => "ended",
             Self::Mentioned => "mentioned",
+            Self::Unconfirmed => "unconfirmed",
+            Self::Questionnaire => "questionnaire",
         }
     }
 }
@@ -179,6 +186,13 @@ impl Access {
     pub async fn closed(&self, root: Option<u64>) -> laravel::Result<Option<Closed>> {
         if self.post.stage != PostStage::Published || expiry::ended(&self.post) {
             return Ok(Some(Closed::Post));
+        }
+        if let Some(reader) = User::find(self.viewer).await? {
+            match sign_in::unfinished(&reader).await? {
+                Some(sign_in::Unfinished::Email) => return Ok(Some(Closed::Unconfirmed)),
+                Some(sign_in::Unfinished::Questionnaire) => return Ok(Some(Closed::Questionnaire)),
+                None => {}
+            }
         }
         let own = self.viewer == self.post.author_id;
         if !own {

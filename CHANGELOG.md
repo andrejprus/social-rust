@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 06.88**
+**Current version 06.89**
 
 ## 2026-12-31
+
+### Discussions
+
+- **06.89** · Readers who cannot reply yet are told why where they would write, with a link to what is missing
 
 ### Navigation
 

@@ -155,6 +155,8 @@ fn refused(refusal: Refused) -> laravel::Error {
         Refused::Closed(Closed::NotYet) => ("body", lang::get!("comments.closed_not_yet")),
         Refused::Closed(Closed::Ended) => ("body", lang::get!("comments.closed_ended")),
         Refused::Closed(Closed::Mentioned) => ("body", lang::get!("comments.closed_mentioned")),
+        Refused::Closed(Closed::Unconfirmed) => ("body", lang::get!("comments.closed_unconfirmed")),
+        Refused::Closed(Closed::Questionnaire) => ("body", lang::get!("comments.closed_questionnaire")),
         Refused::Parent => ("parent", lang::get!("comments.parent_gone")),
         Refused::Quote => ("quote_text", lang::get!("comments.quote_missing")),
         Refused::Image => ("image", lang::get!("comments.bad_image")),
