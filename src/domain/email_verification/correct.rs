@@ -2,10 +2,13 @@
 
 use laravel::db;
 use laravel::model::update;
+use laravel::rate_limit::{self, Limit};
+use laravel::time::ToSpan;
 
 use super::issue::ADDRESS_CHANGED;
 use super::request::{Command, Intent, Requested, correction_key, next_allowed, request};
 use super::{VerificationIssue, address_mark, pending_passed, withdraw};
+use crate::config::verification::VerificationConfig;
 use crate::domain::registration::{newsletter, normalize_email};
 use crate::domain::{credentials, password_reset};
 use crate::models::User;
@@ -29,11 +32,39 @@ pub enum Corrected {
     Taken,
 }
 
+/// A taken address sends nothing and so starts no pause, yet the answer says it is taken: every
+/// try is counted, in the same window as letters, before anything is looked up. One that could
+/// change nothing yet, or repeats one that did, costs nothing.
+async fn may_try(user_id: u64, version: i64, attempt: &str) -> laravel::Result<bool> {
+    let key = correction_key(user_id, version, attempt);
+    if VerificationIssue::query()
+        .filter(VerificationIssue::request_key.eq(key))
+        .exists()
+        .await?
+    {
+        return Ok(true);
+    }
+    let now = laravel::now().timestamp();
+    if next_allowed(user_id).await?.is_some_and(|until| until > now) {
+        return Ok(false);
+    }
+    let config = laravel::config();
+    let rules = config.section::<VerificationConfig>();
+    let window = Limit::per(rules.window_letters, rules.window_minutes.minutes());
+
+    Ok(rate_limit::attempt(&format!("address-correction:{user_id}"), window)
+        .await?
+        .is_ok())
+}
+
 /// Gives an unconfirmed account another address. The address, the end of everything sent to the
 /// old one and the letter to the new one are stored together or not at all. The caller has seen a
 /// fresh password.
 pub async fn correct_address(user_id: u64, typed: &str, version: i64, attempt: &str) -> laravel::Result<Corrected> {
     let email = normalize_email(typed);
+    if !may_try(user_id, version, attempt).await? {
+        return Ok(Corrected::Wait);
+    }
     db::transaction(async |_| {
         let mut user = User::find_or_fail(user_id).await?;
         let made = VerificationIssue::first_where(
