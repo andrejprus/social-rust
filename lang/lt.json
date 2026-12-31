@@ -4213,5 +4213,6 @@
     "password.rule_length": "Simbolių skaičius: nuo :min iki :max",
     "password.advice": "Patarimas: keli žodžiai, kuriuos sujungtumėte tik jūs, sudaro stiprų ir lengvai įsimenamą slaptažodį.",
     "password.limit_reached": "Tai didžiausias leistinas slaptažodžio ilgis.",
-    "password.edge_spaces": "Tarpai pradžioje ir pabaigoje yra slaptažodžio dalis."
+    "password.edge_spaces": "Tarpai pradžioje ir pabaigoje yra slaptažodžio dalis.",
+    "password.show_for": "Rodyti slaptažodį. Sekundžių skaičius: :seconds"
 }

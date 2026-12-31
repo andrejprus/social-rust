@@ -13,6 +13,7 @@ import { Tooltip } from './Tooltip';
 export function IconButton({
     icon,
     label,
+    hint,
     size,
     busy = false,
     disabled,
@@ -25,6 +26,8 @@ export function IconButton({
     /** `theme` is the icon that follows the colour theme. */
     icon: IconName | 'theme';
     label: string;
+    /** More than the name says, shown in its place as the hint. */
+    hint?: string;
     size?: IconSize;
     busy?: boolean;
     /** Where the hint hangs, so that it stays on the screen. */
@@ -37,11 +40,12 @@ export function IconButton({
     const spinning = useLatched(busy);
 
     return (
-        <Tooltip text={label} align={align} side={side}>
+        <Tooltip text={hint ?? label} align={align} side={side}>
             <button
                 type="button"
                 className={className}
                 aria-label={label}
+                aria-description={hint}
                 aria-busy={busy || undefined}
                 disabled={disabled || busy}
                 {...props}

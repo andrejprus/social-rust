@@ -295,6 +295,7 @@ export function PasswordField({
                 <IconButton
                     icon={revealed ? 'hide' : 'reveal'}
                     label={`${t(revealed ? 'password.hide' : 'password.show')}: ${label}`}
+                    hint={revealed ? undefined : t('password.show_for', { seconds })}
                     align="end"
                     className="control-button password-action"
                     aria-controls={id}

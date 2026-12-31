@@ -289,12 +289,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.07**
+**Current version 06.08**
 
 ### 2026-12-31
 
 #### Security
 
+- **06.08** · The eye button says for how long the password will be shown
 - **06.07** · A wrong present password no longer empties the new password you typed in settings
 - **06.05** · Pasting text with a line break is refused with a reason, and password fields are emptied when you leave the page
 - **06.04** · A shown password now hides after ten seconds, and only one can be shown at a time

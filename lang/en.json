@@ -4096,5 +4096,9 @@
     },
     "password.advice": "Tip: a few words that only you would put together make a strong password that is easy to remember.",
     "password.limit_reached": "That is the most this password can have.",
-    "password.edge_spaces": "Spaces at the start or end are part of the password."
+    "password.edge_spaces": "Spaces at the start or end are part of the password.",
+    "password.show_for": {
+        "one": "Show password for :seconds second",
+        "other": "Show password for :seconds seconds"
+    }
 }
