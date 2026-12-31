@@ -139,6 +139,7 @@ export default function Security({
 
             <FormCard
                 title={t('settings.change_password')}
+                action="/settings/password"
                 onSubmit={() => {
                     password.put('/settings/password', {
                         preserveScroll: true,

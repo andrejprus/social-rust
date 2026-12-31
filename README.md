@@ -289,9 +289,25 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.10**
+**Current version 06.12**
 
 ### 2026-12-31
+
+#### Authentication
+
+- **06.12** · A one-time code of a refused form is no longer kept with the session
+- **06.11** · A form sent before the page has finished loading, or without JavaScript, no longer puts a password or a one-time code into the address
+- **05.87** · A confirmation email sent again after a failure carries the same message identifier
+- **05.86** · A confirmation email that could not be sent is retried, and nobody is emailed about a sign-up with their own address
+- **05.85** · The waiting screen hides more of the address and links to log in, password recovery and correcting the address
+- **05.84** · Sending the sign-up form twice, or again after a lost answer, makes one account
+- **05.83** · News by email chosen at sign-up starts only once the address is confirmed
+- **05.82** · Sign-up names the version of the terms being accepted, asks again if it changes, and Security lists what you agreed to
+- **05.81** · Entry screens fit a phone with large text
+- **05.80** · Sign-up shows how your name will look, says what the email address is for and explains how the age is counted
+- **05.79** · Sign-up can be closed with a reason, and its screens are never cached or listed by search engines
+- **05.78** · Email addresses and dates of birth are checked more exactly, and each address belongs to one account however its domain is written
+- **05.77** · Sign-up asks for one name in any language, a surname being optional, and gender is asked in the questionnaire instead
 
 #### Security
 
@@ -337,20 +353,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 - **05.88** · Running the demo data again leaves the passwords of existing demo accounts as they are
 - **05.68** · The example settings list how long a changed email address can be disputed
-
-#### Authentication
-
-- **05.87** · A confirmation email sent again after a failure carries the same message identifier
-- **05.86** · A confirmation email that could not be sent is retried, and nobody is emailed about a sign-up with their own address
-- **05.85** · The waiting screen hides more of the address and links to log in, password recovery and correcting the address
-- **05.84** · Sending the sign-up form twice, or again after a lost answer, makes one account
-- **05.83** · News by email chosen at sign-up starts only once the address is confirmed
-- **05.82** · Sign-up names the version of the terms being accepted, asks again if it changes, and Security lists what you agreed to
-- **05.81** · Entry screens fit a phone with large text
-- **05.80** · Sign-up shows how your name will look, says what the email address is for and explains how the age is counted
-- **05.79** · Sign-up can be closed with a reason, and its screens are never cached or listed by search engines
-- **05.78** · Email addresses and dates of birth are checked more exactly, and each address belongs to one account however its domain is written
-- **05.77** · Sign-up asks for one name in any language, a surname being optional, and gender is asked in the questionnaire instead
 
 #### Localization
 

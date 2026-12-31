@@ -215,6 +215,7 @@ export default function Sessions({ sessions }: { sessions: SessionView[] }) {
 
             <FormCard
                 title={t('settings.other_sessions')}
+                action="/settings/sessions"
                 intro={<p className="muted">{t('settings.other_sessions_text')}</p>}
                 onSubmit={() => {
                     others.delete('/settings/sessions', {

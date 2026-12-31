@@ -29,6 +29,7 @@ function Code({ contact }: { contact: Contact }) {
         <Form
             title={t('credentials.backup_code_title', { email: contact.value })}
             level={3}
+            action={`${url}/verification`}
             onSubmit={() =>
                 form.post(`${url}/verification`, { preserveScroll: true, onSuccess: () => form.setData('code', '') })
             }

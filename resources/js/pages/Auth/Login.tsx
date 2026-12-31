@@ -19,6 +19,7 @@ export default function Login() {
             <Form
                 title={t('auth.login')}
                 level={1}
+                action="/login"
                 onSubmit={() => {
                     form.post('/login', { onFinish: () => clearSecrets(form, 'password') });
                 }}

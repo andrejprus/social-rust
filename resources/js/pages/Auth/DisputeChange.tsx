@@ -23,6 +23,7 @@ export default function DisputeChange({ newEmail, url }: { newEmail: string | nu
                             <p className="muted">{t('credentials.dispute_effect')}</p>
                         </>
                     }
+                    action={url}
                     onSubmit={() => form.post(url)}
                 >
                     <Button icon="shield" variant="danger" busy={form.processing} className="w-full">

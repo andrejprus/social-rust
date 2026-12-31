@@ -18,6 +18,7 @@ export default function DeleteAccount() {
             <section className="card-body form-stack">
                 <Form
                     title={t('settings.delete_account')}
+                    action="/settings/account"
                     intro={<p className="muted">{t('settings.delete_account_text')}</p>}
                     onSubmit={() => {
                         setAsking(true);

@@ -19,6 +19,8 @@ export function SearchForm({ initial = '' }: { initial?: string }) {
             title={t('search.title', { name })}
             icon="search"
             role="search"
+            method="get"
+            action="/search"
             onSubmit={() =>
                 router.get('/search', words.trim() ? { q: words.trim() } : {}, {
                     onStart: () => setBusy(true),

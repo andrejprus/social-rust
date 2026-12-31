@@ -180,8 +180,9 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up");
         })
         .with_errors(|errors, _| {
-            // A failed submission must not park a reset token in the session.
-            errors.dont_flash(["token"]);
+            // A failed submission must not park a reset token, a one-time code or a password
+            // sent under another name in the session.
+            errors.dont_flash(["token", "code", "sessions_password"]);
             // Without Redis there are no sessions, limits or queue: the request is refused as
             // unavailable, never served without them.
             errors.status::<RedisError>(StatusCode::SERVICE_UNAVAILABLE);

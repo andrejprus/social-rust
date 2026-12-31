@@ -142,6 +142,8 @@ export default function PeopleIndex({
                 title={t('people.search_title')}
                 icon="user-search"
                 role="search"
+                method="get"
+                action="/people"
                 intro={<p className="muted">{t('people.name_hint')}</p>}
                 onSubmit={() => visit({ ...values, q: search.data.q })}
             >

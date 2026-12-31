@@ -222,6 +222,8 @@ function AddByHandle() {
     return (
         <FormCard
             title={t('safety.add_title')}
+            method="get"
+            action="/settings/blocks/new"
             intro={<p className="muted">{t('safety.add_intro')}</p>}
             onSubmit={() => form.get('/settings/blocks/new', { preserveState: true, preserveScroll: true })}
         >

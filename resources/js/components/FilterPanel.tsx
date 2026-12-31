@@ -95,7 +95,7 @@ export function FilterPanel({
             )}
             <Dialog open={draft !== null} title={t('filter.title')} icon="filter" onClose={() => setDraft(null)}>
                 {draft && (
-                    <Form title={t('filter.form_title')} level={3} onSubmit={() => apply(draft)}>
+                    <Form title={t('filter.form_title')} level={3} method="get" onSubmit={() => apply(draft)}>
                         {fields.map((field) => {
                             const common = {
                                 name: field.name,

@@ -43,6 +43,7 @@ function Pending({ change, email }: { change: PendingChange; email: string }) {
                     </p>
                 </>
             }
+            action={`${url}/confirmation`}
             onSubmit={() =>
                 form.post(`${url}/confirmation`, {
                     preserveScroll: true,

@@ -17,7 +17,13 @@ type Props = Omit<FormHTMLAttributes<HTMLFormElement>, 'title' | 'onSubmit' | 'n
     onSubmit: () => void;
 };
 
-/** The one form of the application: a heading, what to know first, then the fields. */
+/**
+ * The one form of the application: a heading, what to know first, then the fields.
+ *
+ * Until the page has come alive the browser sends a form by itself. It does so by POST, so that
+ * nothing typed lands in an address; a search or filter asks for GET. A form that carries a secret
+ * also names where it goes.
+ */
 export function Form({
     title,
     icon,
@@ -25,6 +31,7 @@ export function Form({
     headingRef,
     intro,
     onSubmit,
+    method = 'post',
     className = '',
     children,
     ...props
@@ -70,6 +77,7 @@ export function Form({
             {intro}
             <form
                 {...props}
+                method={method}
                 ref={form}
                 noValidate
                 aria-labelledby={id}

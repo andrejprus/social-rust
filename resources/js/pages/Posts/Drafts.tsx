@@ -103,6 +103,7 @@ export default function Drafts({
                             title={t('posts.search_drafts')}
                             icon="search"
                             role="search"
+                            method="get"
                             onSubmit={() => show('search', { ...filters, q: words.trim() })}
                         >
                             <Field

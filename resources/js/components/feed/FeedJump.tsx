@@ -38,7 +38,7 @@ export function GoToDay({ zone, busy, onDay }: { zone: string; busy: boolean; on
                 {t('feed.go_to_day')}
             </Button>
             <Dialog open={open} title={t('feed.go_to_day')} icon="calendar" onClose={() => setOpen(false)}>
-                <Form title={t('feed.day_form')} level={3} onSubmit={() => day && go(day)}>
+                <Form title={t('feed.day_form')} level={3} method="get" onSubmit={() => day && go(day)}>
                     <DatePicker label={t('feed.day')} icon="calendar" name="date" value={day} onChange={setDay} />
                     <div className="flex flex-wrap justify-end gap-2">
                         <Button type="button" variant="secondary" icon="history" busy={busy} onClick={() => go(week())}>

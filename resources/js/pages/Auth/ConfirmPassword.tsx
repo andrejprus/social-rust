@@ -16,15 +16,17 @@ interface Props {
 export default function ConfirmPassword({ needsCode = false, renewal = false }: Props) {
     const t = useT();
     const form = useForm({ password: '', code: '' });
+    const url = renewal ? '/settings/password/renewal' : '/confirm-password';
 
     return (
         <>
             <Form
                 title={t(renewal ? 'password.renewal_title' : 'confirm.title')}
                 level={1}
+                action={url}
                 intro={<p className="muted">{t(renewal ? 'password.renewal_text' : 'confirm.text')}</p>}
                 onSubmit={() => {
-                    form.post(renewal ? '/settings/password/renewal' : '/confirm-password', {
+                    form.post(url, {
                         onFinish: () => clearSecrets(form, 'password', 'code'),
                     });
                 }}

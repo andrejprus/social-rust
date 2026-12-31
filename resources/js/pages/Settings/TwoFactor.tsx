@@ -116,6 +116,7 @@ export default function TwoFactor({ setup, recoveryCodes }: Props) {
                         <Form
                             title={t('two_factor.enter_code')}
                             level={3}
+                            action="/settings/two-factor/confirm"
                             onSubmit={() => {
                                 form.post('/settings/two-factor/confirm', {
                                     ...options,

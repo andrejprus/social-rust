@@ -58,6 +58,7 @@ export default function ResetPassword({
             <Form
                 title={t('password.reset_title')}
                 level={1}
+                action="/reset-password"
                 icon="mail-forward"
                 onSubmit={() => {
                     form.post('/reset-password', {

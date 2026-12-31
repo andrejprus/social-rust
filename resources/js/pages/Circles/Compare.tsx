@@ -51,6 +51,8 @@ export default function CircleCompare({
             </p>
             <FormCard
                 title={t('circles.compare_title')}
+                method="get"
+                action="/circles/compare"
                 onSubmit={() =>
                     router.get(
                         '/circles/compare',

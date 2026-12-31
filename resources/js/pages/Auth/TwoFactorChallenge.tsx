@@ -22,6 +22,7 @@ export default function TwoFactorChallenge() {
             <Form
                 title={t('two_factor.challenge_title')}
                 level={1}
+                action="/two-factor-challenge"
                 intro={
                     <p className="muted">{t(recovery ? 'two_factor.recovery_text' : 'two_factor.challenge_text')}</p>
                 }

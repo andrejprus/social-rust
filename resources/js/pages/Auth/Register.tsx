@@ -115,6 +115,7 @@ export default function Register({ closed, age, passwordPolicy, terms, marketing
             <Form
                 title={t('auth.create_account')}
                 level={1}
+                action="/register"
                 aria-busy={sending.busy || undefined}
                 onSubmit={() => {
                     // No password is kept to tell one sending from another, only how often it was edited.

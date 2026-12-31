@@ -119,6 +119,7 @@ export default function Discussions({
                     title={t('discussions.search')}
                     icon="search"
                     role="search"
+                    method="get"
                     level={2}
                     onSubmit={() => show('search', { ...filters, by: handle.trim().replace(/^@/, '') })}
                 >

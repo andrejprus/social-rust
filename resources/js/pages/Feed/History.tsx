@@ -87,7 +87,14 @@ export default function History({ entries, q, private: hidden, days }: Props) {
                 </Link>
             </p>
             <div className="card-body">
-                <Form title={t('feed.history_search')} icon="search" role="search" level={2} onSubmit={search}>
+                <Form
+                    title={t('feed.history_search')}
+                    icon="search"
+                    role="search"
+                    level={2}
+                    method="get"
+                    onSubmit={search}
+                >
                     <Field
                         label={t('feed.history_words')}
                         icon="search"
