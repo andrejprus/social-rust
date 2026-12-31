@@ -6,7 +6,7 @@ use std::thread;
 use std::time::Duration;
 
 pub use argon2::password_hash::phc::PasswordHash as Record;
-use argon2::{Argon2, Params, PasswordVerifier};
+use argon2::{Argon2, Params, PasswordHasher, PasswordVerifier};
 use tokio::sync::Semaphore;
 use tokio::task;
 
@@ -37,6 +37,31 @@ pub fn record(stored: &str) -> Option<Record> {
 /// Whether `password` opens `record`, by the costs written in the record.
 pub async fn check(password: String, record: Record) -> laravel::Result<bool> {
     run(move || Argon2::default().verify_password(password.as_bytes(), &record).is_ok()).await
+}
+
+/// Argon2id of version 19 with 19 MiB of memory, 2 passes and 1 lane, which is what the library
+/// takes by default, over a new random salt.
+pub async fn hash(password: String) -> laravel::Result<String> {
+    let record = run(move || {
+        Argon2::default()
+            .hash_password(password.as_bytes())
+            .map(|record| record.to_string())
+    })
+    .await??;
+
+    Ok(record)
+}
+
+/// Whether the record costs less than a new one would. A record that costs more in any respect is
+/// left as it is, so that one server never weakens what another wrote.
+pub fn is_below_current(record: &Record) -> bool {
+    Params::try_from(record).is_ok_and(|params| {
+        let (memory, passes) = (params.m_cost(), params.t_cost());
+
+        memory <= Params::DEFAULT_M_COST
+            && passes <= Params::DEFAULT_T_COST
+            && (memory, passes) != (Params::DEFAULT_M_COST, Params::DEFAULT_T_COST)
+    })
 }
 
 /// Takes the time of a check at today's costs, for where there is no record to check against.

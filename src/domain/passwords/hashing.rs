@@ -65,7 +65,8 @@ fn owned(password: &Secret) -> String {
 }
 
 async fn check_bcrypt(password: &Secret, stored: &PasswordHash) -> bool {
-    let matches = if needs_upgrade(stored) {
+    let cheaper = cost(stored.as_str()).is_some_and(|cost| cost < laravel::config().hashing.rounds);
+    let matches = if cheaper {
         tokio::join!(hash::check(password, stored), spend_bcrypt(password)).0
     } else {
         hash::check(password, stored).await
@@ -84,9 +85,9 @@ async fn spend_bcrypt(password: &Secret) {
     let _ = hash::make(&password.as_str()[..end]).await;
 }
 
-/// A new hash to store.
+/// A new hash to store: Argon2id, over every byte of the password.
 pub async fn make(password: &Secret) -> laravel::Result<PasswordHash> {
-    hash::make(password).await
+    argon::hash(owned(password)).await.map(PasswordHash::from)
 }
 
 /// Why the present password was not taken.
@@ -120,12 +121,14 @@ pub async fn verify_present(user: &User, password: &Secret) -> laravel::Result<O
     Ok(None)
 }
 
-/// Whether the hash should be written again. Only ever towards the configured cost, so that a
-/// server set lower never weakens what another one wrote.
+/// Whether the hash should be written again: every bcrypt one, and an Argon2id one that costs less
+/// than a new one. Never towards something cheaper.
 pub fn needs_upgrade(stored: &PasswordHash) -> bool {
-    let rounds = laravel::config().hashing.rounds;
-
-    cost(stored.as_str()).is_some_and(|cost| cost < rounds)
+    match read(stored) {
+        Stored::Bcrypt => true,
+        Stored::Argon(record) => argon::is_below_current(&record),
+        Stored::Unreadable => false,
+    }
 }
 
 fn cost(stored: &str) -> Option<u32> {

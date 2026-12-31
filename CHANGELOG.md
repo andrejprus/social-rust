@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 05.98**
+**Current version 05.99**
 
 ## 2026-12-31
 
 ### Security
 
+- **05.99** · Passwords are now stored with Argon2id; yours moves over the next time you log in, which signs your other devices out once
 - **05.98** · Passwords kept in the Argon2id form can now be checked, ahead of storing them that way
 - **05.97** · A password of spaces counts as typed, a line break is named as the problem, and no password is sent before you submit the form
 - **05.96** · Logging in and confirming no longer take a longer text that only begins like your password

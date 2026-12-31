@@ -59,11 +59,11 @@ A new email address is first agreed to from the present mailbox with a mailed co
 
 ## Password storage
 
-A stored hash is checked if it is bcrypt, or Argon2id (version 19) within 64 MiB of memory, 5 passes and 4 lanes; any other text opens nothing and is left as it is. Argon2id runs off the request threads, a few at a time, and a check takes the same work whatever form the account's hash has, or when there is no account.
+Passwords are stored as Argon2id (version 19, 19 MiB of memory, 2 passes, 1 lane, a random salt for each), so every byte of a password counts. Older bcrypt hashes (`BCRYPT_ROUNDS`) are still checked. A stored hash is checked if it is bcrypt, or Argon2id within 64 MiB of memory, 5 passes and 4 lanes; any other text opens nothing and is left as it is. Argon2id runs off the request threads, a few at a time, and a check takes the same work whatever form the account's hash has, or when there is no account.
 
-An outdated password hash is written again only after the whole sign-in has passed: the password, the account's standing and, where it is on, the second factor. The write replaces the hash only while it is still the one that was verified, so a password changed or reset in between wins, and it only ever raises the cost. Because sessions are tied to the hash, the other devices of the account are signed out and recorded as such; the date of the last password change does not move. With two-factor authentication the password is no longer at hand after the code, so it is asked for once more (and can be put off), and confirming the password later renews the hash as well.
+A bcrypt hash, or a cheaper Argon2id one, is written again only after the whole sign-in has passed: the password, the account's standing and, where it is on, the second factor. The write replaces the hash only while it is still the one that was verified, so a password changed or reset in between wins, and it never lowers the cost. Because sessions are tied to the hash, the other devices of the account are signed out once and recorded as such; the date of the last password change does not move. With two-factor authentication the password is no longer at hand after the code, so it is asked for once more (and can be put off), and confirming the password later renews the hash as well.
 
-A password is taken as typed, spaces included, and never trimmed; a line break is refused. A new one is at most 72 bytes, which is all the stored form reads, and a longer text is refused rather than cut. Where a signed-in owner has to give the present password (changing it, confirming it, ending the other sessions, deleting the account) the tries are limited to 5 a minute per account. A change of password checks the present one before it says anything about the new one, and stores the new hash, its date, the end of the reset links and of the other sessions together, only while the present password is still the one that was checked.
+A password is taken as typed, spaces included, and never trimmed; a line break is refused. Where a signed-in owner has to give the present password (changing it, confirming it, ending the other sessions, deleting the account) the tries are limited to 5 a minute per account. A change of password checks the present one before it says anything about the new one, and stores the new hash, its date, the end of the reset links and of the other sessions together, only while the present password is still the one that was checked.
 
 ## Password reset
 
@@ -283,12 +283,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.98**
+**Current version 05.99**
 
 ### 2026-12-31
 
 #### Security
 
+- **05.99** · Passwords are now stored with Argon2id; yours moves over the next time you log in, which signs your other devices out once
 - **05.98** · Passwords kept in the Argon2id form can now be checked, ahead of storing them that way
 - **05.97** · A password of spaces counts as typed, a line break is named as the problem, and no password is sent before you submit the form
 - **05.96** · Logging in and confirming no longer take a longer text that only begins like your password
