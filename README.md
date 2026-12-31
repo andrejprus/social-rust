@@ -289,12 +289,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.40**
+**Current version 06.41**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.41** · A refused draft save takes you to the field that needs attention again
 - **06.40** · With a raised password cost, a wrong password for an older account takes no longer than for an unknown name
 - **06.39** · A two-step sign-in begun just before an update keeps the browser remembered when that was asked for
 - **06.38** · No account is sent more than five confirmation emails within an hour, with at least a minute between them

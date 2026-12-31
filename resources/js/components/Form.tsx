@@ -53,8 +53,9 @@ export function Form({
                 form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
             );
         };
-        const finished = () => {
-            sent.current = false;
+        // A poll or another request of the page's own is not the answer to this form.
+        const finished = (event: DocumentEventMap['inertia:finish']) => {
+            if (!event.detail.visit.async) sent.current = false;
         };
         document.addEventListener('inertia:error', refused);
         document.addEventListener('inertia:finish', finished);
@@ -84,6 +85,10 @@ export function Form({
                 noValidate
                 aria-labelledby={id}
                 className={`form-stack ${className}`}
+                // A button that sends by itself, marked `data-sends`, is answered like the form.
+                onClick={(event) => {
+                    if ((event.target as Element).closest('[data-sends]')) sent.current = true;
+                }}
                 onSubmit={(event) => {
                     event.preventDefault();
                     const element = event.currentTarget;

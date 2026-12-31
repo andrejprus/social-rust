@@ -927,6 +927,7 @@ export default function Compose({
                         </Button>
                         <Button
                             type="button"
+                            data-sends=""
                             variant="secondary"
                             icon="save"
                             busy={action.running === 'save'}
