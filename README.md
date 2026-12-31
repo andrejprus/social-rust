@@ -91,7 +91,7 @@ Sign-up records the versions of the terms and the privacy policy that were agree
 
 ## Email confirmation
 
-A new account confirms its address from the link in the email before it can go on. `npm run dev` also runs the queue worker, which sends these messages, and the scheduler. Set `PENDING_ACCOUNT_DAYS` to give new registrations a deadline to confirm; it is unset by default, so there is none. Once a day `accounts:purge-unverified` counts registrations past their deadline. It only reports: no account is deleted unless an operator runs `accounts:purge-unverified --delete`. Links are built from `APP_URL`, so it must be the public address. In production run `queue:work` and `schedule:work` (or `schedule:run` from cron).
+A new account confirms its address from the link in the email before it can go on. Until then it sees what a signed-out visitor sees of other people, plus its own content: what is shared with members stays closed, and it cannot reply. `npm run dev` also runs the queue worker, which sends these messages, and the scheduler. Set `PENDING_ACCOUNT_DAYS` to give new registrations a deadline to confirm; it is unset by default, so there is none. Once a day `accounts:purge-unverified` counts registrations past their deadline. It only reports: no account is deleted unless an operator runs `accounts:purge-unverified --delete`. Links are built from `APP_URL`, so it must be the public address. In production run `queue:work` and `schedule:work` (or `schedule:run` from cron).
 
 ## Friends
 
@@ -293,9 +293,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.86**
+**Current version 06.87**
 
 ### 2026-12-31
+
+#### Privacy
+
+- **06.87** · Posts and profile details shared with members are closed to accounts that have not confirmed their address
 
 #### Authentication
 

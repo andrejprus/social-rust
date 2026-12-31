@@ -56,6 +56,15 @@ impl Memberships {
     }
 }
 
+/// Whether the viewer's own address is confirmed: until then what is for members is not for them.
+fn confirmed(viewer: u64) -> Condition {
+    db::exists(
+        db::table("users")
+            .filter(col("users.id").eq(viewer))
+            .filter(col("users.email_verified_at").is_not_null()),
+    )
+}
+
 /// The accounts that are shown to others.
 fn visible_owner(column: &str) -> Condition {
     col(column).is_in(db::table("users").select(["id"]).filter(accounts::visible()))
@@ -86,7 +95,8 @@ pub fn audience_condition(owner: &str, audience: &str, viewer: Option<u64>, is: 
     let Some(viewer) = viewer else {
         return visible_owner(owner) & is_one_of(&[Audience::Everyone]) & !limited_owner(owner) & !is.denied;
     };
-    let others = is_one_of(&[Audience::Everyone, Audience::Members])
+    let others = is_one_of(&[Audience::Everyone])
+        | (is_one_of(&[Audience::Members]) & confirmed(viewer))
         | (is_one_of(&[Audience::Friends]) & is.friend.clone())
         | (is_one_of(&[Audience::Close]) & is.close)
         | (is_one_of(&[Audience::Custom]) & is.listed & !circles::restricting(owner, viewer));
@@ -115,7 +125,7 @@ pub fn readable_profiles(viewer: Option<u64>) -> Condition {
     let mine = || entries().filter(col("audience_member_entries.member_id").eq(viewer));
     let is = Memberships::of("profiles.user_id", viewer);
     let others = (card(Audience::Everyone)
-        | card(Audience::Members)
+        | (card(Audience::Members) & confirmed(viewer))
         | (card(Audience::Friends) & is.friend)
         | (card(Audience::Close) & is.close)
         | (card(Audience::Custom)

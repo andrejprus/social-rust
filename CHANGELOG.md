@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 06.86**
+**Current version 06.87**
 
 ## 2026-12-31
+
+### Privacy
+
+- **06.87** · Posts and profile details shared with members are closed to accounts that have not confirmed their address
 
 ### Authentication
 

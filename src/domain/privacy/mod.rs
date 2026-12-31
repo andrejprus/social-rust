@@ -15,7 +15,7 @@ pub mod scope;
 use serde::Serialize;
 
 use crate::domain::{blocking, circles, friends};
-use crate::models::{Audience, AudienceListEntry, AudienceMemberEntry};
+use crate::models::{Audience, AudienceListEntry, AudienceMemberEntry, User};
 
 /// How one visitor stands to the owner. Groups arrive with their module; until then there are
 /// none.
@@ -24,6 +24,8 @@ pub struct Relation {
     /// `None` is a signed-out visitor.
     pub viewer: Option<u64>,
     pub is_owner: bool,
+    /// Signed in, but the address is not confirmed: what is for members is not yet for them.
+    pub unconfirmed: bool,
     /// Blocked in either direction.
     pub blocked: bool,
     /// A confirmed two-way friendship.
@@ -75,6 +77,10 @@ impl Relation {
 pub async fn relation(owner: u64, viewer: Option<u64>) -> laravel::Result<Relation> {
     let mut relation = Relation::between(owner, viewer);
     if let Some(viewer) = viewer.filter(|viewer| *viewer != owner) {
+        relation.unconfirmed = !User::query()
+            .filter(User::id.eq(viewer) & User::email_verified_at.is_not_null())
+            .exists()
+            .await?;
         relation.blocked = blocking::between(owner, viewer).await?;
         for circle in circles::containing(owner, viewer).await? {
             relation.lists.push(circle.id);
@@ -218,7 +224,7 @@ pub fn decide(rule: &Rule, relation: &Relation) -> Decision {
 
     match audience {
         Audience::Everyone => allow(Reason::Public),
-        Audience::Members if relation.viewer.is_some() => allow(Reason::SignedIn),
+        Audience::Members if relation.viewer.is_some() && !relation.unconfirmed => allow(Reason::SignedIn),
         Audience::Friends if relation.friend => allow(Reason::Friend),
         Audience::Close if relation.close => allow(Reason::CloseFriend),
         Audience::Custom if named(&rule.allow_members) || listed(&rule.allow_lists) => allow(Reason::Listed),
