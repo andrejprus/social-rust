@@ -1071,11 +1071,8 @@
     "consent.submit": "Agree and continue",
     "consent.delete": "Delete my account instead",
     "auth.email_did_you_mean": "Did you mean :email?",
-    "auth.check_email_sent": "We sent a message to :email.",
-    "auth.check_email_again": "Log in to send it again or fix the address",
-    "auth.check_email_text": "Open the link we sent you to confirm the address, then log in. No message? Look in the spam folder.",
-    "mail.account_exists_subject": "You already have an account",
-    "mail.account_exists_text": "Someone, probably you, tried to register with this address. You already have an account: log in at :url. If you no longer know the password, choose a new one at :reset. If it was not you, ignore this message.",
+    "auth.check_email_sent": "If :email needs to be confirmed, a message with a link is on its way.",
+    "auth.check_email_text": "Look in your inbox and the spam folder. If you already have an account, you can log in now.",
     "validation_rule.email_taken": "This email address is already in use.",
     "validation_rule.no_links": "Leave out links and web addresses.",
     "attribute.password_confirmation": "password confirmation",
@@ -4076,5 +4073,11 @@
     "document.revision": "Version :version, in force since :date. A placeholder text that will be replaced before the public launch.",
     "settings.agreements": "Documents you agreed to",
     "settings.agreement_item": ":document, version :version",
-    "settings.agreement_news": "News by email"
+    "settings.agreement_news": "News by email",
+    "registration.too_often": "This address has been sent too often. Try again in :minutes min.",
+    "registration.receipt_gone": "The waiting screen has expired. Start again, or log in if you already have an account.",
+    "auth.check_email_login": "Log in",
+    "auth.check_email_fix": "Correct the address",
+    "registration.slow": "Still creating your account. Please wait.",
+    "registration.retry": "No answer arrived, so it is not known whether this went through. Send it again: it will not be done twice."
 }

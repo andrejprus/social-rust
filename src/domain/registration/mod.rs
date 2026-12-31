@@ -2,16 +2,15 @@
 
 use laravel::auth::events::Registered;
 use laravel::hash::{self, Password};
-use laravel::mail::{self, Mailable, Message};
 use laravel::model::create;
-use laravel::rate_limit::{self, Limit};
 use laravel::time::civil::Date;
 use laravel::validation::{Field, InvalidInput, RuleError, ValidationRule};
 use laravel::{db, lang};
 
 use crate::config::registration::RegistrationConfig;
 use crate::domain::credentials;
-use crate::domain::email_verification;
+use crate::domain::email_verification::{self, Intent};
+use crate::domain::invitations;
 use crate::domain::legal;
 use crate::models::{AccountStatus, Audience, ConsentRecord, ProfileDraft, User};
 
@@ -21,6 +20,7 @@ mod email_key;
 mod name;
 pub mod newsletter;
 mod policy;
+pub mod receipt;
 
 pub use destination::{RegistrationDestination, check_integrity, destination};
 pub use email::{ADDRESS_BYTES, EmailAddress, EmailError, EmailRule, LOCAL_BYTES, normalize_email};
@@ -29,8 +29,6 @@ pub use name::{DisplayName, DisplayNameRule, NAME_CHARACTERS, NameError, has_vis
 pub use policy::{
     AgeRule, BirthDate, BirthDateError, EARLIEST_BIRTH_YEAR, age_rule, check_birth_date, parse_birth_date,
 };
-
-const TAKEN_ADDRESS_NOTES_PER_HOUR: u32 = 1;
 
 /// Rejects text with nothing to see in it: spaces, control and other invisible characters.
 pub struct VisibleText;
@@ -66,9 +64,35 @@ pub struct NewAccount<'a> {
     pub news_offer: Option<&'a str>,
 }
 
-/// Stores the account, its empty questionnaire and the accepted terms, all or nothing.
-/// Send mail only after this returns.
+/// What goes with a sign-up beyond the account: stored with it, or noted when none is made.
+#[derive(Default)]
+pub struct Attached<'a> {
+    /// The invitation the visitor came with, and the version of its code.
+    pub invitation: Option<(u64, i64)>,
+    /// The browser and the key of this sending of the form.
+    pub attempt: Option<(&'a str, &'a str)>,
+}
+
+impl Attached<'_> {
+    async fn remember(&self, email: &str) -> laravel::Result<()> {
+        if let Some((guest, attempt)) = self.attempt {
+            receipt::remember(guest, attempt, &receipt::receipt_mask(email)).await?;
+        }
+
+        Ok(())
+    }
+}
+
 pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
+    Ok(register_with(account, &Attached::default()).await?.0)
+}
+
+/// Stores the account, its empty questionnaire, the accepted terms and the confirmation that is
+/// to be mailed, all or nothing. The mail is sent from the returned intent, after this.
+pub async fn register_with(
+    account: NewAccount<'_>,
+    attached: &Attached<'_>,
+) -> laravel::Result<(User, Option<Intent>)> {
     // Slow on purpose, so it is done before the database is held. A taken address costs the same.
     let password = hash::make(account.password).await?;
 
@@ -128,31 +152,53 @@ pub async fn register(account: NewAccount<'_>) -> laravel::Result<User> {
         let user = User::find_or_fail(user.id).await?;
         // With the account or not at all, or an abandoned one would never be purged.
         email_verification::mark_registered(&user).await?;
+        let intent = email_verification::prepare(&user).await?;
+        if let Some((invitation, version)) = attached.invitation {
+            invitations::claim(user.id, invitation, version).await?;
+        }
+        attached.remember(account.email).await?;
 
-        Ok(user)
+        Ok((user, intent))
     })
     .await
 }
 
-/// Registers and sends the confirmation link. A taken address ends the same way for the
-/// caller, its owner being told instead, so that accounts cannot be probed. The new account is
-/// returned for what follows it, never shown to the visitor.
-pub async fn sign_up(account: NewAccount<'_>) -> laravel::Result<Option<User>> {
+/// Registers and sends the confirmation link. A taken address, or one somebody can still take
+/// back, ends the same way for the caller and changes nothing, so that accounts cannot be
+/// probed. The new account is returned for what follows it, never shown to the visitor.
+pub async fn sign_up(account: NewAccount<'_>, attached: Attached<'_>) -> laravel::Result<Option<User>> {
     let email = account.email;
-    // An address somebody can still take back ends like a taken one, and costs the same.
     if credentials::is_reserved(email, None).await? {
+        // Costs the same as an account.
         hash::make(account.password).await?;
-        tell_owner(email).await?;
+        attached.remember(email).await?;
         return Ok(None);
     }
-    match register(account).await {
-        Ok(user) => {
-            laravel::event::dispatch(Registered { user: user.clone() }).await?;
-            email_verification::send_link(&user).await?;
+    match register_with(account, &attached).await {
+        Ok((user, intent)) => {
+            // The account stands: whatever fails from here is recovered later, not reported.
+            if let Err(error) = laravel::event::dispatch(Registered { user: user.clone() }).await {
+                tracing::error!(user_id = user.id, %error, "a listener of a new account failed");
+            }
+            if let Some(intent) = intent
+                && let Err(error) = intent.dispatch().await
+            {
+                tracing::warn!(user_id = user.id, %error, "the confirmation email waits to be sent");
+            }
 
             Ok(Some(user))
         }
-        Err(error) if db::is_unique_violation(&error) => tell_owner(email).await.map(|()| None),
+        // Only a taken address is answered as one: any other clash is a failure.
+        Err(error)
+            if db::is_unique_violation(&error)
+                && User::query()
+                    .filter(User::email_key.eq(normalize_email(email)))
+                    .exists()
+                    .await? =>
+        {
+            attached.remember(email).await?;
+            Ok(None)
+        }
         Err(error) => Err(error),
     }
 }
@@ -229,43 +275,4 @@ pub async fn accept_terms(user_id: u64) -> laravel::Result<()> {
         Ok(())
     })
     .await
-}
-
-pub struct AccountExistsMail {
-    pub login_url: String,
-    pub reset_url: String,
-}
-
-impl Mailable for AccountExistsMail {
-    fn build(&self) -> laravel::Result<Message> {
-        Ok(Message::new()
-            .subject(lang::get!("mail.account_exists_subject"))
-            .text(lang::get!(
-                "mail.account_exists_text",
-                url = self.login_url.clone(),
-                reset = self.reset_url.clone()
-            )))
-    }
-}
-
-/// Tells the owner of a taken address that someone tried to register it, however often that
-/// happens no more than once an hour. The note is queued, so the answer to the form neither
-/// waits for the mail server nor fails with it.
-pub async fn tell_owner(email: &str) -> laravel::Result<()> {
-    let key = format!("account-exists:{}", email.to_lowercase());
-    let limit = Limit::per_hour(TAKEN_ADDRESS_NOTES_PER_HOUR);
-    if rate_limit::attempt(&key, limit).await?.is_err() {
-        return Ok(());
-    }
-
-    // The configured origin, never the request's `Host`, which a stranger chooses.
-    let origin = laravel::config().app.url.clone();
-    mail::to(email)
-        .queue(AccountExistsMail {
-            login_url: format!("{origin}/login"),
-            reset_url: format!("{origin}/forgot-password"),
-        })
-        .await?;
-
-    Ok(())
 }

@@ -4,6 +4,7 @@ use laravel::time::{Timestamp, ToSpan};
 
 use crate::config::accounts::AccountsConfig;
 use crate::config::security::SecurityConfig;
+use crate::domain::registration::receipt;
 use crate::domain::sessions;
 use crate::models::{AccountChange, DeviceSession, LoginDevice, PasswordReset, RecoveryRequest, SecurityNotice};
 
@@ -33,6 +34,7 @@ pub async fn prune_sign_in_records() -> laravel::Result<u64> {
         .filter(LoginDevice::updated_at.lt(before(kept.login_device_days.max(REMEMBERED_DAYS + 1))))
         .delete()
         .await?;
+    pruned += receipt::prune().await?;
     sessions::sweep(None).await?;
     let ended = before(config.section::<SecurityConfig>().session_record_days);
     pruned += DeviceSession::query()

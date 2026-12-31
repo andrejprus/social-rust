@@ -218,9 +218,8 @@
     "auth.accept_terms": "Sutinku su naudojimo sąlygomis ir privatumo politika (privaloma)",
     "auth.back_to_login": "Grįžti į prisijungimą",
     "auth.check_email": "Patikrinkite el. paštą",
-    "auth.check_email_again": "Prisijunkite, kad išsiųstumėte dar kartą arba pataisytumėte adresą",
-    "auth.check_email_sent": "Išsiuntėme laišką į :email.",
-    "auth.check_email_text": "Atverkite atsiųstą nuorodą, kad patvirtintumėte adresą, tada prisijunkite. Negavote laiško? Patikrinkite šlamšto aplanką.",
+    "auth.check_email_sent": "Jei adresą :email reikia patvirtinti, laiškas su nuoroda jau siunčiamas.",
+    "auth.check_email_text": "Patikrinkite gautuosius ir šiukšlių aplanką. Jei jau turite paskyrą, galite prisijungti iškart.",
     "auth.create_account": "Sukurti paskyrą",
     "auth.email_did_you_mean": "Gal turėjote omenyje :email?",
     "auth.forgot_password": "Pamiršote slaptažodį?",
@@ -2304,8 +2303,6 @@
     "link_card.title": "Nuorodos kortelė",
     "link_card.variant": "Dydis",
     "link_card.wide": "Plati",
-    "mail.account_exists_subject": "Paskyrą jau turite",
-    "mail.account_exists_text": "Kažkas, tikriausiai jūs, bandė registruotis šiuo adresu. Paskyrą jau turite: prisijunkite adresu :url. Jei nebežinote slaptažodžio, pasirinkite naują adresu :reset. Jei tai buvote ne jūs, šio laiško nepaisykite.",
     "mail.backup_code_subject": "Jūsų kodas atsarginiam adresui pridėti",
     "mail.backup_code_text": "Norėdami naudoti šį adresą kaip atsarginį, įveskite šį kodą: :code\n\nJo galiojimo trukmė: :minutes min. Jei jo neprašėte, šio laiško nepaisykite.",
     "mail.change_new_subject": "Jūsų kodas šiam el. pašto adresui patvirtinti",
@@ -4196,5 +4193,11 @@
     "document.revision": "Redakcija :version, galioja nuo :date. Laikinas tekstas, kuris bus pakeistas prieš viešą paleidimą.",
     "settings.agreements": "Dokumentai, su kuriais sutikote",
     "settings.agreement_item": ":document, redakcija :version",
-    "settings.agreement_news": "Naujienos el. paštu"
+    "settings.agreement_news": "Naujienos el. paštu",
+    "registration.too_often": "Šis adresas siųstas per dažnai. Bandykite po :minutes min.",
+    "registration.receipt_gone": "Laukimo ekranas nebegalioja. Pradėkite iš naujo arba prisijunkite, jei jau turite paskyrą.",
+    "auth.check_email_login": "Prisijungti",
+    "auth.check_email_fix": "Pataisyti adresą",
+    "registration.slow": "Paskyra vis dar kuriama. Palaukite.",
+    "registration.retry": "Atsakymas negautas, todėl nežinia, ar pavyko. Siųskite dar kartą: du kartus tai nebus padaryta."
 }

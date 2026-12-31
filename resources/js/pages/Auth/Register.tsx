@@ -1,5 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Form } from '../../components/Form';
 import { DatePicker } from '../../components/DatePicker';
@@ -12,6 +12,7 @@ import { trimName } from '../../lib/displayName';
 import { suggestEmail } from '../../lib/emailTypo';
 import { useT } from '../../lib/i18n';
 import { useRetranslatedErrors } from '../../lib/retranslate';
+import { useSignUp } from '../../lib/signUp';
 import { inGuest } from '../../layouts/frames';
 
 export default function Register({
@@ -41,6 +42,9 @@ export default function Register({
         marketing_opt_in: false,
         marketing_offer: marketingOffer ?? '',
     });
+    const sending = useSignUp(() => form.cancel());
+    const attemptKey = useRef('');
+    form.transform((data) => ({ ...data, registration_attempt_id: attemptKey.current }));
     const [leftEmail, setLeftEmail] = useState('');
     useRetranslatedErrors(form.errors, form.setError);
     // Another text, in another revision or language, is agreed to anew.
@@ -92,15 +96,25 @@ export default function Register({
             <Form
                 title={t('auth.create_account')}
                 level={1}
+                aria-busy={sending.busy || undefined}
                 onSubmit={() => {
+                    const key = sending.begin(form.data);
+                    if (key === null) return;
+                    attemptKey.current = key;
                     form.post('/register', {
-                        onSuccess: () => clearSecrets(form, 'password', 'password_confirmation'),
+                        onSuccess: () => {
+                            sending.succeeded();
+                            clearSecrets(form, 'password', 'password_confirmation');
+                        },
                         // Kept when only other fields were refused, so they need no retyping.
                         onError: (errors) => {
+                            sending.refused();
                             if (errors.password || errors.password_confirmation) {
                                 clearSecrets(form, 'password', 'password_confirmation');
                             }
                         },
+                        onNetworkError: () => sending.lost(),
+                        onFinish: () => sending.finished(),
                     });
                 }}
             >
@@ -218,9 +232,13 @@ export default function Register({
                         onChange={(event) => form.setData('marketing_opt_in', event.target.checked)}
                     />
                 )}
-                <Button icon="user-plus" busy={form.processing} className="w-full">
+                <Button icon="user-plus" busy={sending.busy || form.processing} className="w-full">
                     {t('auth.create_account')}
                 </Button>
+                <p role="status" className="muted empty:hidden">
+                    {sending.phase === 'awaiting_result' && t('registration.slow')}
+                    {sending.phase === 'retryable' && t('registration.retry')}
+                </p>
             </Form>
             <Dialog open={aboutAge} title={t('registration.age.details')} onClose={() => setAboutAge(false)}>
                 <p>{t('registration.age.minimum', { age: age.minimum })}</p>

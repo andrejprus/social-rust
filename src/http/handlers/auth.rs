@@ -4,16 +4,17 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::lang;
 use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
 use laravel::validation::InvalidInput;
 use laravel::validation::invalid;
 
-use crate::domain::invitations;
 use crate::domain::legal;
 use crate::domain::login as sign_in;
 use crate::domain::notifications::push;
 use crate::domain::passwords::{NewPassword, POLICY};
 use crate::domain::registration::{
-    self, BirthDate, DisplayName, DisplayNameRule, EmailAddress, EmailError, EmailRule, NewAccount, mask_email,
+    self, Attached, BirthDate, DisplayName, DisplayNameRule, EmailAddress, EmailError, EmailRule, NewAccount,
+    normalize_email, receipt,
 };
 use crate::domain::sessions::{self, Reason};
 use crate::http::handlers::feed;
@@ -23,8 +24,8 @@ use crate::http::handlers::raw_input;
 use crate::http::middleware::leaving;
 use crate::models::User;
 
-/// Where the session keeps the masked address a sign-up mail went to.
-const SENT_TO: &str = "registration.address";
+/// Sendings of the sign-up form for one address within an hour, whether it is taken or not.
+const ADDRESS_ATTEMPTS_PER_HOUR: u32 = 5;
 
 #[laravel::input]
 #[validate(anyone)]
@@ -61,6 +62,9 @@ pub struct Register {
     terms_locale: String,
     /// The offer of news that was on the screen.
     marketing_offer: Option<String>,
+    /// Names this sending, so that repeating it after a lost answer makes nothing anew.
+    #[validate(max_length(64))]
+    registration_attempt_id: Option<String>,
 }
 
 /// The fields two values of which would leave it unclear what was meant.
@@ -100,6 +104,7 @@ pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> lara
     // An account has one remember token, which the browsers it is remembered on share. It is left
     // as it is, so that signing in here does not forget them.
     auth.login(&user).with_two_factor().remember(form.remember).await?;
+    receipt::forget(request.session()?);
     // Pages another account left in this browser's history are not to be read back.
     inertia.clear_history();
 
@@ -127,6 +132,8 @@ pub async fn show_register(
     let config = laravel::config();
     let config = config.section::<RegistrationConfig>();
     let rule = registration::age_rule();
+    // Before the form is sent: a lost answer must not lose what ties its repeat to it.
+    receipt::guest_hash(&session);
     let terms = agreement().await?;
 
     Ok(unkept(inertia::render(
@@ -206,6 +213,14 @@ pub async fn register(session: Session, request: Request) -> laravel::Result<Red
     }) {
         invalid!(email => EmailError::Format.message());
     }
+    let guest = receipt::guest_hash(&session);
+    let attempt = form.registration_attempt_id.as_deref().filter(|key| !key.is_empty());
+    if let Some(attempt) = attempt
+        && let Some(mask) = receipt::replayed(&guest, attempt).await?
+    {
+        receipt::keep(&session, &mask);
+        return Ok(redirect!(check_email));
+    }
     // A revision published since the form was opened is read and agreed to anew.
     if legal::current(legal::TERMS).await?.as_ref() != Some(&form.terms_version)
         || legal::text(legal::TERMS, &form.terms_version, &form.terms_locale)
@@ -243,23 +258,29 @@ pub async fn register(session: Session, request: Request) -> laravel::Result<Red
         terms_locale: &form.terms_locale,
         news_offer,
     };
-    // An invitation goes on with the account, whichever browser confirms the address.
-    if let Some(user) = registration::sign_up(account).await?
-        && let Some((invitation, version)) = invitation_landing::in_session(&session)
-    {
-        invitations::claim(user.id, invitation, version).await?;
+    // The same for every address, taken or not.
+    let key = format!("registration-address:{}", legal::checksum(&normalize_email(&email)));
+    if let Err(refused) = rate_limit::attempt(&key, Limit::per_hour(ADDRESS_ATTEMPTS_PER_HOUR)).await? {
+        let minutes = (refused.retry_after().as_secs().div_ceil(60)).max(1);
+        invalid!(registration => lang::get!("registration.too_often", minutes = minutes));
     }
+    // An invitation goes on with the account, whichever browser confirms the address.
+    let attached = Attached {
+        invitation: invitation_landing::in_session(&session),
+        attempt: attempt.map(|attempt| (guest.as_str(), attempt)),
+    };
+    registration::sign_up(account, attached).await?;
 
     // Only the masked form, so that the waiting screen still says where to look after a reload.
-    session.put(SENT_TO, mask_email(&email));
+    receipt::keep(&session, &receipt::receipt_mask(&email));
     Ok(redirect!(check_email))
 }
 
 pub async fn check_email(session: Session) -> Response {
-    unkept(inertia::render(
-        "Auth/CheckEmail",
-        props! { "email" => session.get::<String>(SENT_TO) },
-    ))
+    match receipt::shown(&session) {
+        Some(mask) => unkept(inertia::render("Auth/CheckEmail", props! { "maskedEmail" => mask })),
+        None => unkept(redirect!(show_register).with("status", lang::get!("registration.receipt_gone"))),
+    }
 }
 
 pub async fn logout(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {

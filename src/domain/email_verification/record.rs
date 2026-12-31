@@ -22,6 +22,13 @@ pub struct EmailVerification {
     /// Set only for accounts created by registration, which may be purged if never confirmed.
     pub registered_at: Option<Timestamp>,
     pub first_verified_at: Option<Timestamp>,
+    /// The language the link was asked for in.
+    pub locale: Option<String>,
+    /// Where the delivery stands; see `delivery`.
+    pub state: Option<String>,
+    /// Until when the worker that is sending holds it.
+    pub claimed_until: Option<Timestamp>,
+    pub attempts: i64,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -36,6 +43,7 @@ impl EmailVerificationFactory {
             user_id: 0_u64,
             email: fake.unique().email(),
             nonce: laravel::str::random(40),
+            attempts: 0_i64,
             sent_at: laravel::now().timestamp(),
             expires_at: laravel::now().plus(1.hour()).timestamp(),
         })

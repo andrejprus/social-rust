@@ -1,5 +1,7 @@
 //! Confirming that an account owns its email address.
 
+use laravel::lang;
+
 mod delivery;
 mod purge;
 mod record;
@@ -13,6 +15,7 @@ use crate::domain::lost_jobs::LOST_AFTER_MINUTES;
 use crate::domain::registration::newsletter;
 use crate::models::User;
 
+use delivery::{PENDING, SENDING};
 pub use delivery::{SendVerificationEmail, VerifyEmailAddress};
 pub use purge::purge_unverified;
 pub use record::{EmailVerification, EmailVerificationFactory};
@@ -46,6 +49,7 @@ async fn find_or_start(user: &User) -> laravel::Result<EmailVerification> {
             user_id: user.id,
             email: &user.email,
             nonce: laravel::str::random(40),
+            attempts: 0_i64,
         }),
     )
     .await
@@ -69,10 +73,38 @@ pub async fn register(user: &User) -> laravel::Result<()> {
     Ok(())
 }
 
+/// A link that is noted as due and not yet handed to the queue.
+pub struct Intent {
+    verification_id: u64,
+    nonce: String,
+}
+
+impl Intent {
+    pub async fn dispatch(self) -> laravel::Result<()> {
+        SendVerificationEmail {
+            verification_id: self.verification_id,
+            nonce: self.nonce,
+        }
+        .dispatch()
+        .await?;
+
+        Ok(())
+    }
+}
+
 /// Queues a link, unless one was sent moments ago. Returns whether it did.
 pub async fn send_link(user: &User) -> laravel::Result<bool> {
+    match prepare(user).await? {
+        Some(intent) => intent.dispatch().await.map(|()| true),
+        None => Ok(false),
+    }
+}
+
+/// Notes that a link is due, unless one was sent moments ago. May belong in the transaction
+/// that creates the account; dispatch only once that has committed.
+pub async fn prepare(user: &User) -> laravel::Result<Option<Intent>> {
     if user.email_verified_at.is_some() {
-        return Ok(false);
+        return Ok(None);
     }
 
     let mut record = find_or_start(user).await?;
@@ -98,38 +130,45 @@ pub async fn send_link(user: &User) -> laravel::Result<bool> {
         expires_at: laravel::now().plus(LINK_MINUTES.minutes()).timestamp(),
         failed_at: None::<Timestamp>,
         failure: None::<String>,
+        state: Some(PENDING.to_owned()),
+        claimed_until: None::<Timestamp>,
+        attempts: 0_i64,
+        locale: Some(lang::locale()),
     })
     .await?;
 
-    if claimed == 0 {
-        return Ok(false);
-    }
-
-    SendVerificationEmail {
+    Ok((claimed > 0).then_some(Intent {
         verification_id: record.id,
         nonce: record.nonce,
-    }
-    .dispatch()
-    .await?;
-
-    Ok(true)
+    }))
 }
 
-/// Asks again for confirmation emails whose job never ran. Only an email that was asked for
-/// within the hour and has not left, to an address that is still unconfirmed.
+/// Asks again for confirmation emails that are still waiting: the job was lost, or never
+/// queued. One that may have left already is not sent again.
 pub async fn send_undelivered() -> laravel::Result<u64> {
     let now = laravel::now().timestamp();
     let waiting = EmailVerification::query()
         .filter(EmailVerification::queued_at.lt(Some(now - LOST_AFTER_MINUTES.minutes())))
-        .filter(EmailVerification::sent_at.gt(Some(now - LINK_MINUTES.minutes())))
         .limit(RESEND_BATCH)
         .get()
         .await?;
     let mut asked = 0;
     for record in waiting.into_iter() {
+        if record.state.as_deref() == Some(SENDING) {
+            if record.claimed_until.is_none_or(|until| until <= now) {
+                delivery::give_up_unknown(record.id).await?;
+            }
+            continue;
+        }
+        let expires = if has_expired(&record) {
+            Some(laravel::now().plus(LINK_MINUTES.minutes()).timestamp())
+        } else {
+            record.expires_at
+        };
         update!(
             EmailVerification::query().filter(EmailVerification::id.eq(record.id)) {
-                queued_at: now,
+                queued_at: Some(now),
+                expires_at: expires,
             }
         )
         .await?;
@@ -198,7 +237,8 @@ pub async fn confirm(user: &User, nonce: &str) -> laravel::Result<Confirmation> 
     let Some(record) = find(user).await? else {
         return Ok(Confirmation::Superseded);
     };
-    if !is_current(&record, user, nonce) {
+    // A block placed by the staff stands above a link that is still good.
+    if !is_current(&record, user, nonce) || user.is_frozen() {
         return Ok(Confirmation::Superseded);
     }
     if user.email_verified_at.is_some() {

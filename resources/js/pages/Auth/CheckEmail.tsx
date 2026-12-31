@@ -4,18 +4,31 @@ import { AppIcon } from '../../components/AppIcon';
 import { useT } from '../../lib/i18n';
 import { inGuest } from '../../layouts/frames';
 
-export default function CheckEmail({ email }: { email: string | null }) {
+export default function CheckEmail({ maskedEmail }: { maskedEmail: string }) {
     const t = useT();
 
     return (
         <>
-            <h1 className="title-page">{t('auth.check_email')}</h1>
-            {email && <p className="break-words">{t('auth.check_email_sent', { email })}</p>}
+            <h1 className="title-page label-icon">
+                <AppIcon name="mail-check" />
+                {t('auth.check_email')}
+            </h1>
+            <p className="wrap-anywhere">{t('auth.check_email_sent', { email: maskedEmail })}</p>
             <p>{t('auth.check_email_text')}</p>
-            <Link href="/login" className="link">
-                <AppIcon name="login" />
-                {t('auth.check_email_again')}
-            </Link>
+            <p className="flex flex-col items-start gap-1">
+                <Link href="/login" className="link">
+                    <AppIcon name="login" />
+                    {t('auth.check_email_login')}
+                </Link>
+                <Link href="/forgot-password" className="link">
+                    <AppIcon name="lock" />
+                    {t('auth.forgot_password')}
+                </Link>
+                <Link href="/register" className="link">
+                    <AppIcon name="edit" />
+                    {t('auth.check_email_fix')}
+                </Link>
+            </p>
         </>
     );
 }

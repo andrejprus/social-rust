@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 05.83**
+**Current version 05.86**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **05.86** · A confirmation email that could not be sent is retried, and nobody is emailed about a sign-up with their own address
+- **05.85** · The waiting screen hides more of the address and links to log in, password recovery and correcting the address
+- **05.84** · Sending the sign-up form twice, or again after a lost answer, makes one account
 - **05.83** · News by email chosen at sign-up starts only once the address is confirmed
 - **05.82** · Sign-up names the version of the terms being accepted, asks again if it changes, and Security lists what you agreed to
 - **05.81** · Entry screens fit a phone with large text
