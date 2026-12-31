@@ -54,7 +54,13 @@ pub async fn purge_unverified(days: i64) -> laravel::Result<u64> {
             }
             accounts::release(user.id, &mut files).await?;
 
-            Ok(User::query().filter(unconfirmed(&record)).delete().await? == 1)
+            // The count takes in the rows that go with the account, so it says only whether one
+            // went. An error undoes the release, which must not stand on its own.
+            if User::query().filter(unconfirmed(&record)).delete().await? == 0 {
+                return Err(laravel::Error::msg("an unconfirmed account could not be removed"));
+            }
+
+            Ok(true)
         })
         .await?;
         if removed {

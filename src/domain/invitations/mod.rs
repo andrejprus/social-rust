@@ -597,10 +597,17 @@ pub(crate) async fn sever(one: u64, other: u64) -> laravel::Result<()> {
 pub async fn prune() -> laravel::Result<u64> {
     let cutoff = now() - (KEPT_DAYS * 24).hours();
 
-    Invitation::query()
-        .filter(Invitation::expires_at.lt(cutoff) | Invitation::revoked_at.lt(Some(cutoff)))
-        .delete()
-        .await
+    let ended =
+        || Invitation::query().filter(Invitation::expires_at.lt(cutoff) | Invitation::revoked_at.lt(Some(cutoff)));
+
+    // Counted before: what a deletion reports takes in the claims and uses that go with it.
+    db::transaction(async |_| {
+        let count = ended().count().await?;
+        ended().delete().await?;
+
+        Ok(count)
+    })
+    .await
 }
 
 /// Counts over all of one's mailed invitations, never of one; none while they are too few to

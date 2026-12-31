@@ -289,12 +289,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.33**
+**Current version 06.34**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.34** · Removing unconfirmed accounts on an operator's order now counts them correctly and deletes their files
 - **06.33** · Machines with more cores check more passwords at once, so a rush of sign-ins is turned away less often
 - **06.32** · Re-running the demo seed keeps a newer last sign-in time
 - **06.31** · The forgotten-password form is filled in only with a whole email address
