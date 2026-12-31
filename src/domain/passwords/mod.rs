@@ -43,7 +43,7 @@ pub struct PasswordPolicy {
 const REVEAL_SECONDS: u32 = 10;
 
 /// Changed with the list of common passwords.
-const LIST_VERSION: &str = "2026-12-31";
+const LIST_VERSION: &str = "2026-12-31.2";
 
 /// The configured policy, or `None` where the configuration makes no sense. Signing in never asks.
 pub fn policy() -> Option<PasswordPolicy> {
@@ -98,7 +98,7 @@ pub async fn matches_account(password: &str, user: &User) -> laravel::Result<boo
     Ok(is_login(password, &user.email, handle.as_deref()))
 }
 
-/// The whole password, exactly as typed: the list holds the usual spellings itself.
+/// The whole password, exactly as typed: the list holds the usual spellings and capitals itself.
 fn is_common(password: &str) -> bool {
     COMMON.contains(password)
 }
