@@ -49,6 +49,7 @@ enum State {
     RevokedLink,
     VerificationUnavailable,
     RegistrationExpired,
+    NoLongerValid,
 }
 
 impl State {
@@ -57,6 +58,7 @@ impl State {
         match result {
             "invalid_link" => Some(Self::InvalidLink),
             "revoked_link" => Some(Self::RevokedLink),
+            "no_longer_valid" => Some(Self::NoLongerValid),
             "verification_unavailable" => Some(Self::VerificationUnavailable),
             _ => None,
         }
@@ -134,11 +136,12 @@ pub async fn entry(Params((id, hash)): Params<(String, String)>, request: Reques
         }
     };
     let Some(issue) = found.filter(|issue| issue.link_hash() == hash) else {
-        // Links of the earlier form named the account by its number.
+        // A true signature and no record: the link was made before (it named the account by its
+        // number), or its registration has been removed.
         return result(if id.parse::<u64>().is_ok() {
             "revoked_link"
         } else {
-            "invalid_link"
+            "no_longer_valid"
         });
     };
     let flow = flow::open(request.session()?, issue.id);
@@ -196,7 +199,10 @@ pub async fn preview(auth: Auth<User>, Query(query): Query<PageQuery>, request: 
         Ok(screen) => screen,
         Err(error) => {
             tracing::warn!(%error, "a confirmation page could not be worked out");
-            Screen::new(State::VerificationUnavailable, user.as_ref())
+            // The flow is kept, so that trying again has something to try with.
+            let mut screen = Screen::new(State::VerificationUnavailable, user.as_ref());
+            screen.flow = query.flow;
+            screen
         }
     };
 

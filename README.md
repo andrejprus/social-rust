@@ -289,12 +289,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.54**
+**Current version 06.55**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.55** · A confirmation link for a registration that is gone says so instead of calling the link broken
 - **06.54** · Confirming twice, from two browsers or two emails at once, confirms the address once
 - **06.53** · An expired, changed, replaced or already used confirmation link says which it is and what to do
 - **06.52** · Opened under another account, a confirmation link offers to switch without showing whose it is

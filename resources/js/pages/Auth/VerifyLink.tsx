@@ -23,7 +23,8 @@ export interface LinkScreen {
         | 'context_expired'
         | 'revoked_link'
         | 'verification_unavailable'
-        | 'registration_expired';
+        | 'registration_expired'
+        | 'no_longer_valid';
     signedIn: boolean;
     flow?: string;
     /** The mask of the address, for its owner only. */
@@ -48,6 +49,7 @@ const screens: Record<LinkScreen['state'], { icon: IconName; title: Key; text: K
     revoked_link: { icon: 'error', title: 'verify.revoked_title', text: 'verify.revoked_text' },
     verification_unavailable: { icon: 'error', title: 'verify.unavailable_title', text: 'verify.unavailable_text' },
     registration_expired: { icon: 'joined', title: 'verify.closed_title', text: 'verify.closed_text' },
+    no_longer_valid: { icon: 'error', title: 'verify.gone_title', text: 'verify.gone_text' },
 };
 
 /** The one action that confirms: a press of its owner, never the page opening. */
@@ -126,7 +128,11 @@ function Switch({ flow, actor }: { flow: string; actor: number }) {
 export default function VerifyLink({ link }: { link: LinkScreen }) {
     const t = useT();
     const { state, signedIn, flow, email, actor, resendIn, verifiedAt, next } = link;
-    const screen = screens[state];
+    // With no flow left there is nothing to try again with: only the link in the email.
+    const screen =
+        state === 'verification_unavailable' && !flow
+            ? { ...screens[state], text: 'verify.unavailable_reopen' as const }
+            : screens[state];
     const done = state === 'verified_now' || state === 'already_verified';
 
     // A page brought back from the browser's memory asks again who is looking and what holds.
@@ -162,7 +168,7 @@ export default function VerifyLink({ link }: { link: LinkScreen }) {
                 </>
             )}
             {resendIn !== undefined && !done && state !== 'ready_to_confirm' && <VerificationResend wait={resendIn} />}
-            {state === 'verification_unavailable' && (
+            {state === 'verification_unavailable' && flow && (
                 <Button type="button" variant="secondary" icon="refresh" busy={false} onClick={() => router.reload()}>
                     {t('state.retry')}
                 </Button>
