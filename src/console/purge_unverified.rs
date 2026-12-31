@@ -1,21 +1,31 @@
 use laravel::console::{Console, command};
 
-use crate::config::verification::VerificationConfig;
 use crate::domain::email_verification;
 
-/// Report registrations whose email address was never confirmed. Deletes nothing unless asked
+/// Report registrations that were not confirmed by their deadline. Deletes nothing unless asked
 /// to with `--delete`, which nothing does by itself.
 #[command("accounts:purge-unverified")]
 async fn purge_unverified(console: &mut Console, #[arg(long)] delete: bool) -> laravel::Result<()> {
-    let days = laravel::config().section::<VerificationConfig>().purge_after_days;
-    if delete {
-        let deleted = email_verification::purge_unverified(days).await?;
-        console.line(format!("deleted: {deleted}"));
+    let sweep = if delete {
+        email_verification::purge_unverified().await?
     } else {
-        let found = email_verification::count_unverified(days).await?;
-        console.line(format!(
-            "unconfirmed for more than {days} days: {found}; nothing was deleted (--delete removes them)"
-        ));
+        email_verification::count_unverified().await?
+    };
+    console.line(format!(
+        "past their deadline: {}; removable: {}; kept for review: {}",
+        sweep.due, sweep.removable, sweep.kept
+    ));
+    console.line(format!(
+        "unconfirmed with no deadline, never removed: {}",
+        sweep.undated
+    ));
+    if let Some(oldest) = sweep.oldest {
+        console.line(format!("earliest deadline among them: {oldest}"));
+    }
+    if delete {
+        console.line(format!("deleted: {}; failed: {}", sweep.removed, sweep.failed));
+    } else {
+        console.line("nothing was deleted (--delete removes the removable ones)");
     }
 
     Ok(())

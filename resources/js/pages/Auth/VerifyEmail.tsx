@@ -12,7 +12,7 @@ import { announceVerification, useVerificationSync } from '../../lib/verificatio
 import { inGuest } from '../../layouts/frames';
 
 export interface Verification extends Contact {
-    state: 'waiting' | 'expired' | 'confirmed';
+    state: 'waiting' | 'expired' | 'confirmed' | 'closed';
     verifiedAt?: string;
     next?: string;
 }
@@ -21,6 +21,7 @@ const screens: Record<Verification['state'], { icon: IconName; title: Key; text:
     waiting: { icon: 'mail-check', title: 'verify.title', text: 'verify.text' },
     expired: { icon: 'joined', title: 'verify.expired_title', text: 'verify.expired_text' },
     confirmed: { icon: 'success', title: 'verify.confirmed_title', text: 'verify.confirmed_text' },
+    closed: { icon: 'joined', title: 'verify.closed_title', text: 'verify.closed_text' },
 };
 
 function LogoutButton() {
@@ -63,12 +64,14 @@ export default function VerifyEmail({
     const { state, email, delivery, deadline, verifiedAt, next } = verification;
     const screen = screens[state];
     const unconfirmed = state !== 'confirmed';
+    /** Still open to be confirmed: not done, and the registration not closed. */
+    const open = state === 'waiting' || state === 'expired';
     const address = useRef<HTMLParagraphElement>(null);
     const heading = useRef<HTMLHeadingElement>(null);
-    const waited = useRef(unconfirmed);
+    const waited = useRef(open);
 
     // Notices a confirmation made in another tab or on another device.
-    const sync = useVerificationSync(unconfirmed);
+    const sync = useVerificationSync(open);
 
     // What the other tabs are waiting for may have happened here.
     useEffect(() => {
@@ -77,9 +80,9 @@ export default function VerifyEmail({
 
     // The control that had the focus may be gone with the wait: the result takes it.
     useEffect(() => {
-        if (waited.current && !unconfirmed && document.activeElement === document.body) heading.current?.focus();
-        waited.current = unconfirmed;
-    }, [unconfirmed]);
+        if (waited.current && !open && document.activeElement === document.body) heading.current?.focus();
+        waited.current = open;
+    }, [open]);
 
     // After a correction the eye is led to the new address.
     useEffect(() => {
@@ -103,26 +106,26 @@ export default function VerifyEmail({
                 </p>
             )}
 
-            {unconfirmed && delivery && (delivery === 'refused' || delivery === 'failed') && (
+            {open && delivery && (delivery === 'refused' || delivery === 'failed') && (
                 <ErrorText>{t(deliveries[delivery])}</ErrorText>
             )}
-            {unconfirmed && delivery && delivery !== 'refused' && delivery !== 'failed' && (
+            {open && delivery && delivery !== 'refused' && delivery !== 'failed' && (
                 <p className="muted">{t(deliveries[delivery])}</p>
             )}
-            {unconfirmed && deadline && (
+            {open && deadline && (
                 <p className="muted">
                     <When text="verify.finish_by" at={deadline} time />
                 </p>
             )}
 
-            {unconfirmed && (
+            {open && (
                 <p className="muted">
                     <AppIcon name="lock" />
                     {t('verify.locked')}
                 </p>
             )}
-            {unconfirmed && <VerificationResend contact={verification} />}
-            {unconfirmed && (
+            {open && <VerificationResend contact={verification} />}
+            {open && (
                 <>
                     {sync.stale && <ErrorText>{t('verify.stale')}</ErrorText>}
                     <Button
@@ -137,7 +140,7 @@ export default function VerifyEmail({
                     </Button>
                 </>
             )}
-            {unconfirmed && <VerificationHelp sender={sender} address={email} owner />}
+            {open && <VerificationHelp sender={sender} address={email} owner />}
             {!unconfirmed && (
                 <Link href={next ?? '/'} className={`${buttonClass('primary')} w-full`}>
                     {t(next === '/onboarding' ? 'verify.to_questionnaire' : 'verify.continue')}
@@ -146,10 +149,12 @@ export default function VerifyEmail({
 
             {unconfirmed && (
                 <div className="flex flex-wrap justify-between gap-2">
-                    <Link href="/email/address" className="link">
-                        <AppIcon name="edit" />
-                        {t('verify.change_email')}
-                    </Link>
+                    {open && (
+                        <Link href="/email/address" className="link">
+                            <AppIcon name="edit" />
+                            {t('verify.change_email')}
+                        </Link>
+                    )}
                     <Link href="/settings/delete-account" className="link">
                         <AppIcon name="delete" />
                         {t('settings.delete_account')}

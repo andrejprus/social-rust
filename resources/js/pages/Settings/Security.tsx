@@ -59,6 +59,7 @@ interface Props {
     change: PendingChange | null;
     frozenUntil: string | null;
     contacts: Contact[] | null;
+    emailVerifiedAt: string | null;
     history: Changes;
     filters: FilterValues;
 }
@@ -108,6 +109,7 @@ export default function Security({
     change,
     frozenUntil,
     contacts,
+    emailVerifiedAt,
     history,
     filters,
 }: Props) {
@@ -131,7 +133,7 @@ export default function Security({
                 </p>
             )}
 
-            <EmailCard change={change} />
+            <EmailCard change={change} verifiedAt={emailVerifiedAt} />
 
             {contacts && <ContactsCard contacts={contacts} />}
 

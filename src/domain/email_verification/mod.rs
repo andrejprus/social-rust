@@ -20,7 +20,7 @@ pub use delivery::{SendVerificationEmail, Sender, VerifyEmailAddress, sender};
 pub use issue::{
     AccountEvent, EMAIL_VERIFIED, VerificationAttempt, VerificationIssue, VerificationIssueFactory, address_mark,
 };
-pub use purge::{count_unverified, purge_unverified};
+pub use purge::{Sweep, count_unverified, purge_unverified};
 pub use record::{EmailVerification, EmailVerificationFactory};
 pub use request::{
     Availability, Command, Intent, Requested, availability, latest, next_allowed, request, resend_wait, send_link,

@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 06.65**
+**Current version 06.68**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.68** · The cleanup of unconfirmed registrations looks only at deadlines stored with them, reports before removing and goes on past a failure
+- **06.67** · A registration with a deadline that has passed says so instead of offering emails that cannot be sent
+- **06.66** · The security page shows since when the email address is confirmed
 - **06.65** · Before the address is confirmed, security settings, two-step sign-in, backup contacts and the photo stay closed; signing out, the sessions and deleting the account stay open
 - **06.64** · After a confirmation the screen offers to continue the questionnaire where it was left
 - **06.63** · The confirmation screen catches up after a confirmation or a correction in another tab or on another device, and has a button to check now

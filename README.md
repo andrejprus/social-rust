@@ -87,7 +87,7 @@ Sign-up records the versions of the terms and the privacy policy that were agree
 
 ## Email confirmation
 
-A new account confirms its address from the link in the email before it can go on. `npm run dev` also runs the queue worker, which sends these messages, and the scheduler, which once a day runs `accounts:purge-unverified` to count registrations left unconfirmed for `UNVERIFIED_ACCOUNT_DAYS` days (7 by default). It only reports the number: no account is deleted unless an operator runs `accounts:purge-unverified --delete`. Links are built from `APP_URL`, so it must be the public address. In production run `queue:work` and `schedule:work` (or `schedule:run` from cron).
+A new account confirms its address from the link in the email before it can go on. `npm run dev` also runs the queue worker, which sends these messages, and the scheduler. Set `PENDING_ACCOUNT_DAYS` to give new registrations a deadline to confirm; it is unset by default, so there is none. Once a day `accounts:purge-unverified` counts registrations past their deadline. It only reports: no account is deleted unless an operator runs `accounts:purge-unverified --delete`. Links are built from `APP_URL`, so it must be the public address. In production run `queue:work` and `schedule:work` (or `schedule:run` from cron).
 
 ## Friends
 
@@ -289,12 +289,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.65**
+**Current version 06.68**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.68** · The cleanup of unconfirmed registrations looks only at deadlines stored with them, reports before removing and goes on past a failure
+- **06.67** · A registration with a deadline that has passed says so instead of offering emails that cannot be sent
+- **06.66** · The security page shows since when the email address is confirmed
 - **06.65** · Before the address is confirmed, security settings, two-step sign-in, backup contacts and the photo stay closed; signing out, the sessions and deleting the account stay open
 - **06.64** · After a confirmation the screen offers to continue the questionnaire where it was left
 - **06.63** · The confirmation screen catches up after a confirmation or a correction in another tab or on another device, and has a button to check now

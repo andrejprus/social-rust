@@ -11,7 +11,4 @@ pub struct VerificationConfig {
     /// How long a new registration may take to confirm. None: it has no deadline, and no
     /// account is ever due for removal.
     pub pending_days: Option<i64>,
-    /// Age after which a never confirmed registration without a deadline is counted by the
-    /// cleanup report. Nothing is removed for it.
-    pub purge_after_days: i64,
 }

@@ -5,7 +5,7 @@ use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use crate::domain::email_verification::{Corrected, correct_address};
+use crate::domain::email_verification::{Corrected, correct_address, pending_passed};
 use crate::domain::registration::{EmailRule, receipt};
 use crate::http::handlers::verification;
 use crate::models::User;
@@ -14,7 +14,7 @@ use crate::models::User;
 pub const CORRECTED: &str = "email_corrected";
 
 pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
-    if user.email_verified_at.is_some() {
+    if user.email_verified_at.is_some() || pending_passed(&user) {
         return Ok(redirect!(verification::notice).into_response());
     }
 

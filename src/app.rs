@@ -137,7 +137,6 @@ pub fn configure() -> ApplicationBuilder {
                     .unwrap_or(5),
                 window_minutes: positive("VERIFICATION_LETTERS_MINUTES", 60),
                 pending_days: env.get("PENDING_ACCOUNT_DAYS").filter(|days: &i64| *days > 0),
-                purge_after_days: env.get("UNVERIFIED_ACCOUNT_DAYS").unwrap_or(7),
             });
             config.set(AccountsConfig {
                 recovery_alert_email: env

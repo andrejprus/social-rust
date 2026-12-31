@@ -132,6 +132,8 @@ pub async fn security(
             "agreements" => agreements,
             "change" => change,
             "contacts" => contacts,
+            // Since when the sign-in address has been confirmed.
+            "emailVerifiedAt" => user.email_verified_at,
             "history" => history,
             "filters" => filters,
             "frozenUntil" => credentials::frozen_until(&user),

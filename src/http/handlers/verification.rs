@@ -28,6 +28,8 @@ enum State {
     Waiting,
     Expired,
     Confirmed,
+    /// The time to confirm the registration has passed.
+    Closed,
 }
 
 /// The address waiting to be confirmed, as its owner's screens show it.
@@ -98,6 +100,7 @@ pub async fn notice(Authenticated(user): Authenticated<User>, session: Session) 
     let latest = verification::latest(user.id).await?;
     let state = match &latest {
         _ if verified => State::Confirmed,
+        _ if verification::pending_passed(&user) => State::Closed,
         Some(issue) if issue.has_expired() => State::Expired,
         _ => State::Waiting,
     };

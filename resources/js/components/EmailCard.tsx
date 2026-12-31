@@ -101,7 +101,7 @@ function Pending({ change, email }: { change: PendingChange; email: string }) {
 }
 
 /** The address of the account: a change waiting for its codes, or the form that starts one. */
-export function EmailCard({ change }: { change: PendingChange | null }) {
+export function EmailCard({ change, verifiedAt }: { change: PendingChange | null; verifiedAt?: string | null }) {
     const t = useT();
     const email = usePage().props.user!.email;
     const form = useForm('put', '/settings/email', { email: '' });
@@ -118,6 +118,11 @@ export function EmailCard({ change }: { change: PendingChange | null }) {
                     <p className="break-all" data-account-email>
                         {email}
                     </p>
+                    {verifiedAt && (
+                        <p className="muted">
+                            <When text="verify.confirmed_at" at={verifiedAt} time />
+                        </p>
+                    )}
                 </div>
             }
             onSubmit={() =>
