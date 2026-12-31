@@ -26,7 +26,8 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<R
         },
     )
     .into_response()
-    .with_header("Cache-Control", "no-store, private"))
+    .with_header("Cache-Control", "no-store, private")
+    .with_header("X-Robots-Tag", "noindex"))
 }
 
 #[laravel::input]

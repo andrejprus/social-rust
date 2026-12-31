@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 06.69**
+**Current version 06.70**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.70** · Search engines are asked not to list the email confirmation screens
 - **06.69** · The help for a missing confirmation email no longer repeats the link for correcting the address
 - **06.68** · The cleanup of unconfirmed registrations looks only at deadlines stored with them, reports before removing and goes on past a failure
 - **06.67** · A registration with a deadline that has passed says so instead of offering emails that cannot be sent

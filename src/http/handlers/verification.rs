@@ -125,7 +125,8 @@ pub async fn notice(Authenticated(user): Authenticated<User>, session: Session) 
         },
     )
     .into_response()
-    .with_header("Cache-Control", "no-store, private"))
+    .with_header("Cache-Control", "no-store, private")
+    .with_header("X-Robots-Tag", "noindex"))
 }
 
 #[laravel::input]
