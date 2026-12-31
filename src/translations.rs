@@ -21,6 +21,44 @@ pub fn offered(wanted: &str, fallback: &str) -> laravel::Result<String> {
     })
 }
 
+/// Whether `locale` is on offer and its file can be read.
+pub fn available(locale: &str) -> laravel::Result<bool> {
+    Ok(locales()?.contains_key(locale) && read(locale).is_ok_and(|strings| !strings.is_empty()))
+}
+
+/// The language of one request: what the visitor chose, else the first language the browser asks
+/// for that is on offer (`lt-LT` is served by `lt`), else `default`.
+pub fn negotiate(chosen: Option<&str>, accept_language: Option<&str>, default: &str) -> laravel::Result<String> {
+    let offered = locales()?;
+    if let Some(chosen) = chosen.filter(|chosen| offered.contains_key(*chosen)) {
+        return Ok(chosen.to_owned());
+    }
+    let mut preferred: Vec<(f32, &str)> = accept_language
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|entry| {
+            let mut parts = entry.split(';');
+            let tag = parts.next()?.trim();
+            let weight = parts
+                .find_map(|part| part.trim().strip_prefix("q="))
+                .map_or(Some(1.0), |weight| weight.parse().ok())?;
+
+            (weight > 0.0 && !tag.is_empty()).then_some((weight, tag))
+        })
+        .collect();
+    // Stable, so languages of the same weight keep the order they were sent in.
+    preferred.sort_by(|a, b| b.0.total_cmp(&a.0));
+
+    Ok(preferred
+        .iter()
+        .find_map(|(_, tag)| {
+            let tag = tag.to_ascii_lowercase();
+            let language = tag.split(['-', '_']).next().unwrap_or_default();
+            offered.keys().find(|code| code.eq_ignore_ascii_case(language)).cloned()
+        })
+        .unwrap_or_else(|| default.to_owned()))
+}
+
 /// The strings of `locale`, with the fallback language filling any gap.
 pub fn messages(locale: &str, fallback: &str) -> laravel::Result<BTreeMap<String, Value>> {
     let mut messages = read(fallback)?;

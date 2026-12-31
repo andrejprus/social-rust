@@ -10,6 +10,7 @@ import { Button, Field } from '../../components/ui';
 import { AppIcon } from '../../components/AppIcon';
 import { suggestEmail } from '../../lib/emailTypo';
 import { useT } from '../../lib/i18n';
+import { useRetranslatedErrors } from '../../lib/retranslate';
 import { inGuest } from '../../layouts/frames';
 
 export default function Register({
@@ -33,6 +34,7 @@ export default function Register({
         newsletter: false,
     });
     const [leftEmail, setLeftEmail] = useState('');
+    useRetranslatedErrors(form.errors, form.setError);
     // Offered for the address as it was left, and gone as soon as it is edited.
     const meant = leftEmail === form.data.email ? suggestEmail(leftEmail) : null;
     const fullName = `${form.data.first_name.trim()} ${form.data.last_name.trim()}`.trim();

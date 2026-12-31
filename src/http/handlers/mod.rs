@@ -34,6 +34,7 @@ pub mod introductions;
 pub mod invitation_landing;
 pub mod invitations;
 pub mod landing;
+pub mod locale;
 pub mod name;
 pub mod navigation_preferences;
 pub mod notification_decision;

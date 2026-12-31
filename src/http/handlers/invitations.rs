@@ -235,12 +235,11 @@ pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<
     else {
         return Err(invalid("channel", lang::get!("invite.bad_channel")));
     };
-    let config = laravel::config();
     let offered = translations::locales()?;
     let locale = form
         .locale
         .filter(|locale| offered.contains_key(locale))
-        .unwrap_or_else(|| config.app.locale.clone());
+        .unwrap_or_else(lang::locale);
     let new = invitations::New {
         channel,
         email: form.email,

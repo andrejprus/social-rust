@@ -963,7 +963,7 @@
     "credentials.in.failed": "Not possible",
     "credentials.in.disputed": "Taken back",
     "credentials.in.expired": "Ran out",
-    "attribute.contact": "phone number",
+    "attribute.contact": "person",
     "mail.backup_code_subject": "Your code to add this backup address",
     "mail.backup_code_text": "To use this address as a backup, enter this code: :code\n\nIt works for :minutes minutes. If you did not ask for it, ignore this mail.",
     "mail.security.backup_added_subject": "A backup address was added",
@@ -3412,7 +3412,6 @@
     "attribute.scope": "rule type",
     "attribute.target": "rule",
     "attribute.effect": "effect",
-    "attribute.contact": "person",
     "notification.nobody": "You have no friends to choose from yet.",
     "mail.notification_replies": "You have a new reply",
     "mail.notification_mentions": "You were mentioned",
@@ -4039,5 +4038,7 @@
     "settings.presence": "Online status",
     "presence.exclude_handle": "Or anybody else, by handle",
     "presence.unknown_handle": "Nobody with that handle can be found.",
-    "presence.first_friends": "Only the first :count friends are listed here."
+    "presence.first_friends": "Only the first :count friends are listed here.",
+    "language.choose": "Choose a language",
+    "language.unavailable": "This language cannot be loaded right now."
 }

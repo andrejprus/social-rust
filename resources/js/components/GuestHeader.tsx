@@ -7,6 +7,7 @@ import { AppIcon } from './AppIcon';
 import { ContextHelp } from './ContextHelp';
 import { Disclosure } from './Disclosure';
 import { IconButton } from './IconButton';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { Logo } from './icons';
 import { OfflineBar } from './NetworkStatus';
 import { Tooltip } from './Tooltip';
@@ -51,6 +52,7 @@ export function GuestHeader({ quiet = false }: { quiet?: boolean }) {
                     </div>
                 )}
                 <div className="guest-theme">
+                    <LanguageSwitcher />
                     <Disclosure label={t('help.context')} icon="help">
                         <ContextHelp />
                     </Disclosure>

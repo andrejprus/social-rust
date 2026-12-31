@@ -15,7 +15,7 @@ import SettingsLayout from './SettingsLayout';
 type Read<P, R> = (props: P & SharedPageProps, t: Translate) => R;
 
 const read = <P, R>(frame: Read<P, R>, props: SharedPageProps) =>
-    frame(props as P & SharedPageProps, translator(props.translations));
+    frame(props as P & SharedPageProps, translator(props.translations, props.locale));
 
 /** A page of the signed-in application. */
 export const inApp =

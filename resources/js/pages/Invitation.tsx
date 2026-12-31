@@ -190,7 +190,7 @@ export default function Invitation({ state, invitation, viewer, renewalAsked }: 
 
 // A signed-in reader keeps their header; a guest gets the focused frame.
 Invitation.layout = (props: SharedPageProps) => {
-    const title = translator(props.translations)('invite.landing_title');
+    const title = translator(props.translations, props.locale)('invite.landing_title');
 
     return props.user ? [AppLayout, { title }] : [GuestLayout, { title, variant: 'focused' }];
 };

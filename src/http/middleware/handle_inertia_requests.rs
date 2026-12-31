@@ -15,7 +15,7 @@ impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user: Option<User> = request.user().await?;
         let config = laravel::config();
-        let locale = config.app.locale.to_string();
+        let locale = laravel::lang::locale();
         let fallback = config.app.fallback_locale.to_string();
         let account = match &user {
             Some(user) => Some(profiles::account(user).await?),
@@ -49,6 +49,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             name => config.app.name.clone(),
             translations => strings,
             direction => translations::direction(&locale),
+            locales => translations::locales()?,
             locale => locale,
             navigation => navigation::build(account.as_ref()).await?,
             user => account,

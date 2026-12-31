@@ -133,6 +133,7 @@ export function Menu({
                         <button
                             key={item.label}
                             type="button"
+                            aria-current={item.current}
                             onClick={() => {
                                 close();
                                 button.current?.focus();

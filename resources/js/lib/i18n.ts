@@ -10,12 +10,26 @@ export type Key = keyof typeof en;
 
 export type Translate = (key: Key, params?: Record<string, string | number>) => string;
 
+/**
+ * The plural form of `message` for the number it speaks of: `count`, or the first number passed.
+ * Which categories a language has is the Unicode rule the browser knows.
+ */
+function form(message: unknown, locale: string, params: Record<string, string | number>): string {
+    if (typeof message === 'string') return message;
+    if (typeof message !== 'object' || message === null) return '';
+
+    const forms = message as Record<string, string>;
+    const count = Number(params.count ?? Object.values(params).find((value) => typeof value === 'number'));
+    const category = Number.isFinite(count) ? new Intl.PluralRules(locale.replace('_', '-')).select(count) : 'other';
+
+    return forms[`=${count}`] ?? forms[category] ?? forms.other ?? '';
+}
+
 /** Translates with the strings the server shares from `lang/<locale>.json`. */
 export const translator =
-    (translations: Record<string, unknown>): Translate =>
+    (translations: Record<string, unknown>, locale = 'en'): Translate =>
     (key, params = {}) => {
-        const message = translations[key];
-        let text = typeof message === 'string' && message !== '' ? message : key;
+        let text = form(translations[key], locale, params) || key;
 
         for (const [name, value] of Object.entries(params)) {
             text = text.replaceAll(`:${name}`, String(value));
@@ -25,5 +39,7 @@ export const translator =
     };
 
 export function useT(): Translate {
-    return translator(usePage().props.translations);
+    const { translations, locale } = usePage().props;
+
+    return translator(translations, locale);
 }

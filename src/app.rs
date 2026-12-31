@@ -20,7 +20,7 @@ use crate::config::reaction_sets::ReactionSetsConfig;
 use crate::config::security::SecurityConfig;
 use crate::config::ssr::SsrConfig;
 use crate::config::verification::VerificationConfig;
-use crate::http::middleware::{HandleInertiaRequests, guard_sessions, refresh_own_choices};
+use crate::http::middleware::{HandleInertiaRequests, guard_sessions, localize, refresh_own_choices};
 use crate::mail::smtp::{SmtpConfig, SmtpTransport};
 use crate::models::User;
 use crate::{routes, translations};
@@ -170,6 +170,8 @@ pub fn configure() -> ApplicationBuilder {
             // A local nginx terminates HTTPS and forwards the request.
             middleware.trust_proxies(["127.0.0.1", "::1"]);
             middleware.web(|web| {
+                // First, so that whatever answers does so in the visitor's language.
+                web.append(localize);
                 web.append(inertia::middleware(HandleInertiaRequests));
                 web.append(guard_sessions);
                 web.append(refresh_own_choices);

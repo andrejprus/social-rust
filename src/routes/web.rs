@@ -11,14 +11,14 @@ use crate::http::handlers::{
     account, alert_rules, auth, avatar, blocks, change_confirmations, change_disputes, circles, comment_marks,
     comments, confirmation, consent, contacts, discussions, email_changes, feed, feed_choices, feed_reads, feed_rules,
     feed_set_covers, feed_set_parts, feed_set_sharing, feed_sets, feed_settings, feed_sources, follows,
-    friend_requests, friend_settings, friends, handle, insights, introductions, invitation_landing, invitations, name,
-    navigation_preferences, notification_decision, notification_deliveries, notification_pin, notification_read,
-    notification_settings, notification_snooze, notifications, onboarding, pages, passwords, people, placeholders,
-    post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions, post_polls,
-    post_schedule, posts, presence, privacy, privacy_check, privacy_exceptions, privacy_posts, privacy_reach, profile,
-    profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings, reactions, recovery,
-    session_extension, session_limit, sessions, starter_sets, thread_follows, thread_settings, two_factor,
-    verification, welcome,
+    friend_requests, friend_settings, friends, handle, insights, introductions, invitation_landing, invitations,
+    locale, name, navigation_preferences, notification_decision, notification_deliveries, notification_pin,
+    notification_read, notification_settings, notification_snooze, notifications, onboarding, pages, passwords, people,
+    placeholders, post_audience, post_coauthors, post_drafts, post_expiry, post_life, post_link_cards, post_mentions,
+    post_polls, post_schedule, posts, presence, privacy, privacy_check, privacy_exceptions, privacy_posts,
+    privacy_reach, profile, profile_background, promotions, push, reaction_items, reaction_sets, reaction_settings,
+    reactions, recovery, session_extension, session_limit, sessions, starter_sets, thread_follows, thread_settings,
+    two_factor, verification, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -41,6 +41,9 @@ pub fn routes(route: &mut Router) {
     // Open to the signed in too: a link that silently led elsewhere would look broken.
     route.get("/reset-password/{token}", passwords::show_reset_password);
     route.group(invited);
+    route
+        .post("/register/locale", locale::store)
+        .middleware(Throttle::per_minute(30).bucket("locale"));
     // For whoever holds the signed link, signed in or not.
     route.get("/account/changes/{id}/dispute", change_disputes::show);
     route.post("/account/changes/{id}/dispute", change_disputes::store);

@@ -1,8 +1,13 @@
 # Changelog
 
-**Current version 05.74**
+**Current version 05.76**
 
 ## 2026-12-31
+
+### Localization
+
+- **05.76** · The whole interface is translated into Russian and Lithuanian, and follows the browser's language until another is chosen
+- **05.75** · Guests pick English, Russian or Lithuanian in the bar of every entry screen, and what they typed stays in the form
 
 ### Security
 

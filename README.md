@@ -237,7 +237,7 @@ Every icon comes from one typed registry, `resources/js/components/AppIcon.tsx`,
 
 ## Languages
 
-The interface is in English and fully translatable. Each language has one file, `lang/<code>.json`, and `lang/locales.json` lists the ones on offer, each code with the language's own name. To add one, create its file, list it and set `APP_LOCALE`; a code that is not listed falls back to English. `npm run build` stops when a listed language has no file or misses a string that English has.
+The interface comes in English, Russian and Lithuanian. Each language has one file, `lang/<code>.json`, and `lang/locales.json` lists the ones on offer, each code with the language's own name. A visitor gets the language they chose, else the first one their browser asks for that is on offer, else `APP_LOCALE`; a regional variant such as `lt-LT` uses its language. Guests choose in the bar of every entry screen, which sends nothing but the choice and keeps what is typed. To add a language, create its file and list it. `npm run build` stops when a listed language has no file, misses a string that English has, changes its placeholders or lacks a plural form.
 
 ## Checks
 
@@ -275,9 +275,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.74**
+**Current version 05.76**
 
 ### 2026-12-31
+
+#### Localization
+
+- **05.76** · The whole interface is translated into Russian and Lithuanian, and follows the browser's language until another is chosen
+- **05.75** · Guests pick English, Russian or Lithuanian in the bar of every entry screen, and what they typed stays in the form
 
 #### Security
 

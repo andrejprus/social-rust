@@ -11,6 +11,18 @@ const isObject = (value) => typeof value === 'object' && value !== null && !Arra
 /** A translation is text, or plural forms of which `other` is the one always needed. */
 const translated = (value) => Boolean(isObject(value) ? value.other : typeof value === 'string' && value);
 
+/** The `:names` a text or any of its plural forms fills in. */
+const placeholders = (value) =>
+    [...new Set(Object.values(isObject(value) ? value : { value }).flatMap((text) => text.match(/:[a-z_]+/g) ?? []))]
+        .sort((a, b) => a.localeCompare(b))
+        .join(' ');
+
+/** The plural categories whole numbers can fall in, which a plural translation must have. */
+const categories = (locale) => {
+    const rules = new Intl.PluralRules(locale);
+    return [...new Set([...Array(1000).keys()].map((count) => rules.select(count)).concat('other'))];
+};
+
 export async function problems(root = project) {
     const read = async (name) => {
         const value = JSON.parse(await readFile(join(root, 'lang', name), 'utf8'));
@@ -41,6 +53,20 @@ export async function problems(root = project) {
         );
         if (missing.length > 0) {
             found.push(`lang/${locale}.json: ${missing.length} missing, such as ${missing.slice(0, 10).join(', ')}`);
+        }
+        if (locale === 'en') continue;
+        const wrong = Object.keys(english).filter((key) => {
+            const value = strings[key];
+            if (!Object.hasOwn(strings, key) || !translated(value)) return false;
+            // The framework's own texts have no English value: their key is the English.
+            const source = translated(english[key]) ? english[key] : key;
+            return (
+                placeholders(value) !== placeholders(source) ||
+                (isObject(value) && categories(locale).some((category) => !value[category]))
+            );
+        });
+        if (wrong.length > 0) {
+            found.push(`lang/${locale}.json: placeholders or plural forms differ in ${wrong.slice(0, 10).join(', ')}`);
         }
     }
 

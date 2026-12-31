@@ -129,6 +129,8 @@ declare module '@inertiajs/core' {
             name: string;
             locale: import('./lib/i18n').Locale;
             direction: 'ltr' | 'rtl';
+            /** The languages on offer, each code with its own name. */
+            locales: Record<string, string>;
             translations: Record<string, unknown>;
             user: User | null;
             navigation: Navigation;
