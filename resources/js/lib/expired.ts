@@ -15,7 +15,8 @@ export const SIGNED_IN = 'X-Signed-In';
 export const SESSION_ENDED = 'session:ended';
 
 export function sessionEnded() {
-    window.dispatchEvent(new Event(SESSION_ENDED));
+    // There is nothing on screen to empty where there is no window.
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_ENDED));
 }
 
 export function signedOut() {
