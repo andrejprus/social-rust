@@ -13,6 +13,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
 
 use crate::config::security::SecurityConfig;
+use crate::domain::login::admission::Scope;
 use crate::models::{DeviceSession, LoginDevice, User};
 
 /// Where the session keeps the public id of its row.
@@ -153,7 +154,13 @@ async fn known(user: u64, device: &str) -> laravel::Result<Option<LoginDevice>> 
 /// A row for a sign-in by password. One browser has one session, so what it had before ends.
 /// Only a sign-in that asks to be remembered lets this browser stay signed in; any other takes
 /// that back.
-pub async fn start(account: &User, origin: &Origin<'_>, remember: bool) -> laravel::Result<String> {
+pub async fn start(
+    account: &User,
+    origin: &Origin<'_>,
+    remember: bool,
+    event: u64,
+    scope: &str,
+) -> laravel::Result<String> {
     db::transaction(async |_| {
         let user = account.id;
         let signed_in = now();
@@ -179,11 +186,32 @@ pub async fn start(account: &User, origin: &Origin<'_>, remember: bool) -> larav
 
         let pending = is_full(user).await?;
 
-        Ok(create_row(account, origin, absolute_from(signed_in), pending)
-            .await?
-            .public_id)
+        let mut row = create_row(account, origin, absolute_from(signed_in), pending).await?;
+        update!(row {
+            login_event_id: Some(event),
+            scope: Some(scope.to_owned()),
+        })
+        .await?;
+
+        Ok(row.public_id)
     })
     .await
+}
+
+/// The address was confirmed from this session: the same sign-in now reaches everything.
+pub async fn promote(user: u64, session: &Session) -> laravel::Result<()> {
+    if let Some(id) = current_id(session) {
+        update!(
+            DeviceSession::query()
+                .filter(DeviceSession::user_id.eq(user))
+                .filter(DeviceSession::public_id.eq(id)) {
+                scope: Some(Scope::Member.as_str().to_owned()),
+            }
+        )
+        .await?;
+    }
+
+    Ok(())
 }
 
 /// The row for a session that a remember cookie made. `None` where the browser may not come

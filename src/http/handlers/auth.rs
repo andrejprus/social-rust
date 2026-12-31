@@ -10,10 +10,11 @@ use serde_json::json;
 
 use crate::domain::email_verification;
 use crate::domain::legal;
+use crate::domain::login::completion::{self, Denied, Pending, Proof};
 use crate::domain::login::flow::{self, Claim, Outcome};
 use crate::domain::login::{self as sign_in, LoginIdentifier};
 use crate::domain::notifications::push;
-use crate::domain::passwords::{self, Confirmation, ExistingPassword, NewPassword, Secret};
+use crate::domain::passwords::{self, Confirmation, ExistingPassword, NewPassword, Secret, hashing};
 use crate::domain::registration::{
     self, Attached, BirthDate, DisplayName, DisplayNameRule, EmailAddress, EmailError, EmailRule, NewAccount,
     normalize_email, receipt,
@@ -218,9 +219,13 @@ fn answer(request: &Request, outcome: &Outcome) -> Response {
     response.with_status(status)
 }
 
-/// What a check came to, with the answer that carries the cookies of a new session.
+/// What a check came to.
 enum Checked {
-    Refused(Outcome),
+    /// Decided: a second delivery of the sending is told the same.
+    Settled(Outcome),
+    /// Nothing was decided, so the same sending may be made again.
+    Undecided(Outcome),
+    /// The answer that carries the cookies of the new session.
     SignedIn(Redirect),
 }
 
@@ -229,33 +234,68 @@ async fn sign_in_with(
     inertia: &Inertia,
     request: &Request,
     form: &Login,
-    identifier: &LoginIdentifier,
+    identifier: LoginIdentifier,
     remember: bool,
+    attempt: &str,
 ) -> laravel::Result<Checked> {
     let device = request.cookie(sign_in::DEVICE_COOKIE);
-    let user = match sign_in::check(identifier, &form.password, request.ip(), device.as_deref()).await? {
+    let user = match sign_in::check(&identifier, &form.password, request.ip(), device.as_deref()).await? {
         Ok(user) => user,
-        Err(sign_in::Refusal::Credentials) => return Ok(Checked::Refused(Outcome::Refused)),
+        Err(sign_in::Refusal::Credentials) => return Ok(Checked::Settled(Outcome::Refused)),
         Err(sign_in::Refusal::Throttled { seconds }) => {
-            return Ok(Checked::Refused(Outcome::Throttled { seconds }));
+            return Ok(Checked::Settled(Outcome::Throttled { seconds }));
         }
     };
-    // An account has one remember token, which the browsers it is remembered on share. It is left
-    // as it is, so that signing in here does not forget them.
-    // Kept for the second factor, after which the box that was ticked is no longer at hand.
-    request.session()?.put(landing::REMEMBER_CHOICE, remember);
-    // With a second factor nothing is signed in yet.
-    if user.two_factor.is_none() {
-        request.session()?.put(sessions::UNFINISHED, true);
+    // Another request with this session is signing somebody in.
+    if !stale_session::claim(request).await {
+        return Ok(Checked::Undecided(Outcome::Busy));
     }
-    stale_session::replacing(request).await;
-    auth.login(&user).with_two_factor().remember(remember).await?;
-    receipt::forget(request.session()?);
-    flow::forget(request.session()?);
-    // Pages another account left in this browser's history are not to be read back.
-    inertia.clear_history();
+    if user.two_factor.is_some() {
+        request.session()?.put(
+            completion::PENDING,
+            Pending {
+                attempt: attempt.to_owned(),
+                identifier: Some(identifier),
+                security_version: user.security_version,
+                remember,
+            },
+        );
+        // Nothing is signed in yet: this answers with the challenge. An account has one remember
+        // token, which the browsers it is remembered on share; it is left as it is.
+        auth.login(&user).with_two_factor().remember(remember).await?;
+        // Only an account without a second factor gets past the line above.
+        return Err(laravel::abort_with(500, "a second factor was not asked for"));
+    }
+    let done = match completion::complete(Proof {
+        attempt,
+        user: &user,
+        identifier: Some(&identifier),
+        second_factor: false,
+        security_version: user.security_version,
+        remember,
+        new_hash: hashing::upgrade_of(&user, &form.password).await,
+        device,
+        user_agent: request.header("user-agent"),
+        ip: request.ip(),
+    })
+    .await?
+    {
+        Ok(done) => done,
+        Err(Denied::Replayed) => return Ok(Checked::Settled(Outcome::Stale)),
+        Err(denied) => {
+            tracing::info!(reason = ?denied, "a sign-in was refused");
+            return Ok(Checked::Settled(Outcome::Refused));
+        }
+    };
 
-    Ok(Checked::SignedIn(landing::complete(&user, request).await?))
+    Ok(match landing::enter(auth, inertia, request, done).await {
+        Ok(redirect) => Checked::SignedIn(redirect),
+        // Stored but not signed in: the next sending makes its own.
+        Err(error) => {
+            tracing::error!(%error, "a stored sign-in could not be used");
+            Checked::Settled(Outcome::Unavailable)
+        }
+    })
 }
 
 pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Response> {
@@ -281,9 +321,21 @@ pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> lara
         }
     };
 
-    match sign_in_with(&auth, &inertia, &request, &form, &identifier, remember).await {
-        Ok(Checked::Refused(outcome)) => {
+    let attempt = ticket.attempt().to_owned();
+    let checked = sign_in_with(&auth, &inertia, &request, &form, identifier, remember, &attempt).await;
+    let challenged = matches!(&checked, Err(error) if error.downcast_ref::<TwoFactorRequired>().is_some());
+    // Where the session was not replaced, another request may still replace it.
+    if !challenged && !matches!(checked, Ok(Checked::SignedIn(_))) {
+        stale_session::unclaim(&request).await;
+    }
+
+    match checked {
+        Ok(Checked::Settled(outcome)) => {
             ticket.finish(&outcome).await;
+            Ok(answer(&request, &outcome))
+        }
+        Ok(Checked::Undecided(outcome)) => {
+            ticket.release().await;
             Ok(answer(&request, &outcome))
         }
         Ok(Checked::SignedIn(redirect)) => {
@@ -305,7 +357,7 @@ pub async fn login(auth: Auth<User>, inertia: Inertia, request: Request) -> lara
             }
             Ok(body)
         }
-        Err(error) if error.downcast_ref::<TwoFactorRequired>().is_some() => {
+        Err(_) if challenged => {
             ticket.finish(&Outcome::Challenge).await;
             Ok(answer(&request, &Outcome::Challenge))
         }
@@ -325,6 +377,7 @@ pub async fn cancel(auth: Auth<User>, session: Session) -> laravel::Result<Redir
         return Ok(Redirect::to("/feed"));
     }
     session.forget(TWO_FACTOR_CHALLENGE);
+    session.forget(completion::PENDING);
     session.forget(landing::REMEMBER_CHOICE);
     session.forget(sessions::UNFINISHED);
     flow::forget(&session);

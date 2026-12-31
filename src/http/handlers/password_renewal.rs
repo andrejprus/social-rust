@@ -14,6 +14,7 @@ use crate::domain::passwords::hashing::{self, Keep};
 use crate::domain::passwords::{ExistingPassword, Secret};
 use crate::domain::sessions;
 use crate::http::handlers::feed;
+use crate::http::middleware::stale_session;
 use crate::models::User;
 
 /// Set by the sign-in that could not renew the hash itself.
@@ -92,6 +93,7 @@ pub async fn sign_in_again(auth: &Auth<User>, request: &Request, user: &User) ->
         None => false,
     };
     let kept = [CONFIRMED_AT, TWO_FACTOR_SETUP].map(|key| (key, session.get::<serde_json::Value>(key)));
+    stale_session::replacing(request).await;
     auth.login(user).remember(remembered).await?;
     for (key, value) in kept {
         if let Some(value) = value {

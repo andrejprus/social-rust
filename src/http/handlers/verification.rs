@@ -11,8 +11,10 @@ use crate::domain::email_verification::{
 use crate::domain::keyed;
 use crate::domain::profiles;
 use crate::domain::registration::receipt;
+use crate::domain::sessions;
 use crate::http::handlers::verification_address;
 use crate::http::handlers::verification_link::page_of;
+use crate::http::middleware::stale_session;
 use crate::models::User;
 
 #[laravel::input]
@@ -184,8 +186,9 @@ pub async fn resend(
 pub async fn confirm(
     Authenticated(user): Authenticated<User>,
     session: Session,
-    Valid(form): Valid<Confirm>,
+    valid: ValidRequest<Confirm>,
 ) -> laravel::Result<Redirect> {
+    let (form, request) = valid.into_parts();
     let page = Redirect::to(page_of(&form.flow));
     // Without the flow there is no right to confirm; the page says to open the letter again.
     let Some(held) = flow::find(&session, &form.flow) else {
@@ -204,6 +207,10 @@ pub async fn confirm(
     // The flow is kept on failure, so that the same button works once the cause has passed.
     if verification::confirm(&user, &issue).await? == Confirmation::Confirmed {
         flow::finish(&session, held);
+        // The session now reaches more, so it takes a new id.
+        sessions::promote(user.id, &session).await?;
+        stale_session::replacing(&request).await;
+        session.regenerate()?;
     }
 
     Ok(page)

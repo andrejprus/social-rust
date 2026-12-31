@@ -50,6 +50,7 @@ struct Record {
 pub struct Ticket {
     key: Option<String>,
     sent: String,
+    attempt: String,
 }
 
 pub enum Claim {
@@ -100,7 +101,12 @@ fn accepted(session: &Session, selector: &str) -> laravel::Result<Option<String>
 pub async fn claim(session: &Session, selector: Option<&str>, sent: &str) -> laravel::Result<Claim> {
     let sent = keyed::hex(&format!("login-sent:{sent}"))?;
     let Some(selector) = selector else {
-        return Ok(Claim::Ours(Ticket { key: None, sent }));
+        let attempt = laravel::str::random(43);
+        return Ok(Claim::Ours(Ticket {
+            key: None,
+            sent,
+            attempt,
+        }));
     };
     let Some(mark) = accepted(session, selector)? else {
         return Ok(Claim::Settled(Outcome::Stale));
@@ -111,7 +117,11 @@ pub async fn claim(session: &Session, selector: Option<&str>, sent: &str) -> lar
         outcome: None,
     };
     if cache::add(&key, checking, CHECKING_SECONDS.seconds()).await? {
-        return Ok(Claim::Ours(Ticket { key: Some(key), sent }));
+        return Ok(Claim::Ours(Ticket {
+            key: Some(key),
+            sent,
+            attempt: mark,
+        }));
     }
 
     Ok(Claim::Settled(match cache::get::<Record>(&key).await? {
@@ -124,6 +134,12 @@ pub async fn claim(session: &Session, selector: Option<&str>, sent: &str) -> lar
 }
 
 impl Ticket {
+    /// What this sending is known by. It stays with the selector, so that one selector lets in
+    /// once even where its claim ran out.
+    pub fn attempt(&self) -> &str {
+        &self.attempt
+    }
+
     /// Keeps the result for a second delivery. It cannot undo what was decided, so a failure to
     /// keep it is only noted.
     pub async fn finish(self, outcome: &Outcome) {

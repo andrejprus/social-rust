@@ -1,4 +1,4 @@
-use laravel::auth::TwoFactor;
+use laravel::auth::{Auth, TwoFactor};
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::lang;
@@ -7,6 +7,8 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::domain::login as sign_in;
+use crate::domain::login::admission;
+use crate::domain::login::completion::{self, Completed, Denied, Pending, Proof};
 use crate::domain::notifications::push;
 use crate::domain::passwords::hashing;
 use crate::domain::security::{self, SecurityEvent};
@@ -40,28 +42,75 @@ pub async fn show_challenge(two_factor: TwoFactor<User>) -> laravel::Result<Resp
     Ok(inertia::render("Auth/TwoFactorChallenge", props! {}).into_response())
 }
 
-pub async fn challenge(two_factor: TwoFactor<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {
+pub async fn challenge(
+    auth: Auth<User>,
+    two_factor: TwoFactor<User>,
+    inertia: Inertia,
+    request: Request,
+) -> laravel::Result<Redirect> {
     let form: Challenge = request.validate().await?;
-    // A freeze may have started after the password was checked. Refused like a wrong pair.
-    if two_factor
-        .challenged_user()
-        .await?
-        .and_then(|user| user.frozen())
-        .is_some()
-    {
+    let Some(user) = two_factor.challenged_user().await? else {
+        return Ok(redirect!(auth::show_login));
+    };
+    let session = request.session()?;
+    // A challenge begun before this was kept has only the choice to be remembered.
+    let pending = session.get::<Pending>(completion::PENDING).unwrap_or_else(|| Pending {
+        attempt: laravel::str::random(43),
+        identifier: None,
+        security_version: user.security_version,
+        remember: session.get::<bool>(landing::REMEMBER_CHOICE).unwrap_or(false),
+    });
+    // A ban may have started after the password was checked. Refused like a wrong pair.
+    if admission::admit(&user).is_err() || user.security_version != pending.security_version {
         tracing::info!(reason = "frozen", "a sign-in was refused");
         invalid!(code => lang::get!("auth.login.invalid_credentials"));
     }
-    request.session()?.put(sessions::UNFINISHED, true);
-    stale_session::replacing(&request).await;
-    let user = two_factor.challenge(&form.code).await?;
-    inertia.clear_history();
+    if !stale_session::claim(&request).await {
+        invalid!(code => lang::get!("auth.login.still_checking"));
+    }
+    let done = match second_step(&two_factor, &request, &user, &form.code, &pending).await {
+        Ok(Ok(done)) => done,
+        Ok(Err(denied)) => {
+            stale_session::unclaim(&request).await;
+            tracing::info!(reason = ?denied, "a sign-in was refused");
+            invalid!(code => lang::get!("auth.login.invalid_credentials"));
+        }
+        Err(error) => {
+            stale_session::unclaim(&request).await;
+            return Err(error);
+        }
+    };
     // The password is no longer at hand, so an outdated hash asks for it once more.
-    if hashing::needs_upgrade(&user.password) {
-        request.session()?.put(password_renewal::OFFERED, true);
+    if hashing::needs_upgrade(&done.user.password) {
+        session.put(password_renewal::OFFERED, true);
     }
 
-    landing::complete(&user, &request).await
+    landing::enter(&auth, &inertia, &request, done).await
+}
+
+/// Spends the code and stores the sign-in. A code that was right stays spent whatever follows.
+async fn second_step(
+    two_factor: &TwoFactor<User>,
+    request: &Request,
+    user: &User,
+    code: &Password,
+    pending: &Pending,
+) -> laravel::Result<Result<Completed, Denied>> {
+    let user = two_factor.verify(user, code).await?;
+
+    completion::complete(Proof {
+        attempt: &pending.attempt,
+        user: &user,
+        identifier: pending.identifier.as_ref(),
+        second_factor: true,
+        security_version: pending.security_version,
+        remember: pending.remember,
+        new_hash: None,
+        device: request.cookie(sign_in::DEVICE_COOKIE),
+        user_agent: request.header("user-agent"),
+        ip: request.ip(),
+    })
+    .await
 }
 
 pub async fn show(user: Authenticated<User>, two_factor: TwoFactor<User>) -> laravel::Result<Page> {

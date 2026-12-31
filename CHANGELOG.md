@@ -1,11 +1,15 @@
 # Changelog
 
-**Current version 06.97**
+**Current version 07.01**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **07.01** · Confirming your address gives your session a new identifier
+- **07.00** · Two tabs logging in to different accounts at the same moment now let only one of them in
+- **06.99** · Staying signed in starts once the email address is confirmed
+- **06.98** · A log in is stored whole or not at all, so a failure part way leaves nothing half signed in
 - **06.97** · Sessions that began before an account was barred or let back in are ended
 - **06.96** · The limit on a frozen account is no longer lifted by the right password, so it cannot be used to test passwords
 - **06.95** · Refreshing an expired log in page no longer says you were signed out

@@ -57,7 +57,8 @@ pub use invitation::{Invitation, InvitationClaim, InvitationFactory, InvitationO
 pub use legal::{LegalRevision, NewsletterRequest};
 pub use link_card::{LinkCard, LinkCardFactory, LinkStatus, PostLinkCard};
 pub use login::{
-    DeviceSession, DeviceSessionFactory, LoginDevice, LoginDeviceFactory, SecurityNotice, SecurityNoticeFactory,
+    DeviceSession, DeviceSessionFactory, LoginDevice, LoginDeviceFactory, LoginEvent, LoginEventFactory,
+    SecurityNotice, SecurityNoticeFactory,
 };
 pub use media::{MEDIA_DISK, MediaAsset, MediaAssetFactory, MediaStatus};
 pub use navigation::{NavigationPreference, NavigationPreferenceFactory};

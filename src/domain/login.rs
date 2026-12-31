@@ -1,6 +1,7 @@
 //! Signing in: who is meant, how often it may be tried, and what follows.
 
 pub mod admission;
+pub mod completion;
 pub mod flow;
 
 use std::net::IpAddr;
@@ -14,7 +15,7 @@ use laravel_cache::rate_limit::{Bucket, TooManyAttempts};
 use crate::config::security::SecurityConfig;
 use crate::domain::notifications::{self, About, Kind};
 use crate::domain::passwords::Secret;
-use crate::domain::passwords::hashing::{self, Keep};
+use crate::domain::passwords::hashing;
 use crate::domain::registration::normalize_email;
 use crate::domain::{handles, profiles};
 use crate::mail::new_device::NewDeviceEmail;
@@ -77,7 +78,7 @@ pub fn identify(input: &str) -> Identifier<'_> {
 
 /// What was typed to sign in, as the one key it is looked up by. The key of one kind is never
 /// tried as the other.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum LoginIdentifier {
     /// The form of an address that the database keeps to one account.
     Email(String),
@@ -190,9 +191,6 @@ async fn give_back(taken: &[Bucket]) {
 /// account answers like a wrong password, after the same work: said out loud, it would show that
 /// an address and a handle belong together. The one on the network stays counted whatever
 /// happens; the others are given back when the check itself fails.
-///
-/// Where no second factor follows, an outdated hash is renewed here: everything that could refuse
-/// the sign-in has passed by then. With a second factor it waits until the owner is in.
 pub async fn check(
     identifier: &LoginIdentifier,
     password: &Secret,
@@ -267,32 +265,34 @@ pub async fn check(
     }
 
     // The account is read again: a reset that finished while the password was being checked
-    // must not be let in with the old one.
-    let renewed = if user.two_factor.is_some() {
-        // A new hash may be the same password written again, so it is asked before refusing.
-        match User::find(user.id).await? {
-            Some(fresh) if fresh.password == user.password => Some(fresh),
-            Some(fresh) if hashing::verify(password, Some(&fresh.password)).await? => Some(fresh),
-            _ => None,
-        }
-    } else {
-        let keep = Keep { session: None, device };
-        hashing::renew(user, password, keep).await?
+    // must not be let in with the old one. A new hash may be the same password written again,
+    // so it is asked before refusing.
+    let fresh = match User::find(user.id).await? {
+        Some(fresh) if fresh.password == user.password => Some(fresh),
+        Some(fresh) if hashing::verify(password, Some(&fresh.password)).await? => Some(fresh),
+        _ => None,
     };
 
-    Ok(match renewed {
+    Ok(match fresh {
         None => Err(refused("changed_meanwhile")),
         Some(user) if admission::admit(&user).is_err() => Err(refused("frozen")),
         Some(user) => Ok(user),
     })
 }
 
+/// The last sign-in of an account, which never goes back.
 pub async fn record_sign_in(user: &User) -> laravel::Result<()> {
-    let mut user = user.clone();
-    update!(user {
-        last_login_at: Some(laravel::now().timestamp())
-    })
-    .await
+    let now = laravel::now().timestamp();
+    update!(
+        User::query().filter(
+            User::id.eq(user.id) & (User::last_login_at.is_null() | User::last_login_at.lt(Some(now)))
+        ) {
+            last_login_at: Some(now),
+        }
+    )
+    .await?;
+
+    Ok(())
 }
 
 fn device_id(known: Option<String>) -> String {
@@ -301,27 +301,36 @@ fn device_id(known: Option<String>) -> String {
         .unwrap_or_else(|| laravel::str::random(DEVICE_LENGTH))
 }
 
-async fn is_known(user: &User, device: &str) -> laravel::Result<bool> {
+async fn known_device(user: &User, device: &str) -> laravel::Result<Option<LoginDevice>> {
     LoginDevice::query()
         .filter(LoginDevice::user_id.eq(user.id))
         .filter(LoginDevice::device.eq(device))
-        .exists()
+        .first()
         .await
+}
+
+async fn is_known(user: &User, device: &str) -> laravel::Result<bool> {
+    Ok(known_device(user, device).await?.is_some())
 }
 
 /// Notes that a known browser signed in again, so that it is not forgotten while in use.
 async fn touch(user: &User, device: &str, user_agent: Option<&str>) -> laravel::Result<()> {
-    let user_agent = user_agent.map(|agent| agent.chars().take(200).collect::<String>());
+    let user_agent = shortened(user_agent);
     update!(
         LoginDevice::query()
             .filter(LoginDevice::user_id.eq(user.id))
             .filter(LoginDevice::device.eq(device)) {
             user_agent: user_agent,
+            last_seen_at: Some(laravel::now().timestamp()),
         }
     )
     .await?;
 
     Ok(())
+}
+
+fn shortened(user_agent: Option<&str>) -> Option<String> {
+    user_agent.map(|agent| agent.chars().take(200).collect())
 }
 
 /// `touch` for a sign-in by remember cookie, which shows no form.
@@ -332,67 +341,78 @@ pub async fn seen_again(user: &User, device: Option<String>, user_agent: Option<
     }
 }
 
-async fn store_device(user: &User, device: &str, user_agent: Option<&str>, report: bool) -> laravel::Result<()> {
-    let user_agent = user_agent.map(|agent| agent.chars().take(200).collect::<String>());
-    let stored = db::transaction(async |_| {
-        create!(LoginDevice {
+/// Stores a browser new to the account, with the notice where one is owed. Runs within the
+/// caller's transaction. `event` is the sign-in that brought it, where one did.
+async fn store_device(
+    user: &User,
+    device: &str,
+    user_agent: Option<&str>,
+    report: bool,
+    event: Option<u64>,
+) -> laravel::Result<u64> {
+    let user_agent = shortened(user_agent);
+    let row = create!(LoginDevice {
+        user_id: user.id,
+        device: device,
+        user_agent: user_agent.clone(),
+        first_login_event_id: event,
+        last_seen_at: Some(laravel::now().timestamp()),
+    })
+    .await?;
+    if report {
+        let notice = create!(SecurityNotice {
             user_id: user.id,
-            device: device,
-            user_agent: user_agent.clone(),
+            kind: "new_device",
+            user_agent: user_agent,
         })
         .await?;
-        if report {
-            let notice = create!(SecurityNotice {
-                user_id: user.id,
-                kind: "new_device",
-                user_agent: user_agent.clone(),
-            })
-            .await?;
-            let key = format!("notice:{}", notice.id);
-            notifications::security(user.id, Kind::NewDevice, key, About::Notice(notice.id)).await?;
-            // What a sign-in looked like goes to no address nobody has shown to be theirs.
-            if user.email_verified_at.is_some() {
-                mail::to(user)
-                    .queue(NewDeviceEmail::new(laravel::now().timestamp(), user_agent.as_deref()))
-                    .await?;
-            }
-        }
-
-        Ok(())
-    })
-    .await;
-
-    match stored {
-        // A simultaneous sign-in from the same browser got there first.
-        Err(error) if !db::is_unique_violation(&error) => Err(error),
-        _ => Ok(()),
+        let key = format!("notice:{}", notice.id);
+        notifications::security(user.id, Kind::NewDevice, key, About::Notice(notice.id)).await?;
     }
+
+    Ok(row.id)
 }
 
-/// Remembers the browser, and tells the owner when an account that was used before is used from
-/// another. Returns the value the browser has to keep. `user` is as read before this sign-in.
-pub async fn record_device(user: &User, known: Option<String>, user_agent: Option<&str>) -> laravel::Result<String> {
-    let device = device_id(known);
-    if is_known(user, &device).await? {
-        touch(user, &device, user_agent).await?;
-    } else {
-        // The first sign-in of an account has nothing to differ from.
-        let report = user.last_login_at.is_some()
-            || LoginDevice::query()
-                .filter(LoginDevice::user_id.eq(user.id))
-                .exists()
-                .await?;
-        store_device(user, &device, user_agent, report).await?;
+/// The browser of a sign-in being completed: its row, and whether the owner is to be mailed about
+/// it. `user` is as read before this sign-in.
+async fn note_device(user: &User, device: &str, user_agent: Option<&str>, event: u64) -> laravel::Result<(u64, bool)> {
+    if let Some(row) = known_device(user, device).await? {
+        touch(user, device, user_agent).await?;
+        return Ok((row.id, false));
     }
+    // The first sign-in of an account has nothing to differ from.
+    let report = user.last_login_at.is_some()
+        || LoginDevice::query()
+            .filter(LoginDevice::user_id.eq(user.id))
+            .exists()
+            .await?;
+    let row = store_device(user, device, user_agent, report, Some(event)).await?;
 
-    Ok(device)
+    // What a sign-in looked like goes to no address nobody has shown to be theirs.
+    Ok((row, report && user.email_verified_at.is_some()))
+}
+
+async fn mail_new_device(user: &User, user_agent: Option<&str>) -> laravel::Result<()> {
+    mail::to(user)
+        .queue(NewDeviceEmail::new(
+            laravel::now().timestamp(),
+            shortened(user_agent).as_deref(),
+        ))
+        .await?;
+
+    Ok(())
 }
 
 /// Remembers a browser whose owner is being told about it in another way.
 pub async fn trust_device(user: &User, known: Option<String>, user_agent: Option<&str>) -> laravel::Result<String> {
     let device = device_id(known);
     if !is_known(user, &device).await? {
-        store_device(user, &device, user_agent, false).await?;
+        let stored = db::transaction(async |_| store_device(user, &device, user_agent, false, None).await).await;
+        match stored {
+            // A simultaneous sign-in from the same browser got there first.
+            Err(error) if !db::is_unique_violation(&error) => return Err(error),
+            _ => {}
+        }
     }
 
     Ok(device)

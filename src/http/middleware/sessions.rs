@@ -113,9 +113,9 @@ async fn registered(user: &User, request: &Request, by_cookie: bool) -> laravel:
     let id = match sessions::current_id(session) {
         Some(id) => id,
         None => {
-            // A sign-in by password or code that never got as far as its row is not one. Any
-            // other session without a row came by remember cookie and is held to its rules.
-            if !by_cookie && session.has(sessions::UNFINISHED) {
+            // A sign-in by password or code is stored before anyone is signed in, so a session
+            // without a row can only have come by remember cookie, and is held to its rules.
+            if !by_cookie && (!remembered || session.has(sessions::UNFINISHED)) {
                 return Ok(Some(Entry::Ended));
             }
             session.forget(sessions::UNFINISHED);

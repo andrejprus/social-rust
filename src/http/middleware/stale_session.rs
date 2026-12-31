@@ -37,6 +37,39 @@ pub async fn replacing(request: &Request) {
     }
 }
 
+/// `replacing` for a sign-in, where only the first of the requests that share a session may
+/// replace it: two tabs that send two accounts at once get one of them in. A store that cannot
+/// be asked lets the sign-in go on.
+pub async fn claim(request: &Request) -> bool {
+    let name = laravel::config().session.cookie.clone();
+    let (Some(cookie), Some(id)) = (request.cookie(&name), request.id()) else {
+        return true;
+    };
+    let claimed = match key_of(&cookie) {
+        Ok(key) => cache::add(&key, id.to_owned(), UNDER_WAY_SECONDS.seconds()).await,
+        Err(error) => Err(error),
+    };
+    claimed.unwrap_or_else(|error| {
+        tracing::warn!(%error, "a session change was not noted");
+        true
+    })
+}
+
+/// Gives back a claim that changed nothing.
+pub async fn unclaim(request: &Request) {
+    let name = laravel::config().session.cookie.clone();
+    let (Some(cookie), Some(id)) = (request.cookie(&name), request.id()) else {
+        return;
+    };
+    let Ok(key) = key_of(&cookie) else { return };
+    // Only what this request took: another's claim stays.
+    if cache::get::<String>(&key).await.ok().flatten().as_deref() == Some(id)
+        && let Err(error) = cache::forget(&key).await
+    {
+        tracing::warn!(%error, "a session claim was not given back");
+    }
+}
+
 /// Outside the session middleware, so that it sees the cookies that middleware sets.
 #[middleware]
 pub async fn keep_newer_cookie(request: Request, next: Next) -> laravel::Result<Response> {

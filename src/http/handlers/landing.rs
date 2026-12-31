@@ -1,11 +1,14 @@
 //! Where a sign-in leads, and what the browser is given to keep.
 
+use laravel::auth::Auth;
 use laravel::cookie::Cookie;
+use laravel::inertia::Inertia;
 use laravel::prelude::*;
 
-use crate::domain::login::{self, DEVICE_COOKIE, Unfinished};
-use crate::domain::notifications::push;
-use crate::domain::sessions::{self, Origin};
+use crate::domain::login::completion::{self, Completed};
+use crate::domain::login::{self, DEVICE_COOKIE, Unfinished, flow};
+use crate::domain::registration::receipt;
+use crate::domain::sessions;
 use crate::http::handlers::password_renewal;
 use crate::http::handlers::verification;
 use crate::models::User;
@@ -59,23 +62,29 @@ pub async fn destination(user: &User, request: &Request) -> laravel::Result<Redi
     })
 }
 
-/// Everything that follows a completed sign-in, with or without a second factor.
-pub async fn complete(user: &User, request: &Request) -> laravel::Result<Redirect> {
-    login::record_sign_in(user).await?;
-    let device = login::record_device(user, request.cookie(DEVICE_COOKIE), request.header("user-agent")).await?;
-    push::claim_device(user.id, &device).await?;
-    let origin = Origin {
-        device: &device,
-        user_agent: request.header("user-agent").unwrap_or_default(),
-        ip: request.ip(),
-        // Known from the next request on, which brings the cookie.
-        remembered: false,
-    };
-    // No choice noted, as for a challenge begun before the choice was kept, revokes nothing.
-    let remember = request.session()?.pull::<bool>(REMEMBER_CHOICE).unwrap_or(true);
-    let session = sessions::start(user, &origin, remember).await?;
-    request.session()?.put(sessions::KEY, session);
-    request.session()?.forget(sessions::UNFINISHED);
+/// Signs this browser in as what was stored, and says where to go.
+pub async fn enter(
+    auth: &Auth<User>,
+    inertia: &Inertia,
+    request: &Request,
+    done: Completed,
+) -> laravel::Result<Redirect> {
+    auth.login(&done.user).remember(done.remember).await?;
+    let session = request.session()?;
+    session.put(sessions::KEY, &done.session);
+    session.forget(sessions::UNFINISHED);
+    session.forget(completion::PENDING);
+    session.forget(REMEMBER_CHOICE);
+    receipt::forget(session);
+    flow::forget(session);
+    // Pages another account left in this browser's history are not to be read back.
+    inertia.clear_history();
+    done.follow_up().await;
+    let next = destination(&done.user, request).await.unwrap_or_else(|error| {
+        // Signed in already: the feed sends an unfinished account on.
+        tracing::warn!(%error, "the page to go to after signing in was not found");
+        Redirect::to("/feed")
+    });
 
-    Ok(destination(user, request).await?.with_cookie(device_cookie(device)))
+    Ok(next.with_cookie(device_cookie(done.device)))
 }

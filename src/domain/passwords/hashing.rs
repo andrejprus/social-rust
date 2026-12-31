@@ -193,6 +193,44 @@ pub async fn renew(user: User, password: &Secret, keep: Keep<'_>) -> laravel::Re
     Ok(Some(fresh))
 }
 
+/// The password in the form it should be stored in, for one that was just verified against
+/// `user`; `None` where the stored form is current. It is slow, so it is made before the database
+/// is held. Failing to make it costs nothing: the old form still opens the account.
+pub async fn upgrade_of(user: &User, password: &Secret) -> Option<PasswordHash> {
+    if !needs_upgrade(&user.password) {
+        return None;
+    }
+    match make(password).await {
+        Ok(new) => Some(new),
+        Err(error) => {
+            tracing::warn!(user_id = user.id, %error, "a password hash was not renewed");
+            None
+        }
+    }
+}
+
+/// Within the caller's transaction: stores `new` only while the stored hash is still the one that
+/// was verified, and ends the other sessions with it. The caller detaches their push
+/// subscriptions once it is committed.
+pub async fn store_upgrade(
+    user: &User,
+    new: &PasswordHash,
+    keep: Option<&str>,
+    reason: Reason,
+) -> laravel::Result<bool> {
+    let changed = update!(
+        User::query().filter(User::id.eq(user.id) & User::password.eq(user.password.clone())) {
+            password: new.clone(),
+        }
+    )
+    .await?;
+    if changed == 1 {
+        sessions::end_others(user.id, keep, reason).await?;
+    }
+
+    Ok(changed == 1)
+}
+
 /// Stores a fresh hash of the same password, only while the stored one is still the one that was
 /// verified, so that a password changed or reset in between is never overwritten with the old one.
 /// The new hash ends the other sessions and remembered browsers of the account, whose records are
@@ -208,20 +246,7 @@ pub async fn rewrite(
 ) -> laravel::Result<Option<PasswordHash>> {
     // Slow on purpose, so it is done before the database is held.
     let new = make(password).await?;
-    let stored = db::transaction(async |_| {
-        let changed = update!(
-            User::query().filter(User::id.eq(user.id) & User::password.eq(user.password.clone())) {
-                password: new.clone(),
-            }
-        )
-        .await?;
-        if changed == 1 {
-            sessions::end_others(user.id, keep.session, reason).await?;
-        }
-
-        Ok(changed == 1)
-    })
-    .await?;
+    let stored = db::transaction(async |_| store_upgrade(user, &new, keep.session, reason).await).await?;
     if !stored {
         return Ok(None);
     }
@@ -276,7 +301,7 @@ pub async fn change(user: &User, new: &Secret, keep: &Keep<'_>) -> laravel::Resu
 
 /// Once the new hash is stored nothing may fail the request: the owner would be signed out by the
 /// hash and told that nothing happened.
-async fn detach_push(user_id: u64, keep: Option<&str>) {
+pub async fn detach_push(user_id: u64, keep: Option<&str>) {
     if let Err(error) = push::detach_others(user_id, keep).await {
         tracing::warn!(user_id, %error, "push subscriptions were not detached");
     }

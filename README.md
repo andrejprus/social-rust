@@ -51,6 +51,8 @@ One field takes the email address or the current handle, the other the password;
 
 A wrong pair, an unknown name, a frozen account and a full limit on an account all get the same answer; only the log says which, and never with what was typed. Each copy of the form can be sent once: a second delivery of it is told how the first went, a form older than two hours or from another session is refused, and a failure of the application itself is answered as temporary, never as a wrong password. A request that was still running when the browser signed in or out cannot put the old session cookie back. A program that asks for JSON gets `invalid_credentials` (422), `login_throttled` (429 with `Retry-After`), `challenge_required`, `signed_in` with `next_path` (200) or `temporary_unavailable` (503). `POST /login/cancel` gives up a sign-in that is waiting for its second factor.
 
+A sign-in by password or second factor is stored in one transaction: the record of the sign-in (`login_events`), the browser and the session row, after the account is read again. A failure leaves nothing signed in, and one sending of the form lets in once. Staying signed in is offered to accounts whose address is confirmed. Where two tabs send two accounts at the same moment, one of them gets in.
+
 ## Sessions
 
 Every sign-in has a record (`device_sessions`): the kind of browser and system, a masked address, when it was issued and last used, and why it ended. A request whose record is ended is refused, remembered browsers included, so ending a session does not depend on the session store. A session idles out after `SESSION_LIFETIME` minutes and ends at the latest `SESSION_ABSOLUTE_HOURS` (720) after the password was entered; a remembered browser stays listed until then. Ended records are removed after `SESSION_RECORD_KEPT_DAYS` (90). Barring an account or letting it back in ends every session made before.
@@ -295,12 +297,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.97**
+**Current version 07.01**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **07.01** · Confirming your address gives your session a new identifier
+- **07.00** · Two tabs logging in to different accounts at the same moment now let only one of them in
+- **06.99** · Staying signed in starts once the email address is confirmed
+- **06.98** · A log in is stored whole or not at all, so a failure part way leaves nothing half signed in
 - **06.97** · Sessions that began before an account was barred or let back in are ended
 - **06.96** · The limit on a frozen account is no longer lifted by the right password, so it cannot be used to test passwords
 - **06.95** · Refreshing an expired log in page no longer says you were signed out
