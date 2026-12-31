@@ -10,6 +10,7 @@ import {
     type KeyboardEvent,
 } from 'react';
 
+import { SESSION_ENDED } from '../lib/expired';
 import { useT } from '../lib/i18n';
 import { AppIcon } from './AppIcon';
 import { IconButton } from './IconButton';
@@ -131,6 +132,12 @@ export function PasswordField({
         };
         const restored = (event: PageTransitionEvent) => event.persisted && empty();
         const forget = () => setCapsLock(false);
+        // Nor in one left on screen after the session is over, for the next person to reveal.
+        const ended = () => {
+            empty();
+            setRevealed(false);
+        };
+        window.addEventListener(SESSION_ENDED, ended);
         form?.addEventListener('pointerdown', read, true);
         form?.addEventListener('keydown', read, true);
         form?.addEventListener('submit', sending);
@@ -145,6 +152,7 @@ export function PasswordField({
             form?.removeEventListener('submit', sending);
             window.removeEventListener('pagehide', empty);
             window.removeEventListener('pageshow', restored);
+            window.removeEventListener(SESSION_ENDED, ended);
             window.removeEventListener('blur', forget);
             document.removeEventListener('visibilitychange', forget);
         };

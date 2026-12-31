@@ -289,12 +289,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.20**
+**Current version 06.21**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.21** · Passwords typed into a form are emptied as soon as the session ends or runs out, so nobody at an unattended screen can show them
 - **06.20** · Handles typed with look-alike characters are no longer turned into someone's handle at sign-in
 - **06.19** · A password check that fails on the server's side no longer counts as an attempt
 - **06.18** · The wait after too many attempts is never shown shorter than it is, and reads correctly in every language

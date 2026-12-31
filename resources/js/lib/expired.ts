@@ -8,7 +8,18 @@ import { toast } from './toast';
 /** Sent with a change while the page on screen belongs to a signed-in account. */
 export const SIGNED_IN = 'X-Signed-In';
 
+/**
+ * Said on the window when the session, or the page that belongs to it, is over. The screen stays,
+ * so whatever holds a secret empties itself.
+ */
+export const SESSION_ENDED = 'session:ended';
+
+export function sessionEnded() {
+    window.dispatchEvent(new Event(SESSION_ENDED));
+}
+
 export function signedOut() {
+    sessionEnded();
     toast('error.signed_out', 'error', () => window.open('/login', '_blank', 'noopener'), {
         label: 'nav.login',
         icon: 'login',
@@ -34,6 +45,7 @@ export async function renewPage() {
 }
 
 export function stalePage() {
+    sessionEnded();
     toast('error.stale_page', 'error', () => void renewPage(), { label: 'error.refresh', icon: 'refresh' });
 }
 

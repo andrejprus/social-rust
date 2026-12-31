@@ -1,6 +1,7 @@
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
+import { sessionEnded } from '../lib/expired';
 import { sendJson } from '../lib/send';
 import { useT } from '../lib/i18n';
 import { openChannel, phaseOf, USED, type Deadlines, type Message } from '../lib/session';
@@ -94,6 +95,11 @@ export function SessionWatch() {
             toast(answer.status === 429 ? 'error.429' : 'error.503', 'error');
         }
     };
+
+    const over = state?.phase === 'over';
+    useEffect(() => {
+        if (over) sessionEnded();
+    }, [over]);
 
     if (!account || !state || state.phase === 'ok') return null;
     const shown = `${state.phase}:${state.absolute}`;
