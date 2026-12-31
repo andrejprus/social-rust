@@ -27,12 +27,12 @@ pub fn page_of(flow: &str) -> String {
     format!("/email/verify/preview?flow={flow}")
 }
 
-/// Kept by no cache, named to no other page, listed by no search engine.
-fn private(response: impl IntoResponse) -> Response {
+/// Kept by no cache and listed by no search engine.
+fn private(response: impl IntoResponse, referrer: &'static str) -> Response {
     response
         .into_response()
         .with_header("Cache-Control", "no-store, private")
-        .with_header("Referrer-Policy", "no-referrer")
+        .with_header("Referrer-Policy", referrer)
         .with_header("X-Robots-Tag", "noindex")
 }
 
@@ -123,7 +123,9 @@ impl Screen {
 /// read, and the link is exchanged for an address that carries nothing of it.
 #[laravel::auth::page(verify_email)]
 pub async fn entry(Params((id, hash)): Params<(String, String)>, request: Request) -> laravel::Result<Response> {
-    let result = |result: &str| Ok(private(Redirect::to(format!("/email/verify/preview?result={result}"))));
+    // The signed address is named to nothing.
+    let hand_over = |to: String| private(Redirect::to(to), "no-referrer");
+    let result = |result: &str| Ok(hand_over(format!("/email/verify/preview?result={result}")));
     // An expired signature is still a true one; the page tells the two apart.
     if matches!(request.validate_signature(&[]), Err(InvalidSignature::Incorrect)) {
         return result("invalid_link");
@@ -146,7 +148,7 @@ pub async fn entry(Params((id, hash)): Params<(String, String)>, request: Reques
     };
     let flow = flow::open(request.session()?, issue.id);
 
-    Ok(private(Redirect::to(page_of(&flow))))
+    Ok(hand_over(page_of(&flow)))
 }
 
 #[laravel::query]
@@ -206,7 +208,12 @@ pub async fn preview(auth: Auth<User>, Query(query): Query<PageQuery>, request: 
         }
     };
 
-    Ok(private(inertia::render("Auth/VerifyLink", props! { "link" => screen })))
+    // This address holds nothing secret, and the document it loads goes on to other screens: with
+    // no referrer, a refused form there would be sent back here instead of to where it was sent from.
+    Ok(private(
+        inertia::render("Auth/VerifyLink", props! { "link" => screen }),
+        "same-origin",
+    ))
 }
 
 #[laravel::input]
@@ -223,7 +230,16 @@ pub async fn sign_in_first(
     Valid(form): Valid<Selector>,
 ) -> laravel::Result<Redirect> {
     let page = page_of(&form.flow);
-    if auth.check().await? || flow::find(&session, &form.flow).is_none_or(|flow| flow.has_lapsed()) {
+    let Some(chosen) = flow::find(&session, &form.flow) else {
+        return Ok(Redirect::to(page));
+    };
+    // The page of an expired letter offers to log in however long it has been open: signing in
+    // confirms nothing.
+    let lapsed = chosen.has_lapsed()
+        && VerificationIssue::find(chosen.issue)
+            .await?
+            .is_none_or(|issue| !issue.has_expired());
+    if auth.check().await? || lapsed {
         return Ok(Redirect::to(page));
     }
     session.put(landing::INTENDED, page);

@@ -55,7 +55,7 @@ pub async fn show_reset_password(auth: Auth<User>, Params(token): Params<String>
     if let Some(user) = auth.user().await? {
         let page = inertia::render("Auth/ResetSignedIn", props! { "name" => user.name });
 
-        return Ok(page.into_response().with_header("referrer-policy", "no-referrer"));
+        return Ok(page.into_response().with_header("referrer-policy", "same-origin"));
     }
 
     let link = password_reset::find_link(&token).await?;
@@ -70,7 +70,7 @@ pub async fn show_reset_password(auth: Auth<User>, Params(token): Params<String>
         ),
     };
 
-    Ok(page.into_response().with_header("referrer-policy", "no-referrer"))
+    Ok(page.into_response().with_header("referrer-policy", "same-origin"))
 }
 
 pub async fn reset_password(passwords: Passwords<User>, request: Request) -> laravel::Result<Redirect> {

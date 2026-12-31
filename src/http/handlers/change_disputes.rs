@@ -29,7 +29,7 @@ pub async fn show(Params(id): Params<String>, request: Request) -> laravel::Resu
         },
     );
 
-    Ok(page.into_response().with_header("referrer-policy", "no-referrer"))
+    Ok(page.into_response().with_header("referrer-policy", "same-origin"))
 }
 
 pub async fn store(

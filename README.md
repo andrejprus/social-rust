@@ -293,12 +293,14 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.76**
+**Current version 06.78**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.78** · The log in button on the page of an expired confirmation link works however long the page was open
+- **06.77** · Messages after opening a confirmation letter show again where they belong, such as a mistyped password at log in
 - **06.76** · A script that fails to load while moving between pages now offers to try again
 - **06.75** · A sign-in form left open while another tab signed in now says so instead of switching accounts
 - **06.74** · “Remember me” now lasts 30 days at the longest, warns about shared computers and can be turned off with one press
