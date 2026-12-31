@@ -256,11 +256,13 @@ pub async fn check(
     let Some(user) = account.filter(|_| matches && open) else {
         return Ok(Err(refused(if open { "no_match" } else { "account_limit" })));
     };
-    for key in [Some(&burst), Some(&typed), account_key.as_ref()].into_iter().flatten() {
-        rate_limit::clear(key).await?;
-    }
+    // Before anything is cleared: a limit that lifted for the right password only would say
+    // which one it is.
     if user.frozen().is_some() {
         return Ok(Err(refused("frozen")));
+    }
+    for key in [Some(&burst), Some(&typed), account_key.as_ref()].into_iter().flatten() {
+        rate_limit::clear(key).await?;
     }
 
     // The account is read again: a reset that finished while the password was being checked
