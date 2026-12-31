@@ -1,8 +1,15 @@
 # Changelog
 
-**Current version 05.93**
+**Current version 05.94**
 
 ## 2026-12-31
+
+### Registration
+
+- **05.94** · The daily cleanup of unconfirmed registrations now only reports how many there are; no account is deleted unless an operator asks for it
+- **05.91** · A browser with cookies turned off is told why the form cannot be sent
+- **05.90** · When the form cannot be shown, a button tries again
+- **05.89** · The repeated password is compared after you leave that field, not while you are still typing it
 
 ### Security
 
@@ -17,12 +24,6 @@
 - **05.67** · An address you left is kept for your account while you can still take it back
 - **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
 - **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
-
-### Registration
-
-- **05.91** · A browser with cookies turned off is told why the form cannot be sent
-- **05.90** · When the form cannot be shown, a button tries again
-- **05.89** · The repeated password is compared after you leave that field, not while you are still typing it
 
 ### Setup
 

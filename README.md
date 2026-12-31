@@ -77,7 +77,7 @@ Sign-up records the versions of the terms and the privacy policy that were agree
 
 ## Email confirmation
 
-A new account confirms its address from the link in the email before it can go on. `npm run dev` also runs the queue worker, which sends these messages, and the scheduler, which once a day runs `accounts:purge-unverified` to delete registrations left unconfirmed for `UNVERIFIED_ACCOUNT_DAYS` days (7 by default). Links are built from `APP_URL`, so it must be the public address. In production run `queue:work` and `schedule:work` (or `schedule:run` from cron).
+A new account confirms its address from the link in the email before it can go on. `npm run dev` also runs the queue worker, which sends these messages, and the scheduler, which once a day runs `accounts:purge-unverified` to count registrations left unconfirmed for `UNVERIFIED_ACCOUNT_DAYS` days (7 by default). It only reports the number: no account is deleted unless an operator runs `accounts:purge-unverified --delete`. Links are built from `APP_URL`, so it must be the public address. In production run `queue:work` and `schedule:work` (or `schedule:run` from cron).
 
 ## Friends
 
@@ -279,9 +279,16 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.93**
+**Current version 05.94**
 
 ### 2026-12-31
+
+#### Registration
+
+- **05.94** · The daily cleanup of unconfirmed registrations now only reports how many there are; no account is deleted unless an operator asks for it
+- **05.91** · A browser with cookies turned off is told why the form cannot be sent
+- **05.90** · When the form cannot be shown, a button tries again
+- **05.89** · The repeated password is compared after you leave that field, not while you are still typing it
 
 #### Security
 
@@ -296,12 +303,6 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 - **05.67** · An address you left is kept for your account while you can still take it back
 - **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
 - **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
-
-#### Registration
-
-- **05.91** · A browser with cookies turned off is told why the form cannot be sent
-- **05.90** · When the form cannot be shown, a button tries again
-- **05.89** · The repeated password is compared after you leave that field, not while you are still typing it
 
 #### Setup
 

@@ -17,7 +17,7 @@ use crate::models::User;
 
 use delivery::{PENDING, SENDING};
 pub use delivery::{SendVerificationEmail, VerifyEmailAddress};
-pub use purge::purge_unverified;
+pub use purge::{count_unverified, purge_unverified};
 pub use record::{EmailVerification, EmailVerificationFactory};
 
 pub const LINK_MINUTES: i64 = 60;

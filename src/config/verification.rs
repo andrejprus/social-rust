@@ -1,4 +1,5 @@
 pub struct VerificationConfig {
-    /// How long a never confirmed registration is kept.
+    /// Age after which a never confirmed registration is counted by the cleanup report, and
+    /// removed where an operator asks for that.
     pub purge_after_days: i64,
 }

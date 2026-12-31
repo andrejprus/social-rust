@@ -1,4 +1,4 @@
-use laravel::db;
+use laravel::db::{self, Condition};
 use laravel::prelude::*;
 use laravel::time::ToSpan;
 
@@ -6,38 +6,55 @@ use super::EmailVerification;
 use crate::domain::accounts;
 use crate::models::User;
 
-/// Removes accounts that registered more than `days` ago and never confirmed any address.
-pub async fn purge_unverified(days: i64) -> laravel::Result<u64> {
+/// Registrations made more than `days` ago that never confirmed any address.
+async fn abandoned(days: i64) -> laravel::Result<Vec<EmailVerification>> {
     laravel::abort_unless(days >= 1, 422)?;
 
     let cutoff = laravel::now().minus(days.days()).timestamp();
-    let abandoned = EmailVerification::query()
+
+    EmailVerification::query()
         .filter(EmailVerification::registered_at.lt(Some(cutoff)))
         .filter(EmailVerification::first_verified_at.is_null())
         .get()
-        .await?;
+        .await
+}
+
+/// The account a registration would take with it. An address changed since the registration
+/// means it was confirmed once.
+fn unconfirmed(record: &EmailVerification) -> Condition {
+    User::id.eq(record.user_id) & User::email.eq(record.email.clone()) & User::email_verified_at.is_null()
+}
+
+/// How many accounts `purge_unverified` would remove. Reads only.
+pub async fn count_unverified(days: i64) -> laravel::Result<u64> {
+    let mut count = 0;
+    for record in abandoned(days).await? {
+        if User::query().filter(unconfirmed(&record)).exists().await? {
+            count += 1;
+        }
+    }
+
+    Ok(count)
+}
+
+/// Removes accounts that registered more than `days` ago and never confirmed any address. Only
+/// ever on an explicit order: no retention period has been approved.
+pub async fn purge_unverified(days: i64) -> laravel::Result<u64> {
     let mut purged = 0;
 
-    for record in abandoned {
+    for record in abandoned(days).await? {
         let Some(user) = User::find(record.user_id).await? else {
             continue;
         };
         let mut files = accounts::files_of(&user).await?;
         let removed = db::transaction(async |_| {
-            // Checked again here in case the address was confirmed meanwhile. An address
-            // changed since the selection means it was confirmed once.
-            let account = || {
-                User::query()
-                    .filter(User::id.eq(user.id))
-                    .filter(User::email.eq(record.email.clone()))
-                    .filter(User::email_verified_at.is_null())
-            };
-            if account().first().await?.is_none() {
+            // Checked again here in case the address was confirmed meanwhile.
+            if User::query().filter(unconfirmed(&record)).first().await?.is_none() {
                 return Ok(false);
             }
             accounts::release(user.id, &mut files).await?;
 
-            Ok(account().delete().await? == 1)
+            Ok(User::query().filter(unconfirmed(&record)).delete().await? == 1)
         })
         .await?;
         if removed {
