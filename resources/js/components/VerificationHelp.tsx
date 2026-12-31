@@ -13,8 +13,8 @@ export interface Sender {
 
 /**
  * What to do when the confirmation email has not come. For a guest it is the same whatever was
- * sent, so that it tells nothing about any account; the owner of an account is led to correct the
- * address or ask again.
+ * sent, so that it tells nothing about any account. The owner's screen offers the correction and
+ * the resend beside it.
  */
 export function VerificationHelp({ sender, address, owner }: { sender: Sender; address?: string; owner: boolean }) {
     const t = useT();
@@ -42,13 +42,7 @@ export function VerificationHelp({ sender, address, owner }: { sender: Sender; a
                     <li>{t('verify.help_domain', { domain: sender.domain })}</li>
                     <li>{t(owner ? 'verify.help_next' : 'verify.help_next_guest')}</li>
                 </ol>
-                <p className="flex flex-wrap gap-3">
-                    {owner && (
-                        <Link href="/email/address" className="link">
-                            <AppIcon name="edit" />
-                            {t('verify.change_email')}
-                        </Link>
-                    )}
+                <p>
                     <Link href="/contact" className="link">
                         <AppIcon name="mail" />
                         {t('verify.help_contact')}
