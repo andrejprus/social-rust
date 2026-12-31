@@ -65,7 +65,7 @@ A form shows the requirements under the label before anything is typed, judges l
 
 ## Password storage
 
-Passwords are stored as Argon2id (version 19, 19 MiB of memory, 2 passes, 1 lane, a random salt for each), so every byte of a password counts. Older bcrypt hashes (`BCRYPT_ROUNDS`) are still checked. A stored hash is checked if it is bcrypt, or Argon2id within 64 MiB of memory, 5 passes and 4 lanes; any other text opens nothing and is left as it is. Hashing, the bcrypt part included, runs off the request threads, a few at a time, and a check takes the same work whatever form the account's hash has, or when there is no account; it never spends less on bcrypt than a cost of 12, whatever `BCRYPT_ROUNDS` says. The address and handle are read again while a new password is stored, so one changed meanwhile cannot become the password.
+Passwords are stored as Argon2id (version 19, 19 MiB of memory, 2 passes, 1 lane, a random salt for each), so every byte of a password counts. Older bcrypt hashes (`BCRYPT_ROUNDS`) are still checked. A stored hash is checked if it is bcrypt, or Argon2id within 64 MiB of memory, 5 passes and 4 lanes; any other text opens nothing and is left as it is. Hashing, the bcrypt part included, runs off the request threads, no more at a time than there are cores, and a check takes the same work whatever form the account's hash has, or when there is no account; it never spends less on bcrypt than a cost of 12, whatever `BCRYPT_ROUNDS` says. The address and handle are read again while a new password is stored, so one changed meanwhile cannot become the password.
 
 A bcrypt hash, or a cheaper Argon2id one, is written again only after the whole sign-in has passed: the password, the account's standing and, where it is on, the second factor. The write replaces the hash only while it is still the one that was verified, so a password changed or reset in between wins, and it never lowers the cost. Because sessions are tied to the hash, the other devices of the account are signed out once and recorded as such; the date of the last password change does not move. With two-factor authentication the password is no longer at hand after the code, so it is asked for once more (and can be put off), and confirming the password later renews the hash as well.
 
@@ -289,12 +289,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.32**
+**Current version 06.33**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **06.33** · Machines with more cores check more passwords at once, so a rush of sign-ins is turned away less often
 - **06.32** · Re-running the demo seed keeps a newer last sign-in time
 - **06.31** · The forgotten-password form is filled in only with a whole email address
 - **06.30** · Two-factor setup in progress is kept when the password changes, the page asked for is kept over the session limit, and a sign-in is no longer refused because the password was being re-saved

@@ -1,11 +1,12 @@
 # Changelog
 
-**Current version 06.32**
+**Current version 06.33**
 
 ## 2026-12-31
 
 ### Authentication
 
+- **06.33** · Machines with more cores check more passwords at once, so a rush of sign-ins is turned away less often
 - **06.32** · Re-running the demo seed keeps a newer last sign-in time
 - **06.31** · The forgotten-password form is filled in only with a whole email address
 - **06.30** · Two-factor setup in progress is kept when the password changes, the page asked for is kept over the session limit, and a sign-in is no longer refused because the password was being re-saved

@@ -18,9 +18,10 @@ const MAX_LANES: u32 = 4;
 /// How long one check or hash waits for its turn before the request is given up on.
 const MAX_WAIT: Duration = Duration::from_secs(20);
 
-/// Each one holds its memory while it runs.
+/// One for each core: more at once would only slow each other down. Each holds its memory while it
+/// runs.
 static SLOTS: LazyLock<Semaphore> =
-    LazyLock::new(|| Semaphore::new(thread::available_parallelism().map_or(2, |cores| cores.get().min(4))));
+    LazyLock::new(|| Semaphore::new(thread::available_parallelism().map_or(2, |cores| cores.get())));
 
 /// The record in `stored`, if it is Argon2id of the current version within the costs above.
 pub fn record(stored: &str) -> Option<Record> {
