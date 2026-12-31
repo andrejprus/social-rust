@@ -172,7 +172,6 @@ async fn seed(number: usize, demo: &Demo, disputed: &str) -> laravel::Result<()>
         first_name: demo.first_name,
         last_name: demo.last_name,
         name: &name,
-        password: "password",
         email_verified_at: Some(verified_at),
         birth_date: Some(birth_date),
         gender: Some(demo.gender.to_owned()),

@@ -1,8 +1,13 @@
 # Changelog
 
-**Current version 05.87**
+**Current version 05.88**
 
 ## 2026-12-31
+
+### Setup
+
+- **05.88** · Running the demo data again leaves the passwords of existing demo accounts as they are
+- **05.68** · The example settings list how long a changed email address can be disputed
 
 ### Authentication
 
@@ -34,10 +39,6 @@
 - **05.67** · An address you left is kept for your account while you can still take it back
 - **05.66** · After such a dispute your sign-in details cannot be changed for a day, while logging in and resetting the password stay open
 - **05.65** · The notice sent to your old address has a link that takes the change back: the old address signs in again, every device is logged out and a reset link is mailed
-
-### Setup
-
-- **05.68** · The example settings list how long a changed email address can be disputed
 
 ## 2026-12-30
 
