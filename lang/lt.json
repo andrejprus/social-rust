@@ -925,6 +925,7 @@
     "error.404_title": "Puslapis nerastas",
     "error.419": "Puslapis nebegalioja. Bandykite dar kartą.",
     "error.419_title": "Puslapis nebegalioja",
+    "error.413": "Išsiųstas turinys per didelis. Sutrumpinkite ir bandykite dar kartą.",
     "error.429": "Per daug bandymų. Šiek tiek palaukite.",
     "error.429_title": "Šiek tiek sulėtinkite",
     "error.500": "Mūsų pusėje kažkas nepavyko.",

@@ -72,10 +72,6 @@ if (typeof document !== 'undefined') {
         watchdog.finish();
         pageLoading.finish();
     });
-    // After a rejected form the first field with a message gets the focus.
-    router.on('error', () => {
-        window.setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 50);
-    });
     // The toast below is the whole answer to a request that never arrived, so the rejection Inertia
     // passes on has nobody left to tell. Cancelling it in `networkError` would strand a prefetch.
     window.addEventListener('unhandledrejection', (event) => {
@@ -97,6 +93,12 @@ if (typeof document !== 'undefined') {
         if (response.status === 429 && lastVisit.method !== 'get') {
             event.preventDefault();
             if (!throttle.refused(Number(response.headers['retry-after']))) toast('error.429', 'error');
+            return;
+        }
+        // Larger than is taken at all: the form stays as typed, to be shortened.
+        if (response.status === 413) {
+            event.preventDefault();
+            toast('error.413', 'error');
             return;
         }
         // In development that document is the debug page.

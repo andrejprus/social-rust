@@ -206,6 +206,7 @@
     "error.back": "Go back",
     "error.code": "Error :status",
     "error.419": "The page expired. Please try again.",
+    "error.413": "What you sent is too large to accept. Shorten it and try again.",
     "error.429": "Too many attempts. Please wait a moment.",
     "error.500": "Something went wrong on our side.",
     "error.503": "The service is temporarily unavailable.",

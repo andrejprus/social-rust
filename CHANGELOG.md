@@ -1,8 +1,12 @@
 # Changelog
 
-**Current version 06.22**
+**Current version 06.23**
 
 ## 2026-12-31
+
+### Design
+
+- **06.23** · A request too large to be taken now says so and leaves the form as typed
 
 ### Authentication
 

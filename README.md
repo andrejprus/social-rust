@@ -59,7 +59,7 @@ A new email address is first agreed to from the present mailbox with a mailed co
 
 ## New passwords
 
-Sign-up, reset and the password change in settings apply one policy, set by `PASSWORD_MIN_LENGTH` (15, never below 8), `PASSWORD_MAX_LENGTH` (128), `PASSWORD_MAX_BYTES` (512, at least four for every character) and `PASSWORD_REVEAL_SECONDS` (10). Length is counted in Unicode characters, spaces included, and no mix of letters, digits or signs is required. A password may not be, whole, the address of the form or, where the owner is known, the account's address or handle; names and the part of an address before the `@` are allowed. It may not be one of the common passwords in `src/domain/passwords/common-passwords.txt`, compared exactly as typed; the origin and licence of the list are in the file beside it. A policy that makes no sense stops new passwords only: nothing else, signing in included, depends on it, and passwords chosen earlier keep working. An unusable reveal time is taken as 10 seconds.
+Sign-up, reset and the password change in settings apply one policy, set by `PASSWORD_MIN_LENGTH` (15, never below 8), `PASSWORD_MAX_LENGTH` (128), `PASSWORD_MAX_BYTES` (512, at least four for every character) and `PASSWORD_REVEAL_SECONDS` (10). Length is counted in Unicode characters, spaces included, and no mix of letters, digits or signs is required. A password may not be, whole, the address of the form or, where the owner is known, the account's address or handle; names and the part of an address before the `@` are allowed. It may not be one of the common passwords in `src/domain/passwords/common-passwords.txt`, compared exactly as typed; the origin and licence of the list are in the file beside it. A policy that makes no sense stops new passwords only: nothing else, signing in included, depends on it, and passwords chosen earlier keep working. An unusable reveal time is taken as 10 seconds. The reveal time holds for every password field, and a shown or typed password is emptied when the session ends. A password over the limit, or its repeat, stays in its field and the form is not sent.
 
 A form shows the requirements under the label before anything is typed, judges length and the address as you type without sending anything, and counts what was used. A shown password is one field at a time and hides after `PASSWORD_REVEAL_SECONDS`, on leaving the tab or on sending. Pasting and password managers work; text with a line break is refused rather than joined. The fields are emptied when the page is left. After a refused form the first wrong field takes the focus, and only the refused secrets are emptied.
 
@@ -289,9 +289,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.22**
+**Current version 06.23**
 
 ### 2026-12-31
+
+#### Design
+
+- **06.23** · A request too large to be taken now says so and leaves the form as typed
 
 #### Authentication
 
