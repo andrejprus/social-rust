@@ -30,6 +30,17 @@ pub use policy::{
     AgeRule, BirthDate, BirthDateError, EARLIEST_BIRTH_YEAR, age_rule, check_birth_date, parse_birth_date,
 };
 
+const WRITE_ATTEMPTS: u32 = 3;
+
+/// How a sign-up ended. A storage failure is the error: nothing was made then.
+pub enum SignUp {
+    Created(Box<User>),
+    /// The address is taken or held: the visitor is told nothing of it.
+    AlreadyExists,
+    /// The account stands, and its confirmation is still to be handed to the queue.
+    CommittedDeliveryPending(Box<User>),
+}
+
 /// Rejects text with nothing to see in it: spaces, control and other invisible characters.
 pub struct VisibleText;
 
@@ -96,7 +107,8 @@ pub async fn register_with(
     // Slow on purpose, so it is done before the database is held. A taken address costs the same.
     let password = hash::make(account.password).await?;
 
-    db::transaction(async |_| {
+    // A writer that holds the database longer than a statement waits is tried again.
+    db::transaction_with_attempts(WRITE_ATTEMPTS, async |_| {
         let user = create!(User {
             // The one name stands for all three until the owner splits it.
             first_name: account.display_name.as_str(),
@@ -166,13 +178,13 @@ pub async fn register_with(
 /// Registers and sends the confirmation link. A taken address, or one somebody can still take
 /// back, ends the same way for the caller and changes nothing, so that accounts cannot be
 /// probed. The new account is returned for what follows it, never shown to the visitor.
-pub async fn sign_up(account: NewAccount<'_>, attached: Attached<'_>) -> laravel::Result<Option<User>> {
+pub async fn sign_up(account: NewAccount<'_>, attached: Attached<'_>) -> laravel::Result<SignUp> {
     let email = account.email;
     if credentials::is_reserved(email, None).await? {
         // Costs the same as an account.
         hash::make(account.password).await?;
         attached.remember(email).await?;
-        return Ok(None);
+        return Ok(SignUp::AlreadyExists);
     }
     match register_with(account, &attached).await {
         Ok((user, intent)) => {
@@ -184,9 +196,10 @@ pub async fn sign_up(account: NewAccount<'_>, attached: Attached<'_>) -> laravel
                 && let Err(error) = intent.dispatch().await
             {
                 tracing::warn!(user_id = user.id, %error, "the confirmation email waits to be sent");
+                return Ok(SignUp::CommittedDeliveryPending(Box::new(user)));
             }
 
-            Ok(Some(user))
+            Ok(SignUp::Created(Box::new(user)))
         }
         // Only a taken address is answered as one: any other clash is a failure.
         Err(error)
@@ -197,7 +210,7 @@ pub async fn sign_up(account: NewAccount<'_>, attached: Attached<'_>) -> laravel
                     .await? =>
         {
             attached.remember(email).await?;
-            Ok(None)
+            Ok(SignUp::AlreadyExists)
         }
         Err(error) => Err(error),
     }

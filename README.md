@@ -275,12 +275,13 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 05.86**
+**Current version 05.87**
 
 ### 2026-12-31
 
 #### Authentication
 
+- **05.87** · A confirmation email sent again after a failure carries the same message identifier
 - **05.86** · A confirmation email that could not be sent is retried, and nobody is emailed about a sign-up with their own address
 - **05.85** · The waiting screen hides more of the address and links to log in, password recovery and correcting the address
 - **05.84** · Sending the sign-up form twice, or again after a lost answer, makes one account

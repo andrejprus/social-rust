@@ -29,6 +29,8 @@ pub struct EmailVerification {
     /// Until when the worker that is sending holds it.
     pub claimed_until: Option<Timestamp>,
     pub attempts: i64,
+    /// What the mail server called the last message it accepted.
+    pub provider_id: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

@@ -1,11 +1,14 @@
 use laravel::lang;
-use laravel::mail::{self, Mailable};
+use laravel::mail::{self, Mailable, Message};
 use laravel::model::update;
 use laravel::queue::{Queueable, Refused, job};
 use laravel::time::{Dates, Timestamp, ToSpan};
+use laravel::view::{data, view};
 
 use super::{EmailVerification, LINK_MINUTES, has_expired};
+use crate::domain::legal;
 use crate::http::handlers::verification;
+use crate::mail::smtp::SENDING_ID;
 use crate::models::User;
 
 /// Waiting for a worker.
@@ -50,17 +53,33 @@ async fn settle(id: u64, state: &str, failure: Option<&str>) -> laravel::Result<
     Ok(())
 }
 
-#[derive(Mailable)]
-#[mail(subject = Self::subject, view = "mail.verify-email")]
 pub struct VerifyEmailAddress {
     pub url: String,
     pub minutes: i64,
+    /// The same for every attempt at one link, so that a repeat can be recognized.
+    pub message_id: String,
 }
 
-impl VerifyEmailAddress {
-    fn subject(&self) -> String {
-        lang::get!("mail.verify_subject")
+impl Mailable for VerifyEmailAddress {
+    fn build(&self) -> laravel::Result<Message> {
+        Ok(Message::new()
+            .subject(lang::get!("mail.verify_subject"))
+            .view(view(
+                "mail.verify-email",
+                data! { url => self.url.clone(), minutes => self.minutes },
+            ))
+            .header(SENDING_ID, self.message_id.clone()))
     }
+}
+
+/// Made of the link's own mark, without repeating it.
+fn message_id(record: &EmailVerification) -> String {
+    let mark = &legal::checksum(&record.nonce)[..32];
+    let origin = laravel::config().app.url.clone();
+    let host = origin.split("//").last().unwrap_or("localhost");
+    let host = host.split(['/', ':']).next().unwrap_or("localhost");
+
+    format!("<verify.{mark}@{host}>")
 }
 
 /// Holds no link: it is signed when the email is sent, so none sits in the queue.
@@ -127,8 +146,10 @@ impl SendVerificationEmail {
             .send(VerifyEmailAddress {
                 url,
                 minutes: LINK_MINUTES,
+                message_id: message_id(&record),
             })
             .await;
+        let provider_id = sent.as_ref().ok().and_then(|sent| sent.id().map(str::to_owned));
         if let Err(error) = sent {
             // A refusal is final; anything else may pass. Neither is stored in the server's words.
             if error.is::<Refused>() {
@@ -141,6 +162,7 @@ impl SendVerificationEmail {
         // By query: the claim was written past this row, which would skip what looks unchanged.
         update!(EmailVerification::query().filter(EmailVerification::id.eq(record.id)) {
             state: Some(SENT.to_owned()),
+            provider_id: provider_id,
             claimed_until: None::<Timestamp>,
             queued_at: None::<Timestamp>,
             delivered_at: laravel::now().timestamp(),
