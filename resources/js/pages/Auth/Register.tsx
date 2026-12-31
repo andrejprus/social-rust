@@ -44,6 +44,7 @@ export default function Register({ closed, age, passwordPolicy, terms, marketing
     });
     const sending = useSignUp(() => form.cancel());
     const attemptKey = useRef('');
+    const edits = useRef(0);
     form.transform((data) => ({
         ...data,
         registration_attempt_id: attemptKey.current,
@@ -116,7 +117,12 @@ export default function Register({ closed, age, passwordPolicy, terms, marketing
                 level={1}
                 aria-busy={sending.busy || undefined}
                 onSubmit={() => {
-                    const key = sending.begin(form.data);
+                    // No password is kept to tell one sending from another, only how often it was edited.
+                    const key = sending.begin({
+                        ...form.data,
+                        password: edits.current,
+                        password_confirmation: edits.current,
+                    });
                     if (key === null) return;
                     attemptKey.current = key;
                     form.post('/register', {
@@ -190,7 +196,10 @@ export default function Register({ closed, age, passwordPolicy, terms, marketing
                     policy={passwordPolicy}
                     login={form.data.email}
                     value={form.data.password}
-                    onChange={(value) => form.setData('password', value)}
+                    onChange={(value) => {
+                        edits.current += 1;
+                        form.setData('password', value);
+                    }}
                     error={form.errors.password}
                 />
                 <PasswordField
@@ -200,7 +209,10 @@ export default function Register({ closed, age, passwordPolicy, terms, marketing
                     required
                     repeats={form.data.password}
                     value={form.data.password_confirmation}
-                    onChange={(value) => form.setData('password_confirmation', value)}
+                    onChange={(value) => {
+                        edits.current += 1;
+                        form.setData('password_confirmation', value);
+                    }}
                     error={form.errors.password_confirmation}
                 />
                 <DatePicker

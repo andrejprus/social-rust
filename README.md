@@ -61,6 +61,8 @@ A new email address is first agreed to from the present mailbox with a mailed co
 
 Sign-up, reset and the password change in settings apply one policy, set by `PASSWORD_MIN_LENGTH` (15, never below 8), `PASSWORD_MAX_LENGTH` (128), `PASSWORD_MAX_BYTES` (512, at least four for every character) and `PASSWORD_REVEAL_SECONDS` (10). Length is counted in Unicode characters, spaces included, and no mix of letters, digits or signs is required. A password may not be, whole, the address of the form or, where the owner is known, the account's address or handle; names and the part of an address before the `@` are allowed. It may not be one of the common passwords in `src/domain/passwords/common-passwords.txt`, compared exactly as typed; the origin and licence of the list are in the file beside it. A policy that makes no sense stops new passwords only: nothing else, signing in included, depends on it, and passwords chosen earlier keep working.
 
+A form shows the requirements under the label before anything is typed, judges length and the address as you type without sending anything, and counts what was used. A shown password is one field at a time and hides after `PASSWORD_REVEAL_SECONDS`, on leaving the tab or on sending. Pasting and password managers work; text with a line break is refused rather than joined. The fields are emptied when the page is left.
+
 ## Password storage
 
 Passwords are stored as Argon2id (version 19, 19 MiB of memory, 2 passes, 1 lane, a random salt for each), so every byte of a password counts. Older bcrypt hashes (`BCRYPT_ROUNDS`) are still checked. A stored hash is checked if it is bcrypt, or Argon2id within 64 MiB of memory, 5 passes and 4 lanes; any other text opens nothing and is left as it is. Argon2id runs off the request threads, a few at a time, and a check takes the same work whatever form the account's hash has, or when there is no account.
@@ -287,12 +289,15 @@ Stay on `sass-embedded` 1.x while Vite asks for it. To upgrade Tailwind run `npm
 
 ## Changelog
 
-**Current version 06.02**
+**Current version 06.05**
 
 ### 2026-12-31
 
 #### Security
 
+- **06.05** · Pasting text with a line break is refused with a reason, and password fields are emptied when you leave the page
+- **06.04** · A shown password now hides after ten seconds, and only one can be shown at a time
+- **06.03** · The password requirements stand under the label before you type, with a counter, a tip and a note when spaces at the ends count
 - **06.02** · A new password may now contain your name; it may not be your email address or handle
 - **06.01** · New passwords are checked against a much larger list of common passwords
 - **06.00** · A new password now needs at least 15 characters and may have up to 128; your present password keeps working

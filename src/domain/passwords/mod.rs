@@ -139,11 +139,17 @@ pub struct Confirmation;
 
 impl ValidationRule for Confirmation {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
-        let first = field.get("password").and_then(|value| value.as_str());
+        // With nothing in the first field, that field says what is missing.
+        let first = field
+            .get("password")
+            .and_then(|value| value.as_str())
+            .filter(|first| !first.is_empty());
         match sent(field) {
             Some("") => Err(field.reject(lang::get!("password_confirmation.required"))),
             Some(value) if !one_line(value) => Err(field.reject(lang::get!("password.invalid_format"))),
-            Some(value) if first != Some(value) => Err(field.reject(lang::get!("password_confirmation.mismatch"))),
+            Some(value) if first.is_some_and(|first| first != value) => {
+                Err(field.reject(lang::get!("password_confirmation.mismatch")))
+            }
             _ => Ok(()),
         }
     }

@@ -2707,7 +2707,7 @@
     "password.forgot_text": "Įveskite savo el. pašto adresą ir atsiųsime nuorodą naujam slaptažodžiui nustatyti.",
     "password.forgot_title": "Nustatykite slaptažodį iš naujo",
     "password.hide": "Slėpti slaptažodį",
-    "password.hint": "Tarpai ir ilgos slaptažodžių frazės sveikintini.",
+    "password.hint": "Tarpai skaičiuojami, didžiosios ir mažosios raidės skiriasi.",
     "password.incomplete_link": "Šis puslapis prarado slaptąją nuorodos dalį. Dar kartą atverkite nuorodą iš laiško arba paprašykite naujos.",
     "password.met": "Įvykdyta:",
     "password.mismatch": "Slaptažodžiai nesutampa.",
@@ -2717,8 +2717,6 @@
     "password.reset_title": "Pasirinkite naują slaptažodį",
     "password.rule_common": "Nėra dažnai naudojamas slaptažodis (patikrinama pateikus)",
     "password.rule_login": "Ne jūsų el. pašto adresas ar naudotojo vardas",
-    "password.rule_max": "Simbolių ne daugiau kaip :max",
-    "password.rule_min": "Simbolių ne mažiau kaip :min",
     "password.same_as_current": "Pasirinkite kitą slaptažodį nei dabartinis.",
     "password.same_as_login": "Slaptažodis negali sutapti su jūsų el. pašto adresu ar naudotojo vardu.",
     "password.send_link": "Siųsti nuorodą",
@@ -4211,5 +4209,9 @@
     "password_confirmation.mismatch": "Slaptažodžiai nesutampa. Abiejuose laukuose įveskite tą patį slaptažodį.",
     "password.too_long": "Didžiausias simbolių skaičius: :max.",
     "password.policy_unavailable": "Šiuo metu naujo slaptažodžio patikrinti negalima. Bandykite vėliau.",
-    "password.policy_changed": "Slaptažodžio reikalavimai pasikeitė. Peržiūrėkite juos ir įveskite slaptažodį iš naujo."
+    "password.policy_changed": "Slaptažodžio reikalavimai pasikeitė. Peržiūrėkite juos ir įveskite slaptažodį iš naujo.",
+    "password.rule_length": "Simbolių skaičius: nuo :min iki :max",
+    "password.advice": "Patarimas: keli žodžiai, kuriuos sujungtumėte tik jūs, sudaro stiprų ir lengvai įsimenamą slaptažodį.",
+    "password.limit_reached": "Tai didžiausias leistinas slaptažodžio ilgis.",
+    "password.edge_spaces": "Tarpai pradžioje ir pabaigoje yra slaptažodžio dalis."
 }

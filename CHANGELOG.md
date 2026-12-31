@@ -1,11 +1,14 @@
 # Changelog
 
-**Current version 06.02**
+**Current version 06.05**
 
 ## 2026-12-31
 
 ### Security
 
+- **06.05** · Pasting text with a line break is refused with a reason, and password fields are emptied when you leave the page
+- **06.04** · A shown password now hides after ten seconds, and only one can be shown at a time
+- **06.03** · The password requirements stand under the label before you type, with a counter, a tip and a note when spaces at the ends count
 - **06.02** · A new password may now contain your name; it may not be your email address or handle
 - **06.01** · New passwords are checked against a much larger list of common passwords
 - **06.00** · A new password now needs at least 15 characters and may have up to 128; your present password keeps working
