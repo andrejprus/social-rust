@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 
 import { AppIcon, type IconName } from '../../components/AppIcon';
 import { Button, buttonClass, ErrorText } from '../../components/ui';
+import { VerificationHelp, type Sender } from '../../components/VerificationHelp';
 import { VerificationResend, type Contact } from '../../components/VerificationResend';
 import { When } from '../../components/When';
 import { useAction } from '../../lib/action';
@@ -41,7 +42,25 @@ function LogoutButton() {
     );
 }
 
-export default function VerifyEmail({ verification, corrected }: { verification: Verification; corrected?: boolean }) {
+/** Said of the newest email to the present address. Handing one over is not delivering it. */
+const deliveries: Record<NonNullable<Contact['delivery']>, Key> = {
+    queued: 'verify.delivery_queued',
+    retrying: 'verify.delivery_retrying',
+    sent: 'verify.delivery_sent',
+    refused: 'verify.delivery_refused',
+    failed: 'verify.failed',
+    unknown: 'verify.delivery_unknown',
+};
+
+export default function VerifyEmail({
+    verification,
+    corrected,
+    sender,
+}: {
+    verification: Verification;
+    corrected?: boolean;
+    sender: Sender;
+}) {
     const t = useT();
     const { state, email, delivery, deadline, verifiedAt, next } = verification;
     const screen = screens[state];
@@ -71,10 +90,12 @@ export default function VerifyEmail({ verification, corrected }: { verification:
                 </p>
             )}
 
-            {unconfirmed && (delivery === 'refused' || delivery === 'failed') && (
-                <ErrorText>{t('verify.failed')}</ErrorText>
+            {unconfirmed && delivery && (delivery === 'refused' || delivery === 'failed') && (
+                <ErrorText>{t(deliveries[delivery])}</ErrorText>
             )}
-            {state === 'waiting' && <p className="muted">{t('verify.check_spam')}</p>}
+            {unconfirmed && delivery && delivery !== 'refused' && delivery !== 'failed' && (
+                <p className="muted">{t(deliveries[delivery])}</p>
+            )}
             {unconfirmed && deadline && (
                 <p className="muted">
                     <When text="verify.finish_by" at={deadline} time />
@@ -82,6 +103,7 @@ export default function VerifyEmail({ verification, corrected }: { verification:
             )}
 
             {unconfirmed && <VerificationResend contact={verification} />}
+            {unconfirmed && <VerificationHelp sender={sender} address={email} owner />}
             {!unconfirmed && (
                 <Link href={next ?? '/'} className={`${buttonClass('primary')} w-full`}>
                     {t(next === '/onboarding' ? 'verify.to_questionnaire' : 'verify.continue')}

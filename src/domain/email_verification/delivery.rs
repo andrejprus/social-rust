@@ -22,6 +22,35 @@ pub(super) use super::issue::{CANCELLED, FAILED, PENDING, REFUSED, RETRY, SENDIN
 /// How long one worker holds a letter.
 const CLAIM_MINUTES: i64 = 5;
 
+/// The one domain the links of a letter lead to.
+fn portal_domain() -> String {
+    config()
+        .app
+        .url
+        .split("//")
+        .last()
+        .unwrap_or_default()
+        .trim_end_matches('/')
+        .to_owned()
+}
+
+/// Who a confirmation letter comes from and where its link leads, for a reader looking for it.
+#[derive(serde::Serialize)]
+pub struct Sender {
+    name: String,
+    domain: String,
+}
+
+pub fn sender() -> Sender {
+    let mail = config();
+    let mail = mail.section::<laravel::config::mail::Mail>();
+
+    Sender {
+        name: mail.from.name().unwrap_or_default().to_owned(),
+        domain: portal_domain(),
+    }
+}
+
 /// Stops the letters of an account that no worker has taken up.
 pub(super) async fn cancel_waiting(user_id: u64) -> laravel::Result<()> {
     update!(
@@ -144,13 +173,7 @@ impl VerifyEmailAddress {
     }
 
     fn data(&self) -> impl laravel::view::IntoViewData {
-        let app = config().app.url.clone();
-        let domain = app
-            .split("//")
-            .last()
-            .unwrap_or_default()
-            .trim_end_matches('/')
-            .to_owned();
+        let domain = portal_domain();
         data! {
             url => self.url.clone(),
             deadline => self.deadline(),

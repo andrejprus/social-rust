@@ -115,7 +115,11 @@ pub async fn notice(Authenticated(user): Authenticated<User>, session: Session) 
 
     Ok(inertia::render(
         "Auth/VerifyEmail",
-        props! { "verification" => screen, "corrected" => corrected },
+        props! {
+            "verification" => screen,
+            "corrected" => corrected,
+            "sender" => verification::sender(),
+        },
     )
     .into_response()
     .with_header("Cache-Control", "no-store, private"))

@@ -1,10 +1,11 @@
 import { Link } from '@inertiajs/react';
 
 import { AppIcon } from '../../components/AppIcon';
+import { VerificationHelp, type Sender } from '../../components/VerificationHelp';
 import { useT } from '../../lib/i18n';
 import { inGuest } from '../../layouts/frames';
 
-export default function CheckEmail({ maskedEmail }: { maskedEmail: string }) {
+export default function CheckEmail({ maskedEmail, sender }: { maskedEmail: string; sender: Sender }) {
     const t = useT();
 
     return (
@@ -15,6 +16,7 @@ export default function CheckEmail({ maskedEmail }: { maskedEmail: string }) {
             </h1>
             <p className="wrap-anywhere">{t('auth.check_email_sent', { email: maskedEmail })}</p>
             <p>{t('auth.check_email_text')}</p>
+            <VerificationHelp sender={sender} address={maskedEmail} owner={false} />
             <p className="flex flex-col items-start gap-1">
                 <Link href="/login" className="link">
                     <AppIcon name="login" />

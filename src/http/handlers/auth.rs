@@ -7,6 +7,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::InvalidInput;
 use laravel::validation::invalid;
 
+use crate::domain::email_verification;
 use crate::domain::legal;
 use crate::domain::login as sign_in;
 use crate::domain::notifications::push;
@@ -290,7 +291,10 @@ pub async fn register(session: Session, request: Request) -> laravel::Result<Red
 
 pub async fn check_email(session: Session) -> Response {
     match receipt::shown(&session) {
-        Some(mask) => unkept(inertia::render("Auth/CheckEmail", props! { "maskedEmail" => mask })),
+        Some(mask) => unkept(inertia::render(
+            "Auth/CheckEmail",
+            props! { "maskedEmail" => mask, "sender" => email_verification::sender() },
+        )),
         None => unkept(redirect!(show_register).with("status", lang::get!("registration.receipt_gone"))),
     }
 }

@@ -16,7 +16,7 @@ use crate::domain::registration::newsletter;
 use crate::models::User;
 
 pub use correct::{Corrected, correct_address};
-pub use delivery::{SendVerificationEmail, VerifyEmailAddress};
+pub use delivery::{SendVerificationEmail, Sender, VerifyEmailAddress, sender};
 pub use issue::{
     AccountEvent, EMAIL_VERIFIED, VerificationAttempt, VerificationIssue, VerificationIssueFactory, address_mark,
 };
